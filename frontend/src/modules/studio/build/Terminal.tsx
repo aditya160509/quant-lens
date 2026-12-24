@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import toast from "react-hot-toast";
 import { copyText, studio } from "../api";
-import { toCsv } from "../chart/csv";
+import { toCsv } from "@/charts/export";
 
 /** One command and its result, shown as a block with a status, a duration and its output. */
 type Block = { id: number; cmd: string; status: "run" | "ok" | "err"; ms: number; out: string; value?: unknown; plots?: unknown[]; at: string };

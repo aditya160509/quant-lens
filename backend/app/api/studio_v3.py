@@ -887,7 +887,7 @@ def template_stats() -> dict[str, Any]:
 
 @router.get("/templates")
 def get_templates() -> dict[str, Any]:
-    return {"templates": templates.list_templates(), "python_templates": templates.list_python_templates()}
+    return {"templates": templates.list_templates(), "python_templates": templates.list_python_templates(), "results_pages": templates.RESULTS_PAGES}
 
 
 @router.get("/indicators")

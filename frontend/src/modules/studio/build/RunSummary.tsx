@@ -6,6 +6,7 @@ import { Distribution } from "@/charts/Distribution";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
 import type { QuickRun } from "./devTypes";
+import "./dev.css";
 
 const pct = (v?: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`);
 const sign = (v: number | null | undefined, f: (x: number) => string) => (v == null ? "" : `${v >= 0 ? "+" : "−"}${f(Math.abs(v))}`);
@@ -15,7 +16,7 @@ export const MIN_TRADES = 10;
 export type Stat = { label: string; value: string; tone?: "up" | "down" | null; sub?: string; muted?: boolean; title?: string };
 /** One row of figures, the single stat style for Tester and Results. */
 export function StatStrip({ stats }: { stats: Stat[] }) {
-  return <dl className="dv-strip">{stats.map((s) => <div key={s.label} title={s.title}><dt>{s.label}</dt><dd className="num" data-tone={s.tone ?? undefined} data-muted={s.muted || undefined}>{s.value}{s.sub ? <small>{s.sub}</small> : null}</dd></div>)}</dl>;
+  return <dl className="dv-strip">{stats.map((s) => <div key={s.label} title={s.title ?? s.label}><dt>{s.label}</dt><dd className="num" data-tone={s.tone ?? undefined} data-muted={s.muted || undefined}>{s.value}{s.sub ? <small>{s.sub}</small> : null}</dd></div>)}</dl>;
 }
 
 /** A finished run at a glance: what was run, one stat strip, equity with drawdown, trades. Used by the Report and shared pages; Build's panel takes it `compact`, as its other tabs hold the rest. */

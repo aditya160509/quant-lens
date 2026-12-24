@@ -1,4 +1,6 @@
 /** Shapes shared by the Dev panes. */
+import type { Report } from "./ReportView";
+
 export type Log = { date: string; symbol: string | null; line: number; text: string; level: string; fields?: Record<string, unknown> | null };
 export type Point = { date: string; symbol: string | null; value: number | null };
 export type Frame = { file: string; line: number; column: number; function: string };
@@ -23,7 +25,7 @@ export type DevPreview = {
 export type Profile = { lines?: { file?: string; line: number; seconds: number; hits?: number; source?: string }[]; functions?: { function?: string; name?: string; seconds: number; calls?: number }[]; stacks?: { path: string[]; seconds: number }[] };
 export type QuickRun = { job_id: string; level: "quick" | "full"; status: string; progress?: { percent?: number; message?: string; partial?: { symbols?: number; bars?: number; elapsed_seconds?: number; budget_seconds?: number } } | null;
   error?: string | null; delta?: { total_return: number | null; sharpe: number | null; trades: number | null } | null;
-  result?: { summary_cards?: { label: string; value: number | null }[]; charts?: { equity_curve?: { date: string; strategy: number; benchmark: number | null }[] }; tables?: { trades?: Record<string, unknown>[] };
+  result?: { summary_cards?: { label: string; value: number | null }[]; charts?: { equity_curve?: { date: string; strategy: number; benchmark: number | null }[] }; tables?: { trades?: Record<string, unknown>[]; orders?: Record<string, unknown>[] }; report?: Report;
     meta?: { headline?: string; total_return?: number; metrics?: Record<string, number | null>; trade_split?: Record<string, Record<string, number>>; open_trades?: number; benchmark?: string | null;
       period?: [string, string]; universe?: { requested?: number; held?: number }; holdout_from?: string | null; fill_model?: string; data_version?: string; exposure?: { time_in_market?: number } } } };
 export type Sym = { name: string; kind: string; line: number; column: number; children: Sym[] };
@@ -39,7 +41,7 @@ export type Shelved = { name: string; at: number; files: Record<string, string> 
 export type Snippet = { id: string; name: string; prefix: string; body: string; description: string; tags?: string[] };
 export type RunSum = { total_return?: number; sharpe?: number | null; trades?: number };
 export type Logpoint = { file: string; line: number; message: string };
-export type Tab = "tester" | "problems" | "output" | "plots" | "trades" | "tearsheet" | "robust" | "runs" | "debug" | "console" | "cells" | "preview";
+export type Tab = "tester" | "problems" | "output" | "plots" | "trades" | "orders" | "tearsheet" | "robust" | "page" | "runs" | "debug" | "console" | "cells" | "preview";
 export type CellPlot = { name: string; x: string[]; series: Record<string, (number | null)[]> };
 export type CellRow = { index: number | null; line?: number; stdout: string; value: unknown; error: string | null; error_line: number | null; seconds: number; plots?: CellPlot[] };
 export type View = "code" | "selection";

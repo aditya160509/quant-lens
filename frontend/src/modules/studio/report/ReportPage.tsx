@@ -2,6 +2,7 @@
 
 import { Link2, Printer, Share2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import toast from "react-hot-toast";
@@ -11,9 +12,10 @@ import { studio, useHome } from "../api";
 import type { QuickRun } from "../build/devTypes";
 import { DevRobust } from "../build/DevRobust";
 import { DevTearsheet } from "../build/DevTearsheet";
+import { ReportView } from "../build/ReportView";
 import { RunSummary } from "../build/RunSummary";
 
-const TABS = ["Summary", "Tearsheet", "Robustness", "Trades", "Certificate"] as const;
+const TABS = ["Summary", "Tearsheet", "Robustness", "Trades", "Orders", "Your page", "Certificate"] as const;
 type Cert = { match: boolean; run_hash: string; result_hash: string; reproduced_hash: string; data_version: string; grade: string | null; headline: string | null };
 
 /** Report (W-11): one finished run on its own page, to read, print or share. Without a run id it lists recent runs. */
@@ -21,7 +23,7 @@ export default function ReportPage({ id }: { features: FeatureSpec[]; id?: strin
   const [tab, setTab] = useState<(typeof TABS)[number]>("Summary");
   const [cert, setCert] = useState<Cert | "loading" | null>(null);
   const run = useQuery({ queryKey: ["studio", "report", id], enabled: !!id, queryFn: () => studio<QuickRun>("GET", `/jobs/${id}`), retry: 1 });
-  const home = useHome();
+  const home = useHome(), router = useRouter();
   if (!id) {
     const runs = home.data?.recent_runs ?? [];
     return (
@@ -41,7 +43,7 @@ export default function ReportPage({ id }: { features: FeatureSpec[]; id?: strin
     <div className="rp">
       <header className="rp-hd">
         <h1>{name}{meta?.strategy?.version ? <small>v{meta.strategy.version}</small> : null}</h1>
-        <div className="rp-tabs" role="tablist">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
+        <div className="rp-tabs" role="tablist">{TABS.filter((t) => t !== "Your page" || q?.result?.report).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
         <span className="rp-act">
           {meta?.strategy?.id ? <Link className="btn sm ghost" href={`/studio/build/${meta.strategy.id}?ui=dev`}>Open in Build</Link> : null}
           <button className="btn sm ghost" aria-label="Copy link" title="Copy link" onClick={() => void navigator.clipboard.writeText(location.href).then(() => toast.success("Link copied"))}><Link2 size={14} /></button>
@@ -55,6 +57,8 @@ export default function ReportPage({ id }: { features: FeatureSpec[]; id?: strin
           {tab === "Tearsheet" ? <DevTearsheet quick={q} /> : null}
           {tab === "Robustness" ? <DevRobust quick={q} /> : null}
           {tab === "Trades" ? (q.result?.tables?.trades?.length ? <DataTable rows={q.result.tables.trades} opts={{ viewKey: "studio:report:trades", rowActions: meta?.strategy?.id ? (r: Record<string, unknown>) => <Link className="btn sm ghost" title="Open Build's chart paused on this entry" href={`/studio/build/${meta.strategy!.id}?ui=dev&symbol=${encodeURIComponent(String(r.symbol ?? ""))}&debug=${String(r.entry_date ?? "")}`}>Chart</Link> : undefined }} /> : <p className="dv-empty">No trades</p>) : null}
+          {tab === "Orders" ? (q.result?.tables?.orders?.length ? <DataTable rows={q.result.tables.orders} opts={{ viewKey: "studio:report:orders" }} /> : <p className="dv-empty">No orders</p>) : null}
+          {tab === "Your page" && q.result?.report ? <ReportView report={q.result.report} onOpen={meta?.strategy?.id ? (sym, date) => router.push(`/studio/build/${meta.strategy!.id}?ui=dev&symbol=${encodeURIComponent(sym)}&debug=${date}`) : undefined} /> : null}
           {tab === "Certificate" ? (
             <div className="rp-cert">
               <p>Re-run this job on the server from its stored settings and compare the result hash.</p>

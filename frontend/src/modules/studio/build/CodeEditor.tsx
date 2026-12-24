@@ -33,7 +33,7 @@ function scopeAt(before: string): string | null {
   if (/ctx\.param\("[^"]*$/.test(before)) return "param";
   if (/ctx\.history\("[^"]*$/.test(before)) return "history_field";
   if (/(set_holdings|market_order|market_on_open|market_on_close|liquidate|limit_order|stop_order|trailing_stop_order|bracket|preview_order|indicator)\([^)]*"[^"]*$/.test(before)) return "symbol";
-  const m = /\b(ctx|self|np|numpy|pd|pandas|math|statistics)\.\w*$/.exec(before);
+  const m = /\b(ctx|self|result|report|np|numpy|pd|pandas|math|statistics)\.\w*$/.exec(before);
   if (!m) return null;
   return ({ np: "numpy", pd: "pandas" } as Record<string, string>)[m[1]] ?? m[1];
 }
@@ -280,7 +280,7 @@ export function CodeEditor({ path, value, onChange, problems, project, onSave, o
 
   const prefs = editorPrefs();
   return (
-    <div className="dv-monaco"><Editor language="python" path={path} value={value} onChange={(v) => onChange(v ?? "")} onMount={mount} theme="studio" height="100%"
+    <div className="dv-monaco"><Editor language={path?.endsWith(".html") ? "html" : "python"} path={path} value={value} onChange={(v) => onChange(v ?? "")} onMount={mount} theme="studio" height="100%"
       options={{ minimap: { enabled: prefs.minimap === true }, wordWrap: prefs.wrap === true ? "on" : "off", inlayHints: { enabled: prefs.hints === false ? "off" : "on", fontSize: Math.max(10, Math.round(font * 0.82)) }, rulers: prefs.rulers ? [prefs.rulers] : [], overviewRulerLanes: 0, overviewRulerBorder: false, hideCursorInOverviewRuler: true, fontSize: font, lineHeight: Math.round(font * 1.54), fontLigatures: prefs.ligatures === true, lineNumbersMinChars: 3, scrollBeyondLastLine: false, renderLineHighlight: "line", automaticLayout: true, fixedOverflowWidgets: true, scrollbar: { alwaysConsumeMouseWheel: false },
         padding: { top: 10 }, fontFamily: `'${prefs.family ?? EDITOR_FONTS[0]}', 'JetBrains Mono', var(--font-mono), ui-monospace, monospace`, cursorStyle: prefs.cursor ?? "line", lineNumbers: prefs.numbers ?? "on",
         renderWhitespace: prefs.whitespace ? "all" : "selection", tabSize: prefs.tab ?? 4, detectIndentation: false, quickSuggestions: { strings: true, other: true, comments: false },

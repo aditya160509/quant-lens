@@ -243,7 +243,7 @@ def _is_cells(source: str) -> bool:
 def check_project(code: str, params: dict[str, float], files: dict[str, str]) -> list[dict]:
     modules = {name[:-3] for name in files if name.endswith(".py")}
     # test_*.py files are not part of the strategy; POST /build/test checks and runs them
-    sources = {"main.py": code, **{name: source for name, source in files.items() if name.endswith(".py") and name != "main.py" and not name.startswith("test_") and not _is_cells(source)}}
+    sources = {"main.py": code, **{name: source for name, source in files.items() if name.endswith(".py") and name != "main.py" and name != "results.py" and not name.startswith("test_") and not _is_cells(source)}}
     return [
         {**finding, "file": name}
         for name, source in sources.items()
@@ -259,6 +259,9 @@ def _api_members(scope: str):
         "bar": pyrunner.Bar, "fill": pyrunner.Execution, "market": pyrunner.MarketBar,
         "history": pyrunner.HistoryWindow, "indicator": pyrunner.Indicator,
     }
+    if scope in ("result", "report"):
+        from .report import Report, Result
+        classes = {"result": Result, "report": Report}
     cls = classes.get(scope)
     if cls is None:
         return {}
@@ -272,6 +275,11 @@ def _api_members(scope: str):
             sig = f"{name}{call.replace(parameters=list(call.parameters.values())[1:])}"
         docs = inspect.getdoc(member) if inspect.isfunction(member) or isinstance(member, property) else None
         members[name] = {"name": name, "kind": "method" if sig else "field", "signature": sig, "documentation": docs}
+    if scope == "result":
+        for name, about in {"dates": "Every session of the run", "symbols": "Every name of the run", "equity": "Account value by date (Series)", "gross_equity": "Account value before costs", "returns": "Daily returns (Series)",
+                            "benchmark": "Benchmark scaled to the same capital, or None", "exposure": "gross, net and positions by date (DataFrame)", "trades": "One row per trade (DataFrame)", "orders": "One row per order event (DataFrame)",
+                            "metrics": "The run's statistics by name", "params": "Parameter values", "about": "strategy, headline, benchmark and capital"}.items():
+            members[name] = {"name": name, "kind": "field", "signature": None, "documentation": about}
     if scope in {"ctx", "portfolio_ctx"}:
         for name in ("open", "high", "low", "close", "volume", "symbol", "position", "params"):
             members.setdefault(name, {"name": name, "kind": "field", "signature": None, "documentation": None})
@@ -799,7 +807,7 @@ def run_event(code: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, p
 
 
 def _execute(code, bars, dates, params, symbols, cache, output, *, event_settings=None, repaint_bars=None, extras=None, files=None, debug_symbol=None, debug_after=None, debug_event=None, debug_breakpoint=None, debug_loss=None):
-    modules = {name: source for name, source in (files or {}).items() if name.endswith(".py") and name != "main.py"}
+    modules = {name: source for name, source in (files or {}).items() if name.endswith(".py") and name not in ("main.py", "results.py")}
     findings = check_project(code, params, modules)
     if findings:
         first = findings[0]

@@ -139,7 +139,7 @@ class Strategy(_Model):
     @classmethod
     def validate_files(cls, files: dict[str, str]) -> dict[str, str]:
         for name, source in files.items():
-            if name == "main.py" or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,119}\.py|README\.md|params\.json", name):
+            if name == "main.py" or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,119}\.py|README\.md|report\.html|params\.json", name):
                 raise ValueError(f"Invalid helper filename: {name}")
             if len(source.encode("utf-8")) > 200_000:
                 raise ValueError(f"{name} exceeds 200 KB")
@@ -156,7 +156,8 @@ class Strategy(_Model):
             body["risk"].pop("cooldown_losses"), body["risk"].pop("cooldown_bars")
         if not self.risk.max_new_orders:
             body["risk"].pop("max_new_orders")
-        if not self.files:
+        body["files"] = {k: v for k, v in self.files.items() if k not in ("results.py", "report.html")}  # the results page reads a run, it does not trade
+        if not body["files"]:
             body.pop("files")
         if not self.groups:
             body.pop("groups")

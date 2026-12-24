@@ -16,7 +16,7 @@ from app.services.screener_v2.core import data_loader
 from app.services.shared import metrics as M
 
 from . import compile as C
-from . import data, engine, formula, limits, paths, pycode
+from . import data, engine, formula, limits, paths, pycode, report
 from .spec import Settings, Strategy, engine_params
 
 FEW_TRADES = 30
@@ -517,6 +517,15 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
             "limitations": [x["detail"] for x in []],
         },
     }
+    if report.wanted(spec.files):
+        stage("your page", 95)
+        page = report.build(spec.files, dates=dates, symbols=p.symbols, bars=p.bars(), equity=r.equity, gross=r.gross_equity, benchmark=bench_eq,
+                            exposure={"gross": r.gross_exposure, "net": r.net_exposure, "positions": r.positions}, trades=_clean(trades), orders=_clean(out["tables"]["orders"]),
+                            metrics=_clean(out["meta"]["metrics"]), params=spec.values(), about={"strategy": spec.name, "headline": headline, "benchmark": bench_label, "capital": cap})
+        for trade, note in zip(trades, page.pop("notes") or [], strict=False):
+            if note:
+                trade["note"] = note
+        out["report"] = page
     out["_trial"] = {"returns": monthly.to_numpy(), "sharpe": ret.get("sharpe")}  # for the ledger; removed before the result is stored
     return _clean(out) | {"_trial": out["_trial"]}
 

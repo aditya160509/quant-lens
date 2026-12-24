@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { causalBox, MAX_BRICKS, transformBars } from "../chart/bars";
-import { csvCell, toCsv } from "../chart/csv";
+import { csvCell, toCsv } from "@/charts/export";
 import { decodeLink, encodeLink, VIEW0 } from "../chart/view";
 import { firstAt, volumeMap, volumeProfile } from "../chart/volume";
 

@@ -361,6 +361,101 @@ def _universe(code: str) -> list[str] | None:
     return found if isinstance(found, list) else None
 
 
+# Starters for a strategy's own results page (core/report.py).
+RESULTS_PAGES = [
+    {"name": "Tail risk", "rule": "How bad the worst days, months and falls were.", "file": "results.py", "code": '''def on_finish(result, report):
+    r = result.returns
+    monthly = (1 + r).resample("ME").prod() - 1
+    worst = r.nsmallest(max(1, len(r) // 20))
+    report.metric("Worst day", r.min(), "percent", good="high")
+    report.metric("Worst month", monthly.min(), "percent", good="high")
+    report.metric("Average of the worst 5% of days", worst.mean(), "percent", good="high")
+    report.metric("Days lost more than 2%", int((r < -0.02).sum()), "integer")
+    peak = result.equity.cummax()
+    report.plot("Below the peak", (result.equity / peak - 1).rename("drawdown"), area=True, percent=True)
+    report.heatmap("Return by month", r)
+    report.table("Ten worst days", r.nsmallest(10).rename("return"))
+'''},
+    {"name": "Which names carried it", "rule": "Profit by name, and what is left without the best ones.", "file": "results.py", "code": '''def on_finish(result, report):
+    by = result.trades.groupby("symbol")["pnl"].agg(["sum", "count", "mean"]).sort_values("sum", ascending=False)
+    total = by["sum"].sum()
+    report.metric("Names traded", len(by), "integer")
+    report.metric("Profit without the best name", total - by["sum"].iloc[0], "money", good="high")
+    report.metric("Names that lost money", float((by["sum"] < 0).mean()), "percent")
+    report.bar("Profit by name", by["sum"].head(30))
+    report.table("Every name", by.rename(columns={"sum": "pnl", "count": "trades", "mean": "avg_win"}))
+    with report.tab("Held"):
+        report.plot("Value held", result.positions, area=True)
+
+
+def on_trade(trade):
+    """A note on each trade, shown in the trade list."""
+    if trade["return"] < -0.1:
+        return "Lost more than 10%"
+'''},
+    {"name": "Timing", "rule": "When trades work: weekday, month and time held.", "file": "results.py", "code": '''def on_finish(result, report):
+    t = result.trades
+    days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    by_day = t.groupby(t["entry_date"].dt.dayofweek)["return"].mean()
+    report.bar("Average return by entry day", {days[int(k)]: v for k, v in by_day.items()}, percent=True)
+    report.scatter("Return against time held", t["bars"], t["return"] * 100, labels=t["symbol"], x_label="Sessions held", y_label="Return, %")
+    report.histogram("Return per trade", t["return"], percent=True)
+    report.bar("Profit by exit reason", t.groupby("exit_reason")["pnl"].sum())
+'''},
+    {"name": "Against the benchmark", "rule": "Rolling Sharpe, relative growth and the months it lagged.", "file": "results.py", "code": '''def on_finish(result, report):
+    r = result.returns
+    rolling = r.rolling(126).mean() / r.rolling(126).std() * 252 ** 0.5
+    report.plot("Sharpe over six months", rolling.dropna().rename("Sharpe"))
+    if result.benchmark is None:
+        return
+    b = result.benchmark.pct_change().reindex(r.index)
+    name = result.about["benchmark"]
+    report.plot("Growth of 100", {"Strategy": result.equity, name: result.benchmark}, rebase=100)
+    ahead = ((1 + r).resample("ME").prod() - (1 + b).resample("ME").prod()).rename("ahead")
+    report.metric("Months ahead", float((ahead > 0).mean()), "percent", good="high")
+    report.metric("Correlation", r.corr(b), "ratio")
+    report.bar("Ahead or behind, last 24 months", ahead.tail(24), percent=True)
+'''},
+    {"name": "Trade timeline", "rule": "Your own HTML page: every trade as a line, drawn with D3.", "file": "results.py", "code": '''PAGE = """<style>body{margin:0;font:13px var(--font)} text{fill:var(--text-3);font-size:11px} .w{stroke:var(--up)} .l{stroke:var(--down)}</style>
+<svg id="c" width="100%" height="520"></svg>
+<script>
+const trades = DATA, W = document.body.clientWidth, H = 520;
+const day = (s) => new Date(s), svg = d3.select("#c");
+const x = d3.scaleTime([d3.min(trades, (t) => day(t.in)), d3.max(trades, (t) => day(t.out))], [70, W - 16]);
+const y = d3.scaleBand([...new Set(trades.map((t) => t.symbol))], [10, H - 28]).padding(0.4);
+svg.append("g").attr("transform", `translate(0,${H - 24})`).call(d3.axisBottom(x).ticks(8)).select(".domain").remove();
+svg.append("g").selectAll("text").data(y.domain()).join("text").attr("x", 8).attr("y", (s) => y(s) + y.bandwidth() / 2 + 4).text((s) => s);
+svg.selectAll("line.t").data(trades).join("line").attr("class", (t) => t.ret > 0 ? "w" : "l").attr("stroke-width", Math.min(14, y.bandwidth()))
+  .attr("x1", (t) => x(day(t.in))).attr("x2", (t) => Math.max(x(day(t.out)), x(day(t.in)) + 2)).attr("y1", (t) => y(t.symbol) + y.bandwidth() / 2).attr("y2", (t) => y(t.symbol) + y.bandwidth() / 2)
+  .style("cursor", "pointer").on("click", (_, t) => studio.open(t.symbol, t.in)).append("title").text((t) => `${t.symbol} ${t.in} to ${t.out}: ${(t.ret * 100).toFixed(1)}%`);
+</script>"""
+
+
+def on_finish(result, report):
+    rows = [f\'{{"symbol": "{t.symbol}", "in": "{t.entry_date.date()}", "out": "{t.exit_date.date()}", "ret": {t.ret:.4f}}}\'
+            for t in result.trades.rename(columns={"return": "ret"}).itertuples()]
+    report.html("Trade timeline", PAGE.replace("DATA", "[" + ",".join(rows) + "]"), libs="d3")
+'''},
+    {"name": "Blank HTML page", "rule": "report.html with the run's data already in it.", "file": "report.html", "code": '''<style>
+  main { display: grid; gap: 16px; padding: 16px; }
+  svg { width: 100%; height: 280px; }
+  path { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+</style>
+<main>
+  <h2 id="title"></h2>
+  <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path id="line" /></svg>
+</main>
+<script>
+  // about, metrics, params, trades and equity of this run
+  const run = {{ result_json }};
+  document.getElementById("title").textContent = run.about.headline;
+  const v = run.equity.map((d) => d.strategy), lo = Math.min(...v), hi = Math.max(...v);
+  document.getElementById("line").setAttribute("d", v.map((y, i) => `${i ? "L" : "M"}${i / (v.length - 1) * 100},${100 - (y - lo) / (hi - lo) * 100}`).join(""));
+</script>
+'''},
+]
+
+
 # --- gallery stats (B-97): each starter's backtest on its default universe, computed once per data version off the request path ---
 
 _stats_running = threading.Event()

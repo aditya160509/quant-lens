@@ -30,6 +30,8 @@ import { DevTearsheet } from "./DevTearsheet";
 import { PaneBoundary } from "./PaneBoundary";
 import { bpExtra, DebugPane, NO_BP_OPT } from "./DebugPane";
 import { ResultsPane, type Source } from "./ResultsPane";
+import { YourPage } from "./YourPage";
+import { toCsv } from "@/charts/export";
 import { NotifyBell } from "./NotifyBell";
 import { CellPlots, Empty, finder, KV, pct, show, Spark, tableOf, VarGrid } from "./DevParts";
 import type { Point, DevPreview, Profile, QuickRun, Sym, Debug, QC, Member, Version, Timeline, Snapshot, Shelved, Snippet, RunSum, Logpoint, Tab, CellPlot, CellRow, View, Rail, TestRow, Spec, Saved } from "./devTypes";
@@ -373,7 +375,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   };
 
   useEffect(() => {
-    if (!source.trim()) { setLint([]); setTypes([]); setOutline([]); return; }
+    if (!source.trim() || !active.endsWith(".py")) { setLint([]); setTypes([]); setOutline([]); return; }
     const t = setTimeout(() => {
       void studio<{ problems: Problem[] }>("POST", "/build/check", { code: source, file: active, files, strictness: strict ? "strict" : "basic", severity: sev, params: Object.fromEntries(Object.entries(spec.params).map(([k, p]) => [k, p.value])) }).then((r) => setLint(r.problems), () => undefined);
       void studio<Sym[]>("POST", "/build/outline", { code: source }).then(setOutline, () => undefined);
@@ -453,7 +455,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   // Look-ahead guard: the preview re-runs on cut-off history; signals that change mean the code reads future bars.
   const lookahead: Problem[] = prev?.repaint?.changed && active === "main.py" ? [{ severity: "warning", file: active, line: 1, column: 1, end_column: 200, code: "look-ahead",
     message: `Signals changed at ${prev.repaint.changed} of ${prev.repaint.cuts} history cuts (${prev.repaint.dates.slice(0, 5).join(", ")}): the code reads bars that were not known yet` }] : [];
-  const problems = [...lint, ...types, ...compileProblems.filter((p) => p.file === active), ...runtime, ...broken, ...lookahead];
+  const pageErr = stale ? null : quick?.result?.report?.error;
+  const page: Problem[] = pageErr ? [{ severity: "error", file: pageErr.file, line: pageErr.line ?? 1, column: 1, end_column: 200, code: "results-page", message: pageErr.message }] : [];
+  const problems = [...page, ...lint, ...types, ...compileProblems.filter((p) => p.file === active), ...runtime, ...broken, ...lookahead];
   const errors = problems.filter((p) => p.severity === "error").length, warnings = problems.length - errors;
   // The editor keeps the space; the panel opens on its own only when an error appears.
   const hadErrors = useRef(0);
@@ -563,12 +567,14 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const nowSnap = prev?.status === "ok" ? { total_return: Number((prev as { total_return?: number }).total_return ?? 0), trades: prev.trades.length, last: String(prev.trades.at(-1)?.entry_date ?? ""), orders: JSON.stringify((prev.order_lines ?? []).map((o) => [o.file, o.line, o.count, o.dates[0]])) } : null;
   const pinSnap = (v: typeof snap) => { setSnap(v); try { if (v) localStorage.setItem(snapKey, JSON.stringify(v)); else localStorage.removeItem(snapKey); } catch { /* blocked */ } };
   const snapSame = !!snap && !!nowSnap && Math.abs(snap.total_return - nowSnap.total_return) < 1e-9 && snap.trades === nowSnap.trades && snap.last === nowSnap.last && (snap.orders ?? nowSnap.orders) === nowSnap.orders;
+  /** Adds a file to the strategy and opens it; goto() only knows files that exist already. */
+  const createFile = (n: string, text = "") => { edit({ files: { ...(spec.files ?? {}), [n]: text } }); setDiff(null); setView("code"); setOpen((o) => (o.includes(n) ? o : [...o, n])); setActive(n); };
   const addFile = () => {
     const n = window.prompt("File name", "helpers.py")?.trim();
     if (!n) return;
-    if (!/^[a-z_][a-z0-9_]*\.py$/i.test(n)) return toast.error("Use a Python file name like helpers.py");
+    if (n !== "report.html" && !/^[a-z_][a-z0-9_]*\.py$/i.test(n)) return toast.error("Use a Python file name like helpers.py, or report.html");
     if (n in files) return toast.error("That file exists");
-    edit({ files: { ...(spec.files ?? {}), [n]: "" } }); goto(n, 1);
+    createFile(n);
   };
   const renameFile = (f: string) => {
     const n = window.prompt("Rename to", f)?.trim();
@@ -577,7 +583,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     const { [f]: text, ...rest } = spec.files ?? {};
     edit({ files: { ...rest, [n]: text ?? "" } }); setOpen((o) => o.map((x) => (x === f ? n : x))); if (active === f) setActive(n);
   };
-  const dupFile = (f: string) => { let n = f.replace(/\.py$/, "_copy.py"); while (n in files) n = n.replace(/\.py$/, "_copy.py"); edit({ files: { ...(spec.files ?? {}), [n]: files[f] } }); goto(n, 1); };
+  const dupFile = (f: string) => { let n = f.replace(/\.py$/, "_copy.py"); while (n in files) n = n.replace(/\.py$/, "_copy.py"); createFile(n, files[f]); };
   const dropFile = (f: string) => { const { [f]: _, ...rest } = spec.files ?? {}; edit({ files: rest }); close(f); undoable(`${f} deleted`); };
   const replaceAll = () => {
     if (!re) return;
@@ -769,6 +775,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     { id: "studio.results", label: "View: results", run: () => openTab("tester") },
     { id: "studio.tearsheet", label: "View: tearsheet", run: () => openTab("tearsheet") },
     { id: "studio.runs", label: "View: compare runs", run: () => openTab("runs") },
+    { id: "studio.page", label: "View: your page", run: () => openTab("page") },
     { id: "studio.robust", label: "Run: robustness (Monte Carlo)", run: () => openTab("robust") },
     { id: "studio.profile", label: "Run: profile the preview", run: () => runProfile() },
     { id: "studio.save", label: "Strategy: save version", run: () => saveAndRun() },
@@ -814,8 +821,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                   render: (v) => (tableOf(v) ? <VarGrid t={tableOf(v)!} open /> : typeof v === "object" ? <KV rows={v as Record<string, unknown>} /> : <pre>{show(v)}</pre>) };
   // Two tab rows, one at a time: what the run gave, and the tools. The strip on the left picks the row.
   const runTrades = quick?.result?.tables?.trades, tradeRows = runTrades && (from ?? "run") !== "preview" ? runTrades : prev?.trades ?? [];
-  const RESULTS: Tab[] = ["tester", "trades", "plots", "tearsheet", "robust", "runs"];
-  const TABS: [Tab, string, number | null][] = [["tester", "Overview", null], ["trades", "Trades", tradeRows.length || null], ["plots", "Plots", plots.length + Object.keys(prev?.tables ?? {}).length || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ["runs", "Runs", runLog.length || null],
+  const runOrders = quick?.result?.tables?.orders ?? [];
+  const RESULTS: Tab[] = ["tester", "trades", "orders", "plots", "tearsheet", "robust", "page", "runs"];
+  const TABS: [Tab, string, number | null][] = [["tester", "Overview", null], ["trades", "Trades", tradeRows.length || null], ...(runOrders.length ? [["orders", "Orders", runOrders.length] as [Tab, string, number]] : []), ["plots", "Plots", plots.length + Object.keys(prev?.tables ?? {}).length || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ["page", "Your page", null], ["runs", "Runs", runLog.length || null],
     ["problems", "Problems", problems.length || null], ["output", "Output", prev?.logs?.length || null], ["debug", "Debug", null], ["console", "Console", null], ...(hasCells || cellOut ? [["cells", "Cells", null] as [Tab, string, null]] : []), ["preview", "Preview", null]];
   // Tabs that do not fit the panel width move into a More menu (measured, so it follows panel resizes).
   const shownTabs = TABS.filter(([k]) => !moved.includes(k) && RESULTS.includes(k) === RESULTS.includes(tab));
@@ -853,6 +861,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
       <button role="menuitem" onClick={() => openTab("tester")}>Results</button>
       <button role="menuitem" onClick={() => openTab("tearsheet")}>Tearsheet</button>
       <button role="menuitem" onClick={() => openTab("robust")}>Robustness</button>
+      <button role="menuitem" onClick={() => openTab("page")}>Your page</button>
       <button role="menuitem" onClick={() => openTab("runs")}>Compare runs</button>
       <button role="menuitem" onClick={openPreview}>Preview</button>
       <hr />
@@ -929,7 +938,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                     <div className="seg" role="group" aria-label="Level">{["all", "info", "warning", "error"].map((l) => <button key={l} type="button" aria-pressed={logLevel === l} onClick={() => setLogLevel(l)}>{l}</button>)}</div>
                     {(() => { const syms = [...new Set((srcLogs ?? []).map((l) => l.symbol).filter(Boolean))] as string[]; return syms.length > 1 ? <select className="input" aria-label="Symbol" style={{ width: "auto" }} value={logSym} onChange={(e) => setLogSym(e.target.value)}><option value="">All symbols</option>{syms.map((x) => <option key={x}>{x}</option>)}</select> : null; })()}
                     <input className="input" type="date" aria-label="From date" style={{ width: "auto" }} value={logFrom} onChange={(e) => setLogFrom(e.target.value)} />
-                    <button className="btn sm ghost" disabled={!logs.length} onClick={() => { const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`; const csv = ["level,date,symbol,line,message", ...logs.map((l) => [l.level, l.date, l.symbol, l.line, l.text].map(q).join(","))].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "output.csv"; a.click(); URL.revokeObjectURL(a.href); }}>CSV</button>
+                    <button className="btn sm ghost" disabled={!logs.length} onClick={() => { const csv = toCsv([["level", "date", "symbol", "line", "message"], ...logs.map((l) => [l.level, l.date, l.symbol, l.line, l.text])]); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "output.csv"; a.click(); URL.revokeObjectURL(a.href); }}>CSV</button>
                     <select className="input" aria-label="Output source" style={{ width: "auto" }} value={outSrc} onChange={(e) => setOutSrc(Number(e.target.value))}><option value={0}>Preview</option>{pinnedOut.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
                     <button className="icon-btn" aria-label="Pin output" title="Keep this preview's output in its own tab" disabled={!prev?.logs?.length || !!outSrc} onClick={() => { const id = Date.now(); setPinnedOut((x) => [...x.slice(-9), { id, label: `Pinned ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`, logs: prev!.logs! }]); setOutSrc(id); }}><Pin size={13} /></button>
                     {outSrc ? <button className="icon-btn" aria-label="Unpin output" title="Remove this pinned output" onClick={() => { setPinnedOut((x) => x.filter((p) => p.id !== outSrc)); setOutSrc(0); }}><X size={13} /></button> : null}
@@ -973,6 +982,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
               {tab === "tester" ? <ResultsPane quick={quick ?? null} prev={prev} symbol={dbg?.symbol ?? symbol} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} starting={starting} stale={!!stale} pick={from} onPick={setFrom} profile={profile} onProfile={setProfile} onPreview={onPreview} onRun={() => runCode()} inputs={Object.keys(inputs).length ? inputList : null} /> : null}
               {tab === "tearsheet" ? <DevTearsheet quick={quick ?? null} /> : null}
               {tab === "robust" ? <DevRobust quick={quick ?? null} /> : null}
+              {tab === "orders" ? <DataTable rows={runOrders} opts={{ viewKey: "studio:dev:orders" }} /> : null}
+              {tab === "page" ? <YourPage quick={quick ?? null} files={files} canEdit={!readOnly} onRun={() => runCode()} onStart={createFile}
+                onOpen={(sym, date) => debug({ symbol: sym, date })} /> : null}
               {tab === "runs" ? <DevRuns runs={runLog} onPin={pinRun} onRename={renameRun} /> : null}
               {tab === "trades" ? <>
                 {runTrades && prev ? <div className="dv-srcbar"><span className="ch-seg" role="group" aria-label="Trades from">{(["run", "preview"] as const).map((k) => <button key={k} type="button" aria-pressed={(from ?? "run") === k} onClick={() => setFrom(k)}>{k === "preview" ? "Preview" : quick?.level === "full" ? "Full run" : "Quick run"}</button>)}</span></div> : null}

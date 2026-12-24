@@ -22,17 +22,17 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 215 | 1 | 0 | 23 |
 | Chart | 48 | 6 | 41 | 7 |
-| Backtest | 24 | 23 | 11 | 2 |
+| Backtest | 27 | 23 | 8 | 2 |
 | Optimise | 16 | 11 | 8 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
-| Library | 0 | 17 | 12 | 4 |
+| Library | 0 | 8 | 21 | 4 |
 | Every page | 5 | 30 | 12 | 4 |
 | Engine and data | 12 | 2 | 15 | 0 |
-| Review fixes | 1 | 0 | 21 | 0 |
+| Review fixes | 6 | 0 | 16 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 410 | 137 | 167 | 45 |
+| **Total** | 418 | 128 | 168 | 45 |
 
 ## Home (`/studio`)
 
@@ -566,9 +566,9 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [ ] EX-50 Honest order: fine print and drawdown first, equity last
 - [ ] EX-51 Turnover, holding count and exposure by symbol over time
 - [ ] EX-52 Sector and factor exposure, and return attribution
-- [ ] EX-53 Your own results page in Python (`results.py`): metrics, tables, plots
-- [ ] EX-54 Your own HTML results page in a locked frame
-- [ ] EX-55 Annotate trades and reuse report blocks across strategies
+- [x] EX-53 Your own results page in Python (`results.py`): metrics, tables, lines, bars, scatter, histogram, heatmap, text and your own tabs; five starters, autocomplete, errors in Problems at their line
+- [x] EX-54 Your own HTML results page (`report.html` or `report.html()`) in a locked frame: D3 and Plotly built in, Studio's theme, source view, stop, full screen, download; a click can open a trade on the chart
+- [x] EX-55 Annotate trades with `on_trade`, and reuse report blocks across strategies by importing a saved library file
 - [ ] EX-140 Launch several runs together (different universes, dates or settings) and compare them in one table
 
 ## Optimise (`/studio/optimise`)
@@ -945,15 +945,15 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] RV-4 Chart: drawing rail hides disabled tools and can collapse
 - [ ] RV-5 Chart: volume bars coloured by up/down
 - [ ] RV-6 Chart: axis tick labels and crosshair label no longer overlap axis labels (Vela internal)
-- [ ] RV-7 Results: sticky tabs (Overview, Trades, Orders)
-- [ ] RV-8 Results: Tearsheet and Robustness reachable from Results, not only the report page
-- [ ] RV-9 Results open in the right pane beside the code instead of replacing it
-- [ ] RV-10 One run vocabulary and one Run menu: Preview, Quick run, Full run
+- [x] RV-7 Results: sticky tabs (Overview, Trades, Orders)
+- [x] RV-8 Results: Tearsheet and Robustness reachable from Results, not only the report page
+- [x] RV-9 Results open in the right pane beside the code instead of replacing it
+- [x] RV-10 One run vocabulary and one Run menu: Preview, Quick run, Full run
 - [x] RV-11 DataTable: the money rule formats any numeric `value` column with 2 decimals; restrict it so Run settings (e.g. slippage 0.0005) is not shown as 0.00
 - [ ] RV-12 DEV_IDEAS: dated chart decision log
 - [ ] RV-13 DEV_IDEAS: fix status drift; statuses checked by tests, not by hand
 - [ ] RV-14 DEV_IDEAS: freeze rule and quality gates (widths, metrics)
-- [ ] RV-15 DEV_IDEAS `results.py` risks: plain-text rendering, size caps, CSV formula injection, determinism, partial failure
+- [x] RV-15 DEV_IDEAS `results.py` risks: plain-text rendering, size caps, CSV formula injection, determinism, partial failure
 - [ ] RV-16 DEV_IDEAS: user-defined optimiser objective logged in the trial ledger; acceptance criteria per item
 - [ ] RV-17 Test: RunMetrics contract (backend fields = frontend type)
 - [ ] RV-18 Test: QuantStats golden numbers

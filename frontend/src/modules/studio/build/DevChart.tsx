@@ -8,7 +8,7 @@ import { studio } from "../api";
 import { DERIVED, type Ohlcv, transformBars } from "../chart/bars";
 import { ObjectsPanel, type PlotRow, StatsPanel, type SymRow, Watchlist } from "../chart/ChartPanels";
 import { ChartSettings, type SettingsPage } from "../chart/ChartSettings";
-import { toCsv } from "../chart/csv";
+import { toCsv } from "@/charts/export";
 import { paint, type TradeMark } from "../chart/layers";
 import { Legend } from "../chart/Legend";
 import { Pop } from "../chart/Pop";

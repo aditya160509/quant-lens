@@ -61,16 +61,19 @@ export async function downloadPng(svg: SVGSVGElement, name: string, scale = 3) {
   canvas.toBlob((blob) => blob && download(`${name}.png`, blob), "image/png");
 }
 
-const csvCell = (v: unknown) => {
-  if (v === null || v === undefined) return "";
-  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
-  return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+/** RFC 4180 CSV. Numbers stay numbers; text starting with = + - @ (or tab/CR) gets a leading apostrophe so spreadsheets do not run it as a formula. */
+export const csvCell = (v: unknown) => {
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
+  if (v == null) return "";
+  const text = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const t = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
+export const toCsv = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
 
 export function downloadCsv(rows: Record<string, unknown>[], name: string) {
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
-  const text = [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n");
-  download(`${name}.csv`, new Blob([text], { type: "text/csv" }));
+  download(`${name}.csv`, new Blob([toCsv([cols, ...rows.map((r) => cols.map((c) => r[c]))])], { type: "text/csv" }));
 }
 
 export function downloadText(text: string, name: string, type = "text/plain") {

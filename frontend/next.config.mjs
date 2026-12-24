@@ -42,6 +42,11 @@ const nextConfig = {
             key: 'X-Content-Type-Options',
             value: 'nosniff',
           },
+          {
+            // A strategy's own HTML page runs in a locked frame; this stops that frame navigating itself to another site.
+            key: 'Content-Security-Policy',
+            value: "frame-src 'self'",
+          },
         ],
       },
       {
