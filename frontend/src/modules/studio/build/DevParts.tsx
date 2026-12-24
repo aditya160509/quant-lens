@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { minMax, tradeSummary } from "./devStats";
@@ -38,40 +38,39 @@ export function CellPlots({ plots }: { plots?: CellPlot[] }) {
     return <div key={i} className="dv-plot"><b>{p.name}</b><TimeSeries data={p.x.map((d, j) => ({ date: d, ...Object.fromEntries(keys.map((k) => [k, p.series[k]![j]])) }))} series={keys.map((k, j) => ({ key: k, label: k, color: SERIES[j % SERIES.length]! }))} height={180} legend={keys.length > 1} /></div>;
   })}</>;
 }
-/** Strategy Tester summary: every headline number on one screen, colour only where it means gain or loss. */
-export function Tester({ trades, inputs, scope, hasInputs }: { trades: Record<string, unknown>[]; inputs: ReactNode; scope: string; hasInputs: boolean }) {
+/** What a pane shows when it has nothing yet: one line and the button that fills it. */
+export function Empty({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
+  return <div className="dv-none"><p>{text}</p>{action && onAction ? <button type="button" className="btn sm" onClick={onAction}>{action}</button> : null}</div>;
+}
+
+/** The preview at a glance: figures, then P&L trade by trade. After a re-run the figures that moved show by how much. */
+export function PreviewSummary({ trades, totalReturn }: { trades: Record<string, unknown>[]; totalReturn?: number }) {
   const s = useMemo(() => tradeSummary(trades), [trades]);
-  // Run feedback in place: after a re-run, tiles that moved show a ±delta that fades out.
   const last = useRef<typeof s | null>(null);
   const [diff, setDiff] = useState<Record<string, string>>({});
   useEffect(() => {
     const p = last.current; last.current = s;
     if (!p?.trades || !s.trades) return;
     const sign = (v: number, f: (x: number) => string) => (v ? `${v > 0 ? "+" : "−"}${f(Math.abs(v))}` : "");
-    const d: Record<string, string> = {
+    setDiff({
       "Net P&L": sign(s.net - p.net, money), "Max drawdown": sign(s.maxdd - p.maxdd, money), Trades: sign(s.trades - p.trades, String),
-      "Win rate": s.win !== null && p.win !== null ? sign(Math.round((s.win - p.win) * 100), (x) => `${x}pp`) : "",
-    };
-    setDiff(d);
+      "Win rate": s.win !== null && p.win !== null ? sign(Math.round((s.win - p.win) * 100), (x) => `${x} pts`) : "",
+    });
     const t = setTimeout(() => setDiff({}), 3000); return () => clearTimeout(t);
   }, [s]);
-  const few = s.trades < MIN_TRADES, na = { value: "n/a", muted: true, title: `${s.trades} trade${s.trades === 1 ? "" : "s"}: too few for this ratio` };
+  const few = s.trades < MIN_TRADES, thin = (v: Omit<Stat, "label">): Omit<Stat, "label"> => (few ? { value: "n/a", muted: true, title: `${s.trades} trade${s.trades === 1 ? "" : "s"}: too few for this ratio` } : v);
   const stats: Stat[] = [
-    { label: "Net P&L", value: money(s.net), tone: s.net >= 0 ? "up" : "down", sub: diff["Net P&L"] }, { label: "Max drawdown", value: money(s.maxdd), tone: s.maxdd < 0 ? "down" : null, sub: diff["Max drawdown"] },
-    few ? { label: "Win rate", ...na } : { label: "Win rate", value: s.win === null ? "–" : `${(s.win * 100).toFixed(0)}%`, sub: diff["Win rate"] },
-    few ? { label: "Profit factor", ...na } : { label: "Profit factor", value: s.pf === null ? "–" : s.pf.toFixed(2), tone: s.pf === null ? null : s.pf >= 1 ? "up" : "down" },
-    { label: "Trades", value: String(s.trades), sub: diff.Trades }, few ? { label: "Avg trade", ...na } : { label: "Avg trade", value: s.avg === null ? "–" : money(s.avg), tone: s.avg === null ? null : s.avg >= 0 ? "up" : "down" },
+    ...(totalReturn == null ? [] : [{ label: "Return", value: pct(totalReturn), tone: totalReturn >= 0 ? "up" as const : "down" as const, title: "On the whole account" }]),
+    { label: "Net P&L", value: money(s.net), tone: s.net >= 0 ? "up" : "down", sub: diff["Net P&L"] }, { label: "Max drawdown", value: money(s.maxdd), tone: s.maxdd < 0 ? "down" : null, sub: diff["Max drawdown"], title: "Of closed P&L" },
+    { label: "Trades", value: String(s.trades), sub: diff.Trades },
+    { label: "Win rate", ...thin({ value: s.win === null ? "–" : `${(s.win * 100).toFixed(0)}%`, sub: diff["Win rate"] }) },
+    { label: "Profit factor", ...thin({ value: s.pf === null ? "–" : s.pf.toFixed(2), tone: s.pf === null ? null : s.pf >= 1 ? "up" : "down" }) },
+    { label: "Average trade", ...thin({ value: s.avg === null ? "–" : money(s.avg), tone: s.avg === null ? null : s.avg >= 0 ? "up" : "down" }) },
   ];
-  return (
-    <div className="dv-tester">
-      <div className="dv-tester-main">
-      <p className="dv-scope">{scope}</p>
-      {s.trades ? <StatStrip stats={stats} /> : <p className="dv-empty">Run the preview to see results</p>}
-      {s.curve.length > 1 ? <TimeSeries data={s.curve} series={[{ key: "net", label: "Cumulative P&L", color: "var(--text-2)" }, { key: "dd", label: "Drawdown", color: "var(--down)" }]} height={140} legend={false} /> : null}
-      </div>
-      {hasInputs ? <aside className="dv-tester-set" aria-label="Inputs"><h4>Inputs</h4>{inputs}</aside> : null}
-    </div>
-  );
+  return <>
+    <StatStrip stats={stats} />
+    {s.curve.length > 1 ? <div className="dv-plot"><TimeSeries data={s.curve} series={[{ key: "net", label: "Closed P&L", color: "var(--s1)" }, { key: "dd", label: "Drawdown", color: "var(--down)" }]} height={170} /></div> : null}
+  </>;
 }
 type VarTable = { shape: number[]; columns: string[]; dtypes: string[]; summary: ({ min?: number; max?: number; mean?: number; missing: number } | null)[]; spark: ((number | null)[] | null)[];
   head: unknown[][]; head_index: (string | number)[]; index: (string | number)[]; rows: unknown[][] };

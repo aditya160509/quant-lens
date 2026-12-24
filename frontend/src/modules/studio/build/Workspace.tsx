@@ -8,59 +8,56 @@ import { useServerPref } from "./serverPref";
 
 export type PanelId = "rail" | "chart" | "preview" | "tester";
 /** Sizes are percentages: rail and right of the width, tester of the centre height. */
-export type Dock = { chart?: "left" | "right"; panel?: "center" | "full" | "left" | "right" };
-export type Layout = { open: Record<PanelId, boolean>; size: { rail: number; right: number; tester: number; chart?: number; split?: number }; dock?: Dock; focus?: { tab?: "debug" | "output"; view?: "results" } };
+export type Dock = { chart?: "left" | "right"; panel?: "center" | "full" | "left" | "right" | "chart" };
+export type Layout = { open: Record<PanelId, boolean>; size: { rail: number; right: number; tester: number; chart?: number; split?: number }; dock?: Dock; focus?: { tab?: "debug" | "output" | "tester" } };
 export type Workspace = { id: string; name: string; builtin?: boolean; layout: Layout };
 
 const L = (open: Partial<Record<PanelId, boolean>>, right = 42, tester = 24, rail = 16): Layout => ({ open: { rail: false, chart: false, preview: false, tester: false, ...open }, size: { rail, right, tester } });
 const BUILTIN: Workspace[] = [
+  // Code on the left at full height; the chart and the results under it on the right.
+  { id: "side", name: "Code, chart and results", builtin: true, layout: { ...L({ chart: true, tester: true }, 52, 38), dock: { panel: "chart" } } },
   { id: "code", name: "Code only", builtin: true, layout: L({}) },
-  { id: "code-chart", name: "Code + Chart", builtin: true, layout: L({ chart: true }) },
-  { id: "research", name: "Research", builtin: true, layout: L({ rail: true, chart: true }, 40) },
-  { id: "debug", name: "Debug", builtin: true, layout: { ...L({ chart: true, tester: true }, 38, 34), focus: { tab: "debug" } } },
-  { id: "review", name: "Review", builtin: true, layout: { ...L({}), focus: { view: "results" } } },
-  { id: "tester", name: "Full tester", builtin: true, layout: L({ rail: true, chart: true, tester: true }, 34, 24, 16) },
-  // Chart first (W-12): the chart is the main panel on the left, code docks on the right, the tester spans the bottom.
-  { id: "chart-first", name: "Chart first", builtin: true, layout: { ...L({ chart: true, tester: true }, 66, 26), dock: { chart: "left", panel: "full" } } },
+  { id: "code-chart", name: "Code and chart", builtin: true, layout: L({ chart: true }) },
+  { id: "debug", name: "Debug", builtin: true, layout: { ...L({ chart: true, tester: true }, 38, 40), focus: { tab: "debug" } } },
+  { id: "review", name: "Review", builtin: true, layout: { ...L({ chart: true, tester: true }, 70, 62), dock: { panel: "chart" }, focus: { tab: "tester" } } },
+  { id: "tester", name: "Everything", builtin: true, layout: L({ rail: true, chart: true, tester: true }, 40, 38, 14) },
+  // Chart first (W-12): the chart is the main panel on the left, code docks on the right, the results span the bottom.
+  { id: "chart-first", name: "Chart first", builtin: true, layout: { ...L({ chart: true, tester: true }, 66, 32), dock: { chart: "left", panel: "full" } } },
 ];
 const KEY = "studio:dev:workspaces";
-type Saved = { active: string; list: Workspace[] };
+/** Bumped when the built-in layouts change: a saved copy from before gets the new ones, and the user's own layouts stay. */
+const VERSION = 2;
+type Saved = { active: string; list: Workspace[]; v?: number };
 
 const load = (): Saved => {
   let s: Partial<Saved> = {};
   try { s = JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { /* blocked or corrupt */ }
   return merge(s);
 };
-/** Saved layouts plus any built-in added since, with old copies migrated. */
+/** Saved layouts plus any built-in they lack. */
 const merge = (s: Partial<Saved>): Saved => {
-  const list = [...BUILTIN.filter((b) => !s.list?.some((w) => w.id === b.id)), ...(s.list ?? []).map((w) => {
-    const { right, tester, rail } = w.layout.size;
-    if (w.id === "tester" && right === 42 && tester === 36 && rail === 18) {
-      return { ...w, layout: { ...w.layout, size: { ...w.layout.size, right: 34, tester: 24, rail: 16 } } };
-    }
-    if (w.id === "chart-first" && !w.layout.dock) return BUILTIN.find((b) => b.id === "chart-first")!;
-    return w;
-  })];
-  return { list, active: list.some((w) => w.id === s.active) ? s.active! : "code" };
+  const own = (s.list ?? []).filter((w) => (s.v === VERSION ? true : !w.builtin)), list = [...BUILTIN.filter((b) => !own.some((w) => w.id === b.id)), ...own];
+  const keep = s.v === VERSION || own.some((w) => w.id === s.active);
+  return { v: VERSION, list, active: keep && list.some((w) => w.id === s.active) ? s.active! : "side" };
 };
 
 export function useWorkspaces() {
-  const [s, setS] = useState<Saved>(() => (typeof window === "undefined" ? { active: "code", list: BUILTIN } : load()));
+  const [s, setS] = useState<Saved>(() => (typeof window === "undefined" ? { v: VERSION, active: "side", list: BUILTIN } : load()));
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* blocked */ } }, [s]);
   useServerPref("layouts", s, (v) => setS(merge(v)));
   const cur = s.list.find((w) => w.id === s.active) ?? s.list[0];
   const patch = useCallback((f: (l: Layout) => Layout) => setS((p) => ({ ...p, list: p.list.map((w) => (w.id === p.active ? { ...w, layout: f(w.layout) } : w)) })), []);
-  const add = (name: string, layout: Layout) => setS((p) => { const id = `u${Date.now().toString(36)}`; return { active: id, list: [...p.list, { id, name, layout: structuredClone(layout) }] }; });
-  const before = useRef("code-chart");
+  const add = (name: string, layout: Layout) => setS((p) => { const id = `u${Date.now().toString(36)}`; return { ...p, active: id, list: [...p.list, { id, name, layout: structuredClone(layout) }] }; });
+  const before = useRef("side");
   return {
     list: s.list, cur, patch,
     /** One click between Chart first and the layout you came from. */
-    flipChartFirst: () => setS((p) => { if (p.active !== "chart-first") { before.current = p.active; return { ...p, active: "chart-first" }; } return { ...p, active: p.list.some((w) => w.id === before.current) ? before.current : "code-chart" }; }),
+    flipChartFirst: () => setS((p) => { if (p.active !== "chart-first") { before.current = p.active; return { ...p, active: "chart-first" }; } return { ...p, active: p.list.some((w) => w.id === before.current) ? before.current : "side" }; }),
     switchTo: (id: string) => setS((p) => ({ ...p, active: id })),
     add,
     rename: (id: string, name: string) => setS((p) => ({ ...p, list: p.list.map((w) => (w.id === id ? { ...w, name } : w)) })),
     reset: () => setS((p) => ({ ...p, list: p.list.map((w) => (w.id === p.active && w.builtin ? BUILTIN.find((b) => b.id === w.id) ?? w : w)) })),
-    remove: (id: string) => setS((p) => { const list = p.list.filter((w) => w.id !== id || w.builtin); return { list, active: list.some((w) => w.id === p.active) ? p.active : "code" }; }),
+    remove: (id: string) => setS((p) => { const list = p.list.filter((w) => w.id !== id || w.builtin); return { ...p, list, active: list.some((w) => w.id === p.active) ? p.active : "side" }; }),
   };
 }
 
@@ -89,7 +86,7 @@ export function WorkspaceItems({ ws, children, onCustomise }: { ws: ReturnType<t
   const { cur } = ws;
   return (
     <div className="dv-menu dv-menu-static" role="menu">
-      <div className="hd">Workspace</div>
+      <div className="hd">Layout</div>
       {ws.list.map((w) => <button key={w.id} role="menuitemradio" aria-checked={w.id === cur.id} onClick={() => ws.switchTo(w.id)}>{w.name}</button>)}
       <hr />
       <button role="menuitem" onClick={onCustomise}>Customise layouts…<kbd>{"⌘⇧\\"}</kbd></button>
@@ -108,7 +105,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Mat
 /** Zone rectangles in percent for a layout: shared by the thumbnail and the zone editor. */
 function zones(l: Layout) {
   const rail = l.open.rail ? l.size.rail : 0, right = l.open.chart ? l.size.right : 0, t = l.open.tester ? l.size.tester : 0;
-  const left = l.dock?.chart === "left", full = l.dock?.panel === "full";
+  const left = l.dock?.chart === "left", full = l.dock?.panel === "full", under = l.dock?.panel === "chart" && right > 0;
   const top = 100 - t, ed = { x: rail + (left ? right : 0), w: 100 - rail - right };
   const ch = { x: left ? rail : 100 - right, w: right };
   return {
@@ -118,11 +115,11 @@ function zones(l: Layout) {
       const pw = ed.w * t / 100, pl = l.dock?.panel === "left";
       return { editor: { x: ed.x + (pl ? pw : 0), y: 0, w: ed.w - pw, h: 100 }, tester: { x: pl ? ed.x : ed.x + ed.w - pw, y: 0, w: pw, h: 100 } };
     })() : {
-      editor: { x: ed.x, y: 0, w: ed.w, h: top },
-      tester: full ? { x: 0, y: top, w: 100, h: t } : { x: ed.x, y: top, w: ed.w, h: t },
+      editor: { x: ed.x, y: 0, w: ed.w, h: under ? 100 : top },
+      tester: under ? { x: ch.x, y: top, w: ch.w, h: t } : full ? { x: 0, y: top, w: 100, h: t } : { x: ed.x, y: top, w: ed.w, h: t },
     }),
-    chart: { x: ch.x, y: 0, w: ch.w, h: full ? top : 100 },
-    edges: { rail, right, t, left, full },
+    chart: { x: ch.x, y: 0, w: ch.w, h: full || under ? top : 100 },
+    edges: { rail, right, t, left, full, under },
   };
 }
 
@@ -133,7 +130,7 @@ function Thumb({ l }: { l: Layout }) {
   return <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="dv-thumb">{r("rail")}{r("editor")}{r("tester")}{r("chart")}</svg>;
 }
 
-const ZONES: ["rail" | "editor" | "tester" | "chart", string][] = [["rail", "Files"], ["editor", "Editor"], ["tester", "Bottom panel"], ["chart", "Chart"]];
+const ZONES: ["rail" | "editor" | "tester" | "chart", string][] = [["rail", "Files"], ["editor", "Editor"], ["tester", "Results"], ["chart", "Chart"]];
 const PRESETS: [string, Partial<Record<PanelId, boolean>>][] = [["Columns", { rail: true, chart: true }], ["Rows", { tester: true }], ["Grid", { rail: true, chart: true, tester: true }], ["Editor", {}]];
 
 /** Zone editor: show or hide each zone, drag the shared edges to size them, save as a named layout. */
@@ -141,7 +138,7 @@ function ZoneEditor({ start, onSave, onCancel }: { start: Layout; onSave: (name:
   const [l, setL] = useState<Layout>(() => structuredClone(start));
   const [name, setName] = useState("");
   const box = useRef<HTMLDivElement>(null);
-  const z = zones(l), { rail, right, t, left, full } = z.edges;
+  const z = zones(l), { rail, right, t, left, full, under } = z.edges;
   const drag = (edge: "rail" | "right" | "tester") => (e: ReactPointerEvent) => {
     e.preventDefault();
     const r = box.current!.getBoundingClientRect();
@@ -163,7 +160,7 @@ function ZoneEditor({ start, onSave, onCancel }: { start: Layout; onSave: (name:
         <b>Zone editor</b>
         <span className="seg">
           <button className="btn sm ghost" aria-pressed={left} onClick={() => setDock({ chart: left ? "right" : "left" })}>Chart {left ? "left" : "right"}</button>
-          <button className="btn sm ghost" aria-pressed={full} onClick={() => setDock({ panel: full ? "center" : "full" })}>Panel {full ? "full width" : "under editor"}</button>
+          <button className="btn sm ghost" onClick={() => setDock({ panel: full ? "chart" : under ? "center" : "full" })}>Results {full ? "full width" : under ? "under chart" : "under editor"}</button>
         </span>
         <span className="seg">{PRESETS.map(([n, o]) => <button key={n} className="btn sm ghost" onClick={() => setL((p) => ({ ...p, open: { rail: false, chart: false, preview: false, tester: false, ...o } }))}>{n}</button>)}</span>
       </div>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
+import { Empty } from "./DevParts";
 import type { QuickRun } from "./devTypes";
 
 export type RunEntry = { id: string; label: string; at: string; pinned: boolean; run: QuickRun; settings?: Record<string, unknown> };
@@ -33,7 +34,7 @@ export function DevRuns({ runs: all, onPin, onRename }: { runs: RunEntry[]; onPi
     const [ba, bb] = [base(a), base(b)];
     return [...new Set([...a.keys(), ...b.keys()])].toSorted().map((date) => ({ date, a: a.has(date) ? a.get(date)! / ba : null, b: b.has(date) ? b.get(date)! / bb : null }));
   })();
-  if (!all.length) return <p className="dv-empty">Finished runs appear here</p>;
+  if (!all.length) return <Empty text="Finished runs are kept here to compare" />;
   const tick = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id].slice(-2)));
   return (
     <div className="dv-tear">

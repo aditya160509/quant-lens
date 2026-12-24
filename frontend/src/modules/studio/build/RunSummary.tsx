@@ -18,8 +18,8 @@ export function StatStrip({ stats }: { stats: Stat[] }) {
   return <dl className="dv-strip">{stats.map((s) => <div key={s.label} title={s.title}><dt>{s.label}</dt><dd className="num" data-tone={s.tone ?? undefined} data-muted={s.muted || undefined}>{s.value}{s.sub ? <small>{s.sub}</small> : null}</dd></div>)}</dl>;
 }
 
-/** A finished run at a glance: what was run, one stat strip, equity with drawdown, trades. Used by Build's Results tab and the Report page. */
-export function RunSummary({ quick }: { quick: QuickRun }) {
+/** A finished run at a glance: what was run, one stat strip, equity with drawdown, trades. Used by the Report and shared pages; Build's panel takes it `compact`, as its other tabs hold the rest. */
+export function RunSummary({ quick, compact }: { quick: QuickRun; compact?: boolean }) {
   const m = quick.result?.meta, d = quick.delta;
   if (!m) return null;
   const x = m.metrics ?? {}, n = x.trades ?? 0, few = n < MIN_TRADES, open = m.open_trades ?? 0;
@@ -41,18 +41,19 @@ export function RunSummary({ quick }: { quick: QuickRun }) {
   const firstEntry = trades.reduce<string | null>((a, t) => { const e = String(t.entry_date ?? ""); return e && (!a || e < a) ? e : a; }, null);
   const idle = firstEntry && curve[0] && firstEntry > curve[0].date ? firstEntry : null;
   const u = m.universe, p = m.period;
-  const scope = [quick.level === "quick" ? "Quick run" : "Full run", u?.held != null ? `${u.held} name${u.held === 1 ? "" : "s"}` : null, p ? `${p[0]} → ${p[1]}` : null,
-    m.holdout_from ? `hold-out from ${m.holdout_from} excluded` : null, m.fill_model === "same_close" ? "fills same close" : m.fill_model ? "fills next open" : null, m.data_version ? `data ${m.data_version}` : null].filter(Boolean).join(" · ");
+  const scope = [quick.level === "quick" ? "Quick run" : "Full run", u?.held != null ? `${u.held} name${u.held === 1 ? "" : "s"}` : null, p ? `${p[0]} to ${p[1]}` : null,
+    m.fill_model === "same_close" ? "filled at the same close" : m.fill_model ? "filled at the next open" : null].filter(Boolean).join(", ");
+  const small = [m.holdout_from ? `Hold-out from ${m.holdout_from} is not in this run` : null, idle ? `No positions until ${idle}` : null, m.data_version ? `Data ${m.data_version}` : null].filter(Boolean).join("\n");
   const split = m.trade_split, twoSided = !!split && (split.long?.count ?? 0) > 0 && (split.short?.count ?? 0) > 0;
   return (
     <>
-      <p className="dv-scope">{scope}</p>
+      <p className="dv-scope" title={small || undefined}>{scope}</p>
       <StatStrip stats={stats} />
-      {curve.length ? <div className="dv-plot"><b>Equity vs {m.benchmark ?? "benchmark"}{idle ? <span className="dv-count"> · no positions until {idle}</span> : null}</b>
-        <TimeSeries data={curve} height={260} series={[{ key: "strategy", label: "Strategy", color: SERIES[0] }, { key: "benchmark", label: m.benchmark ?? "Benchmark", color: "var(--text-3)" }]} />
+      {curve.length ? <div className="dv-plot">
+        <TimeSeries data={curve} height={compact ? 190 : 260} series={[{ key: "strategy", label: "Strategy", color: SERIES[0] }, { key: "benchmark", label: m.benchmark ?? "Benchmark", color: "var(--text-3)" }]} />
         <DrawdownStrip rows={dd} /></div> : null}
       {twoSided ? <div className="dv-plot"><b>Closed trades by side</b><DataTable rows={["all", "long", "short"].map((side) => { const v = split![side] ?? {}; return { side, trades: v.count ?? 0, win_rate: v.win_rate ?? null, profit_factor: v.profit_factor ?? null, avg_win: v.avg_win ?? null, avg_loss: v.avg_loss ?? null, expectancy: v.expectancy ?? null }; })} /></div> : null}
-      {trades.length ? <>
+      {trades.length && !compact ? <>
         <div className="dv-plot"><b>Return per trade</b><Distribution values={trades.map((t) => t.return).filter((value): value is number => typeof value === "number" && Number.isFinite(value))} xLabel="Return per trade" height={180} format={(v) => `${(v * 100).toFixed(1)}%`} /></div>
         <div className="dv-plot"><b>Trades</b><DataTable rows={trades} opts={{ viewKey: "studio:dev:quicktrades" }} /></div>
       </> : null}

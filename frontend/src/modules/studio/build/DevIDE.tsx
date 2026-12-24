@@ -3,7 +3,7 @@
 import { DiffEditor } from "@monaco-editor/react";
 import { Group, Panel, Separator, type GroupImperativeHandle } from "react-resizable-panels";
 import Link from "next/link";
-import { ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "lucide-react";
+import { Bug, CircleX, Square, TriangleAlert, ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
@@ -17,7 +17,9 @@ import { useLayout } from "@/workspace/layout";
 import { CodeEditor, type EditorAction, type Problem } from "./CodeEditor";
 import { useServerPref } from "./serverPref";
 import { useStyleFilter } from "./StyleFilter";
+import "./dev.css";
 import { DevChart } from "./DevChart";
+import { Pop } from "../chart/Pop";
 import { chartChannel } from "./ChartPopout";
 import { RunConfigsEditor, useRunConfigs } from "./RunConfigs";
 import { AppearanceSettings } from "@/workspace/WorkspaceShell";
@@ -29,12 +31,12 @@ import { PaneBoundary } from "./PaneBoundary";
 import { bpExtra, DebugPane, NO_BP_OPT } from "./DebugPane";
 import { ResultsPane } from "./ResultsPane";
 import { NotifyBell } from "./NotifyBell";
-import { CellPlots, CursorDate, finder, KV, pct, show, Spark, tableOf, Tester, VarGrid } from "./DevParts";
+import { CellPlots, finder, KV, pct, show, Spark, tableOf, VarGrid } from "./DevParts";
 import type { Point, DevPreview, Profile, QuickRun, Sym, Debug, QC, Member, Version, Timeline, Snapshot, Shelved, Snippet, RunSum, Logpoint, Tab, CellPlot, CellRow, View, Rail, TestRow, Spec, Saved } from "./devTypes";
 import { Terminal, type TerminalHost } from "./Terminal";
 
 const hasCellsFor = (src?: string) => /^\s*# %%/m.test(src ?? "");
-const VIEW_LABEL: Record<Exclude<View, "code">, string> = { results: "Results", tearsheet: "Tearsheet", robust: "Robustness", runs: "Runs", selection: "Selection" };
+const VIEW_LABEL = { selection: "Selection" } as const;
 const TEST_FILE = "from studio.testing import bars\n\n\ndef test_closes_are_positive():\n    b = bars(50)\n    assert min(b[\"close\"]) > 0\n";
 
 const DOC_SCOPES = ["ctx", "portfolio_ctx", "numpy", "pandas", "math", "statistics"];
@@ -87,10 +89,8 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const hRef = useRef<GroupImperativeHandle>(null), vRef = useRef<GroupImperativeHandle>(null);
   const chartSeen = useRef(false);
   const [view, setView] = useState<View>("code");
-  const [reportSide, setReportSide] = useState(false);
-  const showingSide = view === "code" || reportSide;
-  const railOpen = iconsOpen && open_.rail && view === "code" && !zen;
-  const panelOpen = open_.tester && (view === "code" || reportSide) && !zen;
+  const railOpen = iconsOpen && open_.rail && !zen;
+  const panelOpen = open_.tester && !zen;
   const bodyRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -101,20 +101,16 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     return () => observer.disconnect();
   }, []);
   const chartFirst = ws.cur.id === "chart-first";
-  // A layout can bring its own focus: Debug opens the Debug tab, Review opens Results full width.
-  const leftView = useRef(false);
-  useEffect(() => {
-    const f = ws.cur.layout.focus;
-    if (f?.tab) setTab(f.tab);
-    if (f?.view) openView(f.view); else if (leftView.current) setView("code");  // leaving Review returns to the code
-    leftView.current = !!f?.view;
-  }, [ws.cur.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const layout = fitWorkspace({ ...ws.cur.layout, open: { ...open_, rail: railOpen, tester: panelOpen, chart: showingSide && open_.chart && !zen, preview: false } }, width, chartFirst);
-  const chartOpen = layout.open.chart;
-  // Docking (W-5): the chart sits left or right of the editor; the bottom panel sits under the editor or across the full width.
+  // A layout can bring its own focus: Debug opens the Debug tab.
+  useEffect(() => { const f = ws.cur.layout.focus; if (f?.tab) setTab(f.tab); }, [ws.cur.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const dock = ws.cur.layout.dock ?? {};
+  // `under`: results sit below the chart in the right column, beside the code, which keeps its full height.
+  const under = dock.panel === "chart", showChart = open_.chart && !zen;
+  const layout = fitWorkspace({ ...ws.cur.layout, open: { ...open_, rail: railOpen, tester: panelOpen, chart: showChart || (under && panelOpen), preview: false } }, width, chartFirst);
+  const rightOpen = layout.open.chart, chartOpen = rightOpen && showChart;
+  // Docking (W-5): the chart sits left or right of the editor; the panel sits under the chart, under or beside the editor, or across the full width.
   const full = dock.panel === "full", chartLeft = dock.chart === "left", pside = dock.panel === "left" || dock.panel === "right" ? dock.panel : null;
-  const vKeys = (v: { editor: number; tester: number }) => (full ? { top: v.editor, tester: v.tester } : v);
+  const vKeys = (v: { editor: number; tester: number }): Record<string, number> => (full ? { top: v.editor, tester: v.tester } : under ? { chart: chartOpen ? v.editor : 0, tester: chartOpen ? v.tester : 100 } : v);
 
   if (chartOpen) chartSeen.current = true;
   const [extra, setExtra] = useState<Exclude<View, "code">[]>([]);
@@ -530,6 +526,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const pinRun = (id: string) => setRunLog((l) => l.map((r) => (r.id === id ? { ...r, pinned: !r.pinned } : r)));
   const renameRun = (id: string, label: string) => setRunLog((l) => l.map((r) => (r.id === id ? { ...r, label } : r)));
   const openView = (v: Exclude<View, "code">) => { setExtra((x) => (x.includes(v) ? x : [...x, v])); setView(v); };
+  const openTab = (t: Tab) => { setZen(false); setPanelOpen(true); setTab(t); };
   const closeView = (v: Exclude<View, "code">) => { setExtra((x) => x.filter((y) => y !== v)); if (view === v) setView("code"); };
   useEffect(() => { if (!open_.chart) setPlaying(false); }, [open_.chart]);
   const startDebug = () => {
@@ -615,7 +612,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const unshelve = (s: Shelved) => { replaceFiles(s.files); undoable(`${s.name} unshelved`); };
   const dropShelf = (s: Shelved) => { if (window.confirm(`Delete shelf "${s.name}"? This cannot be undone.`)) writeShelf(shelf.filter((x) => x.at !== s.at)); };
   const runProfile = () => {
-    openView("results"); setProfile("loading");
+    openTab("tester"); setProfile("loading");
     void studio<{ profile?: Profile }>("POST", "/build/profile", { spec, symbol }).then((r) => setProfile(r.profile ?? {}), (e: Error) => { setProfile(null); toast.error(e.message); });
   };
   useEffect(() => {
@@ -623,12 +620,12 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel?.(); };
     window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc);
   }, [quick, onCancel]);
-  useEffect(() => { const t = targets(layout); hRef.current?.setLayout(t.h); vRef.current?.setLayout(vKeys(t.v)); }, [ws.cur.id, pside, railOpen, chartOpen, panelOpen, width, full, chartLeft]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = targets(layout); hRef.current?.setLayout(t.h); vRef.current?.setLayout(vKeys(t.v)); }, [ws.cur.id, pside, under, railOpen, chartOpen, panelOpen, width, full, chartLeft]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Remember the exact panel sizes and close a panel pulled to the edge. */
   const onH = (l: Record<string, number>, m: { isUserInteraction: boolean }) => {
     if (!m.isUserInteraction) return;
     const right = l.right;
-    ws.patch((x) => ({ open: { ...x.open, rail: railOpen ? l.rail >= 6 : x.open.rail, chart: chartOpen ? x.open.chart && right >= 8 : x.open.chart },
+    ws.patch((x) => ({ open: { ...x.open, rail: railOpen ? l.rail >= 6 : x.open.rail, chart: rightOpen ? x.open.chart && right >= 8 : x.open.chart },
       size: { ...x.size, rail: railOpen && l.rail >= 6 ? l.rail : x.size.rail, right: right >= 8 ? right : x.size.right } }));
   };
   const onV = (l: Record<string, number>, m: { isUserInteraction: boolean }) => {
@@ -644,11 +641,11 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   useEffect(() => { if (wasRunning.current && !running && quick?.result && chartAfterRun) { setZen(false); setOpenP("chart", true); setMaxChart(true); } wasRunning.current = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   const runCode = (level: "quick" | "full" = "quick") => {
     if (!canRun || starting || running) return;
-    openView("results");
+    openTab("tester");
     lastRun.current = { level, settings: rc.settings };
     onQuickRun(level, rc.settings);
   };
-  const rerunLast = () => { const l = lastRun.current; if (!l || !canRun || starting || running) return; openView("results"); onQuickRun(l.level, l.settings); };
+  const rerunLast = () => { const l = lastRun.current; if (!l || !canRun || starting || running) return; openTab("tester"); onQuickRun(l.level, l.settings); };
   // Paper: the strategy's paper record (freeze, stop and flatten, debug a paper day) in the status bar.
   type PaperSeg = { version: number; from: string; to?: string; backdated: boolean };
   const [paper, setPaper] = useState<{ segments: PaperSeg[]; last: { total_return?: number; paper_day?: number; at?: number } | null; freshness: { tone: string; age_days: number } } | null>(null);
@@ -726,7 +723,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const openPreview = () => {
     setTab("preview");
     setPanelOpen(true);
-    if (view !== "code") setReportSide(true);
   };
   const revealRail = (next: Rail) => {
     setView("code");
@@ -767,10 +763,10 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     { id: "studio.coverage", label: "Test: toggle coverage gutter", run: () => { onCoverage?.(!coverage); onPreview(); } },
     { id: "studio.cancel", label: "Run: cancel", run: () => onCancel?.() },
     { id: "studio.chart", label: "View: chart with replay", run: () => setOpenP("chart", true) },
-    { id: "studio.results", label: "View: results", run: () => openView("results") },
-    { id: "studio.tearsheet", label: "View: tearsheet", run: () => openView("tearsheet") },
-    { id: "studio.runs", label: "View: compare runs", run: () => openView("runs") },
-    { id: "studio.robust", label: "Run: robustness (Monte Carlo)", run: () => openView("robust") },
+    { id: "studio.results", label: "View: results", run: () => openTab("tester") },
+    { id: "studio.tearsheet", label: "View: tearsheet", run: () => openTab("tearsheet") },
+    { id: "studio.runs", label: "View: compare runs", run: () => openTab("runs") },
+    { id: "studio.robust", label: "Run: robustness (Monte Carlo)", run: () => openTab("robust") },
     { id: "studio.profile", label: "Run: profile the preview", run: () => runProfile() },
     { id: "studio.save", label: "Strategy: save version", run: () => saveAndRun() },
     { id: "studio.rerun", label: "Run: rerun last", run: () => rerunLast() },
@@ -810,12 +806,15 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const todos = useMemo(() => Object.entries(files).filter(([f]) => !(f in scratch)).flatMap(([f, text]) => text.split("\n").flatMap((line, i) => /#.*\b(TODO|FIXME|XXX)\b/.test(line) ? [{ file: f, line: i + 1, text: line.trim().replace(/^#\s*/, "") }] : [])), [files, scratch]);
   const docRows = (docs ?? []).filter((d) => !docQ || `${d.scope}.${d.name} ${d.documentation ?? ""}`.toLowerCase().includes(docQ.toLowerCase()));
   const termHost: TerminalHost = { open: (fid, slug) => onOpenFeature?.(fid, slug), action: (aid) => { const a = actions.find((x) => x.id === aid); if (!a) return false; a.run(1); return true; }, context: { trades: prev?.trades ?? [], plots: prev?.plots ?? {} }, inject: termCmd, files, code: spec.code, extra: spec.files ?? {}, active, symbol, storeKey: strategyId ?? "draft", spec, paused: dbg ? { symbol: dbg.symbol ?? symbol, date: dbg.date } : null, preview: onPreview, goto, saved: savedTick, atDate: (d: string) => { setTab("debug"); debug({ date: d }); },
-                  run: (level, settings) => { if (!canRun || starting || running) throw new Error("A run is already going or runs are off here"); const s = { ...rc.settings, ...settings }; openView("results"); lastRun.current = { level, settings: s }; onQuickRun(level, s); },
+                  run: (level, settings) => { if (!canRun || starting || running) throw new Error("A run is already going or runs are off here"); const s = { ...rc.settings, ...settings }; openTab("tester"); lastRun.current = { level, settings: s }; onQuickRun(level, s); },
                   plots: (p) => <CellPlots plots={p as CellPlot[]} />,
                   render: (v) => (tableOf(v) ? <VarGrid t={tableOf(v)!} open /> : typeof v === "object" ? <KV rows={v as Record<string, unknown>} /> : <pre>{show(v)}</pre>) };
-  const TABS: [Tab, string, number | null][] = [["tester", "Tester", null], ["problems", "Problems", problems.length], ["output", "Output", prev?.logs?.length ?? null], ["plots", "Plots", plots.length + Object.keys(prev?.tables ?? {}).length || null], ["trades", "Trades", prev?.trades.length ?? null], ["debug", "Debug", null], ["console", "Console", null], ...(hasCells || cellOut ? [["cells", "Cells", null] as [Tab, string, null]] : []), ["preview", "Preview", null]];
+  // Two tab rows, one at a time: what the run gave, and the tools. The strip on the left picks the row.
+  const RESULTS: Tab[] = ["tester", "trades", "plots", "tearsheet", "robust", "runs"];
+  const TABS: [Tab, string, number | null][] = [["tester", "Overview", null], ["trades", "Trades", prev?.trades.length || null], ["plots", "Plots", plots.length + Object.keys(prev?.tables ?? {}).length || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ["runs", "Runs", runLog.length || null],
+    ["problems", "Problems", problems.length || null], ["output", "Output", prev?.logs?.length || null], ["debug", "Debug", null], ["console", "Console", null], ...(hasCells || cellOut ? [["cells", "Cells", null] as [Tab, string, null]] : []), ["preview", "Preview", null]];
   // Tabs that do not fit the panel width move into a More menu (measured, so it follows panel resizes).
-  const shownTabs = TABS.filter(([k]) => !moved.includes(k));
+  const shownTabs = TABS.filter(([k]) => !moved.includes(k) && RESULTS.includes(k) === RESULTS.includes(tab));
   const ptabs = useRef<HTMLDivElement>(null), tabW = useRef<Record<string, number>>({});
   const [fit, setFit] = useState(99);
   const tabKeys = shownTabs.map(([k]) => k).join(",");
@@ -825,12 +824,13 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     const measure = () => {
       el.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => { if (!b.hidden) tabW.current[b.dataset.tab!] = b.offsetWidth + 2; });
       const keys = tabKeys.split(","), room = el.clientWidth - 16, w = (k: string) => tabW.current[k] ?? 96;
+      if (room <= 0) return; // hidden or still being laid out
       if (keys.reduce((a, k) => a + w(k), 0) <= room) return setFit(99);
       let used = 0, n = 0;
       while (n < keys.length && used + w(keys[n]!) <= room - 72) used += w(keys[n++]!);
       setFit(Math.max(1, n));
     };
-    const ro = new ResizeObserver(measure); ro.observe(el); measure();
+    const ro = new ResizeObserver(measure); ro.observe(el); el.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => { tabW.current[b.dataset.tab!] ??= Math.max(b.offsetWidth, b.textContent!.length * 7.5 + 20); }); measure();
     return () => ro.disconnect();
   }, [tabKeys]);
   const toggles = <span className="dv-toggles">
@@ -841,24 +841,22 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const priceRows = panelOpen && tab === "plots" ? (prev?.bars ?? []).map((b) => ({ date: b.date, close: b.close, ...Object.fromEntries(plots.filter(([n]) => prev?.plot_charts?.[n] === "main" && plotsOn[n] !== false).map(([n, pts]) => [n, pts.find((p) => p.date === b.date)?.value ?? null])) })) : [];
   const mainPlots = plots.filter(([n]) => prev?.plot_charts?.[n] === "main");
 
-  const resultsView = view === "results" ? <ResultsPane quick={quick ?? null} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} running={!!running} starting={starting} stale={!!stale} profile={profile} config={rc.cur.name}
-    onFull={() => runCode("full")} onProfile={runProfile} onCancel={() => onCancel?.()} /> : null;
 
   const focus = !iconsOpen && !railOpen && !panelOpen;
   // Layout, run and appearance pages for the one settings window (gear at the foot of the activity bar).
   const layoutPage = <WorkspaceItems ws={ws} onCustomise={() => { setSettingsAt(null); setLayoutsOpen(true); }}>
       <div className="hd">Open</div>
-      <button role="menuitem" onClick={() => openView("results")}>Results</button>
-      <button role="menuitem" onClick={() => openView("tearsheet")}>Tearsheet</button>
-      <button role="menuitem" onClick={() => openView("robust")}>Robustness</button>
-      <button role="menuitem" onClick={() => openView("runs")}>Compare runs</button>
+      <button role="menuitem" onClick={() => openTab("tester")}>Results</button>
+      <button role="menuitem" onClick={() => openTab("tearsheet")}>Tearsheet</button>
+      <button role="menuitem" onClick={() => openTab("robust")}>Robustness</button>
+      <button role="menuitem" onClick={() => openTab("runs")}>Compare runs</button>
       <button role="menuitem" onClick={openPreview}>Preview</button>
       <hr />
       <div className="hd">Show</div>
-      {view !== "code" ? <button role="menuitemcheckbox" aria-checked={reportSide} onClick={() => setReportSide((visible) => !visible)}>Chart and bottom panel</button> : null}
-      <button role="menuitemcheckbox" aria-checked={chartOpen} onClick={() => { if (view !== "code") setReportSide(true); if (!chartOpen && open_.chart) setRailOpen(false); else setOpenP("chart", !chartOpen); }}>Chart</button>
-      <button role="menuitemcheckbox" aria-checked={panelOpen} onClick={() => { setPanelOpen(!panelOpen); if (view !== "code") setReportSide(!panelOpen); }}>Bottom panel</button>
-      <button role="menuitemradio" aria-checked={!full && !pside} onClick={() => ws.patch((l) => ({ ...l, dock: { ...l.dock, panel: "center" } }))}>Panel under editor</button>
+      <button role="menuitemcheckbox" aria-checked={chartOpen} onClick={() => { if (!chartOpen && open_.chart) setRailOpen(false); else setOpenP("chart", !chartOpen); }}>Chart</button>
+      <button role="menuitemcheckbox" aria-checked={panelOpen} onClick={() => setPanelOpen(!panelOpen)}>Results and tools</button>
+      <button role="menuitemradio" aria-checked={under} onClick={() => ws.patch((l) => ({ ...l, dock: { ...l.dock, panel: "chart" } }))}>Panel under chart</button>
+      <button role="menuitemradio" aria-checked={!full && !pside && !under} onClick={() => ws.patch((l) => ({ ...l, dock: { ...l.dock, panel: "center" } }))}>Panel under editor</button>
       <button role="menuitemradio" aria-checked={pside === "left"} onClick={() => ws.patch((l) => ({ ...l, dock: { ...l.dock, panel: "left" } }))}>Panel left of editor</button>
       <button role="menuitemradio" aria-checked={pside === "right"} onClick={() => ws.patch((l) => ({ ...l, dock: { ...l.dock, panel: "right" } }))}>Panel right of editor</button>
       <button role="menuitemradio" aria-checked={full} onClick={() => ws.patch((l) => ({ ...l, dock: { ...l.dock, panel: "full" } }))}>Panel full width</button>
@@ -885,10 +883,19 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     <LayoutsDialog ws={ws} open={layoutsOpen} onClose={() => setLayoutsOpen(false)} />
     {settingsAt !== null ? settings?.([["Appearance", <div key="a" className="pop bd-appear"><AppearanceSettings /></div>], ["Layout", layoutPage], ["Run", runPage]], settingsAt || undefined, () => setSettingsAt(null)) : null}
     {tools}
-    <button className="btn dv-execute" disabled={!canRun || starting || running} title={!canRun ? "Add strategy code or rules to run" : "Run backtest (⌘↵)"} onClick={() => runCode()}>
-      <Play size={14} />{starting || running ? "Running…" : "Run"}
-    </button>
-    {running && view !== "results" ? <button className="btn" onClick={onCancel}>Cancel</button> : null}
+    <span className="dv-run-split">
+      {running ? <button className="btn dv-execute" title="Cancel the run (Esc)" onClick={onCancel}><Square size={12} fill="currentColor" />Cancel</button>
+        : <button className="btn dv-execute" disabled={!canRun || starting} title={!canRun ? "Add strategy code or rules to run" : "Quick run (⌘↵)"} onClick={() => runCode()}><Play size={14} />{starting ? "Running…" : "Run"}</button>}
+      <Pop label="Run options" end>
+        <button type="button" role="menuitem" disabled={!canRun || running} onClick={() => runCode()}>Quick run<kbd>⌘↵</kbd></button>
+        <button type="button" role="menuitem" disabled={!canRun || running} onClick={() => runCode("full")}>Full run<kbd>⇧⌘↵</kbd></button>
+        <button type="button" role="menuitem" onClick={onPreview}>Preview on {symbol}</button>
+        <button type="button" role="menuitem" onClick={runProfile}>Profile the preview</button>
+        <hr />
+        {rc.list.map((c) => <button key={c.name} type="button" role="menuitemradio" aria-checked={c.name === rc.cur.name} onClick={() => rc.select(c.name)}>{c.name}</button>)}
+        <button type="button" role="menuitem" onClick={() => setSettingsAt("Run")}>Edit configurations…</button>
+      </Pop>
+    </span>
   </>;
 
   // One renderer for a bottom-panel view, so a view dragged to the side bar draws the same content there.
@@ -959,7 +966,10 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                   {!plots.length && !Object.keys(prev?.tables ?? {}).length ? <p className="dv-empty">No plots</p> : null}
                 </div>
               ) : null}
-              {tab === "tester" ? <Tester trades={prev?.trades ?? []} inputs={inputList} hasInputs={Object.keys(inputs).length > 0} scope={`Preview · ${dbg?.symbol ?? symbol}${prev?.bars?.length ? ` · ${prev.bars[0]!.date} → ${prev.bars.at(-1)!.date}` : ""}`} /> : null}
+              {tab === "tester" ? <ResultsPane quick={quick ?? null} prev={prev} symbol={dbg?.symbol ?? symbol} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} starting={starting} stale={!!stale} profile={profile} onProfile={setProfile} onPreview={onPreview} onRun={() => runCode()} inputs={Object.keys(inputs).length ? inputList : null} /> : null}
+              {tab === "tearsheet" ? <DevTearsheet quick={quick ?? null} /> : null}
+              {tab === "robust" ? <DevRobust quick={quick ?? null} /> : null}
+              {tab === "runs" ? <DevRuns runs={runLog} onPin={pinRun} onRename={renameRun} /> : null}
               {tab === "trades" ? (prev?.trades.length ? <DataTable rows={prev.trades} opts={{ viewKey: "studio:dev:trades", rowActions: (r: Record<string, unknown>) => {
                 const d = String(r.entry_date ?? "").slice(0, 10), o = d ? prev.order_lines?.find((x) => x.dates.some((y) => y.slice(0, 10) === d)) : undefined;
                 return o ? <button className="icon-btn" title={`Go to ${o.file}:${o.line}`} aria-label="Go to the line that placed this order" onClick={() => goto(o.file, o.line)}><FileCode2 size={12} /></button> : null;
@@ -1146,8 +1156,8 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
           ))}
           {extra.map((v) => <div key={v} role="tab" aria-selected={view === v} className="dv-tab" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setView(v); } }} onClick={() => setView(v)}>{VIEW_LABEL[v]}<button className="icon-btn" aria-label={`Close ${v}`} onClick={(e) => { e.stopPropagation(); closeView(v); }}><X size={11} /></button></div>)}
           {diff ? <div role="tab" aria-selected className="dv-tab">{diff.name ?? `v${diff.version}`} ↔ {diff.name ? active : <>{diff.to ? `v${diff.to.version}` : "draft"} · {active}</>}<button className="icon-btn" aria-label="Close diff" onClick={() => setDiff(null)}><X size={11} /></button></div> : null}
+          {view === "code" && !diff && crumbs.length ? <nav className="dv-crumbs" aria-label="Breadcrumbs">{crumbs.map((c) => <button key={`${c.name}${c.line}`} onClick={() => goto(active, c.line, c.column)}>{c.name}</button>)}</nav> : null}
         </div>
-        {view === "code" && !diff ? <nav className="dv-crumbs" aria-label="Breadcrumbs"><button onClick={() => revealRail("files")}>{active}</button>{crumbs.map((c) => <button key={`${c.name}${c.line}`} onClick={() => goto(active, c.line, c.column)}>{c.name}</button>)}</nav> : null}
         <div className="dv-editor">
           {view !== "code" ? (
             <div key={view} className="dv-view-pane" data-kind={view}>
@@ -1159,7 +1169,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                   <CellPlots plots={selOut.row.plots} />
                   {selOut.row.error ? <p className="bd-find error"><b>Error</b>{selOut.row.error}</p> : null}
                   {selOut.row.value !== null && selOut.row.value !== undefined ? (tableOf(selOut.row.value) ? <VarGrid t={tableOf(selOut.row.value)!} open /> : typeof selOut.row.value === "object" ? <KV rows={selOut.row.value as Record<string, unknown>} /> : <pre>{show(selOut.row.value)}</pre>) : null}
-                </>}</section></div> : <p className="dv-empty">Select code and press Shift+Alt+R</p>) : view === "tearsheet" ? <DevTearsheet quick={quick ?? null} /> : view === "robust" ? <DevRobust quick={quick ?? null} /> : view === "runs" ? <DevRuns runs={runLog} onPin={pinRun} onRename={renameRun} /> : resultsView}</div>
+                </>}</section></div> : <p className="dv-empty">Select code and press Shift+Alt+R</p>) : null}</div>
             </div>
           ) : null}
           <div className="dv-code" hidden={view !== "code"}>
@@ -1228,24 +1238,31 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
               <button className="icon-btn" aria-label="Hide panel" title="Hide panel ⌘J" onClick={() => setPanelOpen(false)}><X size={13} /></button>
             </div>
             <div className="dv-pbody" onScroll={(e) => { if (tab === "output") setLogTop(e.currentTarget.scrollTop); }}>
-              <PaneBoundary name="Panel">{panelBody(movedTab(tab) ? TABS.find(([k]) => !moved.includes(k))?.[0] ?? "tester" : tab, false)}</PaneBoundary>
+              <PaneBoundary name="Panel">{panelBody(movedTab(tab) ? shownTabs[0]?.[0] ?? "tester" : tab, false)}</PaneBoundary>
             </div>
           </div>
       </Panel>
   );
-  const rightPanel = (
-      <Panel id="right" minSize={0}>
+  const chartPane = (
       <aside className="dv-side" inert={!chartOpen}>
         {chartSeen.current ? <div className="dv-chartpane" hidden={!chartOpen}><PaneBoundary name="Chart"><DevChart onMark={markToCode} onNote={openBarThread} notes={[...new Set(cmts.filter((c) => c.date && !c.resolved && (!c.symbol || c.symbol === (dbg?.symbol ?? symbol).toUpperCase())).map((c) => c.date!))]} symbol={dbg?.symbol ?? symbol} drawKey={strategyId ?? "new"} prev={prev} pausedAt={dbg?.date ?? null} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={replayGo} max={maxChart} onMax={() => setMaxChart((x) => !x)} onAddIndicator={addIndicator} onExit={() => { setPlaying(false); setDbg(null); onPause?.(null); }} /></PaneBoundary></div> : null}
       </aside>
-      </Panel>
+  );
+  const rightPanel = (
+      <Panel id="right" minSize={0}>{under ? (
+        <Group className="dv-main" orientation="vertical" id="dv-vr" key="under" groupRef={vRef} defaultLayout={vKeys(targets(layout).v)} onLayoutChanged={onV}>
+          <Panel id="chart" minSize={0}>{chartPane}</Panel>
+          <Separator className="dv-gutter" disabled={!panelOpen || !chartOpen} />
+          {testerPanel}
+        </Group>
+      ) : chartPane}</Panel>
   );
   const centerPanel = (
       <Panel id="center" minSize={chartFirst ? "30%" : "430px"}>
-      <Group className="dv-main" orientation={pside ? "horizontal" : "vertical"} id={full ? "dv-v1" : `dv-v${pside ?? ""}`} key={full ? "one" : pside ?? "split"} groupRef={full ? undefined : vRef} defaultLayout={full ? { editor: 100 } : targets(layout).v} onLayoutChanged={full ? undefined : onV}>
+      <Group className="dv-main" orientation={pside ? "horizontal" : "vertical"} id={full || under ? "dv-v1" : `dv-v${pside ?? ""}`} key={full || under ? "one" : pside ?? "split"} groupRef={full || under ? undefined : vRef} defaultLayout={full || under ? { editor: 100 } : targets(layout).v} onLayoutChanged={full || under ? undefined : onV}>
       {pside === "left" ? <>{testerPanel}<Separator className="dv-gutter" disabled={!panelOpen} /></> : null}
       {editorPanel}
-      {full || pside === "left" ? null : <><Separator className="dv-gutter" disabled={!panelOpen} />{testerPanel}</>}
+      {full || under || pside === "left" ? null : <><Separator className="dv-gutter" disabled={!panelOpen} />{testerPanel}</>}
       </Group>
       </Panel>
   );
@@ -1253,7 +1270,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
       <Group orientation="horizontal" id={chartLeft ? "dv-hl" : "dv-h"} key={chartLeft ? "left" : "right"} groupRef={hRef} defaultLayout={targets(layout).h} onLayoutChanged={onH}>
       {railPanel}
       <Separator className="dv-gutter" disabled={!railOpen} />
-      {chartLeft ? <>{rightPanel}<Separator className="dv-gutter" disabled={!chartOpen} />{centerPanel}</> : <>{centerPanel}<Separator className="dv-gutter" disabled={!chartOpen} />{rightPanel}</>}
+      {chartLeft ? <>{rightPanel}<Separator className="dv-gutter" disabled={!rightOpen} />{centerPanel}</> : <>{centerPanel}<Separator className="dv-gutter" disabled={!rightOpen} />{rightPanel}</>}
       </Group>
   );
 
@@ -1268,9 +1285,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
         })}
         <span className="dv-icons-gap" />
         {/* Bottom group opens the bottom panel (JetBrains: lower stripe icons open horizontal tool windows). */}
-        {([["tester", <Gauge key="g" size={18} />, "Tester"], ["problems", <CircleAlert key="p" size={18} />, "Problems"], ["console", <SquareTerminal key="c" size={18} />, "Console"]] as const).map(([k, icon, l]) => {
-          const side = moved.includes(k), on = side ? railOpen && sideTab === k : panelOpen && tab === k;
-          return <button key={k} className="icon-btn" title={l} aria-label={l} aria-pressed={on} onClick={() => { if (side) { if (on) setRailOpen(false); else { setSideTab(k); setRailOpen(true); } } else if (on) setPanelOpen(false); else { setPanelOpen(true); setTab(k); } }}>{icon}</button>;
+        {([["tester", <Gauge key="g" size={18} />, "Results"], ["problems", <CircleAlert key="p" size={18} />, "Problems"], ["debug", <Bug key="d" size={18} />, "Debug"], ["console", <SquareTerminal key="c" size={18} />, "Console"]] as const).map(([k, icon, l]) => {
+          const side = moved.includes(k), on = side ? railOpen && sideTab === k : panelOpen && (k === "tester" ? RESULTS.includes(tab) : tab === k);
+          return <button key={k} className="icon-btn" title={l} aria-label={l} aria-pressed={on} data-n={k === "problems" && errors ? errors : undefined} onClick={() => { if (side) { if (on) setRailOpen(false); else { setSideTab(k); setRailOpen(true); } } else if (on) setPanelOpen(false); else openTab(k); }}>{icon}</button>;
         })}
         {settings ? <button className="icon-btn" title="Settings (⌘,)" aria-label="Settings" aria-pressed={settingsAt !== null} onClick={() => setSettingsAt("")}><Settings size={18} /></button> : null}
       </nav>
@@ -1285,9 +1302,15 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
       </div>
 
       <footer className="dv-status">
-        <span>{active}</span><span>Ln {cursor.line}, Col {cursor.column}</span><CursorDate />
+        <button className="dv-sbtn" title="Problems" data-bad={errors ? "" : undefined} onClick={() => openTab("problems")}><CircleX size={13} aria-hidden />{errors}<TriangleAlert size={13} aria-hidden />{warnings}<span className="dv-sr">errors and warnings</span></button>
+        <span className={`dv-save dv-save-${saved}`}>{{ saved: "Saved", draft: "Draft", saving: "Saving…", conflict: "Conflict: reload", new: "Not saved" }[saved]}</span>
+        {prev?.settings_overrides && Object.keys(prev.settings_overrides).length ? <span className="dv-over" title={Object.entries(prev.settings_overrides).map(([k, v]) => `${k} = ${String(v)}`).join("\n")}>Code sets {Object.keys(prev.settings_overrides).join(", ")}</span> : null}
+        <span style={{ flex: 1 }} />
+        {quick && ["queued", "running"].includes(quick.status) ? <span className="dv-runchip">{quick.progress?.partial ? `${quick.progress.partial.bars?.toLocaleString() ?? "…"} bars, ${quick.progress.partial.symbols ?? "…"} symbols, ${quick.progress.partial.elapsed_seconds?.toFixed(0) ?? "0"} s` : `${quick.progress?.percent ?? 0}%`}</span> : null}
+        {trial}
+        <span>Ln {cursor.line}, Col {cursor.column}</span>
         {strategyId ? <span className="dv-paper"><button className="dv-sbtn" aria-expanded={paperOpen} onClick={() => setPaperOpen((o) => !o)} data-on={paperRun ? "" : undefined}>
-          {paperRun ? `Paper v${paperRun.version}${paper?.last?.total_return != null ? ` · ${(paper.last.total_return * 100).toFixed(1)}%` : ""}${paper?.last?.paper_day != null ? ` · today ${(paper.last.paper_day * 100).toFixed(2)}%` : ""}` : "Paper off"}</button>
+          {paperRun ? `Paper v${paperRun.version}${paper?.last?.total_return != null ? ` ${(paper.last.total_return * 100).toFixed(1)}%` : ""}` : "Paper off"}</button>
           {paperOpen ? <div className="dv-paper-pop" role="dialog" aria-label="Paper">
             {paper?.freshness.tone === "red" ? <p className="dv-empty">Data is {paper.freshness.age_days} days old; paper waits for fresh data.</p> : null}
             {paperRun ? <>
@@ -1298,15 +1321,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
             <Link className="btn sm ghost" href="/studio/live">Open Live</Link>
           </div> : null}
         </span> : null}
-        <button className="dv-sbtn" onClick={() => { setPanelOpen(true); setTab("problems"); }}><b className="error">{errors}</b> errors <b className="warning">{warnings}</b> warnings</button>
-        <span className={`dv-save dv-save-${saved}`}>{{ saved: "Saved", draft: "Draft", saving: "Saving…", conflict: "Conflict: reload", new: "Not saved" }[saved]}</span>
-        {prev?.warmup ? <span>warm-up {prev.warmup.bars} bars{prev.warmup.first_eligible_date ? ` · trades from ${prev.warmup.first_eligible_date}` : ""}</span> : null}
-        {prev?.settings_overrides && Object.keys(prev.settings_overrides).length ? <span className="dv-over" title={Object.entries(prev.settings_overrides).map(([k, v]) => `${k} = ${String(v)}`).join("\n")}>code sets {Object.keys(prev.settings_overrides).join(", ")}</span> : null}
-        {Object.values(bps).flat().length ? <span>{Object.values(bps).flat().length} breakpoint{Object.values(bps).flat().length === 1 ? "" : "s"}</span> : null}
-        <span style={{ flex: 1 }} />
-        {quick && ["queued", "running"].includes(quick.status) ? <span className="dv-runchip">{quick.progress?.partial ? `bar ${quick.progress.partial.bars?.toLocaleString() ?? "…"} · ${quick.progress.partial.symbols ?? "…"} symbols · ${quick.progress.partial.elapsed_seconds?.toFixed(1) ?? "0"} s of ${quick.progress.partial.budget_seconds ?? "…"} s` : `${quick.level} run ${quick.progress?.percent ?? 0}%`}</span> : null}
-        {trial}
-        <span title={[lastPreview ? `Preview ran at ${lastPreview}` : "", prev?.usage ? `${prev.usage.seconds} s of ${prev.usage.seconds_limit} s, ${Math.round(prev.usage.memory_mb)} MB of ${(prev.usage.memory_limit_mb / 1024).toFixed(0)} GB` : ""].filter(Boolean).join("\n") || undefined}>{prev ? (prev.status === "ok" ? `${symbol}${prev.bars?.length ? ` · data to ${prev.bars.at(-1)!.date}` : ""}` : prev.status) : "no preview"}</span><NotifyBell />
+        <span title={[prev?.warmup ? `Warm-up ${prev.warmup.bars} bars${prev.warmup.first_eligible_date ? `, trades from ${prev.warmup.first_eligible_date}` : ""}` : "", lastPreview ? `Preview ran at ${lastPreview}` : "", prev?.usage ? `${prev.usage.seconds} s of ${prev.usage.seconds_limit} s, ${Math.round(prev.usage.memory_mb)} MB of ${(prev.usage.memory_limit_mb / 1024).toFixed(0)} GB` : ""].filter(Boolean).join("\n") || undefined}>{!prev ? "No preview" : prev.status !== "ok" ? "Preview failed" : prev.bars?.length ? `Data to ${prev.bars.at(-1)!.date}` : symbol}</span><NotifyBell />
       </footer>
 
       <dialog ref={qcRef} className="sh-import" aria-label="Open a QuantConnect algorithm" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>

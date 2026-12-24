@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Distribution } from "@/charts/Distribution";
+import { Empty } from "./DevParts";
 import type { QuickRun } from "./devTypes";
 import { bootstrapTrades, percentile, shuffleTrades } from "./devStats";
 
@@ -18,7 +19,7 @@ export function DevRobust({ quick }: { quick: QuickRun | null }) {
   const capital = quick?.result?.charts?.equity_curve?.[0]?.strategy ?? 0;
   const n = Math.max(1, Math.min(runs, Math.floor(MAX_DRAWS / Math.max(1, pnl.length))));
   const mc = useMemo(() => (pnl.length < 5 ? null : (method === "shuffle" ? shuffleTrades : bootstrapTrades)(pnl, capital, n, SEED)), [pnl, capital, n, method]);
-  if (!mc) return <p className="dv-empty">{quick ? "Needs at least 5 trades" : "Run a backtest first"}</p>;
+  if (!mc) return <Empty text={quick?.result ? "Needs at least 5 closed trades" : "Robustness comes from a finished run"} />;
   const retPct = percentile(mc.final, mc.orig.ret), ddPct = percentile(mc.dd, mc.orig.dd);
   const verdict = method === "shuffle"
     ? (ddPct < 5 ? "Drawdown was deeper than in most reorderings." : ddPct > 95 ? "Drawdown was shallower than in most reorderings." : "Drawdown fell within the central 90% of reorderings.")

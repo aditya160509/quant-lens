@@ -7,6 +7,8 @@ import { Distribution } from "@/charts/Distribution";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
+import { Empty } from "./DevParts";
+import { StatStrip } from "./RunSummary";
 import type { QuickRun } from "./devTypes";
 import { drawdown, monthly, returns, rollingSharpe, stats, topDrawdowns } from "./devStats";
 
@@ -29,7 +31,7 @@ export function DevTearsheet({ quick }: { quick: QuickRun | null }) {
   const worst = useMemo(() => topDrawdowns(eq), [eq]);
   const roll = useMemo(() => rollingSharpe(eq), [eq]);
   const trades = quick?.result?.tables?.trades ?? [];
-  if (!s) return <p className="dv-empty">Run a backtest to see its tearsheet</p>;
+  if (!s) return <Empty text="The tearsheet comes from a finished run" />;
   const on = (n: string) => !off.includes(n);
   const rate = (trades.length ? trades.filter((t) => Number(t.pnl) > 0).length / trades.length : 0);
   const gain = trades.reduce((a, t) => a + Math.max(0, Number(t.pnl)), 0), loss = trades.reduce((a, t) => a + Math.min(0, Number(t.pnl)), 0);
@@ -41,7 +43,7 @@ export function DevTearsheet({ quick }: { quick: QuickRun | null }) {
         <summary className="icon-btn" aria-label="Sections" title="Sections"><Settings2 size={14} /></summary>
         <div className="dv-menu" role="menu">{SECTIONS.map((n) => <button key={n} role="menuitemcheckbox" aria-checked={on(n)} onClick={() => toggle(n)}>{n}</button>)}</div>
       </details>
-      {on("Statistics") ? <div className="dv-cards">{cards.map(([k, v]) => <span key={k} title={TIPS[k]}><i>{k}</i><b>{v}</b></span>)}</div> : null}
+      {on("Statistics") ? <StatStrip stats={cards.map(([label, value]) => ({ label, value, title: TIPS[label] }))} /> : null}
       {on("Monthly returns") && mo.years.length ? <div className="dv-plot"><b>Monthly returns</b><Heatmap rows={mo.years} cols={MONTHS} values={mo.values} format={pc} /></div> : null}
       {on("Drawdown") ? <div className="dv-plot"><b>Underwater</b>
         <TimeSeries data={dd} height={160} series={[{ key: "dd", label: "Drawdown", color: SERIES[1] }]} />
