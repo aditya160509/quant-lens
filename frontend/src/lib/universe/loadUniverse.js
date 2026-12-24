@@ -3,7 +3,7 @@
  * Loads and provides access to the master universe.
  */
 
-import universesData from '@/data/universes/universes.json';
+import universesData from './universes.json';
 
 // ===== Build Lookup Structures =====
 

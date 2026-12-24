@@ -185,6 +185,37 @@ def test_no_operator_reads_a_later_bar():
         np.testing.assert_array_equal(a[:200], b[:200], err_msg=name)
 
 
+def test_ml_score_learns_only_from_finished_returns_and_finds_a_planted_edge():
+    rng = np.random.default_rng(3)
+    dates, drift = pd.bdate_range("2012-01-02", periods=1500), np.linspace(-0.0012, 0.0012, 12)  # lasting winners and losers
+    close = 50 * np.exp(np.cumsum(rng.normal(drift, 0.008, (1500, 12)), axis=0))
+    bars = {f: close for f in ("open", "high", "low", "close")} | {"volume": rng.uniform(1e5, 2e5, close.shape)}
+    score = formula.evaluate("ml_score(21)", bars, dates)
+    changed = {k: np.where(np.arange(1500)[:, None] >= 1000, v * rng.uniform(0.5, 2, v.shape), v) for k, v in bars.items()}
+    np.testing.assert_array_equal(score[:1000], formula.evaluate("ml_score(21)", changed, dates)[:1000])
+    ahead = close[1021:1479] / close[1000:1458] - 1
+    top, low = np.nanmean(ahead[score[1000:1458] > 0.75]), np.nanmean(ahead[score[1000:1458] < 0.25])
+    assert top - low > 0.02 and np.isnan(formula.evaluate("ml_score(21)", {k: v[:, :1] for k, v in bars.items()}, dates)).all()
+
+
+def test_an_indicator_class_input_counts_as_used():  # RV-24
+    from app.services.studio_v3.core import templates
+
+    item = next(t for t in templates.list_python_templates() if t["name"] == "Classic: Bollinger Bands")
+    assert not [f for f in C.compile_spec(Strategy(**item["spec"]))["findings"] if f["role"] == "params" and "not used" in f["message"]]
+
+
+def test_bars_rank_stands_a_name_against_every_name(studio, monkeypatch):
+    from app.services.studio_v3.core import data_browser
+
+    names = list(fixture_panel().symbols)
+    monkeypatch.setattr(data_browser, "symbols", lambda: names)
+    points = {s: studio.get(f"/api/studio-v3/bars/rank?symbol={s}").json()["points"] for s in names}
+    last = [p[-1]["value"] for p in points.values() if p]
+    assert max(last) == 100 and all(0 < v <= 100 for v in last)
+    assert studio.get("/api/studio-v3/bars/rank?symbol=NOPE").status_code == 404
+
+
 def test_weekly_rule_uses_the_last_closed_week():  # B-3
     dates = pd.bdate_range("2024-01-01", periods=15)  # Mon 1 Jan .. Fri 19 Jan
     close = np.arange(1.0, 16.0)[:, None]

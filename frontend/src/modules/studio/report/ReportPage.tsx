@@ -54,7 +54,7 @@ export default function ReportPage({ id }: { features: FeatureSpec[]; id?: strin
       {run.isLoading ? <p className="dv-empty">Loading</p> : run.error ? <p className="bd-find error"><b>Not found</b>{(run.error as Error).message}</p> : q?.status !== "completed" ? <p className="dv-empty">This run is {q?.status ?? "unknown"}</p> : (
         <div className="rp-body">
           {tab === "Summary" ? <RunSummary quick={q} /> : null}
-          {tab === "Tearsheet" ? <DevTearsheet quick={q} /> : null}
+          {tab === "Tearsheet" ? <DevTearsheet quick={q} strategy={meta?.strategy?.id ?? "new"} /> : null}
           {tab === "Robustness" ? <DevRobust quick={q} /> : null}
           {tab === "Trades" ? (q.result?.tables?.trades?.length ? <DataTable rows={q.result.tables.trades} opts={{ viewKey: "studio:report:trades", rowActions: meta?.strategy?.id ? (r: Record<string, unknown>) => <Link className="btn sm ghost" title="Open Build's chart paused on this entry" href={`/studio/build/${meta.strategy!.id}?ui=dev&symbol=${encodeURIComponent(String(r.symbol ?? ""))}&debug=${String(r.entry_date ?? "")}`}>Chart</Link> : undefined }} /> : <p className="dv-empty">No trades</p>) : null}
           {tab === "Orders" ? (q.result?.tables?.orders?.length ? <DataTable rows={q.result.tables.orders} opts={{ viewKey: "studio:report:orders" }} /> : <p className="dv-empty">No orders</p>) : null}

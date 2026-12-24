@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, FileJson, Pin, PinOff, Play, Plus, RotateCcw, Search, Trash2 } from "@/kit/icons";
+import { Check, ChevronDown, Copy, FileJson, MoreHorizontal, Pencil, Pin, PinOff, Play, Plus, RotateCcw, Search, Trash2 } from "@/kit/icons";
 import { CompareDialog } from "./Compare";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,7 +14,7 @@ import { useStudies } from "@/modules/research/store";
 import type { FeatureSpec } from "@/modules/research/types";
 import { STUDIO_BASE } from "../base";
 import { studio, useHome, useTemplates, type Compiled, type StrategyCard, type Template } from "../api";
-import { Segmented } from "@/workspace/ui";
+import { type MenuAt, MenuItem, PopMenu, Segmented } from "@/workspace/ui";
 import "../studio.css";
 
 type SavedFilter = { name: string; q: string; status: string; tag: string; folder: string };
@@ -50,6 +50,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
   const params = useSearchParams();
   const view = (params?.get("layout") ?? home.data?.prefs?.layout) === "cards" ? "cards" : "table";
   const setView = (v: "cards" | "table") => { const u = new URL(location.href); if (v === "cards") u.searchParams.set("layout", "cards"); else u.searchParams.delete("layout"); router.replace(u.pathname + u.search, { scroll: false }); savePrefs({ layout: v }); };
+  const [menu, setMenu] = useState<{ id: string; at: MenuAt; card?: StrategyCard } | null>(null);
   const [slow, setSlow] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -118,6 +119,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
   const list = all.filter((s) => (!status || (s.status ?? "Draft") === status) && (!term || (hitIds ? hitIds.has(s.id) : `${s.name} ${s.tags.join(" ")} ${s.folder}`.toLowerCase().includes(term.toLowerCase()))))
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (sort === "name" ? a.name.localeCompare(b.name) : (b.last_run?.at ?? b.updated) - (a.last_run?.at ?? a.updated)));
   const loading = home.isLoading;
+  const pick = (label: string, on: boolean, run: () => void) => <MenuItem key={label} icon={<Check size={14} style={{ opacity: on ? 1 : 0 }} />} onClick={run}>{label}</MenuItem>;
   // A draft is marked on its own row; here only what needs a decision.
   const attention = (home.data?.attention ?? []).filter((a) => a.kind !== "draft");
 
@@ -127,10 +129,22 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
         <div className="sh-top">
           <h1>Studio</h1>
           <label className="sh-q"><Search size={13} /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search strategies" /></label>
-          <select className="input" style={{ width: 120, height: 30 }} aria-label="Sort" value={sort} onChange={(e) => { setSort(e.target.value as "last" | "name"); savePrefs({ sort: e.target.value }); }}><option value="last">Last run</option><option value="name">Name</option></select>
-          <Segmented<"cards" | "table"> label="Layout" value={view} onChange={setView} options={[{ value: "cards", label: "Cards" }, { value: "table", label: "Table" }]} />
-          <button className="btn" onClick={() => dialog.current?.showModal()}><FileJson size={14} />Import</button>
-          <Link className="btn primary" href="/studio/build"><Plus size={14} />New</Link>
+          <button type="button" className="btn ghost" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ id: "view", at: { x: r.right - 200, y: r.bottom + 4 } }); }}>{status ?? "View"}<ChevronDown size={11} /></button>
+          <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ id: "new", at: { x: r.right - 200, y: r.bottom + 4 } }); }}><Plus size={14} />New</button>
+          <PopMenu at={menu?.id === "view" ? menu.at : null} onClose={() => setMenu(null)} width={200}>
+            {pick("Cards", view === "cards", () => setView("cards"))}{pick("Table", view === "table", () => setView("table"))}
+            <div className="hd">Sort by</div>
+            {pick("Last run", sort === "last", () => { setSort("last"); savePrefs({ sort: "last" }); })}{pick("Name", sort === "name", () => { setSort("name"); savePrefs({ sort: "name" }); })}
+            <div className="hd">Show</div>
+            {pick("All", !status, () => setStatus(null))}
+            {(["Draft", "Backtested", "Validated", "Paper", "Live"] as const).filter((k) => counts[k]).map((k) => pick(k, status === k, () => setStatus(k)))}
+            {pick("Trash", trashOpen, () => setTrashOpen(!trashOpen))}
+          </PopMenu>
+          <PopMenu at={menu?.id === "new" ? menu.at : null} onClose={() => setMenu(null)} width={200}>
+            <MenuItem icon={<Plus size={14} />} onClick={() => router.push("/studio/build")}>Blank strategy</MenuItem>
+            <MenuItem icon={<Copy size={14} />} onClick={() => document.getElementById("templates")?.scrollIntoView({ behavior: "smooth" })}>From a template</MenuItem>
+            <MenuItem icon={<FileJson size={14} />} onClick={() => dialog.current?.showModal()}>Import</MenuItem>
+          </PopMenu>
         </div>
 
         {attention.length ? (
@@ -160,11 +174,6 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
         <section>
           <div className="sh-head">
             <h2>Strategies</h2>
-            <div className="sh-status" role="group" aria-label="Filter by status">
-              {(["Draft", "Backtested", "Validated", "Paper", "Live"] as const).filter((k) => counts[k]).map((k) => (
-                <button key={k} type="button" className="pill" aria-pressed={status === k} onClick={() => setStatus(status === k ? null : k)}>{k}</button>
-              ))}
-            </div>
             {(filters.data ?? []).map((f) => (
               <span key={f.name} className="pill sh-saved" aria-pressed={term === f.q && (status ?? "") === f.status}>
                 <button type="button" onClick={() => { setQ(f.q); setStatus(f.status || null); }}>{f.name}</button>
@@ -172,7 +181,6 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
               </span>
             ))}
             {term || status ? <button type="button" className="btn sm ghost" onClick={saveFilter}>Save filter</button> : null}
-            <button type="button" className="btn sm ghost" aria-pressed={trashOpen} onClick={() => setTrashOpen(!trashOpen)}><Trash2 size={12} />Trash</button>
           </div>
           {loading ? (slow ? <div className="sh-grid">{Array.from({ length: 6 }, (_, i) => <div key={i} className="skel-card" style={{ height: 168 }} />)}</div> : null) : !all.length ? (
             <div className="sh-empty" data-testid="home-empty">
@@ -197,10 +205,11 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
           ) : (
             <div className="sh-grid" data-testid="strategy-cards">
               {list.map((s) => (
-                <div key={s.id} className="sh-card" role="button" tabIndex={0} aria-pressed={picked === s.id} onClick={() => setPicked(picked === s.id ? null : s.id)} onDoubleClick={() => open(s)}
+                <div key={s.id} className="sh-card" role="button" tabIndex={0} aria-label={`Open ${s.name}`} onClick={() => open(s)} onFocus={() => setPicked(s.id)}
                   onKeyDown={(e) => { if (e.key === "Enter") open(s); }}>
                   <div className="sh-name"><span>{s.name}</span><em>v{s.version}</em>
-                    <button type="button" className={`btn sm icon ghost sh-pin${s.pinned ? " on" : ""}`} aria-label={s.pinned ? `Unpin ${s.name}` : `Pin ${s.name}`} title={s.pinned ? "Unpin" : "Pin to top"} onClick={(e) => { e.stopPropagation(); void pin(s); }}>{s.pinned ? <PinOff size={12} /> : <Pin size={12} />}</button></div>
+                    {s.pinned ? <Pin size={12} aria-label="Pinned" /> : null}
+                    <button type="button" className="btn sm icon ghost sh-more" aria-label={`Actions for ${s.name}`} aria-haspopup="menu" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ id: "card", at: { x: r.right - 180, y: r.bottom + 4 }, card: s }); }}><MoreHorizontal size={15} /></button></div>
                   {s.last_run ? (
                     <>
                       <Spark values={s.last_run.spark} />
@@ -212,14 +221,18 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
                     <span className={`chip${s.validation_expired ? " warn" : ""}`}>{s.validation_expired ? "validation expired" : (s.status ?? "Draft")}</span>
                     {s.has_draft ? <span className="chip warn">Unsaved draft</span> : null}
                   </div>
-                  <div className="sh-actions" onClick={(e) => e.stopPropagation()}>
-                    <button className="btn sm" onClick={() => (s.last_run ? open(s) : openIn(s.id, "go=1"))}><Play size={12} />{s.last_run ? "Open" : "Run"}</button>
-                    <Link className="btn sm ghost" href={`/studio/build/${s.id}`}>Edit</Link>
-                    <button className="btn sm ghost" onClick={() => duplicate(s.id)}><Copy size={12} />Duplicate</button>
-                    <button className="btn sm ghost icon" aria-label={`Move ${s.name} to trash`} title="Move to trash" style={{ marginLeft: "auto" }} onClick={() => toTrash(s)}><Trash2 size={12} /></button>
-                  </div>
                 </div>
               ))}
+              <PopMenu at={menu?.id === "card" ? menu.at : null} onClose={() => setMenu(null)} width={180}>
+                {menu?.card ? (({ card }) => <>
+                  <MenuItem icon={<Pencil size={14} />} onClick={() => router.push(`/studio/build/${card.id}`)}>Edit in Build</MenuItem>
+                  <MenuItem icon={<Play size={14} />} onClick={() => openIn(card.id, "go=1")}>Run again</MenuItem>
+                  <MenuItem icon={<Copy size={14} />} onClick={() => void duplicate(card.id)}>Duplicate</MenuItem>
+                  <MenuItem icon={card.pinned ? <PinOff size={14} /> : <Pin size={14} />} onClick={() => void pin(card)}>{card.pinned ? "Unpin" : "Pin to top"}</MenuItem>
+                  <div className="sep" />
+                  <MenuItem icon={<Trash2 size={14} />} danger onClick={() => void toTrash(card)}>Move to trash</MenuItem>
+                </>)({ card: menu.card }) : null}
+              </PopMenu>
             </div>
           )}
         </section>

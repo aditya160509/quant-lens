@@ -52,6 +52,39 @@ def _rank(x):
     return _df(x).rank(axis=1, pct=True).to_numpy()
 
 
+def _ml_score(bars: dict[str, np.ndarray], n: int, every: int = 21, window: int = 756) -> np.ndarray:
+    """The ML lab's ranking model inside a rule: a ridge on momentum, reversal, volatility and volume ranks, refitted monthly.
+    A forecast made at bar t learns only from returns finished by t. Below five names there is nothing to rank."""
+    close, volume = bars["close"].astype(float), bars["volume"].astype(float)
+    out = np.full(close.shape, np.nan)
+    rows, names = close.shape
+    if names < 5 or rows <= n:
+        return out
+    ret = close / _delay(close, 1) - 1
+    raw = [_delay(close, 21) / _delay(close, 252) - 1, _delay(close, 21) / _delay(close, 126) - 1, close / _delay(close, 21) - 1, _df(ret).rolling(63).std().to_numpy(),
+           _roll("mean")(volume, 21) / _roll("mean")(volume, 126)]
+    x = np.stack([_rank(f) - 0.5 for f in raw], axis=-1)
+    ahead = np.full_like(close, np.nan)
+    ahead[:-n] = close[n:] / close[:-n] - 1
+    y = _rank(ahead) - 0.5
+    ok = np.isfinite(x).all(axis=-1)
+    fit = ok & np.isfinite(y)
+    xf, yf = np.where(fit[..., None], x, 0.0), np.where(fit, y, 0.0)
+    xx, xy = np.cumsum(np.einsum("tnk,tnj->tkj", xf, xf), axis=0), np.cumsum(np.einsum("tnk,tn->tk", xf, yf), axis=0)
+    score = np.full(close.shape, np.nan)
+    for t in range(0, rows, every):
+        last, first = t - n, t - n - window
+        if last < 252:
+            continue
+        a, b = xx[last] - (xx[first] if first >= 0 else 0), xy[last] - (xy[first] if first >= 0 else 0)
+        size = np.trace(a) / len(b)
+        if size <= 0:
+            continue
+        beta = np.linalg.solve(a + 0.01 * size * np.eye(len(b)), b)
+        score[t:t + every] = np.where(ok[t:t + every], x[t:t + every] @ beta, np.nan)
+    return _rank(score)
+
+
 def _for_bars(x, n):
     truth = np.isfinite(x) & (x > 0)
     return _df(truth).rolling(n, min_periods=n).sum().to_numpy() == n
@@ -91,6 +124,7 @@ OPERATORS: dict[str, tuple[Any, list[str], str, str]] = {
     "min": (np.fmin, ["a", "b"], "Smaller of two values", "min(open, close)"),
     "max": (np.fmax, ["a", "b"], "Larger of two values", "max(open, close)"),
     "if_else": (lambda c, a, b: np.where(c, a, b), ["cond", "a", "b"], "a where cond holds, else b", "if_else(close > open, 1, -1)"),
+    "ml_score": (None, ["n"], "ML lab ranking model: percentile of the expected return over the next n bars, learned only from past bars (needs 5 names or more)", "ml_score(21) > 0.8"),
     "atr": (None, ["n"], "Average true range (Wilder) over n bars", "atr(14)"),
     "for_bars": (_for_bars, ["x", "n"], "Condition is true for n consecutive bars", "for_bars(close > open, 3)"),
     "rising": (lambda x, n: _for_bars(x > _delay(x, 1), n), ["x", "n"], "Series rose on each of the last n transitions", "rising(close, 3)"),
@@ -238,6 +272,8 @@ class _Eval:
         fn, arg_names = OPERATORS[name][0], OPERATORS[name][1]
         try:
             args = [_window(a, name) if arg_names[i] == "n" and not (name == "delay" and a == 0) else a for i, a in enumerate(args)]
+            if name == "ml_score":
+                return _ml_score(self.bars, args[0])
             if name == "atr":
                 return _wilder(true_range(self.bars["high"], self.bars["low"], self.bars["close"]), args[0])
             if name in _STARTS:

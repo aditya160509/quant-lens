@@ -1,9 +1,11 @@
 "use client";
 
-import { Blocks, CandlestickChart, ChartArea, ChartBarBig, ChartCandlestick, ChartColumn, ChartColumnIncreasing, ChartColumnStacked, ChartLine, ChartNoAxesColumn, ChartScatter, ChevronLeft, ChevronRight, Columns3, Flame, Grid2x2, Grid3x3, Layers, Maximize2, Minimize2, Pause, Pencil, Play, Redo2, Search, Settings2, SquareFunction, Table2, TrendingUpDown, Undo2, Waves, X, type LucideIcon } from "@/kit/icons";
+import { Blocks, CandlestickChart, ChartArea, ChartBarBig, ChartCandlestick, ChartColumn, ChartColumnIncreasing, ChartColumnStacked, ChartLine, ChartNoAxesColumn, ChartScatter, ChevronLeft, ChevronRight, Camera, Columns3, Download, FileText, Grid2x2, Grid3x3, Layers, Link2, ListTree, Maximize2, Minimize2, MoreHorizontal, Pause, Pencil, Play, Redo2, Search, Settings2, SquareFunction, Table2, TrendingUpDown, Undo2, Waves, X, type LucideIcon } from "@/kit/icons";
+import { useQuery } from "@tanstack/react-query";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import type { Vela as VelaChart } from "@luxalgo/vela";
+import type { VelaWorkspace } from "@luxalgo/vela/workspace";
 import { studio } from "../api";
 import { DERIVED, type Ohlcv, transformBars } from "../chart/bars";
 import { ObjectsPanel, type PlotRow, StatsPanel, type SymRow, Watchlist } from "../chart/ChartPanels";
@@ -15,9 +17,11 @@ import { Pop } from "../chart/Pop";
 import { SymbolSearch } from "../chart/SymbolSearch";
 import { boot, cv, feed, groupType, push, tint } from "../chart/vela";
 import { decodeLink, encodeLink, load, pullChart, readView, saveView, type Spread, store, TFS, TOOL_GROUPS, TOOL_KEYS, type View, VIEW0 } from "../chart/view";
+import { autoShapes } from "../chart/auto";
+import { useShots } from "../chart/shots";
 import { closeShare, firstAt, relativeVolume } from "../chart/volume";
 import "../chart/chart.css";
-import { ChartGrid } from "./ChartGrid";
+import { ChartGrid, GridControls } from "./ChartGrid";
 import type { DevPreview } from "./devTypes";
 import { type IndicatorInfo, IndicatorPicker } from "./IndicatorPicker";
 
@@ -56,6 +60,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
   /** What the code ordered on the paused bar. */ orders?: Record<string, unknown>[];
 }) {
   const root = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
+  const [ws, setWs] = useState<VelaWorkspace | null>(null);
   const [chart, setChart] = useState<VelaChart | null>(null);
   const [snap, setSnap] = useState<Snap>(() => (linked ? { view: linked.view, compare: linked.compare, spread: linked.spread } : { view: readView(), compare: [], spread: null }));
   const { view, compare, spread } = snap;
@@ -159,6 +164,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     if (t) onGo(String(t.entry_date));
   }, [shown, pausedAt, onGo]);
 
+  const rank = useQuery({ queryKey: ["studio", "rank", sym], enabled: !!view.rank && !!sym, staleTime: Infinity, retry: false, queryFn: () => studio<{ points: Pts }>("GET", `/bars/rank?symbol=${encodeURIComponent(sym)}&sealed=true`).then((r) => ({ sym, points: r.points })) });
   // Panes worked out here: this symbol's P&L marked to the close, names held across the run, accumulation and distribution.
   const extra = useMemo(() => {
     const out: Record<string, Pts> = {};
@@ -178,9 +184,10 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
       Object.assign(out, { Equity: eq, Drawdown: dd, Exposure: ex });
       if (perSym.length > 1) out["Names held"] = ex.map((p) => ({ date: p.date, value: new Set((prev?.trades ?? []).filter((t) => String(t.entry_date) <= p.date && String(t.exit_date) > p.date).map((t) => t.symbol)).size }));
     }
+    if (view.rank && rank.data?.sym === sym) out["Momentum rank"] = rank.data.points;
     if (view.ad) { let sum = 0; out["Accumulation and distribution"] = bars.map((b) => ({ date: b.time, value: (sum += (2 * closeShare({ ...b, time: 0 }) - 1) * b.volume) })); }
     return out;
-  }, [view.eq, view.ad, rows, bars, from, perSym.length, prev?.trades]);
+  }, [view.eq, view.ad, view.rank, rank.data, sym, rows, bars, from, perSym.length, prev?.trades]);
 
   // The chart is made once per theme; symbol, timeframe and bar type then swap its data in place, so zoom, panes and drawings stay.
   const drawn = useRef<Ohlcv[]>(NONE), handles = useRef(new Map<string, { h: { setVisible: (v: boolean) => void; remove: () => void }; own: boolean; sig: string }>()), looks = `studio:chart:looks:${light ? "light" : "dark"}`, looking = useRef(false);
@@ -277,8 +284,9 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     // Green above SPY's 200-day mean, red below; stronger in high volatility.
     if (view.regime) for (const r of prev?.regimes ?? []) if (r.regime !== "warm-up") feed.bg.push({ from: ms(r.from), to: ms(r.to), color: tint(cv(r.regime.startsWith("trend up") ? "--up" : "--down", el), r.regime.endsWith("high vol") ? "22" : "0e") });
     feed.shapes = (prev?.draw?.shapes ?? []).filter((s) => !s.symbol || s.symbol === sym).map((s) => ({ ...s, x1: snapTo(s.x1), x2: snapTo(s.x2), color: s.color ?? cv("--s1", el) }));
+    if (view.auto) { const seen = pausedAt ? data.filter((b) => b.time <= ms(pausedAt)) : data; feed.shapes.push(...autoShapes(seen, cv("--up", el), cv("--down", el)).map((s) => ({ ...s, x1: snapTo(s.x1), x2: snapTo(s.x2), color: s.color! }))); }
     push();
-  }, [chart, data, plots, hidden, own, sym, prev?.plot_charts, prev?.draw, compare, cmpBars, extra, spread, view.regime, prev?.regimes, colors, light]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chart, data, plots, hidden, own, sym, prev?.plot_charts, prev?.draw, compare, cmpBars, extra, spread, view.regime, view.auto, view.auto ? pausedAt : null, prev?.regimes, colors, light]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Canvas layers: volume at price, bubbles, profile, bar colours and the higher timeframe behind price.
   useEffect(() => {
@@ -418,14 +426,19 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     const names = Object.keys(plots ?? {}), by = names.map((n) => new Map((plots?.[n] ?? []).filter((p) => !p.symbol || p.symbol === sym).map((p) => [p.date, p.value])));
     download(`${sym}.csv`, URL.createObjectURL(new Blob([toCsv([["date", "open", "high", "low", "close", "volume", ...names], ...bars.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume, ...by.map((m) => m.get(b.time))])])], { type: "text/csv" })));
   };
-  const exportPng = () => {
+  const picture = () => {
     // Every canvas of the chart in the order it is stacked, so the volume layers and drawings are in the picture too.
-    const el = box.current; if (!el) return;
+    const el = box.current; if (!el) return null;
     const r = el.getBoundingClientRect(), k = devicePixelRatio, out = document.createElement("canvas"); out.width = r.width * k; out.height = r.height * k;
     const g = out.getContext("2d")!; g.fillStyle = cv("--island", el); g.fillRect(0, 0, out.width, out.height);
     chart?.renderer.screenshot();
     el.querySelectorAll("canvas").forEach((c) => { const b = c.getBoundingClientRect(); if (b.width && getComputedStyle(c).visibility !== "hidden") g.drawImage(c, (b.left - r.left) * k, (b.top - r.top) * k, b.width * k, b.height * k); });
-    download(`${sym}.png`, out.toDataURL());
+    return out;
+  };
+  const exportPng = () => { const p = picture(); if (p) download(`${sym}.png`, p.toDataURL()); };
+  const toTearsheet = () => {
+    const p = picture(); if (!p) return;
+    try { useShots.getState().add({ strategy: drawKey, title: `${sym}, ${TFS.find(([v]) => v === view.tf)![2].toLowerCase()}`, src: p.toDataURL("image/webp", 0.85) }); toast.success("Added to the tearsheet"); } catch { toast.error("This browser has no room for the picture"); }
   };
   const copyLink = () => { const u = new URL(window.location.href); u.searchParams.set("chart", encodeLink({ sym, view, compare, spread, range: chart?.getVisibleRange() ?? null })); void navigator.clipboard.writeText(u.toString()).then(() => toast.success("Link copied"), () => toast.error("The browser blocked the clipboard")); };
 
@@ -445,37 +458,49 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
       <div className="ch-bar" role="toolbar" aria-label="Chart" onDoubleClick={(e) => { if (e.target === e.currentTarget) onMax?.(); }}>
 {grid ? null : <>
         <button type="button" className="ch-btn ch-sym" title="Change symbol (type anywhere on the chart)" onClick={() => setSeed("")}><Search size={13} aria-hidden /><b>{sym}</b></button>
-        <span className="ch-seg" role="group" aria-label="Timeframe">{TFS.map(([v, l, t]) => <button key={v} type="button" title={t} aria-label={t} aria-pressed={view.tf === v} onClick={() => setV({ tf: v })}>{l}</button>)}</span>
-        <Pop label={`Chart type: ${styleName}`} icon={<StyleIcon size={16} />}>
+        <Pop label={`Bars: ${TFS.find(([v]) => v === view.tf)![2]}, ${styleName}`} icon={<StyleIcon size={16} />} text={TFS.find(([v]) => v === view.tf)![1]}>
+          <span className="ch-row" role="group" aria-label="Timeframe">{TFS.map(([v, , t]) => <button key={v} type="button" aria-pressed={view.tf === v} onClick={() => setV({ tf: v })}>{t.replace(" bars", "")}</button>)}</span>
           {STYLE_GROUPS.map(([g, list]) => <Fragment key={g}><div className="hd">{g}</div>{list.map((v) => { const [n, I] = STYLES[v]!; return <button key={v} type="button" role="menuitemradio" aria-checked={view.style === v} onClick={() => setV({ style: v })}><I size={16} />{n}</button>; })}</Fragment>)}
           <div className="hd">Scale</div>{SCALES.map(([v, l]) => <button key={v} type="button" role="menuitemradio" aria-checked={view.scale === v} onClick={() => setV({ scale: v })}>{l}</button>)}
         </Pop>
         </>}
-        <Pop label="Volume at price" icon={<Flame size={16} />} text={<span className="ch-wide">Volume</span>} on={flow}>
+        {grid ? ws ? <GridControls ws={ws} /> : null : <Pop label="Overlays" icon={<Layers size={16} />} text={<span className="ch-wide">Overlays</span>} on={flow || !!view.auto || !!view.rank}>
+          <div className="hd">Volume at price</div>
           {check("Heatmap", !!view.heat, () => setV({ heat: !view.heat }))}
           {check("Bubbles", !!view.bubbles, () => setV({ bubbles: !view.bubbles }))}
           {check("Profile", !!view.profile, () => setV({ profile: !view.profile }))}
-          <hr />
-          <button type="button" onClick={() => setV(flow ? { heat: false, bubbles: false, profile: false, style: view.style === "line" ? "candles" : view.style } : { heat: true, bubbles: true, profile: true, style: "line" })}>{flow ? "Turn off" : "All three on a price line"}</button>
-        </Pop>
+          <button type="button" onClick={() => setV(flow ? { heat: false, bubbles: false, profile: false, style: view.style === "line" ? "candles" : view.style } : { heat: true, bubbles: true, profile: true, style: "line" })}>{flow ? "Turn all three off" : "All three on a price line"}</button>
+          <div className="hd">On price</div>
+          {check("Trendlines and patterns", !!view.auto, () => setV({ auto: !view.auto }))}
+          {check("Market regime", !!view.regime, () => setV({ regime: !view.regime }))}
+          <div className="hd">Panes</div>
+          {check("Volume", !!view.vol, () => setV({ vol: !view.vol }))}
+          {check("Momentum rank in the market", !!view.rank, () => setV({ rank: !view.rank }))}
+          {check("Equity, drawdown and exposure", !!view.eq, () => setV({ eq: !view.eq }))}
+        </Pop>}
 {grid ? null : <>
         {onAddIndicator ? <button type="button" className="ch-btn" aria-pressed={picker} title="Indicators (/)" aria-label="Indicators" onClick={() => setPicker((x) => !x)}><SquareFunction size={16} /><span className="ch-wide">Indicators</span></button> : null}
         <button type="button" className="ch-btn" aria-pressed={view.rail} title="Drawing tools" aria-label="Drawing tools" onClick={() => setV({ rail: !view.rail })}><Pencil size={15} /></button>
         </>}
         <span className="ch-gap" />
         {data.length && "invalid" in data && data.invalid ? <span className="ch-warn" role="status">{data.invalid}</span> : null}
-{grid ? null : <>
-        <button type="button" className="ch-btn ch-opt" title="Undo (⌘Z)" aria-label="Undo" disabled={!past.current.length} onClick={() => travel(true)}><Undo2 size={15} /></button>
-        <button type="button" className="ch-btn ch-opt" title="Redo (⇧⌘Z)" aria-label="Redo" disabled={!next.current.length} onClick={() => travel(false)}><Redo2 size={15} /></button>
-        </>}
-        <button type="button" className="ch-btn ch-opt" title="Several charts" aria-label="Several charts" aria-pressed={grid} onClick={() => setGrid((g) => !g)}><Grid2x2 size={15} /></button>
-        <button type="button" className="ch-btn" title="Statistics" aria-label="Statistics" aria-pressed={panel === "stats"} onClick={() => setPanel((p) => (p === "stats" ? null : "stats"))}><Table2 size={15} /></button>
-        <button type="button" className="ch-btn" title="Objects" aria-label="Objects" disabled={grid} aria-pressed={panel === "objects"} onClick={() => setPanel((p) => (p === "objects" ? null : "objects"))}><Layers size={15} /></button>
-        <button type="button" className="ch-btn" title="Chart settings" aria-label="Chart settings" onClick={() => setSettings("Display")}><Settings2 size={15} /></button>
+        <Pop label="Chart menu" icon={<MoreHorizontal size={16} />} end bare>
+          {grid ? null : <>
+            <button type="button" disabled={!past.current.length} onClick={() => travel(true)}><Undo2 size={15} />Undo<kbd>⌘Z</kbd></button>
+            <button type="button" disabled={!next.current.length} onClick={() => travel(false)}><Redo2 size={15} />Redo<kbd>⇧⌘Z</kbd></button><hr /></>}
+          <button type="button" role="menuitemradio" aria-checked={grid} onClick={() => setGrid((g) => !g)}><Grid2x2 size={15} />Several charts</button>
+          <button type="button" role="menuitemradio" aria-checked={panel === "stats"} onClick={() => setPanel((p) => (p === "stats" ? null : "stats"))}><Table2 size={15} />Statistics</button>
+          <button type="button" role="menuitemradio" aria-checked={panel === "objects"} disabled={grid} onClick={() => setPanel((p) => (p === "objects" ? null : "objects"))}><ListTree size={15} />Objects</button><hr />
+          <button type="button" onClick={copyLink}><Link2 size={15} />Copy link</button>
+          <button type="button" disabled={grid} onClick={toTearsheet}><FileText size={15} />Add to tearsheet</button>
+          <button type="button" disabled={grid} onClick={exportPng}><Camera size={15} />Download image</button>
+          <button type="button" onClick={exportCsv}><Download size={15} />Download data</button><hr />
+          <button type="button" onClick={() => setSettings("Display")}><Settings2 size={15} />Settings</button>
+        </Pop>
         {onMax ? <button type="button" className="ch-btn" aria-label={max ? "Restore chart" : "Maximise chart"} title={max ? "Restore (Esc)" : "Maximise (⇧⌘E)"} onClick={onMax}>{max ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button> : null}
       </div>
       <div className="ch-main">
-        {grid ? <ChartGrid symbols={gridSyms} tf={view.tf} until={to ?? bars.at(-1)?.time} saveKey={drawKey} light={!!light} /> : null}
+        {grid ? <ChartGrid symbols={gridSyms} tf={view.tf} until={to ?? bars.at(-1)?.time} saveKey={drawKey} light={!!light} onReady={setWs} /> : null}
         <div className="ch-plot" hidden={grid}>
           <div className="ch-canvas" ref={box} data-rail={view.rail || undefined} />
           {chart && data.length ? <Legend chart={chart} bars={data} heat={!!view.heat} light={!!light} /> : null}
@@ -486,7 +511,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
         {panel === "objects" && chart && !grid ? <ObjectsPanel chart={chart} nameKey={`studio:chart:names:${drawKey}:${sym}`} plots={plotRows} onColor={setColor} onHide={(n) => setHidden((h) => (h.includes(n) ? h.filter((x) => x !== n) : [...h, n]))} onOwn={(n) => setOwn((o) => ({ ...o, [n]: !feed.own[n] }))} onClose={() => setPanel(null)} /> : null}
       </div>
       <div className="ch-foot" hidden={grid}>
-        <span className="ch-seg ch-ranges" role="group" aria-label="Range">{RANGES.map((r) => <button key={r} type="button" onClick={() => chart?.setVisibleRangePreset(r)}>{r === "ALL" ? "All" : r}</button>)}</span>
+        <Pop label="Range" text="Range" up>{RANGES.map((r) => <button key={r} type="button" onClick={() => chart?.setVisibleRangePreset(r)}>{{ "1M": "1 month", "3M": "3 months", "6M": "6 months", "1Y": "1 year", "5Y": "5 years", ALL: "All" }[r]}</button>)}</Pop>
         {!replaying ? <button type="button" className="ch-btn" title="Replay the strategy bar by bar" disabled={!prev || !bars.length} onClick={() => onGo(from ?? bars[0]!.time)}><Play size={14} />Replay</button> : <>
           <button type="button" className="ch-btn" aria-label="Back one bar" title="Back one bar" onClick={() => onGo(null, -1)}><ChevronLeft size={15} /></button>
           <button type="button" className="ch-btn" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} onClick={() => onPlay(!playing)}>{playing ? <Pause size={15} /> : <Play size={15} />}</button>
@@ -514,7 +539,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
         compare={compare} onCompare={setCompare} spread={spread} onSpread={(s) => { if (JSON.stringify(s) !== JSON.stringify(spread)) change({ spread: s }); }}
         baseline={{ pinned: !!baseline, text: !baseline ? "Pin this run's entries and mark what the next run changes" : same ? `Against the pinned run: ${same.added} new, ${same.gone} gone, ${same.kept} same` : `Pinned ${baseline.dates.length} entries on ${baseline.sym}`, toggle: () => setBaseline(baseline ? null : { sym, dates: rows.map((t) => String(t.entry_date)) }) }}
         templates={Object.keys(templates)} onApply={(n) => { const { compare: c, ...v } = templates[n]!; change({ view: { ...VIEW0, ...v }, compare: c }); }} onSaveTemplate={(n) => saveTemplates({ ...templates, [n]: { ...view, compare } })} onDeleteTemplate={(n) => { const { [n]: _gone, ...rest } = templates; saveTemplates(rest); }}
-        onPng={exportPng} onCsv={exportCsv} onLink={copyLink} /> : null}
+        /> : null}
       {picker && onAddIndicator ? <IndicatorPicker onClose={() => setPicker(false)} onPick={(ind) => { onAddIndicator(ind); setPicker(false); }} /> : null}
     </div>
   );

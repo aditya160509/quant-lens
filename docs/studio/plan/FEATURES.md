@@ -20,8 +20,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 215 | 1 | 0 | 23 |
-| Chart | 75 | 6 | 5 | 18 |
+| Build | 216 | 0 | 0 | 23 |
+| Chart | 79 | 2 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
 | Optimise | 33 | 2 | 0 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
@@ -30,20 +30,19 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Library | 0 | 8 | 21 | 4 |
 | Every page | 5 | 30 | 12 | 4 |
 | Engine and data | 12 | 2 | 15 | 0 |
-| Review fixes | 14 | 0 | 13 | 0 |
+| Review fixes | 17 | 0 | 10 | 0 |
 | Checks | 32 | 11 | 20 | 0 |
-| **Total** | 499 | 99 | 111 | 57 |
+| **Total** | 507 | 94 | 108 | 57 |
 
 ## Next
 
 Build, Backtest, Chart and Optimise work end to end. What is left, in order:
 
-1. Fix RV-23, RV-24 and RV-25.
-2. Validate: the missing tests, saved profiles, stale verdict mark.
-3. Live: deployment, promotion gates, health and kill switches. Needs the daily update job (DR-3) first.
-4. Library: mostly on the server with no screen yet.
-5. Portfolio (OD-20), Home, then every page: phone layouts, keyboard, themes.
-6. LEAN parity (LP-1 to LP-9) and the remaining checks.
+1. Validate: the missing tests, saved profiles, stale verdict mark.
+2. Live: deployment, promotion gates, health and kill switches. Needs the daily update job (DR-3) first.
+3. Library: mostly on the server with no screen yet.
+4. Portfolio (OD-20), Home, then every page: phone layouts, keyboard, themes.
+5. LEAN parity (LP-1 to LP-9) and the remaining checks.
 
 Waiting on files from the owner: `backend/data/fundamentals/master_fundamentals.parquet` and the US factor files. Factor and sector cards are only checked on made-up data until then.
 
@@ -311,7 +310,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [ ] EX-24 Live share with cursors, once teams exist **Dropped.** one person works on a strategy at a time; the editing lock covers two tabs
 - [x] EX-25 More risk rules: orders per day and a cool-down after losses
 - [x] EX-26 List of the next 10 rebalance dates before a run
-- [ ] EX-27 ML lab models and Research signals as inputs to a rule **Partly.** Left: ML lab models (Research signals that need only prices and volume work in every rule box)
+- [x] EX-27 ML lab ranking model and Research signals as inputs to a rule: ml_score(21) ranks the names by expected return, learned only from past bars; needs 5 names or more
 - [ ] EX-28 Git sync for a strategy project **Dropped.** versions, branches and zip export cover it; git belongs on the user's machine
 - [ ] EX-29 AI: explain the paused bar, critique a robustness run, next-edit completion, rules file **Later.** AI comes later (OD-11)
 
@@ -381,7 +380,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 - [x] CH-1 Candles and volume on Vela in the Build chart panel
 - [x] CH-7 Chart follows light and dark theme live
-- [ ] CH-14 Multi-chart grid (1 to 16 cells) with sync for symbol, interval, crosshair, time and drawings; maximise one cell; one replay for all; kept per strategy **Partly.** Left: checking the sync switches and grid replay in a browser
+- [x] CH-14 Multi-chart grid (1 to 16 cells) with a Linked menu for symbol, interval, time, crosshair and drawings; maximise one cell; one replay for all; kept per strategy
 - [x] CH-15 Object list (drawings, plots, panes: hide, lock, rename, reorder) and data window (crosshair readout of every series)
 - [x] CH-16 Range buttons (1M to All) and go to date
 - [x] CH-17 Compare symbols rebased to 100 or percent
@@ -427,7 +426,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] CH-40 Trade ribbons with MAE, MFE and exit reason
 - [x] CH-41 Compare two runs (or two strategies) as two marker layers with an entry diff
 - [x] CH-46 Chart, Backtest and Live read the same close for the same symbol and date
-- [ ] CH-49 Regime ribbon behind price with P&L per regime; earnings and split markers **Partly.** Left: earnings and split markers wait for event data
+- [ ] CH-49 Regime ribbon behind price with P&L per regime; earnings and split markers **Partly.** Left: earnings and split markers wait for event data. The regime ribbon works
 
 ### Replay
 
@@ -437,7 +436,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 ### Later
 
-- [ ] CH-50 Cross-sectional pane, point-in-time fundamentals, automated trendlines and patterns as labelled heuristics, screenshot to tearsheet, share link, notes on the run **Partly.** Left: only notes by bar exist
+- [ ] CH-50 Cross-sectional pane, point-in-time fundamentals, automated trendlines and patterns as labelled heuristics, screenshot to tearsheet, share link, notes on the run **Partly.** Left: point-in-time fundamentals wait for data. Momentum rank pane, automatic trendlines and double tops, chart picture in the tearsheet and share link work
 
 ### Chart extras (from CHART_RESEARCH)
 
@@ -473,16 +472,16 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-114 Volume candles: candles shaded by relative volume
 - [x] EX-115 Fibonacci arcs, spiral and channel; Gann square
 - [x] EX-116 Search for a drawing tool; wheel and drag zoom
-- [ ] EX-117 Named style presets for a drawing **Partly.** Left: checking it in a browser
+- [x] EX-117 Named style presets for a drawing
 - [x] EX-118 Settings per drawing: levels, text format, exact coordinates, which timeframes show it
-- [ ] EX-119 Sync a drawing across cells or every chart **Partly.** Left: checking it in a browser
+- [x] EX-119 Sync a drawing across cells or every chart
 - [ ] EX-120 Shortcut wheel for favourite tools **Dropped.** every tool has a key and favourites stay on the bar
 - [x] EX-121 Size, order and minimise panes by dragging; heights are remembered
 - [ ] EX-122 Reset and line width per plot in the menu
 - [x] EX-123 Colour the candles from code (`ctx.barcolor`)
 - [x] EX-124 Settings for candle, grid, background, crosshair, margins and scale side
 - [ ] EX-125 Time zone choice and countdown to the close **Dropped.** daily bars have no time of day
-- [ ] EX-126 Copy a link to the chart as it looks now **Partly.** Left: opening a shared link in a browser
+- [x] EX-126 Copy a link to the chart as it looks now
 - [x] EX-127 Save a grid layout with the strategy
 - [x] EX-128 Chart layout for phones
 - [ ] EX-129 More alert types: range, percent change, MA cross, volume spike, candle pattern **Later.** waits for the daily update job (DECISIONS)
@@ -978,9 +977,9 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] RV-20 Accessibility pass on Build and Results
 - [ ] RV-21 Empty-data guards on every Results card
 - [ ] RV-22 Versioned `viewKey` per strategy so saved layouts survive changes
-- [ ] RV-23 The landing page `/` fails on a fresh clone: `frontend/src/data/universes/universes.json` is imported but gitignored and was never committed; once opened, the dev server returns 500 on every page until it is restarted
-- [ ] RV-24 The "Inputs used" check says an input is unused when it is declared in an indicator class (Classic: Bollinger Bands)
-- [ ] RV-25 A quick run on 8 names takes about 13 s and waits on "start dates"
+- [x] RV-23 The landing page crashed on a fresh clone because its symbol list was never committed
+- [x] RV-24 The "Inputs used" check called an input unused when it was declared in an indicator class
+- [x] RV-25 The first run after a code change waited about 15 s for the engine to compile; it now compiles in the background at start-up
 - [x] RV-26 Two sweeps with different ranges, formula or unseen share had the same run hash
 - [x] RV-27 A Bayesian or genetic sweep counted a repeated setting as a new try
 

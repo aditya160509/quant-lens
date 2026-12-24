@@ -932,6 +932,14 @@ def _last_bar(close: np.ndarray) -> np.ndarray:
 _EMPTY2 = np.zeros((1, 1))
 
 
+def warm() -> None:
+    """Compiles the loops once. Done at start-up: the first run after a code change otherwise waits about 15 seconds."""
+    c = np.cumprod(np.full((40, 1), 1.01), axis=0)
+    e, x = np.zeros((40, 1), dtype=np.int8), np.zeros((40, 1), dtype=np.int8)
+    e[5], x[20] = 1, 1
+    run({"open": c, "high": c, "low": c, "close": c, "volume": np.full((40, 1), 1e6)}, e, x, Params())
+
+
 def run(bars: dict[str, np.ndarray], entries: np.ndarray, exits: np.ndarray, params: Params, *, engine: str = "vector",
         score: np.ndarray | None = None, stop_dist: np.ndarray | None = None, strategy=None, size_vol: np.ndarray | None = None) -> Result:
     """bars: open, high, low, close, volume as (bars x symbols) float arrays, NaN where a name has no bar.

@@ -950,7 +950,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, previewing, 
                 </div>
               ) : null}
               {tab === "tester" ? <ResultsPane previewing={previewing} quick={quick ?? null} prev={prev} symbol={dbg?.symbol ?? symbol} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} starting={starting} stale={!!stale} pick={from} onPick={setFrom} profile={profile} onProfile={setProfile} onPreview={onPreview} onRun={() => runCode()} inputs={Object.keys(inputs).length ? inputList : null} /> : null}
-              {tab === "tearsheet" ? <DevTearsheet quick={quick ?? null} /> : null}
+              {tab === "tearsheet" ? <DevTearsheet quick={quick ?? null} strategy={strategyId ?? "new"} /> : null}
               {tab === "robust" ? <DevRobust quick={quick ?? null} /> : null}
               {tab === "orders" ? <DataTable rows={runOrders} opts={{ viewKey: "studio:dev:orders" }} /> : null}
               {tab === "page" ? <YourPage quick={quick ?? null} files={files} canEdit={!readOnly} onRun={() => runCode()} onStart={createFile}

@@ -166,6 +166,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
   };
   const maxItem = maxKey && active ? active.items.find((i) => i.keys[0] === maxKey) : null;
 
+  const share = <ShareMenu feature={feature} result={result} jobId={run.jobId} form={run.form} onReport={(one) => setPrinting(one ? "one" : "all")} onCompare={result && earlier.length ? setAgainstMenu : undefined} />;
   const runButton = (
     <div className="fv-run">
       {running && run.status !== "submitting" ? <button className="btn" onClick={run.cancel}><Square size={11} />Cancel</button> : null}
@@ -188,14 +189,11 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
             {lab().id !== "ml" && lab().id !== "screener" && lab().id !== "studio" ? <><p style={{ marginTop: 4, color: "var(--text-2)", fontSize: 13.5 }}>{meta.question}</p><p style={{ marginTop: 6, color: "var(--text-3)", fontSize: 12.5, maxWidth: 860, lineHeight: 1.55 }}>{feature.description !== meta.question ? feature.description : null}</p></> : null}
           </div>
           <div className="fv-tools">
-            {lab().save ? <button className="btn sm ghost" onClick={() => { const name = window.prompt("Save as")?.trim(); if (name) void lab().save!(name, feature, toPayload(feature, run.form)).then(() => toast.success(`Saved ${name}`), (e: Error) => toast.error(e.message)); }}><Bookmark size={13} />Save</button> : null}
-            <button className="btn sm ghost" onClick={() => { const u = new URL(location.href); u.searchParams.set("s", encodeSettings(run.form)); u.searchParams.delete("run"); void navigator.clipboard?.writeText(u.toString()).then(() => toast.success("Link with these settings copied")); }}><Link2 size={13} />Share</button>
-            {result && earlier.length ? <button className="btn sm icon ghost" aria-haspopup="menu" aria-label="Compare with an earlier run" title="Compare with an earlier run" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAgainstMenu({ x: r.right - 240, y: r.bottom + 4 }); }}><GitCompareArrows size={13} /></button> : null}
             <PopMenu at={againstMenu} onClose={() => setAgainstMenu(null)} width={240}>
               <div className="hd">Compare this run with</div>
               {earlier.map((r) => <MenuItem key={r.jobId} icon={against === r.jobId ? <Check size={13} /> : <span style={{ width: 13 }} />} onClick={() => { setAgainst(r.jobId); setAgainstMenu(null); }}>{new Date(r.startedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}{r.headline ? ` · ${r.headline.slice(0, 28)}` : ""}</MenuItem>)}
             </PopMenu>
-            {result ? <ExportMenu feature={feature} result={result} jobId={run.jobId} form={run.form} onReport={(one) => setPrinting(one ? "one" : "all")} /> : null}
+            {share}
             <span className="fv-run-head">{runButton}</span>
           </div>
         </div>
@@ -276,8 +274,8 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
         <span className="sticky-title"><Icon size={14} strokeWidth={1.7} style={{ color: "var(--accent)" }} />{meta.name}<span style={{ color: "var(--line-3)" }}>/</span></span>
         <Tabs value={active?.id ?? ""} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
           tabs={sections.map((s) => ({ id: s.id, label: s.label }))} />
-        {result ? <span style={{ marginLeft: "auto" }}>{result ? <ExportMenu feature={feature} result={result} jobId={run.jobId} form={run.form} onReport={(one) => setPrinting(one ? "one" : "all")} /> : null}</span> : null}
-        <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: result ? 0 : "auto" }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
+        <span style={{ marginLeft: "auto" }}>{share}</span>
+        <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: 0 }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
     </GlassSurface> : null}
     </GlassScene>
     </ChartScope>
@@ -510,19 +508,26 @@ function Limits({ items }: { items: string[] }) {
 }
 
 /** Report, raw data and the run's identity in one menu. */
-function ExportMenu({ feature, result, jobId, form, onReport }: { feature: FeatureSpec; result: FeatureResult; jobId?: string | null; form: Record<string, unknown>; onReport: (onePage?: boolean) => void }) {
+/** Everything that takes a run elsewhere, under one button. */
+function ShareMenu({ feature, result, jobId, form, onReport, onCompare }: { feature: FeatureSpec; result: FeatureResult | null; jobId?: string | null; form: Record<string, unknown>; onReport: (onePage?: boolean) => void; onCompare?: (at: MenuAt) => void }) {
   const [at, setAt] = useState<MenuAt | null>(null);
   const copy = (text: string, what: string) => void navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`));
+  const link = () => { const u = new URL(location.href); u.searchParams.set("s", encodeSettings(form)); u.searchParams.delete("run"); copy(u.toString(), "Link"); };
+  const save = () => { const name = window.prompt("Save as")?.trim(); if (name) void lab().save!(name, feature, toPayload(feature, form)).then(() => toast.success(`Saved ${name}`), (e: Error) => toast.error(e.message)); };
   return (
     <>
-      <button className="btn sm ghost" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ x: r.right - 240, y: r.bottom + 4 }); }}><Download size={13} />Export<ChevronDown size={11} /></button>
-      <PopMenu at={at} onClose={() => setAt(null)} width={240}>
-        <MenuItem icon={<FileText size={13} />} onClick={() => { setAt(null); onReport(true); }}>One-page summary as PDF</MenuItem>
-        <MenuItem icon={<FileText size={13} />} onClick={() => { setAt(null); onReport(); }}>Full report as PDF</MenuItem>
-        <MenuItem icon={<Braces size={13} />} onClick={() => { setAt(null); downloadText(JSON.stringify({ feature: feature.id, run: jobId ?? null, meta: result.meta, summary: result.summary_cards ?? [], tables: result.tables ?? {}, charts: result.charts ?? {} }), `${feature.id}_${jobId ?? "run"}.json`, "application/json"); }}>Every output as JSON</MenuItem>
-        <div className="sep" />
-        <MenuItem icon={<Copy size={13} />} onClick={() => { setAt(null); copy(JSON.stringify(toPayload(feature, form), null, 2), "Settings"); }}>Copy settings</MenuItem>
-        {jobId ? <MenuItem icon={<Hash size={13} />} onClick={() => { setAt(null); copy(jobId, "Run id"); }}>Copy run id</MenuItem> : null}
+      <button className="btn sm ghost" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ x: r.right - 220, y: r.bottom + 4 }); }}>Share<ChevronDown size={11} /></button>
+      <PopMenu at={at} onClose={() => setAt(null)} width={220}>
+        <MenuItem icon={<Link2 size={14} />} onClick={link}>Copy link</MenuItem>
+        {lab().save ? <MenuItem icon={<Bookmark size={14} />} onClick={save}>Save settings as</MenuItem> : null}
+        <MenuItem icon={<Copy size={14} />} onClick={() => copy(JSON.stringify(toPayload(feature, form), null, 2), "Settings")}>Copy settings</MenuItem>
+        {onCompare ? <MenuItem icon={<GitCompareArrows size={14} />} onClick={() => at && onCompare(at)}>Compare with an earlier run</MenuItem> : null}
+        {result ? <>
+          <div className="sep" />
+          <MenuItem icon={<FileText size={14} />} onClick={() => { setAt(null); onReport(true); }}>One-page PDF</MenuItem>
+          <MenuItem icon={<FileText size={14} />} onClick={() => { setAt(null); onReport(); }}>Full PDF</MenuItem>
+          <MenuItem icon={<Braces size={13} />} onClick={() => { setAt(null); downloadText(JSON.stringify({ feature: feature.id, run: jobId ?? null, meta: result.meta, summary: result.summary_cards ?? [], tables: result.tables ?? {}, charts: result.charts ?? {} }), `${feature.id}_${jobId ?? "run"}.json`, "application/json"); }}>Every output as JSON</MenuItem>
+        </> : null}
       </PopMenu>
     </>
   );

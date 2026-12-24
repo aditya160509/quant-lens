@@ -3,7 +3,7 @@ import type { DrawingTypeKey } from "@luxalgo/vela";
 
 /** How the chart looks: kept per user, in templates and in shared links. */
 export type View = {
-  style: string; scale: string; tf: Tf; dw: boolean; blind: boolean; rail: boolean; eq?: boolean; regime?: boolean;
+  style: string; scale: string; tf: Tf; dw: boolean; blind: boolean; rail: boolean; eq?: boolean; regime?: boolean; auto?: boolean; rank?: boolean;
   heat?: boolean; bubbles?: boolean; profile?: boolean; vol?: boolean; ad?: boolean; tint?: boolean; htf?: "" | "W" | "M"; half?: number;
 };
 export type Tf = "1d" | "1w" | "1mo";

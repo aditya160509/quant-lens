@@ -2,7 +2,9 @@
 
 import type { DataProvider } from "@luxalgo/vela";
 import type { VelaWorkspace } from "@luxalgo/vela/workspace";
-import { useEffect, useRef, useState } from "react";
+import { ChevronRight, Link2, Pause, Play, X } from "@/kit/icons";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { Pop } from "../chart/Pop";
 import { studio } from "../api";
 import { boot, cv } from "../chart/vela";
 import { load, store, TOOL_GROUPS, type Tf } from "../chart/view";
@@ -24,7 +26,7 @@ const source = (until?: string) => ({
 }) as unknown as DataProvider;
 
 /** Up to 16 charts on Vela's workspace: its layout menu, linked symbol, interval, crosshair, time and drawings, and one replay for all. Kept per strategy. */
-export function ChartGrid({ symbols, tf, until, saveKey, light }: { symbols: string[]; tf: Tf; until?: string; saveKey: string; light: boolean }) {
+export function ChartGrid({ symbols, tf, until, saveKey, light, onReady }: { symbols: string[]; tf: Tf; until?: string; saveKey: string; light: boolean; onReady: (ws: VelaWorkspace | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -43,10 +45,29 @@ export function ChartGrid({ symbols, tf, until, saveKey, light }: { symbols: str
         providers: { studio: () => source(until) }, sync: { crosshair: true, viewport: true }, topbar: { left: ["symbol", "timeframes", "style", "layout", "undo-redo"], right: ["panels"] },
       });
       const saved = load<State | null>(key, null); if (saved) ws.applyState(saved);
+      onReady(ws);
       // Colours stay with the theme, so each chart's own look is left out of what is saved.
       ws.on("state:changed", () => { if (!ws) return; const s = ws.getState(); store(key, { ...s, charts: s.charts.map(({ rendererConfig: _look, ...c }) => c) }); });
     }).catch((e: Error) => { if (!dead) setFailed(e.message); });
-    return () => { dead = true; ws?.destroy(); ws = null; };
+    return () => { dead = true; onReady(null); ws?.destroy(); ws = null; };
   }, [saveKey, light, until]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="ch-grid" ref={box}>{failed ? <p className="ch-none">The charts could not load: {failed}</p> : null}</div>;
+}
+
+const LINKS = [["symbol", "Symbol"], ["timeframe", "Interval"], ["viewport", "Time"], ["crosshair", "Crosshair"], ["drawings", "Drawings"]] as const;
+/** What the charts of a grid share, and one replay for all of them, from 120 days back. */
+export function GridControls({ ws }: { ws: VelaWorkspace }) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { const offs = (["replay:start", "replay:step", "replay:play", "replay:pause", "replay:end"] as const).map((e) => ws.replay.on(e, redraw)); return () => offs.forEach((off) => off()); }, [ws]);
+  const r = ws.replay.state;
+  const begin = () => { const b = ws.replay.bounds; if (b) void ws.replay.start({ from: Math.max(b.first, b.last - 120 * 864e5) }).then(() => ws.replay.play(400)); };
+  return <>
+    <Pop label="Linked" icon={<Link2 size={15} />} text="Linked">
+      {LINKS.map(([k, l]) => <button key={k} type="button" role="menuitemcheckbox" aria-checked={ws.sync.get(k) === true} onClick={() => { ws.sync.set(k, ws.sync.get(k) !== true); redraw(); }}>{l}</button>)}
+    </Pop>
+    {!r.active ? <button type="button" className="ch-btn" onClick={begin}><Play size={14} />Replay all</button> : <>
+      <button type="button" className="ch-btn" aria-label={r.playing ? "Pause" : "Play"} title={r.playing ? "Pause" : "Play"} onClick={() => { if (r.playing) ws.replay.pause(); else ws.replay.play(); redraw(); }}>{r.playing ? <Pause size={15} /> : <Play size={15} />}</button>
+      <button type="button" className="ch-btn" aria-label="Forward one bar" title="Forward one bar" onClick={() => { ws.replay.pause().step(); redraw(); }}><ChevronRight size={15} /></button>
+      <button type="button" className="ch-btn" aria-label="Stop replay" title="Stop replay" onClick={() => { ws.replay.stop(); redraw(); }}><X size={15} /></button></>}
+  </>;
 }

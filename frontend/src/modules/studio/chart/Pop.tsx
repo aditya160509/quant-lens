@@ -4,7 +4,7 @@ import { ChevronDown } from "@/kit/icons";
 import type { ReactNode } from "react";
 
 /** A toolbar button with a menu under it. Fixed positioning, so a scrolling bar never clips it; choosing a radio item closes it, a checkbox keeps it open. */
-export function Pop({ label, icon, text, on, end, up, children }: { label: string; icon?: ReactNode; text?: ReactNode; on?: boolean; end?: boolean; up?: boolean; children: ReactNode }) {
+export function Pop({ label, icon, text, on, end, up, bare, children }: { label: string; icon?: ReactNode; text?: ReactNode; on?: boolean; end?: boolean; up?: boolean; /** No arrow: the icon alone says menu. */ bare?: boolean; children: ReactNode }) {
   return (
     <details className="dv-view ch-pop" onToggle={(e) => {
       const d = e.currentTarget, r = d.getBoundingClientRect(), m = d.querySelector<HTMLElement>(".dv-menu"); if (!d.open || !m) return;
@@ -19,7 +19,7 @@ export function Pop({ label, icon, text, on, end, up, children }: { label: strin
         const items = [...d.querySelectorAll<HTMLElement>(".dv-menu button:not(:disabled)")], i = items.indexOf(document.activeElement as HTMLElement); e.preventDefault();
         items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
       }}>
-      <summary className="ch-btn" aria-label={label} title={label} data-on={on || undefined}>{icon}{text}<ChevronDown size={11} aria-hidden /></summary>
+      <summary className="ch-btn" aria-label={label} title={label} data-on={on || undefined}>{icon}{text}{bare ? null : <ChevronDown size={11} aria-hidden />}</summary>
       <div className="dv-menu" role="menu" tabIndex={-1} onClick={(e) => { const b = (e.target as HTMLElement).closest("button"); if (b && b.getAttribute("role") !== "menuitemcheckbox") e.currentTarget.closest("details")!.open = false; }}>{children}</div>
     </details>
   );

@@ -81,7 +81,7 @@ export function SimpleView({ spec, previewing, tools, settings, start, board, ch
         {tab === "orders" ? <DataTable rows={orders} opts={{ viewKey: "studio:dev:orders" }} /> : null}
         {tab === "page" && quick?.result?.report ? <ReportView report={quick.result.report} onOpen={(s, d) => { onSymbol(s); onPause(d); }} /> : null}
         {tab === "checks" ? <Checks checks={checks} compiled={compiled} /> : null}
-        {tab === "tearsheet" ? <DevTearsheet quick={quick} /> : null}
+        {tab === "tearsheet" ? <DevTearsheet quick={quick} strategy={strategyId ?? "new"} /> : null}
         {tab === "python" ? <Generated spec={spec} /> : null}
         {tab === "robust" ? <DevRobust quick={quick} /> : null}
       </div>

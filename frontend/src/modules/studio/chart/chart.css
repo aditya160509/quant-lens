@@ -93,3 +93,10 @@
 .ch-ind-list { overflow: auto; padding: 0 8px 8px; overscroll-behavior: contain; scrollbar-width: thin; } .ch-ind h3 { position: sticky; top: 0; margin: 0; padding: 10px 8px 6px; background: var(--island); font: 500 12px var(--font); color: var(--text-3); }
 .ch-ind [role="option"] { display: grid; grid-template-columns: minmax(0, 1fr) auto 28px; align-items: center; gap: 12px; height: 34px; padding: 0 4px 0 8px; border-radius: 6px; font-size: 13px; cursor: pointer; } .ch-ind [aria-selected="true"] { background: color-mix(in oklab, var(--text) 8%, transparent); } .ch-ind b { font-weight: 400; } .ch-ind code { font: 12px var(--code, var(--mono)); color: var(--text-3); }
 .ch-ind .icon-btn { width: 28px; height: 28px; color: var(--text-4); opacity: 0; } .ch-ind :is([aria-selected="true"], [role="option"]:hover) .icon-btn, .ch-ind .icon-btn:is(:focus-visible, [aria-pressed="true"]) { opacity: 1; } .ch-ind [aria-pressed="true"] svg { fill: var(--warn); color: var(--warn); }
+.ch-row { display: flex; gap: 2px; padding: 2px; } .ch-row button { flex: 1; justify-content: center !important; } .ch-row button[aria-pressed="true"] { background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text); }
+.ch-btn[data-on] { background: none; color: var(--accent); }
+:is(.ch-bar, .ch-foot):has(.ch-pop[open]) { z-index: 40; }
+/* A drawing's settings open over the page, not inside the chart: a short pane would cut off its buttons. */
+.ch-canvas .vela-dialog-positioner:has(.vela-dsp) { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; transform: none !important; pointer-events: none; z-index: 90; }
+.ch-canvas .vela-dsp { position: absolute !important; inset: 50% auto auto 50% !important; transform: translate(-50%, -50%) !important; max-height: 90vh !important; pointer-events: auto; }
+[data-panel]:has(.ch-canvas .vela-dsp) { position: relative; z-index: 60; }

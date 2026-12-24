@@ -1,5 +1,6 @@
 import logging
 import os
+import threading
 from pathlib import Path
 
 import uvicorn
@@ -119,8 +120,10 @@ app.include_router(nse_india.router, prefix="/api", tags=["nse-india"])
 
 app.include_router(screener_v2.router, prefix="/api", tags=["screener-v2"])
 from app.api import studio_v3
+from app.services.studio_v3.core import engine as studio_engine
 
 app.include_router(studio_v3.router, prefix="/api", tags=["studio-v3"])
+app.router.on_startup.append(lambda: threading.Thread(target=studio_engine.warm, daemon=True).start())
 
 # PCA V2 quantitative feature suite
 from app.api import pca_v2

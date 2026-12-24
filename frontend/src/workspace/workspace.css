@@ -849,3 +849,19 @@ nav.island { container-type: inline-size; }
 .island.page { flex-direction: row; }
 .island.page > * { flex: 1; min-width: 0; background: none; box-shadow: none; }
 @media (max-width: 760px) { .ws-search .kbd { display: none; } .ws-search { justify-content: center; flex: 0 0 34px; margin-left: auto; background: none; } }
+
+/* The highlight in a menu, sidebar or toolbar is one shape that slides to whatever is under the pointer. Browsers without anchor positioning keep the plain hover fill. */
+@supports (anchor-scope: --glide) {
+  .pop, .dv-menu, .nav-list, .tabs, .ch-bar, .ch-foot { anchor-scope: --glide; isolation: isolate; }
+  .nav-list, .tabs, .ch-bar, .ch-foot { position: relative; }
+  :is(.pop, .dv-menu, .nav-list, .tabs, .ch-bar, .ch-foot)::before { content: ""; position: absolute; z-index: -1; position-anchor: --glide; top: anchor(top); left: anchor(left); width: anchor-size(width); height: anchor-size(height);
+    border-radius: 7px; background: color-mix(in oklab, var(--text) 7%, transparent); opacity: 0; pointer-events: none; transition: top .24s var(--glide), left .24s var(--glide), width .24s var(--glide), height .24s var(--glide); }
+  .pop .item:is(:hover, :focus-visible), .dv-menu > button:is(:hover, :focus-visible):not(:disabled), .nav-list .nav-item:hover, .tabs button:hover, :is(.ch-bar, .ch-foot) .ch-btn:hover:not(:disabled) { anchor-name: --glide; background: none; }
+  .nav-list .nav-item[aria-current="page"]:hover { background: var(--nav-on); }
+  .pop:has(.item:is(:hover, :focus-visible))::before, .dv-menu:has(> button:is(:hover, :focus-visible):not(:disabled))::before, .nav-list:has(.nav-item:hover)::before, .tabs:has(button:hover)::before, .ch-bar:has(.ch-btn:hover:not(:disabled))::before, .ch-foot:has(.ch-btn:hover:not(:disabled))::before { opacity: 1; }
+}
+.ws-tokens { --glide: cubic-bezier(0.3, 1.25, 0.4, 1); }
+@media (prefers-reduced-motion: reduce) { :is(.pop, .dv-menu, .nav-list, .tabs, .ch-bar, .ch-foot)::before { transition: none; } }
+/* Menus: one frosted surface, no lines inside unless they separate a different kind of action. */
+.pop, .dv-menu { border-radius: 12px; padding: 5px; background: color-mix(in oklab, var(--panel) 82%, transparent); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }
+.pop .item { height: 30px; border-radius: 7px; }

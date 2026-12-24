@@ -11,6 +11,7 @@ import json
 import re
 import time
 import zipfile
+from functools import lru_cache
 from typing import Annotated, Any, Literal
 
 import numpy as np
@@ -128,6 +129,32 @@ def bars(symbols: str, tf: str = "1d", start: str | None = Query(None, alias="fr
             df = df.resample(_RULE[tf]).agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna(subset=["close"])
         out[s] = [{"time": str(d.date()), "open": r.open, "high": r.high, "low": r.low, "close": r.close, "volume": 0.0 if np.isnan(r.volume) else r.volume} for d, r in zip(df.index, df.itertuples(), strict=True)]
     return {"tf": tf, "bars": out, "missing": [s for s in names if s not in out]}
+
+
+@router.get("/bars/rank")
+def bars_rank(symbol: str, sealed: bool = False) -> dict[str, Any]:
+    """Where a name's 12-month momentum (last month skipped) stands against every name held, 0 to 100, on each bar."""
+    name = normalize_symbol(symbol)
+    if sealed:
+        try:
+            end = str(backtest.prepare(Settings(symbols=[name], benchmark="")).panel.dates[-1].date())
+        except backtest.Refusal:
+            return {"points": [], "names": 0}
+    else:
+        end = None
+    p = _momentum_rank(end, data.data_version())
+    if name not in p.columns:
+        raise HTTPException(404, f"No bars for {name}")
+    return {"points": [{"date": str(d.date()), "value": round(float(v) * 100, 1)} for d, v in p[name].dropna().items()], "names": p.shape[1]}
+
+
+@lru_cache(maxsize=4)
+def _momentum_rank(end: str | None, _version: str) -> pd.DataFrame:
+    from app.services.studio_v3.core import data_browser
+
+    p = data.panel(data_browser.symbols(), "2004-01-01", end)  # 20 years of ranks; thousands of names over all history would not fit in memory
+    close = pd.DataFrame(p.close, index=p.dates, columns=list(p.symbols))
+    return (close.shift(21) / close.shift(252) - 1).rank(axis=1, pct=True)
 
 
 # --- compile and strategies ------------------------------------------------------

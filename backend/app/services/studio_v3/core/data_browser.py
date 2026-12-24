@@ -85,6 +85,10 @@ def _summary(version: int) -> tuple[list[dict], str | None, str | None]:
     return rows, (str(lo) if lo is not None else None), (str(hi) if hi is not None else None)
 
 
+def symbols() -> list[str]:
+    return _frame(performance._market_version())["Ticker"].unique().to_list()
+
+
 def listing(q: str = "", flagged: bool = False, offset: int = 0, limit: int = 100) -> dict:
     rows, lo, hi = _summary(performance._market_version())
     if q:

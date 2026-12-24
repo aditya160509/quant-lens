@@ -157,3 +157,4 @@ Every image in `avoid/` of [product-design-rules](https://github.com/smmd999/pro
 - Type: no heading heavier than 600 or larger than 16px on a working page (9).
 - Layout: no empty boxes, oversized buttons or panels that only list shortcuts (4, 13, 24, 25). A page with nothing to set gets the full width.
 - Art: no hand-drawn SVG scenes, decorative icons or soft gradients behind a page (5, 8, 9, 25).
+- Buttons: a toolbar shows the few actions used all the time; the rest sit in one menu by purpose. Never two buttons where one menu does. The highlight in menus, sidebars and toolbars slides (`--glide` in workspace.css); give a new one the same treatment, not its own hover.

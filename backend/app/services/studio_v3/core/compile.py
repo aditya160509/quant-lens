@@ -44,6 +44,9 @@ def compile_spec(spec: Strategy) -> dict:
     if spec.code.strip():
         findings += pycode.check_project(spec.code, params, spec.files)
         used |= {n for n in params if f'"{n}"' in spec.code or f"'{n}'" in spec.code}
+        # `Bands_length` is `length` from the `inputs` of class Bands, which reads it by its own name.
+        classes = re.findall(r"^class\s+(\w+)", spec.code, re.MULTILINE)
+        used |= {n for n in params if any(n.startswith(f"{c}_") for c in classes)}
     else:
         if not (spec.entry_long.strip() or spec.entry_short.strip()):
             findings.append({"severity": "error", "role": "entry_long", "line": 1, "start": 0, "end": 0, "token": "", "message": "No entry rule yet"})
