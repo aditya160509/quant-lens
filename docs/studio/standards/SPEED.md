@@ -1,0 +1,76 @@
+# Speed
+
+The owner's goal: every part of the app runs as fast as it can be made to, whatever the number of users. This covers every backend service and the frontend. Correctness comes first: a faster wrong number is a bug. How to state a measurement is in [CODE_STANDARDS.md](CODE_STANDARDS.md), section 11.
+
+## The loop
+
+1. **Measure** a realistic case (100 names, the full period), not a toy one. `cProfile` sorted by own time for the backend, the browser's performance metrics for the page.
+2. **Take the largest cost first.** A part that is 10% of the time can never give back more than 10%.
+3. **Remove work before speeding it up:** do not compute it twice, do not compute what nobody shows, do not load columns nobody reads.
+4. **Compile what is left** with the tools below.
+5. **Prove the numbers are the same** in a test against the old code: bit for bit, or a stated tolerance with the reason.
+6. **Measure again and write it in the log below.** If the whole run is not faster, take the change out.
+
+## Backend tools
+
+| Work | Use | Avoid |
+|---|---|---|
+| Loops over days, simulation, statistics | Numba, `@njit(cache=True)`, over contiguous arrays | Python loops, `apply`, `iterrows` |
+| Loading, joining and grouping tables | Polars, lazy, only the columns and dates needed | pandas for large tables |
+| Matrix maths | NumPy and SciPy over whole arrays | Loops over cells, `inv` where `solve` will do |
+| Rolling windows | Running sums or one compiled pass | Working out each window afresh |
+| Many independent runs | Processes over all cores (`core/crew.py`) | Threads for Python code, which take turns |
+| Several native libraries at once | One maths thread for each process, if measured to help | Processes that each start a thread per core |
+| The same question again | A cache keyed by code, data version and settings | A cache that cannot tell when it is out of date |
+| Web requests | Heavy work in jobs; many outside calls at once with async | Blocking the event loop |
+| Large answers | Send only what the page draws; compress | Whole tables as JSON |
+
+- `parallel=True` in Numba only where nothing else already uses the cores.
+- `fastmath` stays off: it changes results and breaks missing values.
+- 32-bit floats only for stored curves, never for sums.
+- Numba compiles on first use. Keep `cache=True`, and count that first wait separately.
+- `ta.py` must also run alone in the sandbox, with numpy only. Its compiled loops live in `core/fast.py`.
+
+## Frontend tools
+
+| Work | Use |
+|---|---|
+| Long tables | Draw only the rows in view |
+| Thousands of points or lines | Canvas; WebGL when canvas is measured to be too slow |
+| Heavy sums in the page | Do them on the server, or in a web worker |
+| Repeated drawing | Keep props stable, memoise where a profile shows it helps |
+| First load | Load a view when it is opened |
+| Dragging and typing | Answer at once, send the request after a pause |
+
+Judge the page on a production build. Development mode is slower.
+
+## Another language
+
+Rust, as one small module, only when a profile shows a compiled Numba function is still the largest cost. VectorBT PRO publishes both: the trade simulation is about even (0.93 to 1.19 times), Sharpe is 4.2 times and drawdown 2.9 times faster in Rust ([benchmarks](https://vectorbt.pro/features/performance/benchmarks)). The page stays in TypeScript.
+
+## Order of work
+
+Profile each before changing it. "Where to look" comes from reading or searching the code and is not yet measured unless it says so.
+
+| Part | State | Where to look |
+|---|---|---|
+| Studio engine | Compiled | Per-setting cost on one name (measured, about 0.6 ms) |
+| Studio indicators | `ema`, `rma`, `rsi`, `atr` compiled | `rank`, 11.8 ms on 100 names; `rsi` 8.7 ms; `highest` 8.1 ms (measured) |
+| Studio sweep statistics | NumPy | `goals.measure` to Numba, for the 100,000 settings a minute target (O-140) |
+| Optimise page | Measured in development mode | Table tab, 0.7 s |
+| Studio validate, portfolio, live | Not profiled | |
+| Factors, Screener, Portfolio, Research, Volatility | Some Numba already, in `core/performance.py` or `core/stats.py` | `apply` and `iterrows` in `core` |
+| ML, PCA, Macro, Options | No Numba | `apply` and `iterrows` in ML |
+| Data loading | Not profiled | Columns read but not used |
+| Other pages | Not profiled | |
+
+## Log
+
+Four shared cores, 2026-12-24. Times are single runs.
+
+| What | Before | After | Same numbers |
+|---|---|---|---|
+| `ema(close, 50)`, 3,235 days by 100 names | 21.0 ms | 3.3 ms | Bit for bit, `test_studio_v3_ta.py` |
+| Sweep of 100 settings, 100 names, under the profiler | 2.5 s | 1.4 s | From the line above |
+| `goals.measure`, 2,400 days | 0.84 ms | 0.51 ms | Within 1e-8 on 400 random curves |
+| Sweep of 20,000 settings, one name | not measured on one core | 17.5 s on four | Test compares one core with four |

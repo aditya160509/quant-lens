@@ -37,6 +37,10 @@ Deletion/refactor rule: this workspace often has many uncommitted user changes. 
 
 Use the `ponytail:ponytail` skill for every coding task: the smallest change that fully solves it.
 
+## Speed
+
+Every service and page should run as fast as it can be made to. Follow `docs/studio/standards/SPEED.md`: measure, compile the slow part, prove the numbers are the same, add it to the log.
+
 ## Web research
 
 Use the `use-tinyfish` skill for all web search, page fetching, docs, pricing and competitor research: TinyFish search, then fetch.
