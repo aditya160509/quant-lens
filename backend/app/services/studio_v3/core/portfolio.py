@@ -264,9 +264,13 @@ def net_execution(combined: np.ndarray, members: dict, panel, settings: Settings
                  "traded_separately": float(gross.sum()), "traded_netted": float(np.abs(net).sum()), "approximate": True}
 
 
-def _sector_of(symbols) -> np.ndarray:
+def _sector_of(symbols) -> np.ndarray | None:
+    """Each symbol's sector, "" where it has none; None when the sector file is not on this computer."""
     from app.services.factors_v2.core import data_loader
-    m = data_loader.load_sector_maps()["sector"]
+    try:
+        m = data_loader.load_sector_maps()["sector"]
+    except ValueError:
+        return None
     return np.array([m.get(s, "") for s in symbols])
 
 
@@ -304,7 +308,7 @@ def book_view(E: np.ndarray, panel, bench: np.ndarray | None) -> tuple[dict, lis
                 beta += E[j] * np.cov(x[ok], b[ok])[0, 1] / b[ok].var(ddof=1) * (ok.sum() - 1) / ok.sum()
         stats["book_beta"] = float(beta)
     lab = _sector_of(np.asarray(panel.symbols)[held])
-    rows = [{"sector": k, "net": float(E[held][lab == k].sum()), "gross": float(np.abs(E[held][lab == k]).sum())} for k in sorted(set(lab) - {""})]
+    rows = [] if lab is None else [{"sector": k, "net": float(E[held][lab == k].sum()), "gross": float(np.abs(E[held][lab == k]).sum())} for k in sorted(set(lab) - {""})]
     return stats, rows
 
 
@@ -316,7 +320,10 @@ def overlay(r: np.ndarray, E: np.ndarray, symbols, o: dict) -> tuple[np.ndarray,
     if "max_symbol" in lim:
         s = np.minimum(s, lim["max_symbol"] / np.maximum(np.abs(E).max(1), 1e-12))
     if "max_sector" in lim:
-        sec = np.stack(list(_bucket(E, _sector_of(symbols)).values()) or [np.zeros(len(E))], 1)
+        label = _sector_of(symbols)
+        if label is None:
+            raise Refusal("The sector limit cannot be kept: the sector file is missing.", ["add master_fundamentals.parquet", "clear the sector limit"])
+        sec = np.stack(list(_bucket(E, label).values()) or [np.zeros(len(E))], 1)
         s = np.minimum(s, lim["max_sector"] / np.maximum(np.abs(sec).max(1), 1e-12))
     for k, x in (("max_gross", gross), ("leverage_cap", gross), ("max_net", np.abs(net))):
         if k in lim:

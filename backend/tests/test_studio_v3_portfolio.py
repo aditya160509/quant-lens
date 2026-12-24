@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.services.studio_v3.core import portfolio as P
 
@@ -111,16 +112,24 @@ def test_sleeves_disable_start_and_scale():  # P-5
 
 
 def test_sleeve_bad_date_is_refused():
-    import pytest
-
     from app.services.studio_v3.core.backtest import Refusal
     with pytest.raises(Refusal):
         P.apply_sleeves(_r(50, k=2), {"a": "x"}, {"x": {"start": "not a date"}})
 
 
-def test_run_exposes_member_ids_for_deploy():
+@pytest.fixture
+def pair(tmp_path, monkeypatch):
+    """Two saved strategies in a store of their own."""
+    from app.services.studio_v3.core import store
+    from app.services.studio_v3.core.spec import Strategy
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "studio.db")
+    rules = (("Trend", "close > sma(close, 100)", "close < sma(close, 100)"), ("Dip", "(rsi(close, 5) < 35) & (close > sma(close, 200))", "rsi(close, 5) > 60"))
+    return " ".join(store.create(Strategy(name=n, entry_long=a, exit_long=b))["id"] for n, a, b in rules)
+
+
+def test_run_exposes_member_ids_for_deploy(pair):
     from app.services.studio_v3.features import feature_04 as F
-    m = F.run({"strategy_ids": "6a211f9e020a 3713c9254031"})["meta"]
+    m = F.run({"strategy_ids": pair})["meta"]
     assert [d["name"] for d in m["member_ids"]] == m["names"] and abs(sum(d["weight"] for d in m["member_ids"]) - 1) < 1e-9
 
 
@@ -131,8 +140,6 @@ def test_mean_variance_shrunk_long_only_and_capped():  # P-6
 
 
 def test_sleeve_capital_scales_and_is_bounded():  # P-5
-    import pytest
-
     from app.services.studio_v3.core.backtest import Refusal
     r = _r(100, k=2)
     out = P.apply_sleeves(r, {"a": "x", "b": "y"}, {"x": {"capital": 0.5}})
@@ -163,21 +170,17 @@ def test_capacity_book_and_overlay():  # P-9, P-11, P-23
     assert abs(stats["book_gross"] - 0.1) < 1e-9 and stats["book_beta"] is None
 
 
-def test_run_with_limits_ban_and_bad_input():  # P-5, P-11
-    import pytest
-
+def test_run_with_limits_ban_and_bad_input(pair):  # P-5, P-11
     from app.services.studio_v3.core.backtest import Refusal
     from app.services.studio_v3.features import feature_04 as F
-    ids = "6a211f9e020a 3713c9254031"
+    ids = pair
     with pytest.raises(Refusal):
         F.run({"strategy_ids": ids, "max_gross": -1})
     out = F.run({"strategy_ids": ids, "max_gross": 0.5, "ban": "AAPL", "method": "mean_variance_shrunk"})
     assert out["meta"]["constraints"]["limits"] == {"max_gross": 0.5} and out["meta"]["banned"] == ["AAPL"] and len(out["tables"]["capacity"]) == 2
 
 
-def test_net_execution_book_nesting_and_cash(monkeypatch):  # P-17, P-5, P-23
-    import pytest
-
+def test_net_execution_book_nesting_and_cash(monkeypatch, pair):  # P-17, P-5, P-23
     from app.services.studio_v3.core import book as BK
     from app.services.studio_v3.core import store
     from app.services.studio_v3.core.backtest import Refusal
@@ -188,7 +191,7 @@ def test_net_execution_book_nesting_and_cash(monkeypatch):  # P-17, P-5, P-23
     opp.trades[0, P.T_DIR] = -1  # the same trade the other way: nets to nothing
     out, st = P.net_execution(np.full(40, 1e4), {"a": (res, 1.0), "b": (opp, 1.0)}, panel, Settings(), panel.dates)
     assert st["traded_netted"] == 0 and st["cost_saved_per_year"] > 0 and out[-1] > 1e4 and st["approximate"]
-    ids = "6a211f9e020a 3713c9254031"
+    ids = pair
     with pytest.raises(Refusal):
         F.run({"strategy_ids": ids, "net_execution": "maybe"})
     with pytest.raises(Refusal):

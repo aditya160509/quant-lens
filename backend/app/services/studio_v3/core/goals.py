@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ast
+import itertools
 import math
 import operator
 import re
+import statistics
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -109,8 +111,29 @@ class Frame:
 
 
 def _ratio(r: np.ndarray) -> float | None:
-    sd = r.std(ddof=1) if len(r) > 2 else 0.0
-    return float(r.mean() / sd * math.sqrt(M.ANN)) if sd > 1e-12 else None
+    if (n := len(r)) < 3:
+        return None
+    mean = float(r.sum()) / n
+    sd = math.sqrt(max(float(r @ r) - n * mean * mean, 0.0) / (n - 1))
+    return mean / sd * math.sqrt(M.ANN) if sd > 1e-9 else None
+
+
+def _ratios(r: np.ndarray, parts: list[tuple[int, int]]) -> list[float]:
+    """`_ratio` of many stretches of one series, from running sums; 0 where it has none."""
+    one, two = np.concatenate([[0.0], np.cumsum(r)]).tolist(), np.concatenate([[0.0], np.cumsum(r * r)]).tolist()
+    out = []
+    for a, b in parts:
+        n = b - a
+        mean = (one[b] - one[a]) / n if n > 2 else 0.0
+        sd = math.sqrt(max(two[b] - two[a] - n * mean * mean, 0.0) / (n - 1)) if n > 2 else 0.0
+        out.append(mean / sd * math.sqrt(M.ANN) if sd > 1e-7 else 0.0)
+    return out
+
+
+def _fifths(n: int) -> list[tuple[int, int]]:
+    size, extra = divmod(n, 5)
+    ends = [0, *np.cumsum([size + (i < extra) for i in range(5)]).tolist()]
+    return list(itertools.pairwise(ends))
 
 
 def measure(eq: np.ndarray, pnl: np.ndarray, frame: Frame | None = None, ret: np.ndarray | None = None, bars: np.ndarray | None = None, exposure: np.ndarray | None = None, name: np.ndarray | None = None) -> dict:
@@ -129,35 +152,37 @@ def measure(eq: np.ndarray, pnl: np.ndarray, frame: Frame | None = None, ret: np
                calmar=cagr / abs(fall) if fall < -1e-12 else None, annual_vol=float(sd * math.sqrt(M.ANN)))
     if frame is None:
         return out
-    years = len(r) / M.ANN
+    years, ordered = len(r) / M.ANN, np.sort(r)
     if sd > 1e-12:
         z, s = (r - r.mean()) / sd, r.mean() / sd
-        error = math.sqrt(max(1 - float((z**3).mean()) * s + (float((z**4).mean()) - 1) / 4 * s * s, 1e-6) / max(1, len(r) - 1))
+        z2 = z * z
+        error = math.sqrt(max(1 - float(z2 @ z) / len(z) * s + (float(z2 @ z2) / len(z) - 1) / 4 * s * s, 1e-6) / max(1, len(r) - 1))
         out["low_sharpe"] = float((s - 1.645 * error) * math.sqrt(M.ANN))
         w = frame.weight / frame.weight.sum()
         mean = float((w * r).sum())
         spread = math.sqrt(max(float((w * (r - mean) ** 2).sum()), 0))
         out["recent_sharpe"] = mean / spread * math.sqrt(M.ANN) if spread > 1e-12 else None
-        out["sharpe_without_best"] = _ratio(np.sort(r)[: -max(1, len(r) // 100)])
+        out["sharpe_without_best"] = _ratio(ordered[: -max(1, len(r) // 100)])
         line = np.log(eq)
-        fit = float(np.corrcoef(np.arange(len(line)), line)[0, 1]) if line.std() > 1e-12 else 0.0
+        x, y = np.arange(len(line)) - (len(line) - 1) / 2, line - line.mean()
+        fit = float(x @ y) / math.sqrt(float(x @ x) * float(y @ y)) if float(y @ y) > 1e-20 else 0.0
         out["straightness"] = math.copysign(fit * fit, fit)
     out["recovery"] = float(out["total_return"] / abs(fall)) if fall < -1e-12 else None
-    out["tail_loss"] = float(np.sort(r)[: max(1, len(r) // 20)].mean())
+    out["tail_loss"] = float(ordered[: max(1, len(r) // 20)].mean())
     out["under_water"] = float((dd < -1e-9).mean())
     by_year = [r[s] for s in frame.years]
     if by_year:
         grown = [float(np.prod(1 + y) - 1) for y in by_year]
-        out["worst_year"], out["middle_year"] = min(grown), float(np.median(grown))
-        out["worst_year_sharpe"] = min((_ratio(y) or 0.0) for y in by_year)
+        out["worst_year"], out["middle_year"] = min(grown), float(statistics.median(grown))
+        out["worst_year_sharpe"] = min(_ratios(r, [(s.start, min(s.stop, len(r))) for s in frame.years]))
     if len(r) >= 300:  # the first week of a fold still holds trades chosen in the last one, so it is left out
-        out["folds"] = float(np.median([_ratio(p[5:]) or 0.0 for p in np.array_split(r, 5)]))
+        out["folds"] = float(statistics.median(_ratios(r, [(a + 5, b) for a, b in _fifths(len(r))])))
     if frame.book is not None:
         held = frame.book[frame.start:frame.cut][1:]
         if len(held) == len(r) and (now := _ratio(held)) is not None:
             out["adds"] = (_ratio(0.8 * held + 0.2 * r) or 0.0) - now
     if len(r) >= 100:
-        out["worst_fifth"] = min((_ratio(p) or 0.0) for p in np.array_split(r, 5))
+        out["worst_fifth"] = min(_ratios(r, _fifths(len(r))))
     ends = eq[frame.months]
     if len(ends) > 2:
         out["good_months"] = float((ends[1:] > ends[:-1]).mean())

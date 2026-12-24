@@ -145,6 +145,8 @@ def test_sma_cross_500_names_10_years_speed():  # K-9: measured, budget 5 s cold
     if not data_loader.MARKET_UNIVERSE.exists():
         pytest.skip("market parquet not present")
     symbols = data_loader.parse_symbols({"max_symbols": 500}, default_limit=500)
+    if len(symbols) < 400:
+        pytest.skip(f"the data here names {len(symbols)} symbols, the budget is for 500")
     t0 = time.perf_counter()
     p = data.panel(symbols, "2016-01-01", "2026-01-01")
     c = p.close
