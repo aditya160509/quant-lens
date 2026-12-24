@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core import backtest, optimise
+from ..core import backtest, choose, optimise
 from .inputs import field, parse, shared_inputs
 
 FEATURE_ID = "st02"
@@ -15,6 +15,7 @@ INPUTS = [*shared_inputs(),
           field("custom", "Formula", "text", "sharpe + cagr / abs(max_drawdown)", "Search", depends_on={"field": "objective", "values": ["custom"]}),
           field("max_cells", "Settings to try", "number", 200, "Search", min=4, max=5000),
           field("unseen", "Kept unseen", "number", 0.3, "Search", min=0, max=0.6),
+          field("rule", "Choose by", "select", "plateau", "Search", options=list(choose.RULES)),
           field("patience", "Stop after this many without a better one", "number", 0, "Budget", min=0, max=5000),
           field("budget_s", "Time budget", "number", 0, "Budget", min=0, max=3600, unit="s"),
           field("link", "Link parameters", "text", "", "Constraints"),
@@ -43,7 +44,7 @@ def run(payload: dict[str, Any] | None = None, progress=None) -> dict[str, Any]:
                                 progress, getattr(progress, "cancelled", lambda: False), custom=str(payload.get("custom") or ""), link=str(payload.get("link") or ""),
                                 min_trades=int(payload.get("min_trades") or 0), max_dd=float(payload.get("max_dd") or 0) or None, radius=int(payload.get("radius") or 1),
                                 budget_s=float(payload.get("budget_s") or 0), unseen=min(0.6, max(0.0, float(payload.get("unseen") or 0))), patience=int(payload.get("patience") or 0),
-                                space=payload.get("space") if isinstance(payload.get("space"), dict) else None)
+                                space=payload.get("space") if isinstance(payload.get("space"), dict) else None, rule=str(payload.get("rule") or "plateau"))
     out["meta"]["strategy"] = {"id": sid, "version": version, "name": spec.name, "hypothesis": spec.hypothesis, "regime_claim": spec.regime_claim, "notes": spec.notes}
     trials = out.pop("_trials")
     out = backtest._clean(out)

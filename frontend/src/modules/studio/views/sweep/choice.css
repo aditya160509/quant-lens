@@ -1,0 +1,74 @@
+/* Optimise: choosing a setting, and choosing again */
+.ch-say { margin: 0; font-size: 14px; font-weight: 550; color: var(--text); }
+.ch-say[data-tone="up"] { color: var(--up); }
+.ch-say[data-tone="down"] { color: var(--down); }
+.rs-bar .ch-say { font-size: 13px; }
+.ch-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 16px 28px; }
+.ch-rows { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ch-rows th, .ch-rows td { height: 30px; padding: 0 10px; text-align: end; white-space: nowrap; color: var(--text); font-weight: 400; }
+.ch-rows tr > :first-child { padding-inline-start: 0; text-align: start; }
+.ch-rows tr > :last-child { padding-inline-end: 0; }
+.ch-rows thead th { height: 26px; font-size: 12px; color: var(--text-3); }
+.ch-rows tbody tr + tr { border-top: 1px solid var(--line); }
+.ch-rows tr[data-on] th, .ch-rows td[data-best] { font-weight: 600; }
+.ch-rows td[data-tone="up"] { color: var(--up); }
+.ch-rows td[data-tone="down"] { color: var(--down); }
+.ch-rows .ch-set { text-align: start; }
+.ch-use { display: inline-flex; gap: 2px; vertical-align: middle; }
+.ch-picks .ch-use { opacity: 0; transition: opacity .12s; }
+.ch-picks tr:is(:hover, :focus-within) .ch-use { opacity: 1; }
+@media (hover: none) { .ch-picks .ch-use { opacity: 1; } }
+.ch-pair { width: 18%; min-width: 90px; }
+.ch-pair i { display: block; height: 5px; margin-block: 2px; border-radius: 3px; background: var(--text-4); }
+.ch-pair i + i { background: var(--accent); }
+
+.ch-expect { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 28px; }
+.ch-expect > div:first-child { display: grid; }
+.ch-expect > div:first-child b { font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+.ch-expect > div:first-child b[data-tone="up"] { color: var(--up); }
+.ch-expect > div:first-child span { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.ch-range { position: relative; height: 46px; margin-inline: 24px; }
+.ch-range::before { content: ""; position: absolute; inset: 14px 0 auto; height: 6px; border-radius: 3px; background: var(--panel-2); }
+.ch-range > i { position: absolute; top: 14px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.ch-range > b { position: absolute; top: 11px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); }
+.ch-range > u { position: absolute; top: 9px; width: 1px; height: 16px; background: var(--text-3); text-decoration: none; }
+.ch-range > u span { position: absolute; top: 19px; left: 0; translate: -50% 0; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.ch-strip { position: relative; width: 34%; min-width: 120px; }
+.ch-strip i { position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line-3); }
+.ch-strip i[data-half] { background: var(--text-4); }
+.ch-strip u { position: absolute; top: calc(50% - 6px); width: 1.5px; height: 12px; background: var(--text-2); }
+.ch-strip b { position: absolute; top: calc(50% - 5px); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); }
+
+.ch-checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+.ch-checks .input { width: 58px; height: 24px; padding: 0 6px; text-align: end; font-size: 12px; }
+.ch-checks .input::-webkit-inner-spin-button { display: none; }
+.ch-checks label span { width: 9px; }
+.ch-checks td svg { vertical-align: middle; }
+.ch-gain { position: relative; width: 40%; }
+.ch-gain::before { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 1px; background: var(--line-3); }
+.ch-gain i { position: absolute; left: 50%; top: calc(50% - 4px); height: 8px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.ch-gain i[data-down] { left: auto; right: 50%; border-radius: 3px 0 0 3px; background: var(--down); }
+
+.ch-when { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+.ch-when th { padding: 0 8px 2px 0; font-weight: 400; text-align: start; color: var(--text-3); white-space: nowrap; }
+.ch-when thead th + th { padding: 0 0 2px; text-align: center; }
+.ch-when td { padding: 0; }
+.ch-when button { width: 100%; height: 32px; min-width: 52px; border: 0; border-radius: 4px; cursor: pointer; }
+.ch-when button[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--text); }
+.ch-when button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ch-when button[data-strong="true"], .is-light .ch-when button[data-strong="false"] { color: #111; }
+.ch-when button[data-strong="false"], .is-light .ch-when button[data-strong="true"] { color: #fff; }
+.ch-path { display: grid; gap: 6px; }
+.ch-path > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) 84px; align-items: center; gap: 12px; font-size: 12px; color: var(--text-3); }
+.ch-path > div > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.ch-path > div > span:last-child { text-align: end; }
+.ch-path svg { display: block; width: 100%; height: 34px; }
+.ch-path path { fill: none; stroke: var(--accent); stroke-width: 1.75; vector-effect: non-scaling-stroke; }
+.ch-held { position: relative; height: 40px; }
+.ch-held::before { content: ""; position: absolute; inset: 50% 0 auto; height: 1px; background: var(--line-3); }
+.ch-held i { position: absolute; bottom: 50%; border-radius: 2px 2px 0 0; background: var(--up); }
+.ch-held i[data-down] { bottom: auto; top: 50%; border-radius: 0 0 2px 2px; background: var(--down); }
+.ch-today { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12.5px; }
+.ch-today > b { font-weight: 600; color: var(--text); }
+.ch-today > span:not(.ch-use) { color: var(--text-3); }
+@media (max-width: 760px) { .ch-split, .ch-expect { grid-template-columns: minmax(0, 1fr); gap: 14px; } .ch-path > div { grid-template-columns: 64px minmax(0, 1fr) 62px; gap: 8px; } }

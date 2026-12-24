@@ -23,7 +23,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 0 | 23 |
 | Chart | 79 | 2 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
-| Optimise | 33 | 2 | 121 | 1 |
+| Optimise | 47 | 4 | 105 | 1 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 17 | 0 | 10 | 0 |
 | Checks | 32 | 11 | 20 | 0 |
-| **Total** | 507 | 94 | 229 | 58 |
+| **Total** | 521 | 96 | 213 | 58 |
 
 ## Next
 
@@ -711,27 +711,27 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ### Is choosing worth it
 
-- [ ] O-94 Does tuning help at all: over walk-forward, the tuned setting against the present one, a random one, the middle of all and buy and hold. If tuning loses, the page says so first
-- [ ] O-95 Five ways to pick, side by side: highest, plateau, middle of all, most often chosen, present; searched and unseen results for each. The rule is fixed before the unseen part is shown
-- [ ] O-96 Trade the plateau, not a point: several settings held together in equal parts and saved as one strategy, compared with the single best
-- [ ] O-97 Settings grouped by how alike their returns are, with one pick from each group instead of ten copies of the winner (VectorBT PRO advises this)
-- [ ] O-98 Honest expectation: the middle result of all settings for every statistic, with the chosen setting marked on the spread (System Parameter Permutation, StrategyQuant)
-- [ ] O-99 Search profile with pass or fail: share profitable, average above zero, best not far from average, even spread, smooth surface; bars can be edited (StrategyQuant)
-- [ ] O-100 What to expect live: the winner's Sharpe marked down for tries, length and shape of the record, as a range
-- [ ] O-101 Chance this sweep is overfit (PBO), worked out from the returns already in memory, on this page with no extra run
+- [x] O-94 Does tuning help at all: over walk-forward, the tuned setting against the present one, a random one, the middle of all and buy and hold. If tuning loses, the page says so first
+- [x] O-95 Five ways to pick, side by side: highest, plateau, middle of all, most often chosen, present; searched and unseen results for each. The rule is fixed before the unseen part is shown
+- [ ] O-96 Trade the plateau, not a point: several settings held together in equal parts and saved as one strategy, compared with the single best **Partly.** Left: saving the group as one strategy (its results, searched and unseen, are shown)
+- [x] O-97 Settings grouped by how alike their returns are, with one pick from each group instead of ten copies of the winner (VectorBT PRO advises this)
+- [x] O-98 Honest expectation: the middle result of all settings for every statistic, with the chosen setting marked on the spread (System Parameter Permutation, StrategyQuant)
+- [x] O-99 Search profile with pass or fail: share profitable, average above zero, best not far from average, even spread, smooth surface; bars can be edited (StrategyQuant)
+- [x] O-100 What to expect live: the winner's Sharpe marked down for tries, length and shape of the record, as a range
+- [x] O-101 Chance this sweep is overfit (PBO), worked out from the returns already in memory, on this page with no extra run
 - [ ] O-102 Same sweep on shuffled prices: the best score chance alone gives with these ranges and this method, and where ours falls (Build Alpha permutation, MCPT)
-- [ ] O-103 Is the extra parameter worth it: the sweep with each parameter frozen; one that does not earn its place is named, with a button to freeze it
+- [x] O-103 Is the extra parameter worth it: the sweep with each parameter frozen; one that does not earn its place is named, with a button to freeze it
 
 ### Re-tuning
 
-- [ ] O-104 How often to re-tune: never, yearly, half-yearly, quarterly or monthly against how much past to use, with the best region marked by its centre and not its top cell (StrategyQuant, TradeStation, MultiCharts matrix). Shares its engine with V-17
-- [ ] O-105 Rolling, growing or shrinking past, calendar dates, and a gap between search and trade (Wealth-Lab, VectorBT PRO)
-- [ ] O-106 Windows as a table and a timeline: chosen setting, searched against unseen, and the path of each parameter through time (TradeStation, AmiBroker)
-- [ ] O-107 Which rule picks inside each window: highest, plateau, middle of the top ten, or the group (Wealth-Lab selectors)
+- [x] O-104 How often to re-tune: never, yearly, half-yearly, quarterly or monthly against how much past to use, with the best region marked by its centre and not its top cell (StrategyQuant, TradeStation, MultiCharts matrix). Shares its engine with V-17
+- [ ] O-105 Rolling, growing or shrinking past, calendar dates, and a gap between search and trade (Wealth-Lab, VectorBT PRO) **Partly.** Left: a shrinking past, and a gap between search and trade (rolling, growing and calendar months work)
+- [x] O-106 Windows as a table and a timeline: chosen setting, searched against unseen, and the path of each parameter through time (TradeStation, AmiBroker)
+- [x] O-107 Which rule picks inside each window: highest, plateau, middle of the top ten, or the group (Wealth-Lab selectors)
 - [ ] O-108 Open positions carry over a re-tune or close at it; the cost of switching settings is charged (VectorBT PRO, AmiBroker)
-- [ ] O-109 Judged by the t-statistic of the joined unseen returns. Walk-forward efficiency is shown but passes nothing: a study with known answers found its usual 0.5 and 0.8 bars do not separate good from bad (Soloviov, wfo.marketmaker.cc)
-- [ ] O-110 How long a setting lasts: unseen results by months since tuning, and the point where the edge fades
-- [ ] O-111 Today's setting: the search on the latest window, what it would change, and the date the next re-tune is due (Wealth-Lab, Zorro)
+- [x] O-109 Judged by the t-statistic of the joined unseen returns. Walk-forward efficiency has left the page: a study with known answers found its usual 0.5 and 0.8 bars do not separate good from bad (Soloviov, wfo.marketmaker.cc)
+- [x] O-110 How long a setting lasts: unseen results by months since tuning, and the point where the edge fades
+- [x] O-111 Today's setting: the search on the latest window, what it would change, and the date the next re-tune is due (Wealth-Lab, Zorro)
 - [ ] O-112 Re-tune on schedule after new data arrives. It writes a proposed version with the difference and never applies it alone. Needs the daily update job (DR-3)
 - [ ] O-113 Out-of-date alarm: a live strategy whose setting has left the plateau on fresh data is marked on Home and Live
 - [ ] O-114 A setting for each market state, with the states learnt only from the past inside each window. Kept only if it beats one fixed setting on unseen data; otherwise the page says to stay with one (QuanterLab, Chan's conditional optimisation)

@@ -73,7 +73,8 @@ function liveHero(r: FeatureResult): HeroSpec | null {
 const LiveSweep = dynamic(() => import("./views/LiveSweep"), { ssr: false });
 const BV = group(() => import("./views/BacktestViews") as Promise<Record<string, unknown>>);
 const OV = group(() => import("./views/OptimiseViews") as Promise<Record<string, unknown>>);
-registerViews({ stSweepAnswer: OV.SweepAnswer, stParamMap: OV.ParamMap, stImportance: OV.Importance, stSweepScatter: OV.SweepScatter, stParallel: OV.ParallelLines, stSweepForward: OV.SweepForward, stSweepTable: OV.SweepTable, stSpread: OV.Spread, stHistory: OV.History, stSensitivity: OV.Sensitivity },
+const CV = group(() => import("./views/sweep/Choice") as Promise<Record<string, unknown>>);
+registerViews({ stTuningWorth: CV.TuningWorth, stWaysToPick: CV.WaysToPick, stExpect: CV.HonestExpectation, stProfile: CV.SearchProfile, stGroups: CV.DifferentSettings, stParamWorth: CV.ParameterWorth, stRetune: CV.Retune, stFade: CV.Fade, stSweepAnswer: OV.SweepAnswer, stParamMap: OV.ParamMap, stImportance: OV.Importance, stSweepScatter: OV.SweepScatter, stParallel: OV.ParallelLines, stSweepForward: OV.SweepForward, stSweepTable: OV.SweepTable, stSpread: OV.Spread, stHistory: OV.History, stSensitivity: OV.Sensitivity },
   ["stSweepScatter", "stSpread", "stSweepForward", "stHistory"]);
 const PV = group(() => import("./views/PortfolioViews") as Promise<Record<string, unknown>>);
 registerViews({ stTree: PV.Tree, stWeightsTime: PV.WeightsOverTime, stFrontier: PV.FrontierView, stPfRisk: PV.RiskStats, stPfBook: PV.DeployBook }, ["stWeightsTime", "stFrontier"]);
@@ -263,25 +264,32 @@ export const STUDIO_LAB: LabConfig = {
       sections: [
         { id: "answer", label: "Answer", items: [
           { keys: ["heatmap"], span: 12, view: "stSweepAnswer", title: "Setting to use" },
+          { keys: ["cells"], span: 12, view: "stTuningWorth", title: "Is tuning worth it" },
           { keys: ["heatmap"], span: 12, view: "stParamMap", title: "Map" },
+          { keys: ["cells"], span: 12, view: "stWaysToPick", title: "Ways to pick" },
+          { keys: ["cells"], span: 12, view: "stExpect", title: "Sharpe to expect" },
           { keys: ["warnings"], span: 12, view: "stWarnings", title: "Reasons to doubt it" },
           { keys: ["cells"], span: 12, view: "stSensitivity", title: "Around it" },
         ] },
         { id: "unseen", label: "Unseen", items: [
           { keys: ["cells"], span: 12, view: "stSweepScatter", title: "One statistic against another" },
-          { keys: ["walk"], span: 12, view: "stSweepForward", title: "Re-chosen as it went" },
+          { keys: ["cells"], span: 12, view: "stRetune", title: "When to choose again" },
+          { keys: ["cells"], span: 12, view: "stFade", title: "How long a choice lasts" },
           { keys: ["spread"], span: 12, view: "stSpread", title: "Settings on the plateau" },
         ] },
         { id: "search", label: "Search", items: [
           { keys: ["cells"], span: 12, view: "stParallel", title: "Every setting" },
           { keys: ["importance"], span: 5, view: "stImportance", title: "What matters" },
-          { keys: ["cells"], span: 7, view: "stHistory", title: "Best so far" },
+          { keys: ["cells"], span: 7, view: "stParamWorth", title: "Worth choosing" },
+          { keys: ["cells"], span: 12, view: "stProfile", title: "Health of the search" },
+          { keys: ["cells"], span: 12, view: "stGroups", title: "Settings that differ" },
+          { keys: ["cells"], span: 12, view: "stHistory", title: "Best so far" },
         ] },
         { id: "sets", label: "Table", items: [
           { keys: ["cells"], span: 12, view: "stSweepTable", title: "Settings" },
         ] },
       ],
-      drop: ["top_sets", "pareto", "stability", "forward_windows"],
+      drop: ["top_sets", "pareto", "stability", "walk", "forward_windows"],
     },
   },
   manifest: (raw) => (raw as { features: RawFeature[] }).features.filter((f) => f.id in CATALOG).map(toSpec),

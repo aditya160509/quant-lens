@@ -240,17 +240,18 @@ def pbo_detail(m: np.ndarray, partitions: int = 8) -> dict | None:
 
     if m.ndim != 2 or m.shape[1] < 8 or m.shape[0] < partitions * 2 or not np.isfinite(m).all():
         return None
-    blocks = np.array_split(np.arange(len(m)), partitions)
+    blocks = np.array_split(m, partitions)
+    size, total, squares = np.array([len(b) for b in blocks], float), np.array([b.sum(0) for b in blocks]), np.array([(b**2).sum(0) for b in blocks])
 
-    def sr(x):
-        sd = x.std(0, ddof=1)
-        return np.where(sd > 1e-12, x.mean(0) / np.where(sd > 1e-12, sd, 1), 0.0)
+    def sr(picked: list[int]):  # from each block's sums, so a combination costs one addition per block
+        n = size[picked].sum()
+        mean = total[picked].sum(0) / n
+        var = np.maximum(squares[picked].sum(0) / n - mean**2, 0) * n / (n - 1)
+        return np.where(var > 1e-20, mean / np.sqrt(np.where(var > 1e-20, var, 1)), 0.0)
 
     below, logits, pairs = [], [], []
     for train in combinations(range(partitions), partitions // 2):
-        tr = np.concatenate([blocks[i] for i in train])
-        te = np.concatenate([blocks[i] for i in range(partitions) if i not in train])
-        s_tr, s_te = sr(m[tr]), sr(m[te])
+        s_tr, s_te = sr(list(train)), sr([i for i in range(partitions) if i not in train])
         winner = int(np.argmax(s_tr))
         rank = st.rankdata(s_te, method="average")[winner] / (m.shape[1] + 1)
         below.append(rank <= 0.5)

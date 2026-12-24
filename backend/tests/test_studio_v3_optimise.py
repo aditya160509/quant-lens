@@ -3,6 +3,7 @@
 import time
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from app.services.studio_v3.core import optimise as O
@@ -196,3 +197,48 @@ def test_two_different_sweeps_never_share_a_hash():
 def test_the_luck_hurdle_is_never_below_the_sampling_error_of_one_sharpe():
     alike = np.array([1.0, 1.001, 0.999])
     assert O._hurdle(20, alike, 252) == pytest.approx(2 * O._hurdle(20, alike, 1008)) and O._hurdle(20, alike, 252) > O._hurdle(5, alike, 252) > 0.5
+
+
+def _curves(means, days=1500, seed=3):
+    """Ten settings of one parameter; `means(k, half)` is each one's daily drift in the first and second half."""
+    rng, dates = np.random.default_rng(seed), pd.bdate_range("2015-01-01", periods=days)
+    out = []
+    for k in range(10):
+        r = rng.normal(0, 0.01, days) + np.where(np.arange(days) < days // 2, means(k, 0), means(k, 1))
+        eq = np.cumprod(1 + r).astype(np.float32)
+        out.append({"a": float(k), "score": float(k), "neighbourhood": float(k), "trial": k + 1, "sharpe": 1.0, "cagr": 0.1, "max_drawdown": -0.1, "profit_factor": 1.5, "trades": 30, "total_return": 0.1, "_equity": eq})
+    return out, dates
+
+
+def test_choosing_never_sees_what_comes_after():  # O-94, O-104
+    from app.services.studio_v3.core import choose
+
+    cells, dates = _curves(lambda k, half: 0.0002 * k)
+    panel = lambda: choose.Panel(np.array([c["_equity"] for c in cells], dtype=float), np.arange(10.0)[:, None])
+    before = choose.walk(panel(), dates, 500, 3, 252, "plateau")[1]
+    for c in cells:  # a different future after bar 1,000
+        c["_equity"][1000:] = c["_equity"][999] * np.cumprod(np.full(500, 1.0 + 0.001 * (5 - c["a"])))
+    after = choose.walk(panel(), dates, 500, 3, 252, "plateau")[1]
+    pairs = [(x[2].tolist(), y[2].tolist()) for x, y in zip(before, after, strict=True) if x[0] <= 999]
+    assert len(pairs) > 5 and all(x == y for x, y in pairs)
+
+
+def test_tuning_is_judged_against_leaving_it_alone():  # O-94
+    from app.services.studio_v3.core import choose
+
+    ranges = {"a": (0.0, 9.0, 1.0)}
+    cells, dates = _curves(lambda k, half: 0.002 if k >= 7 else 0.0)
+    study = lambda still: choose.study(cells, ["a"], ranges, dates, 1000, ({"a": float(still)}, cells[still]["_equity"]), None, 0.5, {}, "plateau")
+    assert study(0)["verdict"]["state"] == "paid" and study(8)["verdict"]["state"] == "same"
+    out = study(0)
+    assert out["today"]["setting"]["a"] >= 7 and out["worth"][0]["gain"] > 0 and len(out["schedule"]) == 25
+    assert out["expect"]["low"] < out["expect"]["sharpe"] < out["expect"]["high"] and next(p for p in out["picks"] if p["key"] == "present")["setting"] == {"a": 0.0}
+
+
+def test_running_sums_give_the_same_sharpe_as_the_returns():
+    from app.services.studio_v3.core import choose
+
+    cells, _ = _curves(lambda k, half: 0.0003 * k)
+    p = choose.Panel(np.array([c["_equity"] for c in cells], dtype=float), np.arange(10.0)[:, None])
+    r = p.r[4, 200:700]
+    assert p.sharpe(200, 700)[4] == pytest.approx(r.mean() / r.std(ddof=1) * np.sqrt(252), rel=1e-6)
