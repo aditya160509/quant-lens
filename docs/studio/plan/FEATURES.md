@@ -23,7 +23,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 0 | 23 |
 | Chart | 79 | 2 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
-| Optimise | 78 | 12 | 66 | 1 |
+| Optimise | 92 | 15 | 49 | 1 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 17 | 0 | 10 | 0 |
 | Checks | 32 | 11 | 20 | 0 |
-| **Total** | 552 | 104 | 174 | 58 |
+| **Total** | 566 | 107 | 157 | 58 |
 
 ## Next
 
@@ -690,14 +690,14 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] O-76 Funded-account rules as a goal: chance of reaching the target before the daily or total loss limit (Roboquant, QuantPulse)
 - [ ] O-77 Good for the portfolio: score a setting by what it adds to the strategies already held, not alone
 - [ ] O-78 Try a formula or objective.py on the last run before the sweep starts; names complete as you type; saved goals can be named and reused
-- [ ] O-79 Re-rank a finished sweep by another goal at once, with nothing run again; each new goal looked at is added to the tries (MetaTrader 5 re-ranks, nobody counts it)
+- [ ] O-79 Re-rank a finished sweep by another goal at once, with nothing run again; each new goal looked at is added to the tries (MetaTrader 5 re-ranks, nobody counts it) **Partly.** Left: counting each new goal looked at as a try
 
 ### More than one past
 
 - [ ] O-80 Noise search: every setting is scored on the real prices and on 50 slightly altered copies; the map switches between real, middle and worst (Build Alpha's paid headline feature) **Partly.** Left: the map for altered prices alone (each setting's middle and near-worst are in the table; the map shows the combined kept score)
 - [ ] O-81 Other pasts: settings scored on block-bootstrap histories, ranked by a chosen percentile and not the average (arXiv 2510.12725) **Partly.** Left: choosing the percentile (the middle and the worst tenth are shown)
 - [ ] O-82 Purged time folds: a setting's score is its middle score over folds, with a gap between them (VectorBT PRO)
-- [ ] O-83 Each year on its own: a small map per year, and one map of the worst year for every setting
+- [x] O-83 Each year on its own: a small map per year, and one map of the worst year for every setting
 - [ ] O-84 Name by name: how many names a setting works on, one shared setting against one per name, and the cost in overfitting of the second (NinjaTrader basket, TradingView extensions) **Partly.** Left: one setting per name (share of names in profit is a goal, a limit and a column)
 - [x] O-85 Unseen names as well as unseen dates: search on half the names, show the other half beside it
 - [ ] O-86 Universe and bar size table: the same sweep across universes and bar sizes, each cell opening its map (Roboquant, QuantPulse)
@@ -739,21 +739,21 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 ### Reading the result, part two
 
 - [ ] O-115 While it runs: leaderboard, best equity line so far, settings per second and time left (TradingView extensions, W&B)
-- [ ] O-116 Point at any cell, dot or row for its equity line and key numbers, without leaving the page
-- [ ] O-117 Pick two to four settings to compare: equity lines, statistics, and the trades that differ
-- [ ] O-118 One selection everywhere: rows picked in the table light up on the map, the scatter and the parallel lines, and the reverse
-- [ ] O-119 Every pair of parameters as a wall of small maps; click one to open it (Optuna contour)
-- [ ] O-120 The other parameters on the map: held at a value with a slider, or shown as best, middle or worst over all of them (VectorBT PRO, AmiBroker water level)
-- [ ] O-121 One parameter's curve with its band, and winning and losing trades under it (Zorro parameter chart)
+- [x] O-116 Point at any cell, dot or row for its equity line and key numbers, without leaving the page
+- [ ] O-117 Pick two to four settings to compare: equity lines, statistics, and the trades that differ **Partly.** Left: the trades that differ
+- [x] O-118 One selection everywhere: rows picked in the table light up on the map, the scatter and the parallel lines, and the reverse
+- [x] O-119 Every pair of parameters as a wall of small maps; click one to open it (Optuna contour)
+- [x] O-120 The other parameters on the map: held at a value with a slider, or shown as best, middle or worst over all of them (VectorBT PRO, AmiBroker water level)
+- [x] O-121 One parameter's curve with its band, and winning and losing trades under it (Zorro parameter chart)
 - [ ] O-122 Which parameters act together, and whether raising each helps or hurts (Optuna, W&B)
-- [ ] O-123 Map of the difference: searched minus unseen, this sweep minus an earlier one, or one statistic against another
-- [ ] O-124 Play the map through the years and watch whether the hill stays put or wanders
-- [ ] O-125 Does rank hold: settings in ten groups by searched score, with the unseen average of each group
-- [ ] O-126 Every setting's equity as one fan, with the present and the chosen setting drawn on it
-- [ ] O-127 Where the search has looked, and which parts of the ranges are still empty
-- [ ] O-128 Settings that make the same trades shown as one row, with the count
-- [ ] O-129 Table: colour by value, pin, star, note, several rows at once, filter by formula, group by any parameter, saved column sets (Wealth-Lab, MetaTrader 5)
-- [ ] O-130 Settings that failed are listed with the error and the line, and can be run again alone
+- [x] O-123 Map of the difference: searched minus unseen, this sweep minus an earlier one, or one statistic against another
+- [x] O-124 Play the map through the years and watch whether the hill stays put or wanders
+- [x] O-125 Does rank hold: settings in ten groups by searched score, with the unseen average of each group
+- [x] O-126 Every setting's equity as one fan, with the present and the chosen setting drawn on it
+- [x] O-127 Where the search has looked, and which parts of the ranges are still empty
+- [x] O-128 Settings that make the same trades shown as one row, with the count
+- [x] O-129 Table: colour by value, pin, star, note, several rows at once, filter by formula, group by any parameter, saved column sets (Wealth-Lab, MetaTrader 5)
+- [ ] O-130 Settings that failed are listed with the error and the line, and can be run again alone **Partly.** Left: settings that crash, with the error and line, and running them again alone (ruled-out ones are listed with the reason)
 - [ ] O-131 The answer in one plain sentence with its two strongest reasons for and against, written by rules and not by a model
 - [ ] O-132 One-page report with the map, the choice and the doubts; print, PDF and read-only link
 
@@ -785,7 +785,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [ ] O-150 Sweep every strategy in a folder with one setup and get a table of what survived. Shares its runner with V-31
 - [ ] O-151 Sweep setups saved as templates: quick look, full search, robust search; three come ready made
 - [ ] O-152 Choosing a setting writes down why: rule used, score, unseen result, tries, date; shown in the version history
-- [ ] O-153 Keys: move over the map with the arrows, Enter to backtest, S to save, C to compare
+- [x] O-153 Keys: move over the map with the arrows, Enter to backtest, S to save, C to compare
 
 ### Open to code, agents and other tools
 

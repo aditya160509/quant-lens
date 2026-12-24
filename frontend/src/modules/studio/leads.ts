@@ -22,7 +22,6 @@ export function lead(view: string, r: FeatureResult): string | null {
     case "stByRegime": { const t = rows("by_regime")[0]; return t && isNum(t.share) ? `${pct(t.share, 0)} of profit in ${String(t.regime)} (${String(t.trades)} trades)` : null; }
     case "stSeasonality": { const s = [...rows("seasonality")].sort((a, b) => (b.mean as number) - (a.mean as number)); return s.length >= 12 ? `Best month ${String(s[0].month)} ${pct(s[0].mean, 1)}; worst ${String(s.at(-1)!.month)} ${pct(s.at(-1)!.mean, 1)}` : null; }
     case "stStabilityOpt": { const st = (r.meta as { stability?: { within_20pct: number; cells: number } }).stability; return st ? `${pct(st.within_20pct, 0)} of ${st.cells} neighbours within 20% of the best` : null; }
-    case "stSpread": { const l = (r.meta as { spread_labels?: string[] }).spread_labels ?? []; return l.length ? `${l.length} settings on the plateau; best ${l[0]}` : null; }
     case "stConditions": { const c = rows("conditions").filter((q) => isNum(q.sharpe)).sort((a, b) => (a.sharpe as number) - (b.sharpe as number))[0]; return c ? `Weakest: ${String(c.condition).toLowerCase()}, Sharpe ${(c.sharpe as number).toFixed(2)}` : null; }
     case "stRuleCheck": { const c = m.rule_check; return c?.starts ? `Passes from ${c.pass} of ${c.starts} start dates (${pct(c.pass_share ?? 0, 0)})` : null; }
     case "dataTable": return null;

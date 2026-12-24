@@ -21,7 +21,7 @@ import { Fan } from "./sweep/Fan";
 import { Peek, usePeeking } from "./sweep/Peek";
 import { GoalSelect, Picked, StarButton, StatSelect, useBacktest } from "./sweep/Picked";
 import { cellsOf, chosenOf, fmt, indexOf, labelOf, metaOf, minusOf, paramText, presentOf, save, signOf, statOf, statsOf, type Cell } from "./sweep/shared";
-import { settingKey, useGoal, useMarks, usePicked, usePrefs, type Prefs } from "./sweep/state";
+import { settingKey, useGoal, useMarks, usePicked, usePrefs, type Mark, type Prefs } from "./sweep/state";
 import "./run/run.css";
 import "./sweep/sweep.css";
 
@@ -105,19 +105,22 @@ export function SweepForward({ rows, result }: ViewProps) {
 }
 
 const TABLE = ["sharpe", "unseen_sharpe", "cagr", "unseen_return", "max_drawdown", "unseen_drawdown", "profit_factor", "win_rate", "trades", "same_trades", "neighbourhood", "robust", "note", "excluded", "trial"], VIEW = "studio-sweep";
+/** The settings the table shows, best on the goal first; the ones that traded alike are one row when joined. */
+function tableRows(result: ViewProps["result"], goal: string, show: NonNullable<Prefs["show"]>, passes: ((c: Cell) => boolean) | undefined, joined: boolean, marks: Record<string, Mark>): Row[] {
+  const { objective } = metaOf(result), kept = cellsOf(result).filter((c) => (show === "robust" ? c.robust === true : show === "excluded" ? !!c.excluded : show === "starred" ? marks[settingKey(result, c)]?.star : true) && (passes?.(c) ?? true));
+  const one = joined ? sameTrades(kept) : kept.map((cell) => ({ cell, trials: [cell.trial as number] })), twins = one.some((g) => g.trials.length > 1);
+  // A setting a limit ruled out has no score, but still a value of the statistic the score is.
+  const rank = (c: Cell) => { const v = c[goal] ?? (goal === "score" ? c[objective] : null); return isNum(v) ? signOf(goal, result) * v : -Infinity; };
+  return one.sort((a, b) => rank(b.cell) - rank(a.cell))
+    .map(({ cell, trials }) => { const { score, plateau: _p, ...c } = cell, note = marks[settingKey(result, cell)]?.note; void _p; return { ...c, ...(objective in cell ? {} : { score }), ...(twins ? { same_trades: trials.length } : {}), ...(note ? { note } : {}) } as Row; });
+}
 /** Every setting tried, best on the goal first. Rows can be starred, noted, filtered by a formula and picked together. */
 export function SweepTable({ result }: ViewProps) {
-  const m = metaOf(result), [prefs, set] = usePrefs(result), [goal] = useGoal(result), [picked, setPicked] = usePicked(result), marks = useMarks(result), peek = usePeeking(), run = useBacktest(result), cells = cellsOf(result);
-  const [text, setText] = useState(prefs.filter ?? ""), show = prefs.show ?? "all", names = useMemo(() => [...m.parameters.map((n) => [n, n] as [string, string]), ...["score", ...statsOf(result), m.objective].map((k) => [k, labelOf(k, result)] as [string, string]), ["trial", "Trial"] as [string, string]], [m, result]);
-  const filter = useMemo(() => rowFilter(text, names), [text, names]), passes = useMemo(() => filter.test ?? rowFilter(prefs.filter ?? "", names).test, [filter, prefs.filter, names]); // half-typed text keeps the last filter that worked
-  const rows = useMemo(() => {
-    const kept = cells.filter((c) => (show === "robust" ? c.robust === true : show === "excluded" ? !!c.excluded : show === "starred" ? marks.all[settingKey(result, c)]?.star : true) && (passes?.(c) ?? true));
-    const one = prefs.apart ? kept.map((cell) => ({ cell, trials: [cell.trial as number] })) : sameTrades(kept), twins = one.some((g) => g.trials.length > 1);
-    // A setting a limit ruled out has no score, but still a value of the statistic the score is.
-    const rank = (c: Cell) => { const v = c[goal] ?? (goal === "score" ? c[m.objective] : null); return isNum(v) ? signOf(goal, result) * v : -Infinity; };
-    return one.sort((a, b) => rank(b.cell) - rank(a.cell))
-      .map(({ cell, trials }) => { const { score, plateau: _p, ...c } = cell, note = marks.all[settingKey(result, cell)]?.note; void _p; return { ...c, ...(m.objective in cell ? {} : { score }), ...(twins ? { same_trades: trials.length } : {}), ...(note ? { note } : {}) } as Row; });
-  }, [cells, show, passes, prefs.apart, goal, marks.all, m.objective, result]);
+  const m = metaOf(result), [prefs, set] = usePrefs(result), [goal] = useGoal(result), [picked, setPicked] = usePicked(result), { all: marks } = useMarks(result), peek = usePeeking(), run = useBacktest(result), cells = cellsOf(result);
+  const [text, setText] = useState(prefs.filter ?? ""), show = prefs.show ?? "all", names = useMemo(() => [...metaOf(result).parameters.map((n) => [n, n] as [string, string]), ...["score", ...statsOf(result), metaOf(result).objective].map((k) => [k, labelOf(k, result)] as [string, string]), ["trial", "Trial"] as [string, string]], [result]);
+  // Half-typed text keeps the last filter that worked.
+  const filter = useMemo(() => rowFilter(text, names), [text, names]), passes = useMemo(() => rowFilter(text, names).test ?? rowFilter(prefs.filter ?? "", names).test, [text, prefs.filter, names]);
+  const rows = useMemo(() => tableRows(result, goal, show, passes, !prefs.apart, marks), [result, goal, show, passes, prefs.apart, marks]);
   // The statistic the page ranks by is always a column, also when it was hidden before.
   useEffect(() => { const t = useTableViews.getState(), v = t.live[VIEW]; if (v?.hidden.includes(goal)) t.set(VIEW, { ...v, hidden: v.hidden.filter((k) => k !== goal) }); }, [goal]);
   // Picks this filter hides stay picked, and a new one goes last so the others keep their colours.

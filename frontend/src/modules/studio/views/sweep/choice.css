@@ -82,3 +82,11 @@
 .ch-heat tbody tr + tr { border-top: 0; }
 .ch-heat [data-strong="true"], .is-light .ch-heat [data-strong="false"] { color: #111; }
 .ch-heat [data-strong="false"], .is-light .ch-heat [data-strong="true"] { color: #fff; }
+@media (max-width: 640px) {
+  .ch-rows th, .ch-rows td { padding-inline: 5px; }
+  .ch-pasts th, .ch-checks th, .ch-spread th { white-space: normal; line-height: 1.25; }
+  .ch-pasts .ch-strip, .ch-spread .ch-strip { width: 32%; min-width: 64px; }
+  .ch-pasts tr > :nth-child(4):not([colspan]), .ch-spread tr > :nth-child(5) { display: none; }
+  .ch-checks label { font-size: 0; gap: 2px; }
+  .ch-checks label span { font-size: 12px; }
+}

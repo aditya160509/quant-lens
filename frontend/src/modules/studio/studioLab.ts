@@ -278,7 +278,7 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["cells"], span: 12, view: "stPasts", title: "On other pasts" },
           { keys: ["cells"], span: 12, view: "stRetune", title: "When to choose again" },
           { keys: ["cells"], span: 12, view: "stFade", title: "How long a choice lasts" },
-          { keys: ["spread"], span: 12, view: "stSpread", title: "Settings on the plateau" },
+          { keys: ["spread"], span: 12, view: "stSpread", title: "Equity of the settings" },
         ] },
         { id: "search", label: "Search", items: [
           { keys: ["cells"], span: 12, view: "stParallel", title: "Every setting" },
