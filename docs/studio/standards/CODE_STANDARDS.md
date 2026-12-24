@@ -3,7 +3,7 @@
 **Scope:** Quant Lens Studio v3  
 **Purpose:** Mandatory review checklist for all implementation changes, refactors, bug fixes and releases.  
 **Status:** Normative engineering standard  
-**Related documents:** `docs/studio/plan/PLAN.md`, `CHECKLIST.md`, `DECISIONS.md`, `PAGES.md`, `REVIEW.md`
+**Related documents:** `docs/studio/plan/PLAN.md`, `FEATURES.md`, `DECISIONS.md`
 
 ## 0. Enforcement and release policy
 

@@ -361,7 +361,7 @@ Spec: `../reviews/product/STUDIO_V2_PRODUCT_REVIEW.md` (written 2026-11-09). Sel
 
 #### 7a. Studio checklist and order
 
-Build list: [Studio CHECKLIST.md](../studio/plan/CHECKLIST.md), 9 batches, 40 items. Order: Decisions, Fix what is wrong, Trust features, Data and the end of `studio_v2`, Develop, Chart as a tab, Merge and present, Freedom, Ship. Chart is Batch 6; it waits for the parquet-first loader in Batch 4.
+Build list: [Studio FEATURES.md](../studio/plan/FEATURES.md), 9 batches, 40 items. Order: Decisions, Fix what is wrong, Trust features, Data and the end of `studio_v2`, Develop, Chart as a tab, Merge and present, Freedom, Ship. Chart is Batch 6; it waits for the parquet-first loader in Batch 4.
 
 - **Needs Screener:** the kit and exhibits, the Typst report, the universe picker, and later Apprise delivery.
 - **Needs Research:** the trial counter and deflated Sharpe in Batch 3 use the Research ledger and the shared validation statistics.

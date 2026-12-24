@@ -59,4 +59,4 @@ What the data can and cannot support, and what Studio does about it. Source: `li
 
 ## Open owner decisions
 
-See CHECKLIST "Decisions for the owner": Pyodide, OpenBB licence, `arch` licence, Pine import.
+See [FEATURES.md](FEATURES.md), "Owner decisions still open".

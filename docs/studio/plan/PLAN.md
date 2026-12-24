@@ -2,7 +2,7 @@
 
 Date: 2026-11-15. Status: proposed, not started. Owner decision taken: **rewrite from scratch**. Nothing in the current Studio code is kept as code; ideas that worked are carried over by name (section 4). The chart engine is also taken apart and rebuilt (section 6); it is the only part with progress worth mining.
 
-Companion files: [FEATURES_AND_OUTPUTS.md](FEATURES_AND_OUTPUTS.md) (every page, input and output), [REUSE.md](../research/REUSE.md) (what to copy from Screener, Research, ML), [COMPETITORS.md](../research/COMPETITORS.md) and [OPEN_SOURCE.md](../research/OPEN_SOURCE.md) (research), [CHECKLIST.md](CHECKLIST.md) (progress).
+Companion files: [FEATURES_AND_OUTPUTS.md](../archive/FEATURES_AND_OUTPUTS.md) (every page, input and output), [REUSE.md](../research/REUSE.md) (what to copy from Screener, Research, ML), [COMPETITORS.md](../research/COMPETITORS.md) and [OPEN_SOURCE.md](../research/OPEN_SOURCE.md) (research), [FEATURES.md](FEATURES.md) (progress).
 
 ---
 
@@ -144,7 +144,7 @@ No new router. Studio registers as a lab on the same pattern as Screener:
 
 ## 7. Phases
 
-The build order, phase by phase, is [CHECKLIST.md](CHECKLIST.md); pages and acceptance tests are [PAGES.md](PAGES.md). Summary: 0 engine, 1 Backtest end to end, 2 Build, 3 Optimise and Validate, 4 Chart, 5 Portfolio and Live, 6 Library, 7 cross-page finish, 8 phone, 9 data refresh (after the whole build).
+The build order, phase by phase, is [FEATURES.md](FEATURES.md); pages and acceptance tests are [PAGES.md](../archive/PAGES.md). Summary: 0 engine, 1 Backtest end to end, 2 Build, 3 Optimise and Validate, 4 Chart, 5 Portfolio and Live, 6 Library, 7 cross-page finish, 8 phone, 9 data refresh (after the whole build).
 
 ## 8. Removed
 

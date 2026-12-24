@@ -4,8 +4,16 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 - `[x]` built. `[ ]` not finished.
 - **Partly**: some of it works; "Left" says what does not. **Backend only**: works on the server with no screen (counted as Partly). **Blocked**: waits on data. **Later** and **Dropped**: owner decisions.
-- Ids match [CHECKLIST.md](CHECKLIST.md). `EX` items had no id before; they come from DEV_IDEAS, CHART_RESEARCH and FEATURES_AND_OUTPUTS.
-- Status comes from the checklist and, for `EX` items, from DEV_IDEAS and CHART_RESEARCH. Items whose status looked wrong or conflicted were looked up in the code, and the code won. The other ticks were not re-tested, and nothing was run in a browser.
+- This is the only Studio tracker. Tick items here and nowhere else.
+- Ids match the old files in [archive/](../archive), which hold the longer specs: page specs in [PAGES.md](../archive/PAGES.md), IDE and results in [DEV_IDEAS.md](../archive/DEV_IDEAS.md). Statuses there are out of date. `EX` items had no id before; they come from DEV_IDEAS, CHART_RESEARCH and FEATURES_AND_OUTPUTS.
+- Statuses started from the old checklist and, for `EX` items, from DEV_IDEAS and CHART_RESEARCH. Items whose status looked wrong or conflicted were looked up in the code, and the code won. The other ticks were not re-tested, and nothing was run in a browser.
+
+## Rules
+
+- One page at a time: Home, Build, Backtest, Optimise, Validate, Live, Chart, Library, then every page. Portfolio is replaced by OD-20.
+- A page is finished when every item is built or put off with a reason, it passes [CODE_STANDARDS](../standards/CODE_STANDARDS.md), [UI_GUIDE](../standards/UI_GUIDE.md) and [UI_CANON](../standards/UI_CANON.md), and it is checked in a browser at 1440 and 390 px in light and dark.
+- `[x]` means it works for the user. Backend without a screen is not done.
+- Data limits and owner decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Where it stands
 
@@ -833,7 +841,7 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] LP-6 Step 6 Indicators (row 19) checked against LEAN test data
 - [ ] LP-7 Step 7 Portfolio, validate, optimise, live and Python runner (LEAN_PARITY §6)
 - [ ] LP-8 Step 8 Data refresh link (§5) when phase 9 lands
-- [ ] LP-9 After every module: review pass (CODE_STANDARDS audit, line-by-line correctness, edge-case tests, simplify, speed, record in CHECKLIST and DECISIONS)
+- [ ] LP-9 After every module: review pass (CODE_STANDARDS audit, line-by-line correctness, edge-case tests, simplify, speed, record here and in DECISIONS)
 
 ## Fixes from the 2026-11-23 review
 

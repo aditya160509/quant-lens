@@ -6,13 +6,9 @@ Build a trading strategy (blocks, formula, Python or plain English), test it unt
 
 | File | Holds |
 |---|---|
-| [FEATURES.md](plan/FEATURES.md) | Every feature in one list, with what is built |
-| [CHECKLIST.md](plan/CHECKLIST.md) | Build order, phases 0–9, the only progress tracker |
-| [PAGES.md](plan/PAGES.md) | The spec: 9 pages, inputs, outputs, acceptance ids |
+| [FEATURES.md](plan/FEATURES.md) | Every feature and what is built. The only progress tracker |
 | [PLAN.md](plan/PLAN.md) | Principles, backend architecture, engine, data |
 | [DECISIONS.md](plan/DECISIONS.md) | Data limits and decisions taken |
-| [FEATURES_AND_OUTPUTS.md](plan/FEATURES_AND_OUTPUTS.md) | Every input and output with its reason |
-| [FEATURES_PEAK.md](plan/FEATURES_PEAK.md) | Merged target: every feature at its peak, ranked |
 
 ## standards/ — what every change is checked against
 
@@ -32,3 +28,7 @@ Build a trading strategy (blocks, formula, Python or plain English), test it unt
 | [COMPETITORS.md](research/COMPETITORS.md) | 23 products compared |
 | [OPEN_SOURCE.md](research/OPEN_SOURCE.md) | 32 projects, licences |
 | [REUSE.md](research/REUSE.md) | What to lift from Screener, Research, ML, the chart engine |
+
+## archive/
+
+Old checklist, page specs and feature research, replaced by FEATURES.md on 2026-12-24. Read them for detail; do not tick or update them.

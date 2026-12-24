@@ -1,6 +1,8 @@
-# Studio checklist (single tracker)
+# Studio checklist (archived 2026-12-24)
 
-One tracker for every acceptance id and every point in [FEATURES_PEAK.md](FEATURES_PEAK.md). Page specs: [PAGES.md](PAGES.md). Data limits and decisions: [DECISIONS.md](DECISIONS.md). Python editor gaps: [PYTHON_IDE.md](PYTHON_IDE.md). LEAN steps: [LEAN_PARITY.md](../research/LEAN_PARITY.md). Item-to-id map: bottom of FEATURES_PEAK.md.
+Replaced by [FEATURES.md](../plan/FEATURES.md). Do not tick or update this file.
+
+One tracker for every acceptance id and every point in [FEATURES_PEAK.md](FEATURES_PEAK.md). Page specs: [PAGES.md](PAGES.md). Data limits and decisions: [DECISIONS.md](../plan/DECISIONS.md). Python editor gaps: [PYTHON_IDE.md](PYTHON_IDE.md). LEAN steps: [LEAN_PARITY.md](../research/LEAN_PARITY.md). Item-to-id map: bottom of FEATURES_PEAK.md.
 
 ## Now: everything still open for Build + Workspace (one list)
 
@@ -733,7 +735,7 @@ Not planned: manual trading in replay and journal (OD-7, was C-21); watchlists, 
 
 ## Data refresh (phase 9, after the whole build)
 
-Plan, measurements and limits: [DATA_REFRESH.md](DATA_REFRESH.md). Downloader written and tested on a sample: `backend/scripts/yahoo_market.py` (discover, download, build, update).
+Plan, measurements and limits: [DATA_REFRESH.md](../plan/DATA_REFRESH.md). Downloader written and tested on a sample: `backend/scripts/yahoo_market.py` (discover, download, build, update).
 
 Until it lands, every result's limits popover states the data as it is (mixed adjustment, most tickers end 2026-01-28 to 2026-02-01, daily only).
 

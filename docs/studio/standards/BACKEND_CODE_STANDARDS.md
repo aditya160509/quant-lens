@@ -2,7 +2,7 @@
 
 **Scope:** `backend/main.py`, `backend/app/`, backend tests, and backend dependency, data, and deployment configuration. Use this guide when reviewing an individual file, implementing a backend backlog item, or preparing a backend release.
 
-Apply this alongside [Studio Code Standards](CODE_STANDARDS.md), especially sections 2–8 for financial correctness and security and sections 11–15 for performance, tests and operations. Use the existing [project plan](../../plans/PLAN.md) and the [Dev Ideas backend backlog](../plan/DEV_IDEAS.md#backend-backlog-across-this-file) for implementation scope. A review finding documents work. It does not authorize unrelated edits, new dependencies, production configuration changes, or frontend changes.
+Apply this alongside [Studio Code Standards](CODE_STANDARDS.md), especially sections 2–8 for financial correctness and security and sections 11–15 for performance, tests and operations. Use the existing [project plan](../../plans/PLAN.md) and the [Dev Ideas backend backlog](../archive/DEV_IDEAS.md#backend-backlog-across-this-file) for implementation scope. A review finding documents work. It does not authorize unrelated edits, new dependencies, production configuration changes, or frontend changes.
 
 ## 1. Review a file
 

@@ -120,7 +120,7 @@ Once a module passes its goldens, it gets a full pass before the next module sta
 3. **Edge-case tests.** Cover one bar, zero trades, all-NaN symbols, a delisting on day 1, a gap on the entry bar, zero volume, and a huge universe.
 4. **Simplify.** Remove duplicate formulas (one function per statistic, shared by every caller), dead paths and old code the port replaced.
 5. **Speed.** Benchmark before and after; keep or improve the speed, within the §8 budget.
-6. **Record.** Tick the module in `CHECKLIST.md`, add any intended difference from LEAN to `DECISIONS.md`, and commit with the audit result in the message.
+6. **Record.** Tick the module in `plan/FEATURES.md`, add any intended difference from LEAN to `DECISIONS.md`, and commit with the audit result in the message.
 
 ## 8. Risks
 

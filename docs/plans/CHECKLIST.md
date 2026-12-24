@@ -101,7 +101,7 @@ Merged into Factors as a section (2026-11-17). See Step 3.
 - [ ] Product review (written 2026-11-09); decide Paper
 - [ ] Decide Chart as a Studio tab (first batch of the checklist)
 - [ ] Custom chart with drawings, indicators, layouts, replay (PLAN 7.3; the review lists only the data and alert fixes)
-- [ ] Build: see [Studio CHECKLIST.md](../studio/plan/CHECKLIST.md); Chart is built inside Studio; tag `studio-v1`
+- [ ] Build: see [Studio FEATURES.md](../studio/plan/FEATURES.md); Chart is built inside Studio; tag `studio-v1`
 
 ## Step 8: Widget workspace
 - [ ] Plan and research

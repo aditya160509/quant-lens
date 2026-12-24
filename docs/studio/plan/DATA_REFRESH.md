@@ -1,6 +1,6 @@
 # Data refresh (phase 9): every Yahoo ticker, full daily history
 
-Decided 2026-11-22. Later work: the downloader is written and tested on a sample; the full run and the loader switch are open (CHECKLIST, "Data refresh").
+Decided 2026-11-22. Later work: the downloader is written and tested on a sample; the full run and the loader switch are open ([FEATURES.md](FEATURES.md), "Data refresh").
 
 ## Goal
 

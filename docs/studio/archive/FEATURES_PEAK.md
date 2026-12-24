@@ -1,8 +1,8 @@
 # Studio: every feature at its peak (merged)
 
 This file merges two independent research passes into one ranked target list. Full specs live in the passes:
-- [FEATURES_PEAK_A.md](../research/FEATURES_PEAK_A.md): a research agent, 904 lines. Competitor notes are marked [R] when read from docs and [K] when from product knowledge.
-- [FEATURES_PEAK_B.md](../research/FEATURES_PEAK_B.md): my pass, 572 lines. Part I is the Python IDE; Part II covers every page.
+- [FEATURES_PEAK_A.md](FEATURES_PEAK_A.md): a research agent, 904 lines. Competitor notes are marked [R] when read from docs and [K] when from product knowledge.
+- [FEATURES_PEAK_B.md](FEATURES_PEAK_B.md): my pass, 572 lines. Part I is the Python IDE; Part II covers every page.
 
 Where the two disagree, B's concrete API and defaults win and A's breadth is kept. Every item is checked against `standards/CODE_STANDARDS.md` and `standards/UI_GUIDE.md` when built. Data limits in `DECISIONS.md` still apply: daily bars only, no live use until the data refresh, and fundamentals from 2021.
 
