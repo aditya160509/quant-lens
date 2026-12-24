@@ -108,7 +108,7 @@ def test_lookahead_check_passes_a_causal_rule():  # V-30
     from app.services.studio_v3.core import compile as C
     n = 400
     close = 100 + np.cumsum(np.random.default_rng(2).standard_normal((n, 3)), axis=0)
-    bars = {"open": close, "high": close, "low": close, "close": close, "volume": np.ones_like(close)}
+    bars = V.History({"open": close, "high": close, "low": close, "close": close, "volume": np.ones_like(close)})
     import pandas as pd
     dates = pd.bdate_range("2020-01-01", periods=n)
     spec = V.Strategy(entry_long="crosses_above(sma(close, 10), sma(close, 30))", exit_long="crosses_below(sma(close, 10), sma(close, 30))")

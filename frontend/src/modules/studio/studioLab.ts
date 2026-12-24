@@ -89,7 +89,8 @@ const TS = group(() => import("@/modules/screener/test/TearSheet") as Promise<Re
 const RS = group(() => import("./views/run/RunStats") as Promise<Record<string, unknown>>);
 const RT = group(() => import("./views/run/RunTrades") as Promise<Record<string, unknown>>);
 const RL = group(() => import("./views/run/RunLabs") as Promise<Record<string, unknown>>);
-registerViews({ stStats: RS.RunStats, stWarnings: RS.RunWarnings, stTrades: RT.RunTrades, stWhatIf: RT.WhatIfExits, stCostLab: RL.CostLab, stMonteCarlo: RL.MonteCarlo, stReturnShape: RL.ReturnShape, stRolling: RL.Rolling, stHoldings: RL.Holdings,
+const RB = group(() => import("./views/run/RunBatch") as Promise<Record<string, unknown>>);
+registerViews({ stBatch: RB.RunBatch, stStats: RS.RunStats, stWarnings: RS.RunWarnings, stTrades: RT.RunTrades, stWhatIf: RT.WhatIfExits, stCostLab: RL.CostLab, stMonteCarlo: RL.MonteCarlo, stReturnShape: RL.ReturnShape, stRolling: RL.Rolling, stHoldings: RL.Holdings,
   stEquity: BV.Equity, stStartDates: BV.StartDates, stSurvivorship: BV.Survivorship, stCarriedBy: BV.CarriedBy, stTradeShape: BV.TradeShape, stTradeReturns: BV.TradeReturns, stHoldTime: BV.HoldTime, stCrises: BV.Crises, 
   stDrawdowns: BV.Drawdowns, stByRegime: BV.ByRegime, stSeasonality: BV.Seasonality, stPerName: BV.PerName, stConditions: BV.Conditions, stRuleCheck: BV.RuleCheck, stNameMap: BV.NameMap, stSideEquity: BV.SideEquity,
   stRunSettings: BV.RunSettings, stEventStudy: BV.EventStudy, monthlyHeatmap: TS.MonthlyHeatmap, yearlyVsBenchmark: TS.YearlyVsBenchmark, underwater: TS.Underwater },
@@ -156,6 +157,9 @@ export const STUDIO_LAB: LabConfig = {
         { id: "paths", label: "Luck", items: [
           { keys: ["trade_mc"], span: 12, view: "stMonteCarlo", title: "Trade Monte Carlo" },
           { keys: ["rule_check"], span: 12, view: "stRuleCheck", title: "Rule check" },
+        ] },
+        { id: "compare", label: "Compare", items: [
+          { keys: ["run_settings"], span: 12, view: "stBatch", title: "Several runs at once" },
         ] },
         { id: "run", label: "Run", items: [
           { keys: ["run_settings"], span: 12, view: "stRunSettings", title: "Run settings" },
@@ -283,7 +287,7 @@ export const STUDIO_LAB: LabConfig = {
   signal: false,
   contextBar: StudioContext,
   liveView: LiveSweep,
-  widgets: { strategy_id: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
+  widgets: { strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
   takeaway: (_feature, key, view, result) => lead(view ?? key, result),
   runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st04: "Combine", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",

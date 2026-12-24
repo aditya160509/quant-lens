@@ -208,6 +208,7 @@ class Costs(_Model):
     slippage_bps: float = Field(2.0, ge=0)
     slippage_range: float = Field(0.0, ge=0, le=1)
     borrow_bps: float = Field(50.0, ge=0)
+    financing_bps: float = Field(500.0, ge=0)  # a year, on borrowed cash; only a run with leverage above 1 can pay it
     volume_cap: float = Field(0.0, ge=0, le=1)
 
     def off(self) -> bool:
@@ -247,6 +248,8 @@ class Settings(_Model):
         body = self.model_dump()
         if self.benchmark_mode not in ("mix", "strategy"):  # settings from before these existed keep their hash
             body.pop("benchmark_mix"), body.pop("benchmark_strategy")
+        if self.leverage <= 1:
+            body["costs"].pop("financing_bps")
         return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
 
@@ -260,7 +263,7 @@ def engine_params(spec: Strategy, settings: Settings, cost_multiple: float = 1.0
         scale_at=e.scale_at, scale_frac=e.scale_frac, size_mode=_SIZE[spec.sizing.mode], size=spec.sizing.value, max_positions=spec.sizing.max_positions,
         scale_at2=e.scale_at2, scale_frac2=e.scale_frac2,
         commission_bps=c.commission_bps * cost_multiple, commission_share=c.commission_share * cost_multiple, commission_min=c.commission_min * cost_multiple,
-        slippage_bps=c.slippage_bps * cost_multiple, slippage_range=c.slippage_range * cost_multiple, borrow_bps=c.borrow_bps * cost_multiple,
+        slippage_bps=c.slippage_bps * cost_multiple, slippage_range=c.slippage_range * cost_multiple, borrow_bps=c.borrow_bps * cost_multiple, financing_bps=c.financing_bps * cost_multiple,
         volume_cap=c.volume_cap, delist_haircut=settings.delist_haircut, leverage=settings.leverage, capital=settings.capital,
         max_dd=r.max_drawdown, max_daily_loss=r.max_daily_loss, max_position=r.max_position, max_gross=r.max_gross,
         cooldown_losses=r.cooldown_losses, cooldown_bars=r.cooldown_bars, max_new_orders=r.max_new_orders)

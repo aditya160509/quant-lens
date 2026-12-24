@@ -41,7 +41,7 @@ export function CostLab({ rows, result }: ViewProps) {
   if (m.costs_off) return <Skipped reason="costs are off in this run" />;
   const r = line.slice(1).map((v, i) => v / line[i] - 1), mean = r.reduce((a, b) => a + b, 0) / r.length, sd = Math.sqrt(r.reduce((a, b) => a + (b - mean) ** 2, 0) / (r.length - 1));
   let peak = 0, worst = 0; for (const v of line) { peak = Math.max(peak, v); worst = Math.min(worst, v / peak - 1); }
-  const growth = line[line.length - 1] / line[0], costs = steps.filter((s) => ["Commissions", "Borrow", "Slippage"].includes(s.step) && s.value !== 0);
+  const growth = line[line.length - 1] / line[0], costs = [...steps.filter((s) => ["Commissions", "Borrow", "Slippage"].includes(s.step)), { step: "Interest", value: -(m.costs.financing ?? 0) }].filter((s) => s.value !== 0);
   return (
     <div className="rs">
       <div className="rs-bar">

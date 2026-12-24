@@ -14,10 +14,13 @@ def field(key: str, label: str, type: str, default: Any, group: str, **extra) ->
 
 COST_PROFILES = {
     "US retail": {"commission_bps": 1.0, "slippage_bps": 2.0, "borrow_bps": 50.0},
+    "US per share": {"commission_bps": 0.0, "commission_share": 0.005, "commission_min": 1.0, "slippage_bps": 2.0, "borrow_bps": 50.0},
+    "Small caps": {"commission_bps": 1.0, "slippage_bps": 10.0, "slippage_range": 0.05, "borrow_bps": 300.0},
     "Crypto taker": {"commission_bps": 10.0, "slippage_bps": 5.0, "borrow_bps": 0.0},
-    "Zero (costs off)": {"commission_bps": 0.0, "slippage_bps": 0.0, "borrow_bps": 0.0},
+    "Zero (costs off)": {"commission_bps": 0.0, "slippage_bps": 0.0, "borrow_bps": 0.0, "financing_bps": 0.0},
     "Custom": {},
 }
+CUSTOM = {"depends_on": {"field": "cost_profile", "values": ["Custom"]}}  # a named profile sets these itself
 
 
 def shared_inputs() -> list[dict]:
@@ -32,17 +35,21 @@ def shared_inputs() -> list[dict]:
         field("holdout", "Hold-out share", "number", 0.2, "Period", min=0, max=0.5),
         field("fill", "Fill", "select", "next_open", "Fill", options=["next_open", "same_close"]),
         field("cost_profile", "Cost profile", "select", "US retail", "Costs", options=list(COST_PROFILES)),
-        field("commission_bps", "Commission", "number", 1.0, "Costs", min=0, max=500, unit="bp"),
-        field("slippage_bps", "Slippage", "number", 2.0, "Costs", min=0, max=500, unit="bp"),
-        field("borrow_bps", "Borrow", "number", 50.0, "Costs", min=0, max=5000, unit="bp a year"),
+        field("commission_bps", "Commission", "number", 1.0, "Costs", min=0, max=500, unit="bp", **CUSTOM),
+        field("commission_share", "Commission per share", "number", 0.0, "Costs", min=0, max=10, unit="$", **CUSTOM),
+        field("commission_min", "Minimum commission", "number", 0.0, "Costs", min=0, max=1000, unit="$ an order", **CUSTOM),
+        field("slippage_bps", "Slippage", "number", 2.0, "Costs", min=0, max=500, unit="bp", **CUSTOM),
+        field("slippage_range", "Slippage, share of the day's range", "number", 0.0, "Costs", min=0, max=1, **CUSTOM),
+        field("borrow_bps", "Borrow", "number", 50.0, "Costs", min=0, max=5000, unit="bp a year", **CUSTOM),
+        field("financing_bps", "Interest on borrowed cash", "number", 500.0, "Costs", min=0, max=5000, unit="bp a year", **CUSTOM),
         field("volume_cap", "Volume cap", "number", 0.0, "Costs", min=0, max=1),
         field("delist_haircut", "Delisting haircut", "number", 0.0, "Delisting", min=0, max=1),
         field("capital", "Starting capital", "number", 100000, "Capital", min=1),
         field("leverage", "Leverage cap", "number", 1.0, "Capital", min=0.1, max=10),
-        field("benchmark", "Benchmark", "ticker", "SPY", "Benchmark"),
-        field("benchmark_mode", "Benchmark mode", "select", "ticker", "Benchmark", options=["ticker", "equal_weight", "cash", "mix", "strategy"]),
-        field("benchmark_mix", "Mix", "text", "SPY 60, AGG 40", "Benchmark"),
-        field("benchmark_strategy", "Strategy to beat", "text", None, "Benchmark"),
+        field("benchmark_mode", "Compare with", "select", "ticker", "Benchmark", options=["ticker", "equal_weight", "cash", "mix", "strategy"]),
+        field("benchmark", "Symbol", "ticker", "SPY", "Benchmark", depends_on={"field": "benchmark_mode", "values": ["ticker"]}),
+        field("benchmark_mix", "Mix", "text", "SPY 60, AGG 40", "Benchmark", depends_on={"field": "benchmark_mode", "values": ["mix"]}),
+        field("benchmark_strategy", "Strategy to beat", "text", None, "Benchmark", depends_on={"field": "benchmark_mode", "values": ["strategy"]}),
     ]
 
 
@@ -58,7 +65,7 @@ def parse(payload: dict[str, Any]) -> tuple[Strategy, Settings, str | None, int 
     else:
         raise ValueError("Pick a strategy")
     profile = COST_PROFILES.get(str(payload.get("cost_profile") or "Custom"), {})
-    cost_keys = ("commission_bps", "slippage_bps", "borrow_bps", "volume_cap", "commission_share", "commission_min", "slippage_range")
+    cost_keys = ("commission_bps", "slippage_bps", "borrow_bps", "volume_cap", "commission_share", "commission_min", "slippage_range", "financing_bps")
     costs = Costs(profile=str(payload.get("cost_profile") or "Custom"), **{**{k: payload[k] for k in cost_keys if k in payload}, **profile})
     symbols = payload.get("symbols") or []
     if isinstance(symbols, str):

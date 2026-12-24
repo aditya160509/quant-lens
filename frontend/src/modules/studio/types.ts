@@ -12,12 +12,12 @@ export type StudioMeta = FeatureResult["meta"] & {
   total_return: number;
   years: number;
   benchmark: string | null;
-  benchmark_mode: "ticker" | "equal_weight" | "cash";
+  benchmark_mode: "ticker" | "equal_weight" | "cash" | "mix" | "strategy";
   costs_off: boolean;
   few_trades: boolean;
   open_trades: number;
   unfilled: number;
-  costs: { total: number; share_of_gross: number | null; gross_return: number; net_return: number; turnover_per_year: number };
+  costs: { total: number; financing?: number; share_of_gross: number | null; gross_return: number; net_return: number; turnover_per_year: number };
   exposure: { time_in_market: number; avg_gross: number; avg_net: number };
   start_dates: { positive: number; of: number; cagr_low: number | null; cagr_high: number | null; pass_share: number | null };
   survivorship: Skipped | { status: "ok"; with_delisted: number | null; survivors_only: number | null; delisted: number };

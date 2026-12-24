@@ -216,3 +216,16 @@ def test_on_fill_delivers_same_close_entry_and_delisting():
         ("fill", 1, engine.Fill(0, 1, "sell", 2, 11, 0)),
         ("bar", 2),
     ]
+
+
+def test_borrowed_cash_pays_interest_on_both_engines():
+    n = 253
+    b = bars(*[[100.0] * n] * 4)
+    e, x = np.zeros((n, 1), np.int8), np.zeros((n, 1), np.int8)
+    e[0, 0] = 1
+    two = {"size_mode": fills.PCT_EQUITY, "size": 2.0, "capital": 10_000, **FREE}
+    paid = both(b, e, x, Params(**two, leverage=2.0, financing_bps=500))
+    assert paid.equity[-1] == pytest.approx(10_000 - 10_000 * ((1 + 0.05 / 252) ** 252 - 1), rel=1e-3)
+    assert paid.gross_equity[-1] == pytest.approx(10_000)
+    assert both(b, e, x, Params(**two, leverage=2.0)).equity[-1] == pytest.approx(10_000)
+    assert both(b, e, x, Params(**{**two, "size": 1.0}, leverage=1.0, financing_bps=500)).equity[-1] == pytest.approx(10_000)

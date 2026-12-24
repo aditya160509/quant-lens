@@ -221,7 +221,7 @@ def borrow_cost(trades: np.ndarray, close: np.ndarray, bps: float) -> float:
 
 
 def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cost_share: float | None, same_close: bool, dead: int, picked: bool, gaps: int, params: dict, thirds: list, unfilled: int,
-             holdout_from: str | None, avg_gross: float, findings: list[dict]) -> list[dict]:
+             holdout_from: str | None, free_leverage: float, findings: list[dict]) -> list[dict]:
     """Reasons to doubt this run, worst first. Each is a fact about the run, not a judgement of the idea."""
     out: list[dict] = []
 
@@ -249,8 +249,8 @@ def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cos
         add("medium", "Fading", f"Sharpe fell from {thirds[0]:.1f} in the first third to {thirds[2]:.1f} in the last.")
     if not dead:
         add("medium", "Only names that survived", "The symbols were picked by hand, so failures are missing." if picked else "No name in this universe stops trading inside the period.")
-    if avg_gross > 1.0:
-        add("medium", f"{avg_gross:.0%} average exposure", "Borrowed cash is not charged interest in this run.")
+    if free_leverage > 1.0:
+        add("medium", f"{free_leverage:.0%} average exposure", "The borrowed cash was not charged interest.")
     if unfilled:
         add("low", f"{unfilled:,} orders did not fill", "Their trades are not in the result.")
     if gaps:

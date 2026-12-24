@@ -91,3 +91,17 @@ def test_warnings_name_what_is_wrong(run):
     bad = backtest.run_backtest(Strategy(entry_long="close >= highest(close, 200)", exit_long="close < sma(close, 100)", params={"n": {"value": 5, "min": 5, "max": 50}}), Settings(symbols=["SPY"], start="2020-01-01", fill="same_close", costs={"commission_bps": 0, "slippage_bps": 0}))
     names = " ".join(w["warning"] for w in bad["tables"]["warnings"])
     assert "closed trades" in names and "Costs are off" in names and "Fills at the close it reads" in names and "n at the end of its range" in names
+
+
+@pytest.mark.parametrize("spec", [
+    Strategy(entry_long="close > sma(close, 200)", exit_long="close < sma(close, 200)"),
+    Strategy(code="class Strategy:\n    warmup = 200\n    def on_bar(self, ctx):\n        if ctx.position <= 0 and ctx.rule('close > sma(close, 200)'):\n            ctx.buy()\n        elif ctx.position > 0 and not ctx.rule('close > sma(close, 200)'):\n            ctx.sell()\n"),
+], ids=["rules", "python"])
+def test_a_run_with_a_start_date_is_ready_to_trade_on_its_first_day(spec):
+    late = backtest.run_backtest(spec, Settings(symbols=["SPY"], start="2017-01-03", end="2018-12-31"))
+    first = late["tables"]["trades"][0]
+    assert late["meta"]["period"][0] == "2017-01-03" and first["signal_date"] == "2017-01-03" and first["entry_date"] == "2017-01-04"
+    assert len(late["charts"]["equity_curve"]) == len(late["charts"]["exposure"]) == 502
+    whole = backtest.run_backtest(spec, Settings(symbols=["SPY"], end="2018-12-31"))
+    again = [t["entry_date"] for t in whole["tables"]["trades"] if t["entry_date"] > first["exit_date"]]
+    assert again and again == [t["entry_date"] for t in late["tables"]["trades"]][1:]  # the same signals as the full history, whatever the start

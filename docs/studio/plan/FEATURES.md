@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 215 | 1 | 0 | 23 |
 | Chart | 48 | 6 | 41 | 7 |
-| Backtest | 47 | 8 | 2 | 3 |
+| Backtest | 50 | 6 | 1 | 3 |
 | Optimise | 16 | 11 | 8 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 6 | 0 | 16 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 438 | 113 | 162 | 46 |
+| **Total** | 441 | 111 | 161 | 46 |
 
 ## Home (`/studio`)
 
@@ -528,9 +528,9 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ### Costs and fills
 
-- [ ] K-27 Costs tab: gross vs net, commission, slippage, borrow and financing bars; break-even cost level **Partly.** Left: interest on borrowed cash; gross and net, commission, slippage, borrow and the break-even multiple show
+- [x] K-27 Costs: commission, slippage, borrow and interest on borrowed cash; the break-even multiple
 - [x] K-28 Cost slider 0× to 3×, recomputed from each day's recorded cost
-- [ ] K-29 Execution model panel with presets (US retail, crypto, futures) and a custom Python cost hook: fill, slippage (fixed bps, volume share, spread), commission, borrow, financing, margin, settlement, lot size, tick rounding, session calendar **Partly.** Left: presets beyond US retail and crypto, custom Python cost hook
+- [x] K-29 Execution presets (US retail, US per share, small caps, crypto) and custom commission, per-share and minimum fees, slippage by bps and by the day's range, borrow, interest, volume cap, leverage, lot and tick size; a strategy can set its own in code
 - [ ] K-30 Intrabar fill fidelity levels (fast, standard, detailed, tick) with the ambiguous-bar count shown **Blocked.** hourly bars removed; stop fills first instead
 
 ### When and which names
@@ -569,7 +569,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] EX-53 Your own results page in Python (`results.py`): metrics, tables, lines, bars, scatter, histogram, heatmap, text and your own tabs; five starters, autocomplete, errors in Problems at their line
 - [x] EX-54 Your own HTML results page (`report.html` or `report.html()`) in a locked frame: D3 and Plotly built in, Studio's theme, source view, stop, full screen, download; a click can open a trade on the chart
 - [x] EX-55 Annotate trades with `on_trade`, and reuse report blocks across strategies by importing a saved library file
-- [ ] EX-140 Launch several runs together (different universes, dates or settings) and compare them in one table
+- [x] EX-140 Launch up to 24 runs together (one per year, name, cost profile or fill, or your own rows) and compare them in one table and on one chart
 
 ## Optimise (`/studio/optimise`)
 

@@ -1633,7 +1633,8 @@ def build_run_status(job_id: str) -> dict[str, Any]:
 
 
 @router.get("/jobs/{job_id}")
-def job_status(job_id: str) -> dict[str, Any]:
+def job_status(job_id: str, summary: bool = False) -> dict[str, Any]:
+    """The job and its result. `summary` gives only the statistics and a thinned curve, for tables of many runs."""
     job = JOBS.get(job_id)
     if not job:
         raise HTTPException(404, "Unknown job")
@@ -1642,7 +1643,13 @@ def job_status(job_id: str) -> dict[str, Any]:
         path = RESULTS_DIR / job["result"]["result_file"]
         if not path.is_file():
             raise HTTPException(503, "Completed job result is missing from storage")
-        out["result"] = json.loads(path.read_text())
+        if summary:
+            stored = analyse.load(path)
+            curve, m = stored["charts"].get("equity_curve", []), stored["meta"]
+            out["summary"] = {"metrics": m.get("metrics", {}), "total_return": m.get("total_return"), "period": m.get("period"),
+                              "curve": [{"date": r["date"], "value": r["strategy"]} for r in curve[:: max(1, len(curve) // 300)]]}
+        else:
+            out["result"] = json.loads(path.read_text())
     return out
 
 

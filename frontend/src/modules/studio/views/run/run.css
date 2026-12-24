@@ -44,3 +44,11 @@
 .rs-warn b { font-weight: 550; color: var(--text); }
 .rs-warn span { color: var(--text-3); }
 @media (max-width: 640px) { .rs-warn li { grid-template-columns: 8px minmax(0, 1fr); } .rs-warn span { grid-column: 2; } .rs-dates { margin-inline-start: 0; } .rs-bar .seg { max-width: 100%; overflow-x: auto; } }
+.rs-scroll { overflow-x: auto; }
+.rs-batch { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 12px; }
+.rs-batch th { padding: 0 8px 6px 0; font-weight: 400; text-align: start; color: var(--text-3); }
+.rs-batch td { padding: 2px 8px 2px 0; }
+.rs-batch td:last-child { width: 30px; padding-inline-end: 0; }
+.rs-batch .input { width: 100%; }
+.rs td[data-tone="up"] { color: var(--up); }
+.rs td[data-tone="down"] { color: var(--down); }

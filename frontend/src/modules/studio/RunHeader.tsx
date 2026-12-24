@@ -80,19 +80,20 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
 }
 
 /** The strategy this run uses: every saved strategy, latest version. */
-export function StrategyPicker({ value, onChange }: { field: InputSpec; value: unknown; onChange: (v: unknown) => void }) {
+export function StrategyPicker({ field, value, onChange }: { field: InputSpec; value: unknown; onChange: (v: unknown) => void }) {
+  const own = field.key === "strategy_id"; // the page's own strategy, not one to compare with or switch off
   const home = useHome();
   const list = home.data?.strategies ?? [];
   // An empty picker takes the last strategy used on any Studio page, else the most recently edited one.
   useEffect(() => {
-    if (typeof value === "string" && value) return;
+    if ((typeof value === "string" && value) || !own) return;
     let last: string | null = null;
     try { last = localStorage.getItem("studio:strategy"); } catch { /* storage blocked */ }
     const pick = list.find((s) => s.id === last)?.id ?? list[0]?.id;
     if (pick) onChange(pick);
-  }, [value, list, onChange]);
+  }, [value, list, onChange, own]);
   return (
-    <select className="input" aria-label="Strategy" value={typeof value === "string" ? value : ""} onChange={(e) => { try { localStorage.setItem("studio:strategy", e.target.value); } catch { /* storage blocked */ } onChange(e.target.value); }}>
+    <select className="input" aria-label={field.label} value={typeof value === "string" ? value : ""} onChange={(e) => { if (own) try { localStorage.setItem("studio:strategy", e.target.value); } catch { /* storage blocked */ } onChange(e.target.value); }}>
       <option value="">{home.isLoading ? "Loading…" : list.length ? "Pick a strategy" : "No saved strategy yet"}</option>
       {list.map((s) => <option key={s.id} value={s.id}>{s.name} · v{s.version}</option>)}
     </select>

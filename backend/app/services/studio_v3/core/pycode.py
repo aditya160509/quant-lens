@@ -113,7 +113,7 @@ def _literal_formula(node):
 
 
 ENGINE_SETTINGS = {"fill", "commission_bps", "commission_share", "commission_min", "slippage_bps", "slippage_range",
-                   "borrow_bps", "max_positions", "leverage"}
+                   "borrow_bps", "financing_bps", "max_positions", "leverage"}
 
 
 def engine_overrides(code: str) -> dict[str, float | str]:
@@ -781,6 +781,16 @@ def breakpoint_condition(expression: str | None) -> list[tuple[str, str, str]]:
             raise ValueError("Use comparisons of ctx.date or ctx.symbol with strings, joined with and.")
         conditions.append((term.left.attr, type(term.ops[0]).__name__, term.comparators[0].value))
     return conditions
+
+
+def declared_warmup(code: str) -> int:
+    """`warmup = 63` on the Strategy class: sessions it reads before it may trade."""
+    for node in ast.walk(ast.parse(code)):
+        if isinstance(node, ast.ClassDef) and node.name == "Strategy":
+            for item in node.body:
+                if isinstance(item, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "warmup" for t in item.targets) and isinstance(item.value, ast.Constant) and type(item.value.value) is int:
+                    return max(0, item.value.value)
+    return 0
 
 
 def run_event(code: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, params: dict[str, float],

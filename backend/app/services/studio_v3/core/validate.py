@@ -19,6 +19,7 @@ from app.services.shared import metrics as M
 from . import compile as C
 from . import engine, limits, paths, store
 from .backtest import FEW_TRADES, Refusal, _simulate_python, prepare, simulate
+from .formula import History
 from .spec import Settings, Strategy
 
 PROFILES = {"quick": {"noise": 20, "mcpt": 20, "random": 300, "windows": 4, "cells": 16},
@@ -133,14 +134,14 @@ def vs_random(r: engine.Result, close: np.ndarray, n: int, seed: int) -> dict:
             "hist": np.histogram(means, bins=30)[0].tolist(), "edges": np.histogram(means, bins=30)[1].tolist()}
 
 
-def _noisy(bars: dict[str, np.ndarray], rng, scale: float) -> dict[str, np.ndarray]:
+def _noisy(bars: History, rng, scale: float) -> History:
     c = bars["close"]
     vol = pd.DataFrame(c).pct_change().rolling(20, min_periods=5).std().bfill().to_numpy()
     z = 1 + scale * np.nan_to_num(vol) * rng.standard_normal(c.shape)
-    return {k: (v * z if k != "volume" else v) for k, v in bars.items()}
+    return bars.like({k: (v * z if k != "volume" else v) for k, v in bars.items()})
 
 
-def _permuted(bars: dict[str, np.ndarray], rng) -> dict[str, np.ndarray]:
+def _permuted(bars: History, rng) -> History:
     """Shuffle each name's daily log returns (open, high, low kept relative to close): same distribution, no order."""
     c = bars["close"]
     lr = np.diff(np.log(c), axis=0)
@@ -154,7 +155,7 @@ def _permuted(bars: dict[str, np.ndarray], rng) -> dict[str, np.ndarray]:
         out[1:, j] = c[0, j] * np.exp(np.nancumsum(np.where(np.isfinite(col), col, 0.0)))
         out[1:, j][~np.isfinite(c[1:, j])] = np.nan
     ratio = out / c
-    return {k: (v * ratio if k != "volume" else v) for k, v in bars.items()}
+    return bars.like({k: (v * ratio if k != "volume" else v) for k, v in bars.items()})
 
 
 def trade_mc(pnl: np.ndarray, costs: np.ndarray, cap: float, mode: str, sims: int, seed: int, years: float) -> dict[str, np.ndarray]:
@@ -200,12 +201,12 @@ def regime_tables(daily: np.ndarray, labels: np.ndarray, dates: pd.DatetimeIndex
     return reg, years
 
 
-def lookahead(spec, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, sig: C.Signals, seed: int, cuts: int = 5) -> list[dict]:
+def lookahead(spec, bars: History, dates: pd.DatetimeIndex, sig: C.Signals, seed: int, cuts: int = 5) -> list[dict]:
     """Re-run the signals on data cut at random dates: every signal before the cut must equal the full-data signal."""
     rng = np.random.default_rng(seed)
     rows = []
     for c in sorted(int(x) for x in rng.integers(len(dates) // 4, len(dates) - 1, cuts)):
-        cut = C.signals(spec, {k: v[:c] for k, v in bars.items()}, dates[:c])
+        cut = C.signals(spec, bars.until(c), dates[:c])
         same = all(a is None and b is None or a is not None and b is not None and np.array_equal(a[:c], b) for a, b in ((sig.entries, cut.entries), (sig.exits, cut.exits)))
         rows.append({"check": f"cut at {dates[c].date()}", "ok": bool(same)})
     return rows
@@ -621,7 +622,7 @@ def shocks(spec, prep, settings, base) -> list[dict]:
     rets = {f: bars[f][1:] / bars[f][:-1] for f in ("open", "high", "low", "close")}
 
     def rebuild(scale):
-        nb = dict(bars)
+        nb = bars.like(bars)
         for f in ("open", "high", "low", "close"):
             r = rets[f].copy()
             r = scale(r, f)
@@ -667,10 +668,8 @@ def shifted_starts(spec, prep, settings, months=(0, 3, 6, 9, 12)) -> list[dict]:
         lo = k * 21
         if lo >= len(prep.panel.dates) - 252:
             break
-        sl = replace(prep, panel=prep.panel.window(lo, len(prep.panel.dates)), sig_bars={f: v[lo:] for f, v in prep.sig_bars.items()},
-                     benchmark=None if prep.benchmark is None else prep.benchmark[lo:])
-        eq = simulate(spec, sl, settings).equity
-        out.append({"start": str(sl.panel.dates[0].date()), "months_later": k, "sharpe": _sharpe(eq), "total_return": float(eq[-1] / eq[0] - 1)})
+        eq = simulate(spec, prep, settings, lo=lo).equity
+        out.append({"start": str(prep.panel.dates[lo].date()), "months_later": k, "sharpe": _sharpe(eq), "total_return": float(eq[-1] / eq[0] - 1)})
     return out
 
 

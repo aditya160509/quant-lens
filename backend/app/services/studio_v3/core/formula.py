@@ -248,9 +248,48 @@ class _Eval:
         return v.astype(float)
 
 
+class History(dict):
+    """A run's bars (bars x names per field) that also hold the sessions before its first one, so an indicator is ready on day one.
+    Reading a field gives the run's own bars; `evaluate` uses all of them and returns the run's part."""
+
+    def __init__(self, bars: dict[str, np.ndarray], earlier: dict[str, np.ndarray] | None = None, earlier_dates: pd.DatetimeIndex | None = None):
+        super().__init__(bars)
+        self.earlier = earlier if earlier and len(earlier_dates) else None
+        self.earlier_dates = earlier_dates if self.earlier else pd.DatetimeIndex([])
+        self._whole: dict[str, np.ndarray] | None = None
+
+    @property
+    def lead(self) -> int:
+        return len(self.earlier_dates)
+
+    def whole(self) -> dict[str, np.ndarray]:
+        if self._whole is None:
+            self._whole = {k: np.vstack([self.earlier[k], v]) for k, v in self.items() if k in self.earlier} if self.earlier else dict(self)
+        return self._whole
+
+    def like(self, bars: dict[str, np.ndarray]) -> History:
+        """Other bars for the run after the same earlier ones."""
+        return History(bars, self.earlier, self.earlier_dates)
+
+    def until(self, end: int) -> History:
+        return self.like({k: v[:end] for k, v in self.items()})
+
+    def since(self, at: int, dates: pd.DatetimeIndex) -> History:
+        """The run started `at` bars later, or earlier when negative; `dates` are this run's sessions."""
+        if not at:
+            return self
+        all_bars, all_dates, cut = self.whole(), self.earlier_dates.append(dates), self.lead + at
+        return History({k: v[cut:] for k, v in all_bars.items()}, {k: v[:cut] for k, v in all_bars.items()}, all_dates[:cut])
+
+    def columns(self, mask: np.ndarray) -> History:
+        return History({k: v[:, mask] for k, v in self.items()}, {k: v[:, mask] for k, v in self.earlier.items()} if self.earlier else None, self.earlier_dates)
+
+
 def evaluate(expr: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, params: dict[str, float] | None = None, cache: dict | None = None) -> np.ndarray:
     """Formula -> (bars x symbols) array. Booleans come back as bool arrays; a bare number is broadcast."""
     params = params or {}
+    if isinstance(bars, History) and bars.lead:
+        return evaluate(expr, bars.whole(), bars.earlier_dates.append(dates), params, cache)[bars.lead:]
     ev = _Eval(bars, dates, params)
     if cache is not None:
         ev.cache = cache

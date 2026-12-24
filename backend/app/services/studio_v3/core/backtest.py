@@ -37,17 +37,33 @@ class Refusal(ValueError):
 @dataclass
 class Prepared:
     panel: data.Panel  # development period only
-    sig_bars: dict[str, np.ndarray]  # bars with gaps inside a name's life filled, for indicators
+    sig_bars: formula.History  # bars with gaps inside a name's life filled, for indicators, and up to LEAD sessions before the start
     benchmark: np.ndarray | None
     holdout_from: str | None  # first sealed date
     requested: int
     all_dates: pd.DatetimeIndex  # development + hold-out (dates only; hold-out bars never leave this module)
+    earlier_benchmark: np.ndarray | None = None  # over the same sessions as the earlier bars in `sig_bars`
 
 
 def _universe(settings: Settings) -> list[str]:
     if settings.symbols:
         return [data_loader.normalize_symbol(s) for s in settings.symbols]
     return list(data_loader.parse_symbols({"universe": "master", "primary_only": True, "max_symbols": settings.top_n}, max_symbols=5000))
+
+
+LEAD, LEAD_DAYS = 756, 1130  # sessions of earlier bars indicators may read, and the calendar days that hold them
+
+
+def _earlier(symbols: tuple[str, ...], start: pd.Timestamp) -> data.Panel | None:
+    """Bars before the run's first session, on the same columns; None when the data starts there."""
+    q = data.panel(list(symbols), str((start - pd.Timedelta(days=LEAD_DAYS)).date()), str((start - pd.Timedelta(days=1)).date()))
+    if not len(q.dates) or not q.close.shape[1]:
+        return None
+    at = {s: i for i, s in enumerate(q.symbols)}
+    pick = [at.get(s) for s in symbols]
+    wide = lambda a: np.column_stack([a[:, i] if i is not None else np.full(len(a), np.nan) for i in pick])
+    keep = np.isfinite(q.close).sum(axis=1) >= max(1, 0.5 * np.isfinite(q.close[-1]).sum())  # drops other markets' holidays, as the run does
+    return data.Panel(q.dates[keep][-LEAD:], symbols, *(wide(getattr(q, f))[keep][-LEAD:] for f in data.FIELDS))
 
 
 def _fill_gaps(a: np.ndarray, alive: np.ndarray) -> np.ndarray:
@@ -81,17 +97,27 @@ def prepare(settings: Settings, *, include_holdout: bool = False) -> Prepared:
     m = data.panel(["SPY"], None, None)
     mkt = pd.Series(m.close[:, 0], index=m.dates).reindex(p.dates, method="ffill").to_numpy() if len(m.dates) else np.full(len(p.dates), np.nan)
     sig_bars["market"] = np.repeat(mkt[:, None], p.close.shape[1], axis=1)  # SPY close on every column, for market rules
-    bench = None
+    before = _earlier(p.symbols, p.dates[0]) if settings.start and len(p.dates) else None
+    earlier = None
+    if before is not None:
+        live = np.maximum.accumulate(np.isfinite(before.close), axis=0)
+        earlier = {f: _fill_gaps(getattr(before, f), live) for f in ("open", "high", "low", "close")} | {"volume": np.where(live, np.nan_to_num(before.volume), np.nan)}
+        spy = pd.Series(m.close[:, 0], index=m.dates).reindex(before.dates, method="ffill").to_numpy() if len(m.dates) else np.full(len(before.dates), np.nan)
+        earlier["market"] = np.repeat(spy[:, None], len(p.symbols), axis=1)
+    sig_bars = formula.History(sig_bars, earlier, before.dates if before is not None else None)
+    bench = bench_before = None
     if settings.benchmark:
         b = data.panel([settings.benchmark], None, None)
         if len(b.dates):
             bench = pd.Series(b.close[:, 0], index=b.dates).reindex(p.dates, method="ffill").to_numpy()
             if not np.isfinite(bench).any():
                 bench = None
-    return Prepared(p, sig_bars, bench, holdout_from, len(symbols), all_dates)
+            elif sig_bars.lead:
+                bench_before = pd.Series(b.close[:, 0], index=b.dates).reindex(sig_bars.earlier_dates, method="ffill").to_numpy()
+    return Prepared(p, sig_bars, bench, holdout_from, len(symbols), all_dates, bench_before)
 
 
-COST_OVERRIDES = ("commission_bps", "commission_share", "commission_min", "slippage_bps", "slippage_range", "borrow_bps")
+COST_OVERRIDES = ("commission_bps", "commission_share", "commission_min", "slippage_bps", "slippage_range", "borrow_bps", "financing_bps")
 
 
 def _override_params(values: dict, cost_multiple: float = 1.0) -> dict:
@@ -116,13 +142,24 @@ def _simulate_python(spec, prep, settings, *, cost_multiple=1.0, lo=0, mask=None
     symbols = panel.symbols
     dates = panel.dates[lo:]
     bars = {k: v[lo:] for k, v in panel.bars().items()}
-    signal_bars = prep.sig_bars
+    signal_bars = prep.sig_bars.since(lo, panel.dates)
+    benchmark = prep.benchmark
+    if benchmark is not None:
+        benchmark = np.concatenate([prep.earlier_benchmark if prep.earlier_benchmark is not None else np.full(prep.sig_bars.lead, np.nan), benchmark])
     if mask is not None:
         symbols = tuple(s for s, keep in zip(symbols, mask, strict=True) if keep)
         bars = {k: v[:, mask] for k, v in bars.items()}
-        signal_bars = {k: v[:, mask] for k, v in signal_bars.items()}
+        signal_bars = signal_bars.columns(mask)
+    # A declared warm-up reads sessions before the start when the data has them, so trading can begin on the first day. The run is
+    # simulated from there and cut back to its own dates below.
+    lead = min(pycode.declared_warmup(spec.code), signal_bars.lead)
+    if lead:
+        bars = {k: np.vstack([signal_bars.earlier[k][-lead:], v]) for k, v in bars.items()}
+        signal_bars, dates = signal_bars.since(-lead, dates), signal_bars.earlier_dates[-lead:].append(dates)
+    if benchmark is not None:
+        benchmark = benchmark[len(benchmark) - len(dates):]
     cache: dict = {}
-    args = (signal_bars, panel.dates, params, cache)
+    args = (signal_bars, dates, params, cache)
     stop_dist = spec.exits.stop_atr * formula.evaluate("atr(14)", *args) if spec.exits.stop_atr else None
     market_filter = C._bool(spec.market_filter, *args) if spec.market_filter.strip() else None
     size_vol = C._vol(spec, *args)
@@ -135,16 +172,25 @@ def _simulate_python(spec, prep, settings, *, cost_multiple=1.0, lo=0, mask=None
     repaint_bars = None
     if repaint_from is not None:
         last = len(dates) - 1
-        repaint_bars = np.unique(np.linspace(min(max(repaint_from, 1), last), last, 50).astype(int)).tolist()
-    return pycode.run_event(
-        spec.code, bars, dates, params, list(symbols), engine_settings, output=output, repaint_bars=repaint_bars,
-        signal_bars={k: v[lo:] for k, v in signal_bars.items()},
-        stop_dist=None if stop_dist is None else np.nan_to_num(stop_dist[lo:]),
-        size_vol=None if size_vol is None else size_vol[lo:],
-        market_filter=None if market_filter is None else market_filter[lo:],
-        benchmark=None if prep.benchmark is None else prep.benchmark[lo:],
-        files=spec.files, debug_symbol=debug_symbol, debug_after=debug_after, debug_event=debug_event, debug_breakpoint=debug_breakpoint, debug_loss=debug_loss,
+        repaint_bars = np.unique(np.linspace(min(max(repaint_from + lead, 1), last), last, 50).astype(int)).tolist()
+    r = pycode.run_event(
+        spec.code, bars, dates, params, list(symbols), engine_settings, output=output, repaint_bars=repaint_bars, signal_bars=signal_bars,
+        stop_dist=None if stop_dist is None else np.nan_to_num(stop_dist), size_vol=size_vol, market_filter=market_filter, benchmark=benchmark,
+        files=spec.files, debug_symbol=debug_symbol, debug_after=None if debug_after is None else debug_after + lead, debug_event=debug_event, debug_breakpoint=debug_breakpoint, debug_loss=debug_loss,
     )
+    return _without_lead(r, lead, output) if lead else r
+
+
+def _without_lead(r: engine.Result, lead: int, output: dict | None) -> engine.Result:
+    """A run simulated from `lead` sessions before its start, on its own dates. Nothing trades in the lead, so only bar numbers move."""
+    trades = r.trades.copy()
+    trades[:, [engine.T_ENTRY_BAR, engine.T_EXIT_BAR, engine.T_SIGNAL_BAR]] -= lead
+    if output and output.get("debug"):
+        output["debug"]["bar_index"] -= lead
+    if output and output.get("warmup"):
+        output["warmup"]["bars"] -= lead
+    return replace(r, trades=trades, **{k: getattr(r, k)[lead:] for k in ("equity", "gross_equity", "gross_exposure", "net_exposure", "positions", "traded")},
+                   risk_events=[{**e, "bar": e["bar"] - lead} for e in r.risk_events], orders=[{**o, "bar": o["bar"] - lead, "signal_bar": o["signal_bar"] - lead} for o in r.orders])
 
 
 def simulate(spec: Strategy, prep: Prepared, settings: Settings, *, sig: C.Signals | None = None, cost_multiple: float = 1.0, lo: int = 0,
@@ -513,7 +559,7 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
     costs_off = not (costs_used.commission_bps or costs_used.commission_share or costs_used.commission_min or costs_used.slippage_bps or costs_used.slippage_range)
     alerts = analyse.warnings(closed=len(closed), few=FEW_TRADES, carried=carried, costs_off=costs_off, cost_share=cost_share, same_close=bool(costs_used.fill), dead=int(dead.sum()), picked=bool(settings.symbols),
                               gaps=int((np.isfinite(prep.sig_bars["close"]) & ~np.isfinite(p.close)).sum()), params=spec.params, thirds=thirds, unfilled=r.unfilled, holdout_from=prep.holdout_from,
-                              avg_gross=float(r.gross_exposure.mean()), findings=found["findings"])
+                              free_leverage=0.0 if costs_used.financing_bps else float(r.gross_exposure.mean()), findings=found["findings"])
     sign = lambda v: f"{'+' if v > 0 else ''}{v * 100:.0f}%"
     total = float(r.equity[-1] / cap - 1)
     headline = ", ".join(x for x in [
@@ -543,7 +589,7 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
             "costs_off": costs_off, "seconds": round(time.perf_counter() - started, 2), "engine_version": engine.ENGINE_VERSION,
             "few_trades": few, "open_trades": len(r.trades) - len(closed), "unfilled": r.unfilled, "entry_signals": n_entries,
             "trade_split": trade_split, "distribution": M.return_distribution(r.equity, dates),
-            "costs": {"total": costs_total, "share_of_gross": cost_share, "gross_return": float(r.gross_equity[-1] / cap - 1), "net_return": total, "turnover_per_year": turnover},
+            "costs": {"total": costs_total, "financing": max(0.0, costs_total - float(r.trades[:, engine.T_COSTS].sum())) if costs_used.financing_bps else 0.0, "share_of_gross": cost_share, "gross_return": float(r.gross_equity[-1] / cap - 1), "net_return": total, "turnover_per_year": turnover},
             "exposure": {"time_in_market": float((r.positions > 0).mean()), "avg_gross": float(r.gross_exposure.mean()), "avg_net": float(r.net_exposure.mean())},
             "start_dates": {"positive": int(sum(c > 0 for c in cagrs)), "of": len(cagrs), "cagr_low": min(cagrs) if cagrs else None, "cagr_high": max(cagrs) if cagrs else None, "pass_share": sd_pass},
             "survivorship": surv or {"status": "skipped", "reason": "no name in this universe stops trading inside the period"},
@@ -626,7 +672,7 @@ def debug_bar(spec: Strategy, settings: Settings, symbol: str, date: str, step: 
         target = int(available.searchsorted(output["debug"]["bar_index"]))
     else:
         end = bar + 1
-        prefix = replace(prep, panel=panel.window(0, end), sig_bars={k: v[:end] for k, v in prep.sig_bars.items()},
+        prefix = replace(prep, panel=panel.window(0, end), sig_bars=prep.sig_bars.until(end),
                          benchmark=None if prep.benchmark is None else prep.benchmark[:end])
         _simulate_python(spec, prefix, settings, output=output, debug_symbol=symbol)
     return {**output["debug"], "previous_date": str(dates[target - 1].date()) if target else None,
@@ -750,7 +796,7 @@ def repaint_check(spec: Strategy, prep: Prepared, lo: int = 0, cuts: int = 50, *
     at = np.unique(np.linspace(max(lo, 1), len(dates) - 1, cuts).astype(int))
     bad = []
     for t in at:
-        cut = C.signals(spec, {k: v[:t + 1] for k, v in prep.sig_bars.items()}, dates[:t + 1], symbols=symbols, next_session=dates[t + 1] if t + 1 < len(dates) else None)
+        cut = C.signals(spec, prep.sig_bars.until(t + 1), dates[:t + 1], symbols=symbols, next_session=dates[t + 1] if t + 1 < len(dates) else None)
         same = np.array_equal(cut.entries[t], full.entries[t]) and np.array_equal(cut.exits[t], full.exits[t])
         if not same:
             bad.append(str(dates[t].date()))

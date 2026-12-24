@@ -7,7 +7,7 @@ Both take every price decision from `fills.py`; a test asserts they agree trade 
 Bar order (both engines):
 1. open: pending exits fill, then pending entries in symbol order (next-open mode)
 2. inside the bar: stops and targets (scale-out level before the final target)
-3. close: time stop, breakeven, trailing stop, exit signal, delisting settle; borrow; mark equity
+3. close: time stop, breakeven, trailing stop, exit signal, delisting settle; borrow and interest; mark equity
 4. close: entry signals take free slots by score, sized on the equity just marked
 5. same-close mode: the orders of steps 3 and 4 fill at this close instead of the next open
 6. close: risk stops. A breach of max_drawdown or max_daily_loss flats every position at the next fill and blocks new orders.
@@ -64,20 +64,21 @@ class Params:
     cooldown_losses: float = 0  # after this many losing trades in a row, open nothing for `cooldown_bars`; 0 = off
     cooldown_bars: float = 0
     max_new_orders: float = 0  # orders that open or add to a position, a session; 0 = off
+    financing_bps: float = 0.0  # a year, on cash borrowed under a leverage cap above 1
 
 
 EVENT_ONLY = ("cooldown_losses", "max_new_orders")  # limits only the event engine applies
 
 (P_FILL, P_STOP, P_TGT, P_TRAIL, P_TIME, P_BE, P_SCALE_AT, P_SCALE_FRAC, P_SIZE_MODE, P_SIZE, P_MAXPOS, P_COMM_BPS, P_COMM_SHARE,
  P_COMM_MIN, P_SLIP_BPS, P_SLIP_RANGE, P_BORROW, P_VOLCAP, P_HAIRCUT, P_LEV, P_CAPITAL, P_MAXDD, P_MAXDAY, P_MAXPOSW, P_MAXGROSS,
- P_SCALE_AT2, P_SCALE_FRAC2, P_COOL_LOSSES, P_COOL_BARS, P_MAX_NEW) = range(len(fields(Params)))
+ P_SCALE_AT2, P_SCALE_FRAC2, P_COOL_LOSSES, P_COOL_BARS, P_MAX_NEW, P_FINANCE) = range(len(fields(Params)))
 
 # exit reasons
 R_SIGNAL, R_STOP, R_TARGET, R_TRAIL, R_TIME, R_DELISTED, R_OPEN, R_BREAKEVEN, R_SCALE, R_RISK = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 REASONS = {R_SIGNAL: "signal", R_STOP: "stop", R_TARGET: "target", R_TRAIL: "trailing stop", R_TIME: "time stop", R_DELISTED: "delisted",
            R_OPEN: "open at end", R_BREAKEVEN: "breakeven stop", R_SCALE: "scale out", R_RISK: "risk stop"}
 
-ENGINE_VERSION = "3.2"  # bump when a change can move a run's numbers
+ENGINE_VERSION = "3.3"  # bump when a change can move a run's numbers
 MAX_ORDER_LOG = 20_000
 
 # trade columns
@@ -260,6 +261,10 @@ def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist
                     acct[CASH] -= b
                     acct[COSTS] += b
                     S[n, ECOST] += b
+        if P[P_FINANCE] > 0.0 and P[P_LEV] > 1.0 and acct[CASH] < 0.0:
+            b = -acct[CASH] * P[P_FINANCE] / 1e4 / 252.0
+            acct[CASH] -= b
+            acct[COSTS] += b
         eq, gx, nx, npos = _mark(S, acct)
         # entry signals
         k = 0
@@ -812,6 +817,10 @@ class EventEngine:
                         self.cash -= fee
                         self.costs += fee
                         pos.cost += fee
+            if p.financing_bps > 0 and p.leverage > 1 and self.cash < 0:
+                fee = -self.cash * p.financing_bps / 1e4 / 252.0
+                self.cash -= fee
+                self.costs += fee
             eq, gx, nx, npos = self._mark()
             cands = [n for n in sorted(self.wants) if n not in self.positions and n not in self.pending and t < last_bar[n] and math.isfinite(c[t, n])]
             if cands and not self.halted:
