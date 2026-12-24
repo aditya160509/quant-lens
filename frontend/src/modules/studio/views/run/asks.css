@@ -40,7 +40,7 @@
 .as-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; align-items: start; }
 .as-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .as-pick .input { width: auto; max-width: min(460px, 100%); }
-@media (max-width: 760px) { .as-pair { grid-template-columns: minmax(0, 1fr); } .as-way, .as-gap { width: 72px; } .ch-rows th.as-name { max-width: 210px; } }
+@media (max-width: 760px) { .as-pair { grid-template-columns: minmax(0, 1fr); } .as-pair > * { min-width: 0; overflow-x: auto; } .as-way, .as-gap { width: 72px; } .ch-rows th.as-name { min-width: 150px; max-width: 210px; overflow-wrap: break-word; word-break: normal; } }
 .rs-pick .as-switch { justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .as-grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .as-write { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding-top: 4px; }

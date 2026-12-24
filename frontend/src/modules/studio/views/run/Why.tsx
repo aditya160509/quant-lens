@@ -138,7 +138,7 @@ export function TradeTiming({ result }: ViewProps) {
     return (
       <div className="ch-split"><XYPlot height={260} xLabel="Entry caught" yLabel="Exit caught" formatX={(v) => pct(v, 0)} formatY={(v) => pct(v, 0)} refX={[{ x: d.entry, label: "Average" }]} refY={[{ y: d.exit }]} groupColors={{ Won: "var(--up)", Lost: "var(--down)" }} points={rows.map((r) => ({ x: n(r.entry_part), y: n(r.exit_part), group: n(r.pnl) > 0 ? "Won" : "Lost", label: `${String(r.symbol)} ${String(r.entry_date)}`, detail: [["Trade", signed(r.return, 1)]] }))} />
         <div className="rs"><Leads items={[[pct(d.entry, 0), "of the range left to run at entry"], [pct(d.exit, 0), "of it kept at exit"]]} />
-          {far.length ? <table className="ch-rows"><thead><tr><th scope="col">Outliers</th><th scope="col">Trade</th><th scope="col">Of the profit</th></tr></thead><tbody>{far.slice(0, 6).map((r) => <tr key={`${String(r.symbol)}${String(r.entry_date)}`}><th scope="row">{String(r.symbol)}, {String(r.entry_date).slice(0, 7)}</th><td data-tone={tone(r.return)}>{signed(r.return, 0)}</td><td>{d.pnl > 0 ? pct(n(r.pnl) / d.pnl, 0) : "–"}</td></tr>)}</tbody></table> : null}</div></div>
+          {far.length ? <table className="ch-rows"><thead><tr><th scope="col">Outliers</th><th scope="col">Trade</th><th scope="col">Of the profit</th></tr></thead><tbody>{far.slice(0, 6).map((r, i) => <tr key={`${String(r.symbol)}${String(r.entry_date)}${i}`}><th scope="row">{String(r.symbol)}, {String(r.entry_date).slice(0, 7)}</th><td data-tone={tone(r.return)}>{signed(r.return, 0)}</td><td>{d.pnl > 0 ? pct(n(r.pnl) / d.pnl, 0) : "–"}</td></tr>)}</tbody></table> : null}</div></div>
     );
   }}</Answer>;
 }
