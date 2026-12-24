@@ -9,13 +9,16 @@ Bar order (both engines):
 2. inside the bar: stops and targets (scale-out level before the final target)
 3. close: time stop, breakeven, trailing stop, exit signal, delisting settle; borrow and interest; mark equity
 4. close: entry signals take free slots by score, sized on the equity just marked
-5. same-close mode: the orders of steps 3 and 4 fill at this close instead of the next open
+5. same-close mode: the orders of steps 3 and 4 fill at this close instead of the next open.
+   Next-close and next-average modes: they fill late in the next bar, after its stops and targets, at its close or at (O+H+L+C)/4
 6. close: risk stops. A breach of max_drawdown or max_daily_loss flats every position at the next fill and blocks new orders.
 """
 
 from __future__ import annotations
 
 import math
+import weakref
+from collections import OrderedDict
 from dataclasses import astuple, dataclass, field, fields
 from typing import NamedTuple
 
@@ -34,7 +37,7 @@ except ImportError:  # pragma: no cover - fallback: the same kernel runs uncompi
 
 @dataclass(frozen=True)
 class Params:
-    fill: float = 0  # 0 next open, 1 same close
+    fill: float = 0  # 0 next open, 1 same close, 2 next close, 3 the next day's average price
     stop: float = 0.0  # fraction of entry price
     target: float = 0.0
     trail: float = 0.0
@@ -65,13 +68,19 @@ class Params:
     cooldown_bars: float = 0
     max_new_orders: float = 0  # orders that open or add to a position, a session; 0 = off
     financing_bps: float = 0.0  # a year, on cash borrowed under a leverage cap above 1
+    spread: float = 0.0  # share of the name's bid-ask spread each fill pays; a market order pays half
+    impact: float = 0.0  # price impact: this times daily volatility times the root of the order's share of a day's volume
+    cash_bps: float = 0.0  # a year, earned on cash not in use
+    lot: float = 0.0  # orders are whole multiples of this many shares; 0 allows fractions
+    target_first: float = 0.0  # 1: a bar holding both the stop and the target fills the target
 
 
+LATE = {2: "close", 3: "average"}  # fill choice -> when in the bar a plain order fills
 EVENT_ONLY = ("cooldown_losses", "max_new_orders")  # limits only the event engine applies
 
 (P_FILL, P_STOP, P_TGT, P_TRAIL, P_TIME, P_BE, P_SCALE_AT, P_SCALE_FRAC, P_SIZE_MODE, P_SIZE, P_MAXPOS, P_COMM_BPS, P_COMM_SHARE,
  P_COMM_MIN, P_SLIP_BPS, P_SLIP_RANGE, P_BORROW, P_VOLCAP, P_HAIRCUT, P_LEV, P_CAPITAL, P_MAXDD, P_MAXDAY, P_MAXPOSW, P_MAXGROSS,
- P_SCALE_AT2, P_SCALE_FRAC2, P_COOL_LOSSES, P_COOL_BARS, P_MAX_NEW, P_FINANCE) = range(len(fields(Params)))
+ P_SCALE_AT2, P_SCALE_FRAC2, P_COOL_LOSSES, P_COOL_BARS, P_MAX_NEW, P_FINANCE, P_SPREAD, P_IMPACT, P_CASH, P_LOT, P_TGT1) = range(len(fields(Params)))
 
 # exit reasons
 R_SIGNAL, R_STOP, R_TARGET, R_TRAIL, R_TIME, R_DELISTED, R_OPEN, R_BREAKEVEN, R_SCALE, R_RISK = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
@@ -96,13 +105,52 @@ _commission = njit(cache=True)(fills.commission)
 _exit_check = njit(cache=True)(fills.exit_check)
 _size_shares = njit(cache=True)(fills.size_shares)
 _kelly = njit(cache=True)(fills.kelly)
+_order_slippage = njit(cache=True)(fills.order_slippage)
+_whole = njit(cache=True)(fills.whole)
+
+
+_LIQUID: OrderedDict[int, tuple] = OrderedDict()  # the last few answers of `liquidity`, by the arrays they were read from
+
+
+def liquidity(close: np.ndarray, volume: np.ndarray) -> np.ndarray:
+    """`_liquidity`, kept while the same price arrays are traded again: a question may run one strategy hundreds of times."""
+    kept = _LIQUID.get(id(close))
+    if kept and kept[0]() is close and kept[1]() is volume:
+        return kept[2]
+    out = _liquidity(close, volume)
+    _LIQUID[id(close)] = weakref.ref(close), weakref.ref(volume), out
+    while len(_LIQUID) > 3:
+        _LIQUID.popitem(last=False)
+    return out
+
+
+def _liquidity(close: np.ndarray, volume: np.ndarray, days: int = 20) -> np.ndarray:
+    """(2, bars, names): the spread as a share of the price, and daily volatility over the root of a day's volume. Both read the days before each bar.
+    The spread is dollars a day to the power -0.4 (0.4% at $1 million a day, 0.01% at $10 billion), as Portfolio123 uses where it holds no quotes."""
+    import pandas as pd
+
+    c = pd.DataFrame(close).ffill()
+    moves = np.log(c).diff()
+    volatility = moves.rolling(days, min_periods=5).std().shift(1).fillna(0.02).to_numpy()
+    shares = pd.DataFrame(volume).where(np.isfinite(close)).rolling(days, min_periods=1).mean().shift(1).bfill(limit=1).to_numpy()
+    prices = c.shift(1).bfill(limit=1).to_numpy()
+    shares = np.where(np.isfinite(shares) & (shares > 0), shares, 1e4 / np.where(np.isfinite(prices) & (prices > 0), prices, 1.0))  # unknown volume trades like a very thin name
+    dollars = np.maximum(shares * np.nan_to_num(prices, nan=1.0), 1.0)
+    return np.stack([np.minimum(dollars**-0.4, fills.MOST_SLIPPAGE), volatility / np.sqrt(shares)])
 
 
 @njit(cache=True)
-def _close(S, acct, trades, P, n, t, raw, reason, frac, bar_range):
+def _close(S, acct, trades, P, Q, n, t, raw, reason, frac, bar_range):
     d = 1.0 if S[n, SH] > 0 else -1.0
-    sh = abs(S[n, SH]) * frac
-    px = _fill_price(raw, -d, P[P_SLIP_BPS], P[P_SLIP_RANGE], bar_range)
+    held = abs(S[n, SH])
+    sh = held * frac
+    if frac < 1.0 and P[P_LOT] > 0.0:
+        sh = _whole(sh, P[P_LOT])
+        if sh <= 0.0:
+            return
+        frac = min(sh / held, 1.0)
+    extra = _order_slippage(sh, P[P_SPREAD], P[P_IMPACT], Q[0, t, n], Q[1, t, n]) if P[P_SPREAD] > 0.0 or P[P_IMPACT] > 0.0 else 0.0
+    px = _fill_price(raw, -d, P[P_SLIP_BPS], P[P_SLIP_RANGE], bar_range, extra)
     comm = _commission(sh, px, P[P_COMM_BPS], P[P_COMM_SHARE], P[P_COMM_MIN])
     slip = sh * abs(px - raw)
     ecost, eslip, risk = S[n, ECOST] * frac, S[n, ESLIP] * frac, S[n, RISK] * frac
@@ -131,7 +179,7 @@ def _close(S, acct, trades, P, n, t, raw, reason, frac, bar_range):
 
 
 @njit(cache=True)
-def _take(S, acct, trades, P, n, t, o, h, l, px, rng):
+def _take(S, acct, trades, P, Q, n, t, o, h, l, px, rng):
     """Take profit in order: the first scale rung, the second, then the rest at the target. Each rung sells a
     fraction of what is left and is priced at its own level, so a gap through both is not split at one price."""
     d = 1.0 if S[n, SH] > 0.0 else -1.0
@@ -141,14 +189,14 @@ def _take(S, acct, trades, P, n, t, o, h, l, px, rng):
         if S[n, SH] == 0.0:
             return
         if np.isfinite(S[n, col]):
-            _close(S, acct, trades, P, n, t, px, R_SCALE, frac, rng)
+            _close(S, acct, trades, P, Q, n, t, px, R_SCALE, frac, rng)
             S[n, col] = np.nan
             level = S[n, SCL] if np.isfinite(S[n, SCL]) else (S[n, SCL2] if np.isfinite(S[n, SCL2]) else S[n, TGT])
             reason, px = _exit_check(d, o, h, l, np.nan, level)
             if reason != F_TARGET:
                 return
     if S[n, SH] != 0.0:
-        _close(S, acct, trades, P, n, t, px, R_TARGET, 1.0, rng)
+        _close(S, acct, trades, P, Q, n, t, px, R_TARGET, 1.0, rng)
 
 
 @njit(cache=True)
@@ -165,12 +213,12 @@ def _mark(S, acct):
 
 
 @njit(cache=True)
-def _execute(S, acct, trades, P, t, px, rng, vol, stop_dist, has_dist):
-    """Fill pending exits, then pending entries, at this row of prices."""
+def _execute(S, acct, trades, P, Q, t, px, rng, vol, stop_dist, has_dist):
+    """Fill pending exits, then pending entries, at this row of prices. An exit marked below zero was asked for on this bar and waits for the next."""
     N = S.shape[0]
     for n in range(N):
-        if S[n, PEXIT] != 0.0 and S[n, SH] != 0.0 and np.isfinite(px[n]):
-            _close(S, acct, trades, P, n, t, px[n], S[n, PEXIT], 1.0, rng[n])
+        if S[n, PEXIT] > 0.0 and S[n, SH] != 0.0 and np.isfinite(px[n]):
+            _close(S, acct, trades, P, Q, n, t, px[n], S[n, PEXIT], 1.0, rng[n])
     eq, gross, _, _ = _mark(S, acct)
     for n in range(N):
         d = S[n, PDIR]
@@ -179,7 +227,8 @@ def _execute(S, acct, trades, P, t, px, rng, vol, stop_dist, has_dist):
         sh = S[n, PSH]
         if P[P_VOLCAP] > 0.0 and np.isfinite(vol[n]) and sh > P[P_VOLCAP] * vol[n]:
             sh = P[P_VOLCAP] * vol[n]
-        p = _fill_price(px[n], d, P[P_SLIP_BPS], P[P_SLIP_RANGE], rng[n])
+        extra = _order_slippage(sh, P[P_SPREAD], P[P_IMPACT], Q[0, t, n], Q[1, t, n]) if P[P_SPREAD] > 0.0 or P[P_IMPACT] > 0.0 else 0.0
+        p = _fill_price(px[n], d, P[P_SLIP_BPS], P[P_SLIP_RANGE], rng[n], extra)
         avail = eq * P[P_LEV] - gross
         if P[P_MAXGROSS] > 0.0:
             avail = min(avail, eq * P[P_MAXGROSS] - gross)
@@ -187,6 +236,7 @@ def _execute(S, acct, trades, P, t, px, rng, vol, stop_dist, has_dist):
             avail = min(avail, eq * P[P_MAXPOSW])
         if sh * p > avail:
             sh = max(avail, 0.0) / p
+        sh = _whole(sh, P[P_LOT])
         S[n, PDIR] = 0.0
         if sh < S[n, PSH] - 1e-9:
             acct[UNFILLED] += 1
@@ -210,7 +260,7 @@ def _execute(S, acct, trades, P, t, px, rng, vol, stop_dist, has_dist):
 
 
 @njit(cache=True, nogil=True)
-def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist, size_vol, has_vol, last_bar, P):
+def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist, size_vol, has_vol, last_bar, P, Q):
     T, N = c.shape
     S = np.zeros((N, NS))
     acct = np.zeros(5)
@@ -224,23 +274,24 @@ def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist
         acct[TRADED] = 0.0
         rng = h[t] - l[t]
         if P[P_FILL] == 0.0:
-            _execute(S, acct, trades, P, t, o[t], rng, v[t], stop_dist, has_dist)
+            _execute(S, acct, trades, P, Q, t, o[t], rng, v[t], stop_dist, has_dist)
         for n in range(N):
             if S[n, SH] == 0.0 or not np.isfinite(c[t, n]):
                 continue
             d = 1.0 if S[n, SH] > 0 else -1.0
+            asked = -1.0 if P[P_FILL] >= 2.0 else 1.0
             if S[n, EBAR] < t or P[P_FILL] == 0.0:  # a same-close entry has not lived through this bar
                 level = S[n, SCL] if np.isfinite(S[n, SCL]) else (S[n, SCL2] if np.isfinite(S[n, SCL2]) else S[n, TGT])
-                reason, px = _exit_check(d, o[t, n], h[t, n], l[t, n], S[n, STOP], level)
+                reason, px = _exit_check(d, o[t, n], h[t, n], l[t, n], S[n, STOP], level, P[P_TGT1] > 0.0)
                 if reason == F_STOP:
-                    _close(S, acct, trades, P, n, t, px, S[n, SKIND], 1.0, rng[n])
+                    _close(S, acct, trades, P, Q, n, t, px, S[n, SKIND], 1.0, rng[n])
                 elif reason == F_TARGET:
-                    _take(S, acct, trades, P, n, t, o[t, n], h[t, n], l[t, n], px, rng[n])
+                    _take(S, acct, trades, P, Q, n, t, o[t, n], h[t, n], l[t, n], px, rng[n])
             if S[n, SH] == 0.0:
                 continue
             S[n, LO], S[n, HI], S[n, LAST] = min(S[n, LO], l[t, n]), max(S[n, HI], h[t, n]), c[t, n]
             if P[P_TIME] > 0.0 and t + 1 - S[n, EBAR] >= P[P_TIME] and S[n, PEXIT] == 0.0:
-                S[n, PEXIT] = R_TIME
+                S[n, PEXIT] = asked * R_TIME
             best = h[t, n] if d > 0 else l[t, n]
             if P[P_BE] > 0.0 and S[n, SKIND] != R_BREAKEVEN and d * (best / S[n, EPX] - 1.0) >= P[P_BE] and not d * (S[n, STOP] - S[n, EPX]) >= 0.0:
                 S[n, STOP], S[n, SKIND] = S[n, EPX], R_BREAKEVEN
@@ -250,10 +301,18 @@ def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist
                 if not d * (S[n, STOP] - ts) >= 0.0:
                     S[n, STOP], S[n, SKIND] = ts, R_TRAIL
             if S[n, PEXIT] == 0.0 and (exits[t, n] & (1 if d > 0 else 2)) != 0:
-                S[n, PEXIT] = R_SIGNAL
+                S[n, PEXIT] = asked * R_SIGNAL
+        if P[P_FILL] >= 2.0:  # orders of the bar before fill late in this one, after its stops
+            _execute(S, acct, trades, P, Q, t, c[t] if P[P_FILL] == 2.0 else (o[t] + h[t] + l[t] + c[t]) / 4.0, rng, v[t], stop_dist, has_dist)
+            for n in range(N):
+                S[n, PEXIT] = abs(S[n, PEXIT])
+                if S[n, SH] != 0.0 and S[n, EBAR] == t and np.isfinite(c[t, n]):
+                    S[n, LAST] = c[t, n]
+                    if S[n, PEXIT] == 0.0 and (exits[t, n] & (1 if S[n, SH] > 0 else 2)) != 0:
+                        S[n, PEXIT] = R_SIGNAL
         for n in range(N):
             if S[n, SH] != 0.0 and t == last_bar[n]:
-                _close(S, acct, trades, P, n, t, c[t, n] * (1.0 - P[P_HAIRCUT]), R_DELISTED, 1.0, 0.0)
+                _close(S, acct, trades, P, Q, n, t, c[t, n] * (1.0 - P[P_HAIRCUT]), R_DELISTED, 1.0, 0.0)
         if P[P_BORROW] > 0.0:
             for n in range(N):
                 if S[n, SH] < 0.0:
@@ -266,6 +325,10 @@ def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist
             acct[CASH] -= b
             acct[COSTS] += b
         eq, gx, nx, npos = _mark(S, acct)
+        if P[P_CASH] > 0.0:
+            spare = max(acct[CASH] - (gx - nx) / 2.0, 0.0) * P[P_CASH] / 1e4 / 252.0  # what a short sale brought in is held against it
+            acct[CASH] += spare
+            eq += spare
         # entry signals
         k = 0
         held = 0
@@ -316,10 +379,11 @@ def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist
                     v_ = size_vol[t, n] if has_vol else np.nan
                     mult = min((1.0 / v_) / mean_par, 3.0) if np.isfinite(v_) and v_ > 0 and np.isfinite(mean_par) and mean_par > 0 else 1.0
                 sh = _size_shares(int(P[P_SIZE_MODE]), P[P_SIZE], eq, c[t, n], dist, per, size_vol[t, n] if has_vol else np.nan, mult)
+                sh = _whole(sh, P[P_LOT])
                 if sh > 0.0:
                     S[n, PDIR], S[n, PSH], S[n, SIGBAR] = entries[t, n], sh, t
-        if P[P_FILL] != 0.0:
-            _execute(S, acct, trades, P, t, c[t], rng, v[t], stop_dist, has_dist)
+        if P[P_FILL] == 1.0:
+            _execute(S, acct, trades, P, Q, t, c[t], rng, v[t], stop_dist, has_dist)
             eq, gx, nx, npos = _mark(S, acct)
         net[t], gross_eq[t], gross_x[t], net_x[t], npos_t[t], traded[t] = eq, eq + acct[COSTS], gx / eq, nx / eq, npos, acct[TRADED]
         if halted == 0:
@@ -484,6 +548,7 @@ class ScaleInStrategy(SignalStrategy):
 class EventEngine:
     def __init__(self, bars: dict[str, np.ndarray], params: Params, score=None, stop_dist=None, size_vol=None):
         self.bars, self.p, self.score, self.stop_dist, self.size_vol = bars, params, score, stop_dist, size_vol
+        self.liquidity = liquidity(bars["close"], bars["volume"]) if params.spread or params.impact else None
         self.positions: dict[int, Position] = {}
         self.pending: dict[int, tuple[int, float, int]] = {}  # symbol -> (direction, shares, signal bar)
         self.wants: dict[int, int] = {}
@@ -510,11 +575,21 @@ class EventEngine:
                                    "price": float(price) if math.isfinite(price) else None, "note": note,
                                    "tag": self.tags.get((int(n), int(signal_bar)), "") if tag is None else tag})
 
+    def _slip(self, t: int, n: int, shares: float) -> float:
+        """Slippage of one order beyond the flat rates, as a share of its price."""
+        return 0.0 if self.liquidity is None else fills.order_slippage(shares, self.p.spread, self.p.impact, self.liquidity[0, t, n], self.liquidity[1, t, n])
+
     def _close(self, n: int, t: int, raw: float, reason: int, frac: float, bar_range: float, *, limit: float = math.nan) -> None:
         p, pos = self.p, self.positions[n]
         d = 1.0 if pos.shares > 0 else -1.0
-        sh = abs(pos.shares) * frac
-        px = fills.fill_price(raw, -d, p.slippage_bps, p.slippage_range, bar_range)
+        held = abs(pos.shares)
+        sh = held * frac
+        if frac < 1.0 and p.lot > 0:
+            sh = fills.whole(sh, p.lot)
+            if sh <= 0:
+                return
+            frac = min(sh / held, 1.0)
+        px = fills.fill_price(raw, -d, p.slippage_bps, p.slippage_range, bar_range, self._slip(t, n, sh))
         if math.isfinite(limit):
             px = max(px, limit) if d > 0 else min(px, limit)
         comm = fills.commission(sh, px, p.commission_bps, p.commission_share, p.commission_min)
@@ -570,7 +645,7 @@ class EventEngine:
         p, vol = self.p, self.bars["volume"][t]
         for n in sorted(self.positions):
             pos = self.positions[n]
-            if pos.exit_reason and math.isfinite(px[n]):
+            if pos.exit_reason > 0 and math.isfinite(px[n]):
                 shares, reason, tag = pos.shares, pos.exit_reason, pos.exit_tag
                 self._close(n, t, px[n], reason, 1.0, rng[n])
                 self._log(t, n, "filled", -shares, pos.signal_bar, px[n], REASONS[reason], tag=tag)
@@ -582,7 +657,7 @@ class EventEngine:
             sh = want
             if p.volume_cap > 0 and math.isfinite(vol[n]) and sh > p.volume_cap * vol[n]:
                 sh = p.volume_cap * vol[n]
-            price = fills.fill_price(px[n], d, p.slippage_bps, p.slippage_range, rng[n])
+            price = fills.fill_price(px[n], d, p.slippage_bps, p.slippage_range, rng[n], self._slip(t, n, sh))
             avail = eq * p.leverage - gross
             if p.max_gross > 0:
                 avail = min(avail, eq * p.max_gross - gross)
@@ -590,6 +665,7 @@ class EventEngine:
                 avail = min(avail, eq * p.max_position)
             if sh * price > avail:
                 sh = max(avail, 0.0) / price
+            sh = fills.whole(sh, p.lot)
             if sh < want - 1e-9:
                 self.unfilled += 1
             if sh <= 1e-9:
@@ -686,7 +762,8 @@ class EventEngine:
             order = self.orders[n]
             quantity, limit, stop, sigbar = order[:4]
             raw = prices[n]
-            if not math.isfinite(raw) or (closing and sigbar != t) or (order.at and order.at != phase) or (phase == "close" and not order.at and not closing):
+            at = order.at or (LATE.get(p.fill, "") if math.isnan(limit) and math.isnan(stop) else "")
+            if not math.isfinite(raw) or (closing and sigbar != t) or (at and at != phase) or (phase in ("close", "average") and not at and not closing):
                 continue
             direction = 1 if quantity > 0 else -1
             if math.isfinite(limit) and math.isfinite(stop):
@@ -718,7 +795,7 @@ class EventEngine:
                     allowance -= reduction
             if remaining > 1e-9:
                 eq, gross, _, count = self._mark()
-                price = fills.fill_price(raw, direction, p.slippage_bps, p.slippage_range, rng[n])
+                price = fills.fill_price(raw, direction, p.slippage_bps, p.slippage_range, rng[n], self._slip(t, n, min(remaining, allowance)))
                 if math.isfinite(limit):
                     price = min(price, limit) if direction > 0 else max(price, limit)
                 held = self.positions.get(n)
@@ -727,6 +804,7 @@ class EventEngine:
                     size = 0.0
                 if pos is not None and pos.shares * direction > 0 and 0 < self.max_entries <= pos.entries:
                     size = 0.0  # pyramiding cap (B-46)
+                size = fills.whole(size, p.lot)
                 if size > 1e-9:
                     self._open(n, t, sigbar, direction, size, raw, price)
                 if size < remaining - 1e-9:
@@ -761,7 +839,7 @@ class EventEngine:
                 d = 1.0 if pos.shares > 0 else -1.0
                 if pos.entry_bar < t or p.fill == 0:
                     level = pos.scale if math.isfinite(pos.scale) else pos.scale2 if math.isfinite(pos.scale2) else pos.target
-                    reason, px = fills.exit_check(d, o[t, n], h[t, n], l[t, n], pos.stop, level)
+                    reason, px = fills.exit_check(d, o[t, n], h[t, n], l[t, n], pos.stop, level, p.target_first > 0)
                     if reason == fills.STOP:
                         self._close(n, t, px, pos.stop_kind, 1.0, rng[n])
                     elif reason == fills.TARGET:
@@ -770,7 +848,7 @@ class EventEngine:
                     continue
                 pos.lo, pos.hi, pos.last = min(pos.lo, l[t, n]), max(pos.hi, h[t, n]), c[t, n]
                 if p.time_stop > 0 and t + 1 - pos.entry_bar >= p.time_stop and not pos.exit_reason:
-                    pos.exit_reason = R_TIME
+                    pos.exit_reason = -R_TIME if p.fill >= 2 else R_TIME
                 best = h[t, n] if d > 0 else l[t, n]
                 if p.breakeven > 0 and pos.stop_kind != R_BREAKEVEN and d * (best / pos.entry_px - 1.0) >= p.breakeven and not d * (pos.stop - pos.entry_px) >= 0:
                     pos.stop, pos.stop_kind = pos.entry_px, R_BREAKEVEN
@@ -782,10 +860,19 @@ class EventEngine:
                         pos.stop, pos.stop_kind = ts, R_TRAIL
             if self.orders:
                 self._execute_orders(t, o[t], h[t], l[t], rng)
+                if p.fill == 3:
+                    middle = (o[t] + h[t] + l[t] + c[t]) / 4
+                    self._execute_orders(t, middle, middle, middle, rng, phase="average")
                 self._execute_orders(t, c[t], c[t], c[t], rng, phase="close")
                 self._end_of_bar_orders(t, h[t], l[t], c[t])
                 for n, pos in self.positions.items():
                     if math.isfinite(c[t, n]):
+                        pos.last = c[t, n]
+            if p.fill >= 2:  # orders of the bar before fill late in this one, after its stops
+                self._execute(t, c[t] if p.fill == 2 else (o[t] + h[t] + l[t] + c[t]) / 4, rng)
+                for n, pos in self.positions.items():
+                    pos.exit_reason = abs(pos.exit_reason)
+                    if pos.entry_bar == t and math.isfinite(c[t, n]):
                         pos.last = c[t, n]
             ctx.t = t
             self.wants = {}
@@ -822,6 +909,10 @@ class EventEngine:
                 self.cash -= fee
                 self.costs += fee
             eq, gx, nx, npos = self._mark()
+            if p.cash_bps > 0:
+                spare = max(self.cash - (gx - nx) / 2, 0.0) * p.cash_bps / 1e4 / 252.0  # what a short sale brought in is held against it
+                self.cash += spare
+                eq += spare
             cands = [n for n in sorted(self.wants) if n not in self.positions and n not in self.pending and t < last_bar[n] and math.isfinite(c[t, n])]
             if cands and not self.halted:
                 held = sum(1 for q in self.positions.values() if not q.exit_reason) + len(self.pending)
@@ -848,12 +939,13 @@ class EventEngine:
                         v_ = self.size_vol[t, n] if self.size_vol is not None else math.nan
                         mult = min((1.0 / v_) / mean_par, 3.0) if math.isfinite(v_) and v_ > 0 and math.isfinite(mean_par) and mean_par > 0 else 1.0
                     sh = fills.size_shares(int(p.size_mode), p.size, eq, c[t, n], dist, per, self.size_vol[t, n] if self.size_vol is not None else math.nan, mult)
+                    sh = fills.whole(sh, p.lot)
                     if sh > 0:
                         self.pending[n] = (self.wants[n], sh, t)
                         self._log(t, n, "submitted", self.wants[n] * sh, t, note="market")
                 for n in cands[slots:]:
                     self._log(t, n, "rejected", math.nan, t, note=refusal, side=self.wants[n])
-            if p.fill != 0:
+            if p.fill == 1:
                 self._execute(t, c[t], rng)
                 if self.orders:
                     self._execute_orders(t, c[t], c[t], c[t], rng, phase="close", closing=True)
@@ -929,7 +1021,7 @@ def _last_bar(close: np.ndarray) -> np.ndarray:
     return np.where(last == T - 1, T, last).astype(np.int64)
 
 
-_EMPTY2 = np.zeros((1, 1))
+_EMPTY2, _EMPTY3 = np.zeros((1, 1)), np.zeros((2, 1, 1))
 
 
 def warm() -> None:
@@ -954,7 +1046,7 @@ def run(bars: dict[str, np.ndarray], entries: np.ndarray, exits: np.ndarray, par
     out = _vector(o, h, l, c, v, entries, exits, score if score is not None else _EMPTY2, score is not None,
                   stop_dist if stop_dist is not None else _EMPTY2, stop_dist is not None,
                   np.ascontiguousarray(size_vol, dtype=np.float64) if size_vol is not None else _EMPTY2, size_vol is not None,
-                  _last_bar(c), np.array(astuple(params), dtype=np.float64))
+                  _last_bar(c), np.array(astuple(params), dtype=np.float64), liquidity(c, v) if params.spread or params.impact else _EMPTY3)
     risk = []
     if out[8] >= 0:
         drawdown = out[9] == 1

@@ -11,6 +11,7 @@ import { PriceChart, type Bar } from "@/charts/PriceChart";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
 import { isNum, pct } from "@/modules/research/format";
+import { written } from "@/modules/research/outputs/tables";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import type { FeatureResult, Row } from "@/modules/research/types";
 import { Segmented } from "@/workspace/ui";
@@ -20,22 +21,23 @@ import { money } from "../../leads";
 import { metaOf } from "../../types";
 import "./run.css";
 
-const COLUMNS = ["symbol", "side", "entry_date", "exit_date", "entry", "exit", "shares", "pnl", "return", "bars", "mae", "mfe", "exit_reason", "tag", "note", "costs", "signal_date"];
+const COLUMNS = ["symbol", "side", "entry_date", "exit_date", "entry", "exit", "shares", "pnl", "return", "bars", "mae", "mfe", "exit_reason", "rule", "tag", "note", "costs", "signal_date"];
 const jobOf = (r: FeatureResult) => (r.meta as { run?: { id?: string } }).run?.id;
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const HELD: [number, string][] = [[1, "1 day"], [5, "2 to 5"], [20, "6 to 20"], [60, "21 to 60"], [250, "61 to 250"], [Infinity, "Over 250"]];
 const GROUPS: Record<string, { label: string; of: (t: Row) => string; order?: string[] }> = {
-  symbol: { label: "Symbol", of: (t) => String(t.symbol) }, tag: { label: "Tag", of: (t) => String(t.tag || "No tag") }, exit_reason: { label: "Exit", of: (t) => String(t.exit_reason) }, side: { label: "Side", of: (t) => String(t.side) },
+  symbol: { label: "Symbol", of: (t) => String(t.symbol) }, tag: { label: "Tag", of: (t) => String(t.tag || "No tag") }, rule: { label: "Rule", of: (t) => String(t.rule || "Another rule") }, exit_reason: { label: "Exit", of: (t) => String(t.exit_reason) }, side: { label: "Side", of: (t) => String(t.side) },
   weekday: { label: "Entry weekday", of: (t) => DAYS[new Date(`${t.entry_date}T00:00Z`).getUTCDay()], order: DAYS }, month: { label: "Entry month", of: (t) => MONTHS[Number(String(t.entry_date).slice(5, 7)) - 1], order: MONTHS },
   year: { label: "Exit year", of: (t) => String(t.exit_date).slice(0, 4), order: [] }, held: { label: "Days held", of: (t) => HELD.find(([n]) => Number(t.bars) <= n)![1], order: HELD.map(([, l]) => l) },
 };
 
+const GROUP_WORDS = written({ group: { label: "Group", unit: "text", part: "group" }, trades: { label: "Trades", unit: "count", part: "value" }, pnl: { label: "Profit", unit: "money", part: "value" }, win_rate: { label: "Won", unit: "pct", part: "value" }, profit_factor: { label: "Profit factor", unit: "ratio", part: "value" }, avg_return: { label: "Average trade", unit: "pct", part: "value" }, avg_bars: { label: "Days held", unit: "days", part: "value" } });
 type Filter = { result: "all" | "won" | "lost"; side: string; exit: string; tag: string };
 const NONE: Filter = { result: "all", side: "", exit: "", tag: "" };
 
 /** The trades with quick filters, following the dates zoomed on the charts; each opens on its own bars. Below, the same trades grouped any way. */
-export function RunTrades({ rows, result }: ViewProps) {
+export function RunTrades({ rows, result, spec }: ViewProps) {
   const scope = useChartScope(), job = jobOf(result), strategy = metaOf(result).strategy?.id;
   const [f, setF] = useState<Filter>(NONE);
   const all = useMemo(() => rows.map((r, number) => ({ ...r, number }) as Row & { number: number }), [rows]);
@@ -56,7 +58,7 @@ export function RunTrades({ rows, result }: ViewProps) {
         <button type="button" className="btn sm ghost" onClick={() => downloadCsv(shown.map(({ number: _, ...t }) => t), "trades")}><Download size={12} />CSV</button>
         {job ? <a className="btn sm ghost" href={`${STUDIO_BASE}/jobs/${job}/trades.parquet`} download><Download size={12} />Parquet</a> : null}
       </div>
-      <DataTable rows={shown} opts={{ max: 100_000, maxHeight: 520, columns: COLUMNS, hide: ["number", "risk", "stop", "target"], viewKey: "studio-trades",
+      <DataTable rows={shown} opts={{ max: 100_000, maxHeight: 520, columns: COLUMNS, hide: ["number", "risk", "stop", "target"], viewKey: "studio-trades", ...written(spec?.fields),
         detail: job ? (r: Row) => <OneTrade key={String(r.number)} job={job} number={Number(r.number)} strategy={strategy} /> : undefined }} />
       <Breakdown trades={shown} />
     </div>
@@ -65,7 +67,7 @@ export function RunTrades({ rows, result }: ViewProps) {
 
 function Breakdown({ trades }: { trades: Row[] }) {
   const [by, setBy] = useState("symbol");
-  const keys = Object.keys(GROUPS).filter((k) => k !== "tag" || trades.some((t) => t.tag));
+  const keys = Object.keys(GROUPS).filter((k) => (k !== "tag" && k !== "rule") || trades.some((t) => t[k]));
   const groups = useMemo(() => {
     const g = GROUPS[by], map = new Map<string, Row[]>();
     for (const t of trades) { const k = g.of(t); const list = map.get(k); if (list) list.push(t); else map.set(k, [t]); }
@@ -81,7 +83,7 @@ function Breakdown({ trades }: { trades: Row[] }) {
     <section className="rs-by">
       <div className="rs-bar"><Segmented label="Group by" value={by} onChange={(v) => setBy(v)} options={keys.map((k) => ({ value: k, label: GROUPS[k].label }))} /></div>
       <Bars height={200} format={money} hideLabels={bars.length > 26} bars={bars.map((g) => ({ label: g.group, value: g.pnl, detail: [["Trades", String(g.trades)], ["Win rate", pct(g.win_rate, 0)], ["Average return", pct(g.avg_return, 2)]] }))} />
-      <DataTable rows={groups} opts={{ maxHeight: 260, max: 5000, viewKey: "studio-trade-groups" }} />
+      <DataTable rows={groups} opts={{ maxHeight: 260, max: 5000, viewKey: "studio-trade-groups", ...GROUP_WORDS }} />
     </section>
   );
 }

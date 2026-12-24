@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { SlidersHorizontal } from "@/kit/icons";
 import { Bars } from "@/charts/Bars";
 import { DrawdownStrip } from "@/charts/Backtest";
 import { Distribution } from "@/charts/Distribution";
@@ -10,9 +10,18 @@ import { Treemap } from "@/charts/Treemap";
 import { XYPlot } from "@/charts/XYPlot";
 import { DataTable } from "@/kit/DataTable";
 import { isNum, pct } from "@/modules/research/format";
+import { written } from "@/modules/research/outputs/tables";
 import type { ViewProps } from "@/modules/research/outputs/types";
+import { Segmented } from "@/workspace/ui";
+import { Pop } from "../chart/Pop";
 import { money } from "../leads";
 import { metaOf } from "../types";
+import { useKept } from "./validate/ask";
+import { useAskSettings } from "./validate/card";
+import "./sweep/choice.css";
+import "./validate/validate.css";
+import "./run/run.css";
+import "./run/asks.css";
 import "../studio.css";
 
 /** A card that could not be computed says why; it is never blank. */
@@ -25,40 +34,47 @@ const REGIME_COLORS: Record<string, string> = { "trend up, low vol": "var(--up)"
 const underwater = (rows: ViewProps["rows"]) => { let peak = 0; return rows.map((r) => { peak = Math.max(peak, Number(r.strategy)); return { ...r, drawdown: peak > 0 ? Number(r.strategy) / peak - 1 : 0 }; }); };
 const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`;
 
-/** Net against gross and the benchmark, in money or per cent, with regimes and trades on demand and the drawdown beneath. */
+type Look = { as: "money" | "pct" | "flat" | "ratio"; log: boolean; market: boolean; trades: boolean; risk: boolean; gross: boolean };
+const LOOK: Look = { as: "money", log: false, market: false, trades: false, risk: false, gross: true };
+/** A line of values as if every day's return were earned on the same sum, with profits left aside. */
+const flat = (v: number[]) => { let sum = 1; return v.map((x, i) => (i ? (sum += x / v[i - 1] - 1) : sum)); };
+/** The benchmark borrowed or diluted until it moves as much as the strategy. */
+function atRisk(bench: number[], own: number[]) {
+  const daily = (v: number[]) => v.slice(1).map((x, i) => x / v[i] - 1), sd = (r: number[]) => { const m = r.reduce((x, y) => x + y, 0) / r.length; return Math.sqrt(r.reduce((x, y) => x + (y - m) ** 2, 0) / r.length); }, r = daily(bench), k = sd(daily(own)) / (sd(r) || 1);
+  let v = bench[0]; return bench.map((_, i) => (i ? (v *= Math.max(0, 1 + k * r[i - 1])) : v));
+}
+
+/** Net against gross and the benchmark: in money, in per cent, at a constant size or as one over the other, with the drawdown beneath. */
 export function Equity({ rows, result, scope, keys }: ViewProps) {
-  const m = metaOf(result);
-  const [on, setOn] = useState<Record<string, boolean>>({});
-  const { log, share, regimes, trades } = on, base = isNum(rows[0]?.strategy) ? rows[0].strategy : 1;
+  const m = metaOf(result), [o, set] = useKept<Look>("equity", LOOK), bench = rows.every((r) => isNum(r.benchmark)), as = o.as === "ratio" && !bench ? "money" : o.as, fallen = useMemo(() => underwater(rows), [rows]);
   const data = useMemo(() => {
-    const f = (v: unknown) => { if (!isNum(v)) return null; const x = share ? v / base : v; return log ? Math.log10(x) : share ? x - 1 : x; };
-    return log || share ? rows.map((r) => ({ ...r, strategy: f(r.strategy), gross: f(r.gross), benchmark: f(r.benchmark) })) : rows;
-  }, [rows, log, share, base]);
-  const fallen = useMemo(() => underwater(rows), [rows]);
+    const line = (k: string) => rows.map((r) => Number(r[k])), own = line("strategy"), other = bench ? (o.risk ? atRisk(line("benchmark"), own) : line("benchmark")) : null, before = rows.every((r) => isNum(r.gross)) ? line("gross") : null;
+    const shape = (v: number[] | null) => (v ? (as === "money" ? v : as === "flat" ? flat(v) : v.map((x) => x / v[0])) : null), a = shape(own)!, b = shape(other), g = shape(before);
+    return rows.map((r, i) => ({ date: r.date, regime: r.regime, strategy: as === "ratio" && b ? a[i] / b[i] : a[i], benchmark: b?.[i], gross: g?.[i] }));
+  }, [rows, as, o.risk, bench]);
   const marks = useMemo(() => {
-    if (!trades) return undefined;
+    if (!o.trades) return undefined;
     const best = [...((result.tables.trades ?? []) as ViewProps["rows"])].sort((a, b) => Math.abs(b.pnl as number) - Math.abs(a.pnl as number)).slice(0, 25);
     return best.map((t) => ({ date: String(t.exit_date), label: `${String(t.symbol)} ${usd(t.pnl as number)}`, color: (t.pnl as number) > 0 ? "var(--up)" : "var(--down)" }));
-  }, [trades, result]);
-  const series = [{ key: "strategy", label: "Net", color: "var(--accent)", width: 2 }, ...(m.costs_off ? [] : [{ key: "gross", label: "Gross", color: "var(--s3)", dash: true }]),
-    ...(m.benchmark ? [{ key: "benchmark", label: m.benchmark, color: "var(--text-3)" }] : [])];
-  const show = (v: number) => (log ? (share ? pct(10 ** v - 1, 0) : usd(10 ** v)) : share ? pct(v, 0) : usd(v));
-  const toggle = (key: string, label: string, title?: string) => <label className="st-toggle" title={title}><input type="checkbox" checked={!!on[key]} onChange={(e) => setOn({ ...on, [key]: e.target.checked })} />{label}</label>;
+  }, [o.trades, result]);
+  const ratio = as === "ratio", name = m.benchmark ?? "Benchmark", series = [{ key: "strategy", label: ratio ? `Strategy over ${name}` : "Net", color: "var(--accent)", width: 2 }, ...(m.costs_off || ratio || !o.gross ? [] : [{ key: "gross", label: "Before costs", color: "var(--s3)", dash: true }]), ...(m.benchmark && bench && !ratio ? [{ key: "benchmark", label: o.risk ? `${name}, same risk` : name, color: "var(--text-3)" }] : [])];
+  const show = (v: number) => (as === "money" ? (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : usd(v)) : ratio ? `${v.toFixed(2)}×` : pct(v - 1, 0)), tick = (key: "log" | "market" | "trades" | "risk" | "gross", label: string) => <label key={key} className="tr-pick">{label}<input type="checkbox" className="switch" checked={o[key]} onChange={(e) => set({ [key]: e.target.checked })} /></label>;
   return (
-    <div style={{ display: "grid", gap: 8 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>{toggle("log", "Log scale")}{toggle("share", "Per cent")}{rows.some((r) => r.regime) ? toggle("regimes", "Regimes") : null}{toggle("trades", "Largest trades", "The 25 trades that moved the account most")}</div>
-      <TimeSeries data={data} series={series} height={300} format={show} notesKey={`${scope}:${keys[0]}`} markers={marks} ribbon={regimes ? { key: "regime", label: "Regime", colors: REGIME_COLORS } : undefined} />
+    <div className="rs">
+      <div className="rs-bar"><Segmented label="Show as" value={as} onChange={(v) => set({ as: v as Look["as"] })} options={[{ value: "money", label: "Money" }, { value: "pct", label: "Per cent" }, { value: "flat", label: "Constant size" }, ...(bench ? [{ value: "ratio", label: `Over ${name}` }] : [])]} />
+        <Pop label="Show" icon={<SlidersHorizontal size={14} />} bare end on={o.log || o.market || o.trades || o.risk || !o.gross}><div className="vs-set" role="group" aria-label="Show">{as === "flat" ? null : tick("log", "Log scale")}{m.costs_off || ratio ? null : tick("gross", "Before costs")}{bench ? tick("risk", `${name} at the same risk`) : null}{rows.some((r) => r.regime) ? tick("market", "Market states") : null}{tick("trades", "25 largest trades")}</div></Pop></div>
+      <TimeSeries data={data} series={series} height={300} log={o.log && as !== "flat"} format={show} notesKey={`${scope}:${keys[0]}`} markers={marks} refLines={ratio ? [{ y: 1, dash: false, color: "var(--line-3)" }] : undefined} ribbon={o.market ? { key: "regime", label: "Market", colors: REGIME_COLORS } : undefined} />
       <DrawdownStrip rows={fallen} />
     </div>
   );
 }
 
-/** CAGR by start date; dates that break the drawdown limit are marked. */
+/** The return a year from each start date. */
 export function StartDates({ rows }: ViewProps) {
   if (rows.length < 2) return <Skipped reason="the period is too short to move the start date" />;
-  return <Bars bars={rows.map((r) => ({ label: new Date(`${r.start}T00:00Z`).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }), value: isNum(r.cagr) ? r.cagr : 0, color: r.passes === false ? "var(--down)" : r.passes ? "var(--up)" : undefined,
-    detail: [["Total return", pct(r.total_return)], ["Worst drawdown", pct(r.max_drawdown)], ["Trades", String(r.trades)], ["My limits", r.passes === null ? "—" : r.passes ? "pass" : "fail"]] }))}
-    format={(v) => pct(v, 0)} signed={false} yLabel="CAGR" height={220} />;
+  return <Bars bars={rows.map((r) => ({ label: new Date(`${String(r.start)}T00:00Z`).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }), value: isNum(r.cagr) ? r.cagr : 0,
+    detail: [["Total return", pct(r.total_return)], ["Worst fall", pct(r.max_drawdown)], ["Trades", String(r.trades)], ...(r.passes === null ? [] : [["Drawdown limit", r.passes ? "kept" : "broken"] as [string, string]])] }))}
+    format={(v) => pct(v, 0)} valueLabels yLabel="Return a year" height={220} />;
 }
 
 export function Survivorship({ rows, result }: ViewProps) {
@@ -107,26 +123,14 @@ export function HoldTime({ rows }: ViewProps) {
     format={(v) => `${v.toFixed(0)} bars`} signed={false} yLabel="Median bars held (25th to 75th)" height={220} />;
 }
 
-/** Strategy against the benchmark through each crisis that falls inside the data. */
-export function Crises({ rows, result }: ViewProps) {
-  if (!rows.length) return <Skipped reason="no crisis period falls inside this data" />;
-  const bench = metaOf(result).benchmark ?? "Benchmark";
-  const max = Math.max(1e-9, ...rows.flatMap((r) => [Math.abs((r.strategy as number) ?? 0), Math.abs((r.benchmark as number) ?? 0)]));
-  return (
-    <div className="st-pairs">
-      {rows.map((r) => (
-        <div key={String(r.period)} style={{ display: "grid", gap: 4 }}>
-          <div className="st-pair"><span title={`${String(r.from)} to ${String(r.to)}`}>{String(r.period)}</span><div className="bar"><i className={(r.strategy as number) < 0 ? "neg" : ""} style={{ width: `${(Math.abs(r.strategy as number) / max) * 100}%` }} /></div><b className="num">{pct(r.strategy, 0)}</b></div>
-          {isNum(r.benchmark) ? <div className="st-pair"><span style={{ color: "var(--text-4)" }}>{bench}</span><div className="bar"><i className="dim" style={{ width: `${(Math.abs(r.benchmark) / max) * 100}%` }} /></div><b className="num" style={{ color: "var(--text-3)" }}>{pct(r.benchmark, 0)}</b></div> : null}
-        </div>
-      ))}
-    </div>
-  );
-}
-
+/** Each fall from a high, deepest first. Picking one asks the card below who caused it. */
 export function Drawdowns({ rows, result }: ViewProps) {
-  const curve = (result.charts.equity_curve ?? []) as ViewProps["rows"];
-  return <div style={{ display: "grid", gap: 10 }}><DrawdownStrip rows={underwater(curve)} /><DataTable rows={rows} opts={{ maxHeight: 220 }} /></div>;
+  const curve = (result.charts.equity_curve ?? []) as ViewProps["rows"], [at, ask] = useAskSettings("between"), chosen = (r: ViewProps["rows"][number]) => at.when === "dates" && at.start === r.peak && at.end === r.trough;
+  return (
+    <div className="rs"><DrawdownStrip rows={underwater(curve)} />
+      <div className="rs-scroll"><table className="ch-rows"><thead><tr><th scope="col">Peak</th><th scope="col">Low</th><th scope="col">Recovered</th><th scope="col">Depth</th><th scope="col">Months</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={String(r.peak)} data-on={chosen(r) || undefined}><th scope="row"><button type="button" className="as-link" title="Who caused it" onClick={() => ask({ when: "dates", start: r.peak, end: r.trough })}>{String(r.peak)}</button></th><td>{String(r.trough)}</td><td>{r.recovered ? String(r.recovered) : "not yet"}</td><td data-tone="down">{pct(r.depth, 1)}</td><td>{isNum(r.months) ? r.months.toFixed(1) : "–"}</td></tr>)}</tbody></table></div></div>
+  );
 }
 
 /** Return and trade count per market regime at entry. */
@@ -141,8 +145,8 @@ export function Seasonality({ rows }: ViewProps) {
   return <Bars bars={rows.map((r) => ({ label: String(r.month), value: r.mean as number, detail: [["Positive in", `${pct(r.hit_rate, 0)} of ${String(r.years)} years`]] }))} format={(v) => pct(v, 1)} height={220} />;
 }
 
-export function PerName({ rows }: ViewProps) {
-  return <DataTable rows={rows} opts={{ maxHeight: 520, max: 100000, viewKey: "studio-names" }} />;
+export function PerName({ rows, spec }: ViewProps) {
+  return <DataTable rows={rows} opts={{ maxHeight: 520, max: 100000, viewKey: "studio-names", ...written(spec?.fields) }} />;
 }
 
 /** Daily results split by market conditions known the night before. */
@@ -177,10 +181,9 @@ export function RuleCheck({ rows, result }: ViewProps) {
         <text x={60} y={74} textAnchor="middle" className="bt-rule-l">passed</text>
       </svg>
       <div className="bt-rule-t">
-        <p className="bd-meta" style={{ margin: 0 }}>Target {pct(c.target, 0)} after {c.min_days}+ days · daily loss {pct(c.daily_loss, 0)} · drawdown {pct(c.max_dd, 0)} · {c.starts} starts</p>
         {parts.map(([k, v, col]) => <div key={k} className="bt-row"><i className="bt-dot" style={{ background: col }} /><span>{k}</span><b className="num">{v}</b></div>)}
-        {isNum(c.median_days_to_pass) ? <div className="bt-row"><i className="bt-dot" /><span>Median days to pass</span><b className="num">{c.median_days_to_pass.toFixed(0)}</b></div> : null}
-        <DataTable rows={rows} opts={{ maxHeight: 200 }} />
+        {isNum(c.median_days_to_pass) ? <div className="bt-row"><i className="bt-dot" style={{ background: "none" }} /><span>Middle days to pass</span><b className="num">{c.median_days_to_pass.toFixed(0)}</b></div> : null}
+        <div className="tr-dates"><div className="tr-when">{rows.map((r) => <i key={String(r.start)} data-end={r.outcome === "pass" ? 0 : r.outcome === "fail: daily loss" ? 2 : r.outcome === "open" ? undefined : 3} title={`${String(r.start)}: ${String(r.outcome)} after ${String(r.days)} days`} />)}</div><span>{String(rows[0]?.start ?? "")}</span><span>{String(rows.at(-1)?.start ?? "")}</span></div>
       </div>
     </div>
   );
@@ -190,7 +193,7 @@ export function RuleCheck({ rows, result }: ViewProps) {
 export function NameMap({ rows }: ViewProps) {
   const items = rows.filter((r) => isNum(r.pnl) && r.pnl !== 0).slice(0, 200).map((r) => ({ label: String(r.symbol), group: String(r.symbol), size: Math.abs(r.pnl as number), colorValue: r.pnl as number }));
   if (!items.length) return <Skipped reason="no closed trades" />;
-  return <Treemap title="Profit and loss by name" sizeLabel="P&L" colorLabel="P&L" items={items} format={usd} colorFormat={usd} />;
+  return <Treemap title="Profit by name" sizeLabel="profit" colorLabel="profit" items={items} format={usd} colorFormat={usd} bare />;
 }
 
 /** Realised equity of all trades, longs and shorts, with the same trade statistics split by side. */

@@ -238,3 +238,55 @@ def return_distribution(equity: np.ndarray, dates: pd.DatetimeIndex, bins: int =
     day = lambda i: {"date": str(dates[i + 1].date()), "return": float(r[i])}
     order = np.argsort(r)
     return {"mean": mu, "std": sd, "bins": rows, "best": [day(i) for i in order[::-1][:top]], "worst": [day(i) for i in order[:top]]}
+
+
+def more_metrics(equity: np.ndarray, benchmark: np.ndarray | None = None, dates: pd.DatetimeIndex | None = None, exposure: np.ndarray | None = None, pnl: np.ndarray | None = None, ann: float = ANN) -> dict[str, Any]:
+    """The statistics other testers print beyond the usual ones (AmiBroker, TradeStation, QuantStats, pyfolio), no risk-free rate. `exposure` is the share of the account invested each day, `pnl` the profit of each closed trade."""
+    eq = np.asarray(equity, dtype=np.float64)
+    if len(eq) < 21 or not np.isfinite(eq).all() or (eq <= 0).any():
+        return {}
+    r, n = eq[1:] / eq[:-1] - 1, len(eq) - 1
+    cagr, vol = (eq[-1] / eq[0]) ** (ann / n) - 1, r.std(ddof=1) * math.sqrt(ann)
+    dd = eq / np.maximum.accumulate(eq) - 1
+    deep = np.sort([e["depth"] for e in drawdowns(eq)])[:5] if dd.min() < 0 else np.zeros(0)
+    x, y = np.arange(len(eq), dtype=float), np.log(eq)
+    x -= x.mean()
+    slope = float(x @ y / (x @ x))
+    left = y - y.mean() - slope * x
+    error = math.sqrt(float(left @ left) / (len(y) - 2) / float(x @ x))
+    lags, m = int(4 * (n / 100) ** (2 / 9)) + 1, r - r.mean()
+    long_run = float(m @ m) / n + 2 * sum((1 - k / (lags + 1)) * float(m[k:] @ m[:-k]) / n for k in range(1, lags + 1))
+    run = longest = 0
+    for v in r:
+        run = run + 1 if v < 0 else 0
+        longest = max(longest, run)
+    tail = max(1, round(0.05 * n))
+    ordered = np.sort(r)
+    up, down = r[r > 0], r[r < 0]
+    out: dict[str, Any] = {
+        "k_ratio": _div(slope * math.sqrt(ann), error * len(y)), "straightness": _num(1 - float(left @ left) / float(((y - y.mean()) ** 2).sum())) if y.std() > 1e-12 else None, "m_squared": None,
+        "cdar_95": _num(np.sort(dd)[: max(1, round(0.05 * len(dd)))].mean()), "pain_index": _num(-dd.mean()), "pain_ratio": _div(cagr, -dd.mean()), "sterling": _div(cagr, -deep.mean()) if len(deep) else None, "burke": _div(cagr, math.sqrt(float((deep**2).sum()))) if len(deep) else None,
+        "recovery_factor": _div(eq[-1] - eq[0], float((np.maximum.accumulate(eq) - eq).max())), "sharpe_adjusted": _num(r.mean() / math.sqrt(long_run) * math.sqrt(ann)) if long_run > 1e-18 else None, "years_needed": _div(min_track_record(r, 0.0, 0.95, ann) or 0.0, ann) or None,
+        "downside_vol": _num(math.sqrt(float((np.minimum(r, 0) ** 2).mean()) * ann)), "up_days": _num((r > 0).mean()), "day_payoff": _div(up.mean(), -down.mean()) if len(up) and len(down) else None, "max_down_days": longest,
+        "rachev": _div(ordered[-tail:].mean(), -ordered[:tail].mean()), "autocorrelation": _num(np.corrcoef(r[1:], r[:-1])[0, 1]) if vol > 1e-12 else None, "best_12m": None, "worst_12m": None, "months_ahead": None,
+    }
+    if n > ann:
+        year = eq[int(ann):] / eq[: -int(ann)] - 1
+        out["best_12m"], out["worst_12m"] = _num(year.max()), _num(year.min())
+    if exposure is not None and len(exposure):
+        held = float(np.nanmean(exposure))
+        out |= {"exposure": _num(held), "time_in_market": _num((np.asarray(exposure) > 1e-9).mean()), "return_on_exposure": _div(cagr, held)}
+    if benchmark is not None and len(benchmark) == len(eq) and np.isfinite(benchmark).all() and (np.asarray(benchmark) > 0).all():
+        b = np.asarray(benchmark, dtype=np.float64)
+        rb = b[1:] / b[:-1] - 1
+        out["m_squared"] = _num(sharpe(r, ann) * rb.std(ddof=1) * math.sqrt(ann))
+        if dates is not None:
+            mine, theirs = (pd.Series(v, index=dates).resample("ME").last().pct_change().dropna() for v in (eq, b))
+            out["months_ahead"] = _num((mine > theirs).mean()) if len(mine) else None
+    if pnl is not None and len(pnl):
+        pnl = np.asarray(pnl, dtype=np.float64)
+        total, won = float(pnl.sum()), pnl[pnl > 0]
+        far = np.abs(pnl - pnl.mean()) > 3 * pnl.std() if len(pnl) > 2 else np.zeros(len(pnl), bool)
+        share = won / won.sum() if len(won) else np.zeros(0)
+        out |= {"days_between_trades": _div(n, len(pnl)), "outlier_trades": int(far.sum()), "profit_without_outliers": _num(total - pnl[far].sum()), "winning_trades_needed": _div(1.0, float((share**2).sum())) if len(share) else None}
+    return out

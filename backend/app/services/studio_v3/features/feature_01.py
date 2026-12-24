@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core import backtest
+from ..core import asks, backtest, fields
 from .inputs import field, parse, shared_inputs
 
 FEATURE_ID = "st01"
@@ -35,10 +35,25 @@ OUTPUTS = [
     {"key": "attribution", "source": "tables", "render": "table", "label": "Profit and cost attribution"},
     {"key": "run_settings", "source": "tables", "render": "table", "label": "Run settings"},
     {"key": "holdings", "source": "tables", "render": "table", "label": "Names held"},
+    {"key": "years", "source": "tables", "render": "table", "label": "Each year"},
+    {"key": "months", "source": "tables", "render": "table", "label": "Months against the benchmark"},
+    {"key": "run_ups", "source": "tables", "render": "table", "label": "Rises"},
+    {"key": "orders", "source": "tables", "render": "table", "label": "Orders"},
+    {"key": "by_regime", "source": "tables", "render": "table", "label": "By market"},
+    {"key": "seasonality", "source": "tables", "render": "table", "label": "Calendar months"},
+    {"key": "warnings", "source": "tables", "render": "table", "label": "Reasons to doubt it"},
 ]
+OUTPUTS = [{**o, "fields": fields.of(o["key"])} for o in OUTPUTS]
+OUTPUTS += [{"key": k, "source": "tables", "render": "table", "label": label, "fields": fields.of(k), "on_page": True} for k, label in asks.LABELS.items()]  # worked out when a card asks
 
 
 def run(payload: dict[str, Any] | None = None, progress=None) -> dict[str, Any]:
+    if (payload or {}).get("imported"):
+        from ..core import bring
+
+        out = bring.run(payload or {})
+        out["meta"]["strategy"] = {"id": None, "version": None, "name": out["meta"]["spec"]["name"], "hypothesis": "", "regime_claim": "", "notes": ""}
+        return out
     spec, settings, sid, version = parse(payload or {})
     out = backtest.run_backtest(spec, settings, progress)
     out["meta"]["strategy"] = {"id": sid, "version": version, "name": spec.name, "hypothesis": spec.hypothesis, "regime_claim": spec.regime_claim, "notes": spec.notes}

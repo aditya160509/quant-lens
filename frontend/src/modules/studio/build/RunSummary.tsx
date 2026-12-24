@@ -43,7 +43,7 @@ export function RunSummary({ quick, compact }: { quick: QuickRun; compact?: bool
   const idle = firstEntry && curve[0] && firstEntry > curve[0].date ? firstEntry : null;
   const u = m.universe, p = m.period;
   const scope = [quick.level ? (quick.level === "quick" ? "Quick run" : "Full run") : null, u?.held != null ? `${u.held} name${u.held === 1 ? "" : "s"}` : null, p ? `${p[0]} to ${p[1]}` : null,
-    m.fill_model === "same_close" ? "filled at the same close" : m.fill_model ? "filled at the next open" : null].filter(Boolean).join(", ");
+    m.fill_model ? `filled at the ${({ next_open: "next open", next_close: "next close", next_average: "next day's average", same_close: "same close" } as Record<string, string>)[m.fill_model] ?? "next open"}` : null].filter(Boolean).join(", ");
   const small = [m.holdout_from ? `Hold-out from ${m.holdout_from} is not in this run` : null, idle ? `No positions until ${idle}` : null, m.data_version ? `Data ${m.data_version}` : null].filter(Boolean).join("\n");
   const split = m.trade_split, twoSided = !!split && (split.long?.count ?? 0) > 0 && (split.short?.count ?? 0) > 0;
   return (

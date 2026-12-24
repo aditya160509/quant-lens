@@ -10,7 +10,7 @@ import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec, RunRecord } fro
 import type { StudioMeta } from "./types";
 import { studio } from "./api";
 import { lead } from "./leads";
-import { useValidateCard } from "./views/validate/card";
+import { useStudioCard } from "./views/validate/card";
 import { StrategyNav } from "./StrategyNav";
 import { SearchSpace } from "./views/sweep/SearchSpace";
 import { FormulaBox, GoalPicker, LimitRows, MixBuilder } from "./views/sweep/Setup";
@@ -102,12 +102,22 @@ const RT = group(() => import("./views/run/RunTrades") as Promise<Record<string,
 const RL = group(() => import("./views/run/RunLabs") as Promise<Record<string, unknown>>);
 const RB = group(() => import("./views/run/RunBatch") as Promise<Record<string, unknown>>);
 const RR = group(() => import("./views/run/RunRecord") as Promise<Record<string, unknown>>);
+const RW = group(() => import("./views/run/Why") as Promise<Record<string, unknown>>);
+const RM = group(() => import("./views/run/Money") as Promise<Record<string, unknown>>);
+const RI = group(() => import("./views/run/Times") as Promise<Record<string, unknown>>);
+const RC = group(() => import("./views/run/Compare") as Promise<Record<string, unknown>>);
+registerViews({ stRunList: RC.RunList, stAgainst: RC.AgainstRun });
+registerViews({ stRules: RW.RuleValue, stSeparators: RW.Separators, stEntryValue: RW.EntryValue, stSkipped: RW.LeftBehind, stBetween: RW.MadeBy, stDay: RW.BookDay, stInside: RW.InsideTrade, stEdgeRatio: RW.EdgeRatio, stExitMap: RW.ExitMap, stTiming: RW.TradeTiming,
+  stSizes: RM.AccountSizes, stOrderSizes: RM.OrderSizes, stFills: RM.FillPrices, stSizing: RM.OtherSizes, stOverlay: RM.Overlay, stCashflow: RM.Cashflow, stTax: RM.AfterTax, stRebalance: RM.RebalanceDay,
+  stPeriods: RI.Stretches, stPeriodTable: RI.StretchTable, stWhen: RI.WhenTrue, stCalendarDays: RI.CalendarDays, stYears: RI.Years, stMonths: RI.MonthsAgainst },
+  ["stEntryValue", "stSkipped", "stBetween", "stInside", "stEdgeRatio", "stTiming", "stSizes", "stOrderSizes", "stFills", "stSizing", "stOverlay", "stCashflow", "stTax", "stRebalance", "stWhen", "stCalendarDays", "stMonths"]);
+registerAlternates({ stInside: [{ label: "Edge ratio", view: "stEdgeRatio" }], stPeriods: [{ label: "Table", view: "stPeriodTable" }], stYears: [{ label: "Against the benchmark", view: "yearlyVsBenchmark" }] });
 registerViews({ stRecord: RR.RunRecord, stOrderOutcomes: RR.OrderOutcomes, stCode: RR.RunCode, stDrivers: RR.Drivers, stBatch: RB.RunBatch, stStats: RS.RunStats, stWarnings: RS.RunWarnings, stTrades: RT.RunTrades, stWhatIf: RT.WhatIfExits, stCostLab: RL.CostLab, stMonteCarlo: RL.MonteCarlo, stReturnShape: RL.ReturnShape, stRolling: RL.Rolling, stHoldings: RL.Holdings,
-  stEquity: BV.Equity, stStartDates: BV.StartDates, stSurvivorship: BV.Survivorship, stCarriedBy: BV.CarriedBy, stTradeShape: BV.TradeShape, stTradeReturns: BV.TradeReturns, stHoldTime: BV.HoldTime, stCrises: BV.Crises, 
+  stEquity: BV.Equity, stStartDates: BV.StartDates, stSurvivorship: BV.Survivorship, stCarriedBy: BV.CarriedBy, stTradeShape: BV.TradeShape, stTradeReturns: BV.TradeReturns, stHoldTime: BV.HoldTime, 
   stDrawdowns: BV.Drawdowns, stByRegime: BV.ByRegime, stSeasonality: BV.Seasonality, stPerName: BV.PerName, stConditions: BV.Conditions, stRuleCheck: BV.RuleCheck, stNameMap: BV.NameMap, stSideEquity: BV.SideEquity,
   stRunSettings: BV.RunSettings, stEventStudy: BV.EventStudy, monthlyHeatmap: TS.MonthlyHeatmap, yearlyVsBenchmark: TS.YearlyVsBenchmark, underwater: TS.Underwater },
-  ["stEquity", "stStartDates", "stSurvivorship", "stTradeShape", "stCrises", "stRolling", "stReturnShape", "stHoldings", "stCostLab", "stWhatIf", "stMonteCarlo"]);
-registerAlternates({ stTradeShape: [{ label: "Returns", view: "stTradeReturns" }, { label: "Hold time", view: "stHoldTime" }], stCarriedBy: [{ label: "Table", view: "dataTable" }], stCrises: [{ label: "Table", view: "dataTable" }],
+  ["stEquity", "stStartDates", "stSurvivorship", "stTradeShape", "stRolling", "stReturnShape", "stHoldings", "stCostLab", "stWhatIf", "stMonteCarlo"]);
+registerAlternates({ stTradeShape: [{ label: "Returns", view: "stTradeReturns" }, { label: "Hold time", view: "stHoldTime" }], stCarriedBy: [{ label: "Table", view: "dataTable" }],
   stStartDates: [{ label: "Table", view: "dataTable" }], stDrawdowns: [{ label: "Table", view: "dataTable" }] });
 
 const BuildPage = dynamic<{ features: FeatureSpec[]; id?: string }>(() => import("./build/BuildPage"), { ssr: false });
@@ -132,46 +142,70 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["statistics"], span: 12, view: "stStats", title: "Statistics" },
           { keys: ["equity_curve"], span: 12, view: "stEquity", title: "Equity and drawdown" },
           { keys: ["warnings"], span: 12, view: "stWarnings", title: "Reasons to doubt it" },
-          { keys: ["start_dates"], span: 12, view: "stStartDates", title: "Start dates" },
-          { keys: ["equity_curve"], span: 12, view: "stSurvivorship", title: "Survivorship", when: (r) => (r.meta as StudioMeta).survivorship.status === "ok" },
+          { keys: ["years"], span: 12, view: "stYears", title: "Each year" },
           { keys: ["side_equity"], span: 12, view: "stSideEquity", title: "Long and short", when: (r) => ["long", "short"].every((side) => ((r.tables.side_stats ?? []) as { side: string; count: number }[]).some((x) => x.side === side && x.count > 0)) },
+        ] },
+        { id: "why", label: "Why", items: [
+          { keys: ["rule_value"], span: 12, view: "stRules", title: "What each rule adds", always: true, opts: { ask: "rules" } },
+          { keys: ["separators"], span: 12, view: "stSeparators", title: "What separates winners", always: true, opts: { ask: "separators" } },
+          { keys: ["entry_groups", "entry_points", "entry_range"], span: 12, view: "stEntryValue", title: "Value at entry", always: true, opts: { ask: "entry_value" } },
+          { keys: ["skipped_groups", "random_picks", "skipped"], span: 12, view: "stSkipped", title: "Signals left behind", always: true, opts: { ask: "skipped" } },
         ] },
         { id: "trades", label: "Trades", items: [
           { keys: ["trades"], span: 12, view: "stTrades", title: "Trades" },
-          { keys: ["trades"], span: 12, view: "stWhatIf", title: "Other exits" },
+          { keys: ["trade_path", "edge_ratio"], span: 6, view: "stInside", title: "Inside the average trade", always: true, opts: { ask: "inside" } },
+          { keys: ["event_study"], span: 6, view: "stEventStudy", title: "Around entries" },
+          { keys: ["trades"], span: 7, view: "stTradeShape", title: "Trade shape" },
           { keys: ["carried_by"], span: 5, view: "stCarriedBy", title: "Carried by" },
-          { keys: ["trades"], span: 7, view: "stTradeShape", title: "Trade shape", toggle: "Excursion" },
-          { keys: ["event_study"], span: 12, view: "stEventStudy", title: "Around entries" },
+          { keys: ["exit_map"], span: 12, view: "stExitMap", title: "Stops against targets", always: true, opts: { ask: "exit_map" } },
+          { keys: ["trades"], span: 12, view: "stWhatIf", title: "Other exits" },
+          { keys: ["timing"], span: 12, view: "stTiming", title: "Entry and exit timing", always: true, opts: { ask: "timing" } },
           { keys: ["orders", "statistics"], span: 12, view: "stOrderOutcomes", title: "Orders", when: (r) => ((r.tables.orders ?? []) as unknown[]).length > 0 },
         ] },
         { id: "returns", label: "Returns", items: [
-          { keys: ["equity_curve"], span: 8, view: "monthlyHeatmap", title: "Calendar" },
-          { keys: ["equity_curve"], span: 4, view: "yearlyVsBenchmark", title: "Each year" },
+          { keys: ["equity_curve"], span: 12, view: "monthlyHeatmap", title: "Calendar" },
           { keys: ["equity_curve"], span: 12, view: "stReturnShape", title: "Daily returns" },
           { keys: ["rolling"], span: 12, view: "stRolling", title: "Rolling" },
-          { keys: ["seasonality"], span: 12, view: "stSeasonality", title: "Seasonality" },
+          { keys: ["months"], span: 12, view: "stMonths", title: "Months against the benchmark" },
+          { keys: ["calendar_days"], span: 7, view: "stCalendarDays", title: "Calendar effects", always: true, opts: { ask: "calendar" } },
+          { keys: ["seasonality"], span: 5, view: "stSeasonality", title: "Seasonality" },
         ] },
         { id: "risk", label: "Risk", items: [
           { keys: ["drawdowns"], span: 12, view: "stDrawdowns", title: "Drawdowns" },
-          { keys: ["run_ups"], span: 12, view: "dataTable", title: "Run-ups" },
-          { keys: ["exposure"], span: 12, view: "stDrivers", title: "What drove the return" },
-          { keys: ["crises"], span: 12, view: "stCrises", title: "Crisis periods" },
+          { keys: ["made_by", "made_line"], span: 12, view: "stBetween", title: "Who made it, who lost it", always: true, opts: { ask: "between" } },
+          { keys: ["stretches", "stretch_lines"], span: 12, view: "stPeriods", title: "Named periods", always: true, opts: { ask: "periods" } },
+          { keys: ["when_true", "when_line"], span: 12, view: "stWhen", title: "While a condition holds", always: true, opts: { ask: "when" } },
           { keys: ["by_regime"], span: 7, view: "stByRegime", title: "By regime" },
           { keys: ["conditions"], span: 5, view: "stConditions", title: "Conditions" },
+          { keys: ["exposure"], span: 12, view: "stDrivers", title: "What drove the return" },
+          { keys: ["run_ups"], span: 12, view: "dataTable", title: "Run-ups" },
         ] },
         { id: "holdings", label: "Holdings", items: [
           { keys: ["exposure"], span: 12, view: "stHoldings", title: "Holdings and exposure" },
           { keys: ["per_name"], span: 5, view: "stNameMap", title: "Profit map" },
           { keys: ["per_name"], span: 7, view: "stPerName", title: "Per-name results" },
+          { keys: ["book_day", "fills_day", "reads_day"], span: 12, view: "stDay", title: "The book on one day", always: true, opts: { ask: "day" } },
         ] },
-        { id: "costs", label: "Costs", items: [
+        { id: "money", label: "Money", items: [
           { keys: ["equity_curve"], span: 12, view: "stCostLab", title: "Costs" },
+          { keys: ["account_sizes"], span: 12, view: "stSizes", title: "Results by account size", always: true, opts: { ask: "sizes" } },
+          { keys: ["order_sizes"], span: 12, view: "stOrderSizes", title: "Orders against volume", always: true, opts: { ask: "orders" } },
+          { keys: ["fill_prices", "fill_lines"], span: 12, view: "stFills", title: "Other fills", always: true, opts: { ask: "fills" } },
+          { keys: ["sizing", "sizing_lines"], span: 12, view: "stSizing", title: "Other ways to size", always: true, opts: { ask: "sizing" } },
+          { keys: ["overlay", "overlay_levels"], span: 12, view: "stOverlay", title: "At another size", always: true, opts: { ask: "overlay" } },
+          { keys: ["cashflow", "withdrawals"], span: 12, view: "stCashflow", title: "Money in and out", always: true, opts: { ask: "cashflow" } },
+          { keys: ["after_tax", "tax_years"], span: 12, view: "stTax", title: "After fees and tax", always: true, opts: { ask: "after_tax" } },
         ] },
         { id: "paths", label: "Luck", items: [
           { keys: ["trade_mc"], span: 12, view: "stMonteCarlo", title: "Trade Monte Carlo" },
+          { keys: ["start_dates"], span: 12, view: "stStartDates", title: "Start dates" },
+          { keys: ["rebalance_days", "rebalance_lines"], span: 12, view: "stRebalance", title: "Rebalance day", always: true, opts: { ask: "rebalance" } },
+          { keys: ["equity_curve"], span: 12, view: "stSurvivorship", title: "Survivorship", when: (r) => (r.meta as StudioMeta).survivorship.status === "ok" },
           { keys: ["rule_check"], span: 12, view: "stRuleCheck", title: "Rule check" },
         ] },
         { id: "compare", label: "Compare", items: [
+          { keys: ["run_settings"], span: 12, view: "stRunList", title: "Every run" },
+          { keys: ["run_settings"], span: 12, view: "stAgainst", title: "Against another run" },
           { keys: ["run_settings"], span: 12, view: "stBatch", title: "Several runs at once" },
         ] },
         { id: "run", label: "Run", items: [
@@ -180,7 +214,7 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["run_settings"], span: 12, view: "stRunSettings", title: "Run settings" },
         ] },
       ],
-      drop: ["cost_ladder", "my_limits", "limits", "attribution", "weights", "ruin", "streaks", "holdings", "side_stats"],
+      drop: ["cost_ladder", "my_limits", "limits", "attribution", "weights", "ruin", "streaks", "holdings", "side_stats", "crises"],
     },
     st03: {
       bare: true,
@@ -342,7 +376,7 @@ export const STUDIO_LAB: LabConfig = {
   },
   signal: false,
   contextBar: StudioContext,
-  useCard: useValidateCard,
+  useCard: useStudioCard,
   script: (jobId, code) => studio("POST", `/jobs/${jobId}/outputs/python`, { code }),
   liveView: LiveSweep,
   navExtra: StrategyNav,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Copy, RefreshCcw } from "@/kit/icons";
+import { Copy, Download, RefreshCcw } from "@/kit/icons";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
@@ -13,6 +13,7 @@ import type { ViewProps } from "@/modules/research/outputs/types";
 import type { Row } from "@/modules/research/types";
 import { Segmented } from "@/workspace/ui";
 import { studio } from "../../api";
+import { STUDIO_BASE } from "../../base";
 import { money } from "../../leads";
 import { metaOf } from "../../types";
 import { Skipped } from "../BacktestViews";
@@ -30,7 +31,7 @@ export function RunRecord({ result }: ViewProps) {
   const copy = () => void studio<{ id: string }>("POST", `/strategies/${m.strategy.id}/duplicate`).then((s) => router.push(`/studio/build/${s.id}`), (e: Error) => toast.error(e.message));
   const rows: [string, string | undefined][] = [
     ["Strategy", `${m.strategy.name}${m.strategy.version ? ` v${m.strategy.version}` : ", unsaved draft"}`], ["Sessions", `${m.period[0]} to ${m.period[1]}`], ["Names", x.universe?.held?.toLocaleString()], ["Capital", isNum(x.settings?.capital) ? `$${x.settings.capital.toLocaleString()}` : undefined],
-    ["Leverage cap", isNum(x.settings?.leverage) ? `${x.settings.leverage}×` : undefined], ["Fill", x.fill_model === "same_close" ? "Same close" : "Next open"], ["Costs", x.settings?.costs?.profile], ["Seed", x.settings?.seed?.toString()],
+    ["Leverage cap", isNum(x.settings?.leverage) ? `${x.settings.leverage}×` : undefined], ["Fill", ({ next_open: "Next open", next_close: "Next close", next_average: "Next day's average", same_close: "Same close" } as Record<string, string>)[x.fill_model ?? ""]], ["Costs", x.settings?.costs?.profile], ["Seed", x.settings?.seed?.toString()],
     ["Engine", x.engine_version], ["Data", x.data_version], ["Took", isNum(x.seconds) ? `${x.seconds.toFixed(1)} s` : undefined], ["Memory", isNum(x.usage?.memory_mb) ? `${Math.round(x.usage.memory_mb)} MB` : undefined], ["Run hash", m.run_hash], ["Result hash", m.result_hash],
   ];
   return (
@@ -38,6 +39,7 @@ export function RunRecord({ result }: ViewProps) {
       <div className="rs-bar">
         {x.run?.id ? <button type="button" className="btn sm" disabled={cert === "busy"} onClick={reproduce}><RefreshCcw size={12} />{cert === "busy" ? "Running again" : "Reproduce"}</button> : null}
         {m.strategy.id ? <button type="button" className="btn sm" onClick={copy}><Copy size={12} />Duplicate and edit</button> : null}
+        {x.run?.id ? <a className="btn sm" href={`${STUDIO_BASE}/jobs/${x.run.id}/workbook.xlsx`} download><Download size={12} />Excel</a> : null}
         {cert && cert !== "busy" ? <span role="status" className={`chip ${cert.match ? "up" : "down"}`}>{cert.match ? "Same result" : `Different result, ${cert.reproduced_hash}`}</span> : null}
       </div>
       <dl className="rs-kv">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>

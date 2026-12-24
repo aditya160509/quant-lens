@@ -912,7 +912,7 @@ class PortfolioContext(Ctx):
         p, held, quantity = account.p, self.pos(symbol).quantity, float(quantity)
         equity, gross, _, _ = account._mark()
         side = 1.0 if quantity > 0 else -1.0
-        price = current.close * (1 + side * p.slippage_bps / 1e4) + side * p.slippage_range * (current.high - current.low)
+        price = current.close * (1 + side * (p.slippage_bps / 1e4 + account._slip(self.t, self._columns[symbol], abs(quantity)))) + side * p.slippage_range * (current.high - current.low)
         size, limited = abs(quantity), None
         if p.volume_cap > 0 and size > p.volume_cap * current.volume:
             size, limited = p.volume_cap * current.volume, "volume"

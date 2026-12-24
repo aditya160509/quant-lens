@@ -44,6 +44,6 @@ export function CalendarHeatmap({ data, title, signed = true, aggregate = "mean"
         <tbody>{years.map((year) => <tr key={year}><th scope="row">{rowName(year)}</th>{headings.map((m, i) => { const v = cells.get(`${year}-${i}`); return <td key={m} title={`${cellName(year, i)}: ${v === undefined ? "No observation" : format(v)}`} ><span>{v === undefined ? "–" : format(v)}</span></td>; })}</tr>)}</tbody>
       </table>
     </div>
-    <p className="calendar-note">{signed ? "Negative" : "Fewer"}<span className="calendar-ramp" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ background: signed ? diverging((i - 2) / 2) : `color-mix(in oklch, var(--accent) ${i * 16}%, var(--panel))` }} />)}</span>{signed ? "Positive" : "More"}<span>– No observation · {aggregate === "mean" ? byHour ? "Hourly mean" : "Monthly mean" : byHour ? "Hourly total" : "Monthly total"}</span></p>
+    <p className="calendar-note">{signed ? "Negative" : "Fewer"}<span className="calendar-ramp" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ background: signed ? diverging((i - 2) / 2) : `color-mix(in oklch, var(--accent) ${i * 16}%, var(--panel))` }} />)}</span>{signed ? "Positive" : "More"}<span>– No observation, {aggregate === "mean" ? byHour ? "Hourly mean" : "Monthly mean" : byHour ? "Hourly total" : "Monthly total"}</span></p>
   </div>;
 }

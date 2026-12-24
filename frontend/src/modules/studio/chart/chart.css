@@ -12,7 +12,7 @@
 .ch-btn > svg:last-child:not(:first-child) { color: var(--text-4); }
 .ch-sym { padding: 0 8px; } .ch-sym b { font-size: 13px; font-weight: 600; color: var(--text); } .ch-sym svg { color: var(--text-3); }
 .ch-pop > summary.ch-btn { padding: 0 6px; gap: 5px; font-size: inherit; }
-.ch-pop .dv-menu { position: fixed; right: auto; overflow: auto; min-width: 176px; }
+.ch-pop .dv-menu { position: fixed; inset: auto; margin: 0; border: 0; color: inherit; overflow: auto; min-width: 176px; }
 .ch-pop .dv-menu button { justify-content: flex-start; gap: 10px; }
 .ch-pop .dv-menu button[aria-checked="true"]::after { margin-left: auto; }
 .ch-seg { flex: none; display: inline-flex; gap: 1px; }

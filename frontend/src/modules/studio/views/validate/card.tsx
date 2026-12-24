@@ -41,20 +41,34 @@ export function usePublish(result: FeatureResult, tables: Record<string, Row[]> 
   useEffect(() => { if (tables) put(run, tables); }, [run, tables, put]);
 }
 
+/** Every question a finished backtest can be asked, with what each one takes. */
+export const useAsks = (on = true) => useQuery({ queryKey: ["studio", "asks"], enabled: on, staleTime: Infinity, queryFn: () => studio<{ settings: Record<string, Opt[]> }>("GET", "/asks") });
+/** The settings of one question from anywhere on the page: a clicked fall sets the dates of the card that explains it. */
+export function useAskSettings(ask: string): [Values, (change: Values) => void] {
+  const key = `ask:${ask}`, mine = useCardSettings((s) => s.mine[key]) ?? NONE, set = useCardSettings((s) => s.set);
+  return [mine, (change) => set(key, { ...useCardSettings.getState().mine[key], ...change })];
+}
+const NONE: Values = {};
+export type Asked = { key: string; ready: boolean; error?: string };
+
 type Answered = { tests: Test[]; tables: Record<string, Row[]>; charts: Record<string, Row[]>; detail: Values; options: Values; took: number };
 const same = (a: unknown, b: unknown) => a === b || (typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-9);
-const NONE: Values = {};
 
-/** Every Validate card: its test answered again with the settings on the card, or the rows it worked out itself. */
-export function useValidateCard({ item, feature, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }) {
-  const mine_ = feature.id === "st03", check = mine_ ? (item.opts?.check as string | undefined) : undefined, m = vmeta(result), id = m.run?.id ?? "draft";
-  const policy = usePolicy(m.profile, Boolean(check)), opts = check ? policy.data?.settings[check] : undefined, own = useCardSettings((s) => (check ? s.mine[check] : undefined)) ?? NONE, set = useCardSettings((s) => s.set), worked = useWorkedOut((s) => (mine_ && !check ? s.rows[id] : undefined));
+/** Every card of Validate and Backtest: its test or question answered with the settings on the card, or the rows it worked out itself. */
+export function useStudioCard({ item, feature, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }) {
+  const mine_ = feature.id === "st03", check = mine_ ? (item.opts?.check as string | undefined) : undefined, ask = feature.id === "st01" ? (item.opts?.ask as string | undefined) : undefined, key = check ?? (ask ? `ask:${ask}` : undefined), m = vmeta(result), id = m.run?.id ?? "draft";
+  const policy = usePolicy(m.profile, Boolean(check)), asks = useAsks(Boolean(ask)), opts = check ? policy.data?.settings[check] : ask ? asks.data?.settings[ask] : undefined, own = useCardSettings((s) => (key ? s.mine[key] : undefined)) ?? NONE, set = useCardSettings((s) => s.set), worked = useWorkedOut((s) => ((mine_ || feature.id === "st01") && !key ? s.rows[id] : undefined));
   const start = useMemo(() => Object.fromEntries((opts ?? []).map((o) => [o.key, o.default])), [opts]), ran = check ? (m.options?.[check] as Values | undefined) : undefined, used = useMemo(() => ({ ...start, ...ran }), [start, ran]);
-  const now = useMemo(() => ({ ...used, ...own }), [used, own]), other = Boolean(opts) && opts!.some((o) => !same(now[o.key], used[o.key])), wanted = JSON.stringify(now), [asked, setAsked] = useState(wanted);
+  const now = useMemo(() => ({ ...used, ...own }), [used, own]), other = Boolean(opts) && (Boolean(ask) || opts!.some((o) => !same(now[o.key], used[o.key]))), wanted = JSON.stringify(now), [asked, setAsked] = useState(wanted);
   useEffect(() => { const t = setTimeout(() => setAsked(wanted), 220); return () => clearTimeout(t); }, [wanted]);
-  const q = useQuery({ queryKey: ["studio", "check", id, check, asked], enabled: Boolean(check && other && m.run?.id && asked === wanted), staleTime: Infinity, retry: false, placeholderData: keepPreviousData, queryFn: () => studio<Answered>("POST", `/validation/check/${check}`, { payload: { ...payloadOf(result), profile: m.profile }, options: JSON.parse(asked) as Values }) });
-  const got = other ? q.data : undefined;
+  const q = useQuery({ queryKey: ["studio", "check", id, key, asked], enabled: Boolean(key && other && m.run?.id && asked === wanted), staleTime: Infinity, retry: false, placeholderData: keepPreviousData,
+    queryFn: () => (ask ? studio<Answered>("POST", `/jobs/${id}/ask/${ask}`, { options: JSON.parse(asked) as Values }) : studio<Answered>("POST", `/validation/check/${check}`, { payload: { ...payloadOf(result), profile: m.profile }, options: JSON.parse(asked) as Values })) });
+  const got = other ? q.data : undefined, error = other ? (q.error as Error | null)?.message : undefined;
   const shown = useMemo<FeatureResult>(() => {
+    if (ask) {
+      const asked_: Asked = { key: ask, ready: Boolean(got) && !error, error };
+      return { ...result, tables: { ...result.tables, ...got?.tables }, charts: { ...result.charts, ...got?.charts }, meta: { ...result.meta, ...got?.detail, asked: asked_ } as FeatureResult["meta"] };
+    }
     if (got) {
       const tests = new Map(got.tests.map((t) => [t.test, t])), tiles = m.tiles.map((t) => tests.get(t.test) ?? t);
       return { ...result, tables: { ...result.tables, ...got.tables, tiles }, charts: { ...result.charts, ...got.charts }, meta: { ...result.meta, ...got.detail, tiles } as FeatureResult["meta"] };
@@ -62,16 +76,16 @@ export function useValidateCard({ item, feature, result }: { item: Item; feature
     if (worked) { const held = Object.fromEntries(item.keys.filter((k) => worked[k]).map((k) => [k, worked[k]])); if (Object.keys(held).length) return { ...result, tables: { ...result.tables, ...held } }; }
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [got, worked, result]);
+  }, [got, error, worked, result]);
   const busy = other && (q.isFetching || asked !== wanted);
   return {
     result: shown, busy,
-    tool: mine_ && item.view === "stVerdict" ? <VerdictTools run={m.run?.id} /> : check && opts?.length ? <CardSettings name={item.title ?? check} check={check} opts={opts} now={now} start={start} used={used} took={got?.took ?? m.took?.[check]} names={(shown.meta as { pair?: { names?: string[] } }).pair?.names ?? []} error={other ? (q.error as Error | null)?.message : undefined} onChange={(v) => set(check, v)} kept={policy.data?.policy.options[check]} /> : undefined,
+    tool: mine_ && item.view === "stVerdict" ? <VerdictTools run={m.run?.id} /> : key && opts?.length ? <CardSettings name={item.title ?? key} check={check} opts={opts} now={now} start={start} used={used} took={got?.took ?? m.took?.[check]} names={(shown.meta as { pair?: { names?: string[] } }).pair?.names ?? []} error={error} onChange={(v) => set(key, v)} kept={check ? policy.data?.policy.options[check] : undefined} /> : undefined,
   };
 }
 
 /** The settings of one card. Only what differs from the finished run is kept as the reader's own. */
-function CardSettings({ name, check, opts, now, start, used, took, names, error, kept, onChange }: { name: string; check: string; opts: Opt[]; now: Values; start: Values; used: Values; took?: number; names: string[]; error?: string; kept?: Values; onChange: (v: Values | null) => void }) {
+function CardSettings({ name, check, opts, now, start, used, took, names, error, kept, onChange }: { name: string; /** The Validate test these belong to; a question of Backtest has none. */ check?: string; opts: Opt[]; now: Values; start: Values; used: Values; took?: number; names: string[]; error?: string; kept?: Values; onChange: (v: Values | null) => void }) {
   const client = useQueryClient(), changed = opts.filter((o) => !same(now[o.key], start[o.key])), differs = opts.some((o) => !same(now[o.key], used[o.key]));
   const put = (part: Values) => { const next = { ...now, ...part }; onChange(Object.fromEntries(opts.filter((o) => !same(next[o.key], used[o.key])).map((o) => [o.key, next[o.key]]))); };
   const everywhere = () => void studio("PUT", `/validation/options/${check}`, now).then(() => { void client.invalidateQueries({ queryKey: ["studio", "policy"] }); toast.success(changed.length ? "Every validation will use these" : "Every validation will use the start values"); }, (e: Error) => toast.error(e.message));
@@ -83,7 +97,7 @@ function CardSettings({ name, check, opts, now, start, used, took, names, error,
         {error ? <p className="bd-find error" role="alert">{error}</p> : null}
         <div className="vs-foot">{wait && wait >= 3 ? <span>About {wait < 60 ? `${Math.round(wait)} s` : `${Math.round(wait / 60)} min`}</span> : <span />}
           {changed.length || differs ? <button type="button" className="btn sm ghost" onClick={() => (changed.length ? onChange(Object.fromEntries(opts.filter((o) => !same(start[o.key], used[o.key])).map((o) => [o.key, start[o.key]]))) : onChange(null))}>Reset</button> : null}
-          {inUse ? null : <button type="button" className="btn sm" onClick={everywhere}>Use in every validation</button>}</div>
+          {inUse || !check ? null : <button type="button" className="btn sm" onClick={everywhere}>Use in every validation</button>}</div>
       </div>
     </Pop>
   );
@@ -94,7 +108,7 @@ function Field({ o, v, names, mark, onChange }: { o: Opt; v: unknown; names: str
   const typed = (done: (s: string) => void, props: object = {}) => <input className="input sm" aria-label={o.label} spellCheck={false} value={draft ?? String(v ?? "")} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) done(draft); setDraft(null); }} onKeyDown={(e) => { if (e.key === "Enter") { if (draft !== null) done(draft); setDraft(null); } }} {...props} />;
   if (o.kind === "switch") return <label className="tr-pick">{label}<input type="checkbox" className="switch" checked={Boolean(v)} onChange={(e) => onChange(e.target.checked)} /></label>;
   if (o.kind === "choice" || o.kind === "param") { const from = o.kind === "param" ? names.map((n) => [n, n] as [string, string]) : o.choices; return from.length > 1 ? <label className="tr-pick">{label}<select className="input sm" value={String(v || from[o.key === "y" ? 1 : 0]?.[0])} onChange={(e) => onChange(e.target.value)}>{from.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label> : null; }
-  if (o.kind === "text") return <label className="tr-pick">{label}{typed(onChange)}</label>;
+  if (o.kind === "text") return <label className={o.choices.length ? "tr-pick tr-wide" : "tr-pick"}>{label}{typed(onChange, o.choices.length ? { list: `opt-${o.key}`, className: "input sm num" } : o.key === "date" || o.key === "start" || o.key === "end" ? { type: "date" } : {})}{o.choices.length ? <datalist id={`opt-${o.key}`}>{o.choices.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</datalist> : null}</label>;
   const times = o.kind === "share" ? 100 : 1, unit = o.kind === "share" ? "%" : o.unit;
   // A slider for a short scale; a long one, like runs, is typed.
   if ((o.hi - o.lo) / o.step <= 420) return <Dial label={o.label} mark={mark} value={Number(v)} min={o.lo * times} max={o.hi * times} step={o.step * times} times={times} unit={unit} onChange={(n) => onChange(Number(n.toFixed(6)))} />;

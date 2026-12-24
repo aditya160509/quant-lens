@@ -18,6 +18,9 @@ export const STATS: StatDef[] = [
     ["best_year", "Best year", "pct", "Largest calendar-year return", true],
     ["worst_year", "Worst year", "pct", "Smallest calendar-year return", true],
     ["positive_months", "Months up", "pct", "Share of calendar months above zero"],
+    ["up_days", "Days up", "pct", "Share of days above zero"],
+    ["best_12m", "Best 12 months", "pct", "Largest return over any 252 sessions", true],
+    ["worst_12m", "Worst 12 months", "pct", "Smallest return over any 252 sessions", true],
   ]),
   ...S("Risk-adjusted", [
     ["sharpe", "Sharpe", "num", "Mean daily return ÷ its standard deviation × √252"],
@@ -28,6 +31,17 @@ export const STATS: StatDef[] = [
     ["upi", "Ulcer performance", "num", "CAGR ÷ Ulcer index"],
     ["psr", "Probabilistic Sharpe", "pct", "Chance the true Sharpe is above 1, given length, skew and tails (as in LEAN)"],
     ["treynor", "Treynor", "num", "CAGR ÷ beta"],
+    ["sharpe_adjusted", "Sharpe, corrected", "num", "Sharpe with the extra spread of days that move together (Lo 2002, Newey-West)"],
+    ["years_needed", "Record needed", "num", "Years of this Sharpe before it is above zero 19 times in 20"],
+    ["return_on_exposure", "Return on exposure", "pct", "CAGR ÷ average share invested", true],
+    ["recovery_factor", "Recovery factor", "num", "Profit ÷ largest fall, in money"],
+    ["k_ratio", "K-ratio", "num", "Slope of the log account ÷ its error and length (Kestner)"],
+    ["straightness", "Straightness", "num", "How closely the log account follows a straight line, 0 to 1"],
+    ["m_squared", "M²", "pct", "Return a year at the benchmark's volatility", true],
+    ["pain_ratio", "Pain ratio", "num", "CAGR ÷ pain index"],
+    ["sterling", "Sterling", "num", "CAGR ÷ average of the five deepest falls"],
+    ["burke", "Burke", "num", "CAGR ÷ root of the sum of the five deepest falls squared"],
+    ["rachev", "Rachev", "num", "Average of the best 5% of days ÷ the worst 5%"],
   ]),
   ...S("Risk", [
     ["annual_vol", "Volatility", "pct", "Standard deviation of daily returns × √252"],
@@ -38,6 +52,14 @@ export const STATS: StatDef[] = [
     ["longest_recovery_days", "Longest recovery", "days", "Calendar days from peak to recovery"],
     ["time_under_water", "Time under water", "pct", "Share of days below an earlier peak"],
     ["drawdowns_over_10pct", "Drawdowns over 10%", "int", "How many falls passed 10%"],
+    ["pain_index", "Pain index", "pct", "Average fall from the last high"],
+    ["cdar_95", "Fall, worst 5% of days", "pct", "Average distance below the last high on the worst 5% of days", true],
+    ["downside_vol", "Downside volatility", "pct", "Root mean square of the losing days × √252"],
+    ["max_down_days", "Losing days in a row", "int", "Longest run of days below zero"],
+    ["day_payoff", "Up day over down day", "num", "Average gain on up days ÷ average loss on down days"],
+    ["autocorrelation", "Day to day link", "num", "Correlation of each day's return with the day before"],
+    ["exposure", "Invested", "pct", "Average share of the account in the market"],
+    ["time_in_market", "Time in the market", "pct", "Share of days with a position"],
     ["ulcer", "Ulcer index", "pct", "Root mean square of the daily drawdown"],
     ["var_95", "VaR 95%", "pct", "On the worst 5% of days the loss is at least this", true],
     ["cvar_95", "CVaR 95%", "pct", "Average return of the worst 5% of days", true],
@@ -72,6 +94,11 @@ export const STATS: StatDef[] = [
     ["edge_ratio", "Edge ratio", "num", "Mean best excursion ÷ mean worst excursion"],
     ["sqn", "System quality", "num", "√trades × mean return ÷ its standard deviation"],
     ["kelly", "Kelly fraction", "pct", "Win rate − loss rate ÷ payoff ratio"],
+    ["days_between_trades", "Days between trades", "days", "Sessions ÷ closed trades"],
+    ["outlier_trades", "Outlier trades", "int", "Trades beyond three standard deviations of the profit"],
+    ["profit_without_outliers", "Profit without outliers", "money", "Closed profit less the outlier trades", true],
+    ["winning_trades_needed", "Winners that carry it", "num", "How many equal winners would share the gains as unevenly"],
+    ["turnover", "Turnover", "num", "Money traded a year ÷ average account"],
     ["fees_total", "Costs paid", "money", "Commission, slippage and borrow"],
     ["volume_traded", "Volume traded", "money", "Value of every buy and sell"],
   ]),
@@ -83,6 +110,7 @@ export const STATS: StatDef[] = [
     ["r_squared", "R²", "num", "Share of daily moves the benchmark explains"],
     ["information_ratio", "Information ratio", "num", "Yearly return ahead ÷ tracking error"],
     ["tracking_error", "Tracking error", "pct", "Volatility of the daily difference × √252"],
+    ["months_ahead", "Months ahead", "pct", "Share of months above the benchmark"],
     ["up_capture", "Up capture", "pct", "Mean return on the benchmark's up days ÷ its own"],
     ["down_capture", "Down capture", "pct", "Mean return on the benchmark's down days ÷ its own"],
     ["benchmark_total_return", "Benchmark return", "pct", "Total return of the benchmark", true],
@@ -107,5 +135,9 @@ export function formatStat(d: StatDef, v: number | null | undefined): string {
 export const toneOf = (d: StatDef, v: number | null | undefined) => (d.signed && typeof v === "number" && v !== 0 ? (v > 0 ? "up" : "down") : null);
 
 const KEY = "studio:stats";
-export const savedStats = (): string[] => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); return Array.isArray(v) && v.some((k) => k in STAT) ? v.filter((k) => k in STAT).slice(0, MAX_STATS) : DEFAULT_STATS; } catch { return DEFAULT_STATS; } };
+/** A statistic of the reader's own: a formula over the others, picked under this key. */
+export type OwnStat = { name: string; expr: string };
+export const ownKey = (name: string) => `own:${name}`;
+const known = (k: unknown): k is string => typeof k === "string" && (k in STAT || k.startsWith("own:"));
+export const savedStats = (): string[] => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as unknown; return Array.isArray(v) && v.some(known) ? v.filter(known).slice(0, MAX_STATS) : DEFAULT_STATS; } catch { return DEFAULT_STATS; } };
 export const saveStats = (keys: string[]) => { try { localStorage.setItem(KEY, JSON.stringify(keys)); } catch { /* storage blocked */ } };

@@ -147,7 +147,6 @@
 .dv-explorer summary::before { content: "›"; width: 10px; transition: transform .12s; }
 .dv-explorer details[open] > summary::before { transform: rotate(90deg); }
 .dv-explorer summary span { margin-left: auto; font-weight: 400; color: var(--text-4); }
-.dv-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; font: 12px var(--mono); color: var(--text-2); } .dv-row span { color: var(--text-3); }
 .dv-file { display: flex; align-items: center; border-radius: 7px; }
 .dv-file[data-on] { background: var(--line); }
 .dv-file .icon-btn { width: 24px; height: 24px; flex: none; opacity: 0; }

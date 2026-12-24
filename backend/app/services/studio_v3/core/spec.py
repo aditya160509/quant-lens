@@ -210,9 +210,15 @@ class Costs(_Model):
     borrow_bps: float = Field(50.0, ge=0)
     financing_bps: float = Field(500.0, ge=0)  # a year, on borrowed cash; only a run with leverage above 1 can pay it
     volume_cap: float = Field(0.0, ge=0, le=1)
+    spread: float = Field(0.0, ge=0, le=2)  # share of the bid-ask spread each fill pays, read from the dollars the name trades; a market order pays half
+    impact: float = Field(0.0, ge=0, le=10)  # price impact: this x daily volatility x the root of the order's share of a day's volume
 
     def off(self) -> bool:
-        return not (self.commission_bps or self.commission_share or self.commission_min or self.slippage_bps or self.slippage_range)
+        return not (self.commission_bps or self.commission_share or self.commission_min or self.slippage_bps or self.slippage_range or self.spread or self.impact)
+
+
+Fill = Literal["next_open", "next_close", "next_average", "same_close"]
+FILLS: dict[str, float] = {"next_open": 0, "same_close": 1, "next_close": 2, "next_average": 3}
 
 
 class Settings(_Model):
@@ -228,11 +234,14 @@ class Settings(_Model):
     start: str | None = None
     end: str | None = None
     holdout: float = Field(0.2, ge=0, lt=0.9)
-    fill: Literal["next_open", "same_close"] = "next_open"
+    fill: Fill = "next_open"
     costs: Costs = Field(default_factory=Costs)
     delist_haircut: float = Field(0.0, ge=0, le=1)
     capital: float = Field(100_000.0, gt=0)
     leverage: float = Field(1.0, gt=0, le=10)
+    cash_bps: float = Field(0.0, ge=0, le=5000)  # a year, earned on cash not in use
+    lot: float = Field(0.0, ge=0, le=100_000)  # whole multiples of this many shares; 0 allows fractions
+    target_first: bool = False  # a bar holding both the stop and the target fills the target; the default is the stop
     benchmark: str = "SPY"
     # ticker: the symbol above; equal_weight: the run's universe, rebalanced daily; cash: flat; mix: benchmark_mix; strategy: another saved strategy under these settings
     benchmark_mode: Literal["ticker", "equal_weight", "cash", "mix", "strategy"] = "ticker"
@@ -250,6 +259,10 @@ class Settings(_Model):
             body.pop("benchmark_mix"), body.pop("benchmark_strategy")
         if self.leverage <= 1:
             body["costs"].pop("financing_bps")
+        for where, keys in ((body["costs"], ("spread", "impact")), (body, ("cash_bps", "lot", "target_first"))):
+            for k in keys:
+                if not where[k]:
+                    where.pop(k)
         return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
 
@@ -259,11 +272,12 @@ _SIZE = {"shares": fills.SHARES, "cash": fills.CASH, "pct_equity": fills.PCT_EQU
 def engine_params(spec: Strategy, settings: Settings, cost_multiple: float = 1.0) -> Params:
     e, c, r = spec.exits, settings.costs, spec.risk
     return Params(
-        fill=float(settings.fill == "same_close"), stop=e.stop, target=e.target, trail=e.trail, time_stop=e.time_stop, breakeven=e.breakeven,
+        fill=float(FILLS[settings.fill]), stop=e.stop, target=e.target, trail=e.trail, time_stop=e.time_stop, breakeven=e.breakeven,
         scale_at=e.scale_at, scale_frac=e.scale_frac, size_mode=_SIZE[spec.sizing.mode], size=spec.sizing.value, max_positions=spec.sizing.max_positions,
         scale_at2=e.scale_at2, scale_frac2=e.scale_frac2,
         commission_bps=c.commission_bps * cost_multiple, commission_share=c.commission_share * cost_multiple, commission_min=c.commission_min * cost_multiple,
         slippage_bps=c.slippage_bps * cost_multiple, slippage_range=c.slippage_range * cost_multiple, borrow_bps=c.borrow_bps * cost_multiple, financing_bps=c.financing_bps * cost_multiple,
+        spread=c.spread * cost_multiple, impact=c.impact * cost_multiple, cash_bps=settings.cash_bps, lot=settings.lot, target_first=float(settings.target_first),
         volume_cap=c.volume_cap, delist_haircut=settings.delist_haircut, leverage=settings.leverage, capital=settings.capital,
         max_dd=r.max_drawdown, max_daily_loss=r.max_daily_loss, max_position=r.max_position, max_gross=r.max_gross,
         cooldown_losses=r.cooldown_losses, cooldown_bars=r.cooldown_bars, max_new_orders=r.max_new_orders)

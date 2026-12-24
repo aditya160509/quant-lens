@@ -79,3 +79,5 @@ Four shared cores, 2026-12-24. Times are single runs.
 | Quick validation, 100 names, altered pasts on one core and on four | 15.0 s | 13.2 s | Every test's number equal |
 | Quick validation, 100 names, shuffled pasts made on every core and indicators shared inside a past | 21.9 s | 9.2 s | Every p value equal |
 | `cross above` on 3,235 days by 100 names | 1.18 ms | 0.48 ms | Equal on random and real prices |
+| Backtest of a Python strategy, cost steps, start dates and survivors side by side | 4.0 s | 1.87 s | Every table and chart equal |
+| Signals left behind, the day's volume average kept between random picks | 12.9 s | 0.49 s | Every pick equal |

@@ -120,7 +120,7 @@ def _literal_formula(node):
 
 
 ENGINE_SETTINGS = {"fill", "commission_bps", "commission_share", "commission_min", "slippage_bps", "slippage_range",
-                   "borrow_bps", "financing_bps", "max_positions", "leverage"}
+                   "borrow_bps", "financing_bps", "max_positions", "leverage", "spread", "impact", "cash_bps", "lot"}
 
 
 def engine_overrides(code: str) -> dict[str, float | str]:
@@ -144,7 +144,7 @@ def engine_overrides(code: str) -> dict[str, float | str]:
             except (ValueError, SyntaxError, TypeError):
                 continue
             if name == "fill":
-                if value in ("next_open", "same_close"):
+                if value in ("next_open", "next_close", "next_average", "same_close"):
                     out[name] = value
             elif type(value) in (int, float) and math.isfinite(value) and 0 <= value <= (1000 if name == "max_positions" else 10 if name == "leverage" else 1000):
                 out[name] = value

@@ -17,7 +17,8 @@ type Payload = Record<string, unknown>;
 type Variant = { name: string; names: string; start: string; end: string; cost_profile: string; fill: string };
 type Launched = { job: string; name: string };
 type Summary = { status: string; error?: string | null; progress?: { percent?: number } | null; summary?: { metrics: Record<string, number | null>; total_return: number; period: [string, string]; curve: { date: string; value: number }[] } };
-const COSTS = ["US retail", "US per share", "Small caps", "Crypto taker", "Zero (costs off)"];
+const FILLS = [["next_open", "Next open"], ["next_close", "Next close"], ["next_average", "Next average"], ["same_close", "Same close"]];
+const COSTS = ["US retail", "By order size", "US per share", "Small caps", "Crypto taker", "Zero (costs off)"];
 const MAX = 24;
 
 const variantOf = (p: Payload, period: [string, string]): Variant => ({ name: "This run", names: Array.isArray(p.symbols) && p.symbols.length ? p.symbols.join(" ") : `top ${String(p.top_n ?? 100)}`, start: String(p.start || period[0]), end: String(p.end || ""), cost_profile: String(p.cost_profile ?? "US retail"), fill: String(p.fill ?? "next_open") });
@@ -39,7 +40,7 @@ export function RunBatch({ result }: ViewProps) {
     const [a, b] = [first.start || m.period[0], first.end || m.period[1]], years = Array.from({ length: Number(b.slice(0, 4)) - Number(a.slice(0, 4)) + 1 }, (_, i) => Number(a.slice(0, 4)) + i);
     const next = by === "year" ? years.map((y) => ({ ...first, name: String(y), start: `${y}-01-01` < a ? a : `${y}-01-01`, end: `${y}-12-31` > b ? b : `${y}-12-31` }))
       : by === "name" ? (/^top/i.test(first.names) ? [...new Set(((result.tables.per_name ?? []) as { symbol: string }[]).map((r) => r.symbol))] : first.names.split(" ")).map((s) => ({ ...first, name: s, names: s }))
-      : by === "cost" ? COSTS.map((c) => ({ ...first, name: c, cost_profile: c })) : [{ ...first, name: "Next open", fill: "next_open" }, { ...first, name: "Same close", fill: "same_close" }];
+      : by === "cost" ? COSTS.map((c) => ({ ...first, name: c, cost_profile: c })) : FILLS.map(([fill, name]) => ({ ...first, name, fill }));
     setList(next.slice(0, MAX));
   };
   const launch = async () => {
@@ -74,7 +75,7 @@ export function RunBatch({ result }: ViewProps) {
             <td><input className="input sm" aria-label="From" type="date" value={v.start} onChange={(e) => set(i, { start: e.target.value })} /></td>
             <td><input className="input sm" aria-label="To" type="date" value={v.end} onChange={(e) => set(i, { end: e.target.value })} /></td>
             <td><select className="input sm" aria-label="Costs" value={v.cost_profile} onChange={(e) => set(i, { cost_profile: e.target.value })}>{[...new Set([...COSTS, v.cost_profile])].map((c) => <option key={c}>{c}</option>)}</select></td>
-            <td><select className="input sm" aria-label="Fill" value={v.fill} onChange={(e) => set(i, { fill: e.target.value })}><option value="next_open">Next open</option><option value="same_close">Same close</option></select></td>
+            <td><select className="input sm" aria-label="Fill" value={v.fill} onChange={(e) => set(i, { fill: e.target.value })}>{FILLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
             <td><button type="button" className="btn sm ghost" aria-label={`Remove ${v.name}`} disabled={list.length === 1} onClick={() => setList(list.filter((_, k) => k !== i))}><X size={12} /></button></td>
           </tr>
         ))}</tbody>

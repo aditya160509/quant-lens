@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -16,61 +16,11 @@ from . import compile as C
 from . import edge, engine, formula, goals, paths, store, tryout, verdict
 from . import validate as V
 from .backtest import FEW_TRADES, Refusal, _simulate_python, prepare, simulate
+from .options import Answer, Opt
 from .spec import Settings, Strategy
 
 READS = {"skill": "Skill", "sharpe": "Sharpe", "cagr": "Return a year", "calmar": "Return over worst fall", "formula": "Formula"}
 DEATHS = 0.03  # share of US stocks that stop trading in a year; counts since 1980 are higher, so this accuses late
-
-
-@dataclass(frozen=True)
-class Opt:
-    """One thing the reader can set on a card. `default` may name a size in validate.PROFILES, so Quick, Standard and Full start from different numbers."""
-
-    key: str
-    label: str
-    default: Any
-    lo: float = 0
-    hi: float = 1
-    step: float = 1
-    kind: str = "number"  # number, share (shown as percent), choice, switch, text, param (one of the strategy's own settings)
-    choices: tuple[tuple[str, str], ...] = ()
-    unit: str = ""
-    needs: tuple[str, str] | None = None  # shown only while another setting has this value
-
-    def read(self, given: Any, prof: dict) -> Any:
-        start = prof[self.default] if isinstance(self.default, str) and self.default in prof else self.default
-        if given is None or given == "":
-            return start
-        if self.kind == "switch":
-            return bool(given)
-        if self.kind in ("text", "param"):
-            return str(given)[:400]
-        if self.kind == "choice":
-            if str(given) not in dict(self.choices):
-                raise ValueError(f"{self.label} is one of {', '.join(dict(self.choices))}")
-            return str(given)
-        v = float(given)
-        if not math.isfinite(v):
-            raise ValueError(f"{self.label} needs a number")
-        v = min(self.hi, max(self.lo, v))
-        return round(v) if self.kind == "number" and float(self.step).is_integer() else v
-
-    def shown(self, prof: dict) -> dict:
-        return {"key": self.key, "label": self.label, "default": self.read(None, prof), "lo": self.lo, "hi": self.hi, "step": self.step, "kind": self.kind, "choices": [list(c) for c in self.choices], "unit": self.unit, "needs": list(self.needs) if self.needs else None}
-
-
-@dataclass
-class Answer:
-    """What a check found: graded tests, rows for its card, and the odd number for the page's words."""
-
-    tests: list[dict] = field(default_factory=list)
-    tables: dict[str, list] = field(default_factory=dict)
-    charts: dict[str, list] = field(default_factory=dict)
-    detail: dict[str, Any] = field(default_factory=dict)
-    took: float = 0.0  # seconds
-
-    def test(self, key: str, value, finding: str = "", reason: str = "", **more) -> None:
-        self.tests.append({"key": key, "value": value, "finding": finding, "reason": reason, **more})
 
 
 @dataclass(frozen=True)
@@ -85,15 +35,15 @@ class Check:
 class Case:
     """A strategy as tested, and everything the checks share: its account, its skill, and results that more than one of them needs."""
 
-    def __init__(self, spec: Strategy, settings: Settings, prep=None, *, sid: str | None = None, ledger: dict | None = None, walk: dict | None = None, prof: dict | None = None):
+    def __init__(self, spec: Strategy, settings: Settings, prep=None, *, sid: str | None = None, ledger: dict | None = None, walk: dict | None = None, prof: dict | None = None, base: engine.Result | None = None):
         self.spec, self.settings, self.own_world, self.sid, self.given_ledger = spec, settings, prep is None, sid, ledger
         self.walk, self.prof, self.made = {"anchored": False, "purge": 5, "reopt": True, **(walk or {})}, prof or V.PROFILES["quick"], {}
         self.prep = prep or prepare(settings)
         if self.prep.sig_bars.memo is None:
             self.prep.sig_bars.memo = formula.Memo()
         self.panel, self.dates, self.cap, self.seed = self.prep.panel, self.prep.panel.dates, settings.capital, settings.seed
-        self.sig = None if spec.code.strip() else C.signals(spec, self.prep.sig_bars, self.dates)  # Python trades through its own engine in every test
-        self.base = simulate(spec, self.prep, settings, sig=self.sig)
+        self.sig = None if spec.code.strip() or base is not None else C.signals(spec, self.prep.sig_bars, self.dates)  # Python trades through its own engine in every test
+        self.base = base if base is not None else simulate(spec, self.prep, settings, sig=self.sig)
         if len(self.base.trades) == 0:
             raise Refusal("0 trades: nothing to validate.", ["the rule never fires on this universe"])
         self.closed = self.base.trades[self.base.trades[:, engine.T_REASON] != engine.R_OPEN]

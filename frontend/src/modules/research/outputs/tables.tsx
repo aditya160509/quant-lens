@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, useMemo } from "react";
+import { writer, type Fields } from "./columns";
 import { DataTable, Empty, FLAG_KEYS, FlagChip, TBar } from "@/kit/DataTable";
 import "./tables.css";
 import { RegSettingsPopover } from "./table/RegSettingsPopover";
@@ -61,7 +62,14 @@ const P_KEYS = ["p_value", "bootstrap_p_value", "placebo_p_value", "permutation_
 const NOTE_KEYS = ["verdict", "message", "interpretation", "note", "assessment", "fit_quality", "bias_direction", "description"];
 
 // The output registry loads this file as one lazy bundle of views.
-export { DataTable };
+/** Names and number styles for a table from what an output says about its own columns. */
+export const written = (fields?: Fields) => (fields ? { labels: Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.label])), formats: Object.fromEntries(Object.keys(fields).map((k) => [k, writer(k, fields)])) } : {});
+/** The rows of an output, its columns named and written as it says. */
+function RowsTable({ rows, spec, opts }: Pick<ViewProps, "rows" | "opts" | "spec">) {
+  const own = useMemo(() => written(spec?.fields), [spec?.fields]);
+  return <DataTable rows={rows} opts={{ ...own, ...opts }} />;
+}
+export { RowsTable as DataTable };
 
 export type TestRow = { name: string; stat: number | null; statName: string; p: number | null; note: string | null; flag: boolean | null; row: Row };
 

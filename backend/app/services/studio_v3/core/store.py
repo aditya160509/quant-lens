@@ -254,6 +254,13 @@ def recent_runs(limit: int = 20) -> list[dict]:
              "run_hash": r["run_hash"], "result_hash": r["result_hash"], "settings_changed": bool(r["latest"] and r["version"] and r["latest"] > r["version"]), **json.loads(r["summary"])} for r in rows]
 
 
+def runs_of(sid: str | None, feature: str, limit: int = 200) -> list[dict]:
+    """The runs of one strategy, newest first; without one, the runs that belong to none."""
+    with db() as con:
+        rows = con.execute("SELECT * FROM runs WHERE strategy_id IS ? AND feature = ? ORDER BY created DESC LIMIT ?", (sid, feature, limit)).fetchall()
+    return [{"job_id": r["job_id"], "version": r["version"], "at": r["created"], "run_hash": r["run_hash"], "result_hash": r["result_hash"], **json.loads(r["summary"])} for r in rows]
+
+
 def record_trial(sid: str, run_hash: str, actor: str, kind: str, sharpe: float | None, returns: np.ndarray) -> bool:
     """One trial per distinct (rule, settings, data). Returns False when this exact run was already counted."""
     blob = json.dumps([round(float(x), 6) for x in returns])

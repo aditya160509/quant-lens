@@ -56,4 +56,4 @@ def test_a_chart_made_through_the_api_lands_on_a_board(job):  # VF-86, VF-94, VF
 def test_every_named_column_has_a_unit_and_a_part():
     for output in fields.OWN:
         for f in fields.of(output).values():
-            assert f["unit"] in ("ratio", "pct", "money", "count", "days", "p", "times", "year", "date", "text", "bool") and f["part"] in ("x", "value", "low", "high", "group", "was") and f["label"]
+            assert f["unit"] in ("ratio", "pct", "money", "price", "count", "days", "p", "times", "year", "date", "text", "bool") and f["part"] in ("x", "value", "low", "high", "group", "was") and f["label"]

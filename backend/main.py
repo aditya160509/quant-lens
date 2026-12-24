@@ -119,13 +119,20 @@ app.include_router(research_v2_projects.router, prefix="/api", tags=["research-v
 app.include_router(nse_india.router, prefix="/api", tags=["nse-india"])
 
 app.include_router(screener_v2.router, prefix="/api", tags=["screener-v2"])
-from app.api import studio_outputs, studio_sweeps, studio_v3, studio_validate
+from app.api import (
+    studio_asks,
+    studio_outputs,
+    studio_sweeps,
+    studio_v3,
+    studio_validate,
+)
 from app.services.studio_v3.core import engine as studio_engine
 
 app.include_router(studio_v3.router, prefix="/api", tags=["studio-v3"])
 app.include_router(studio_sweeps.router, prefix="/api", tags=["studio-v3"])
 app.include_router(studio_validate.router, prefix="/api", tags=["studio-v3"])
 app.include_router(studio_outputs.router, prefix="/api", tags=["studio-v3"])
+app.include_router(studio_asks.router, prefix="/api", tags=["studio-v3"])
 app.router.on_startup.append(lambda: threading.Thread(target=studio_engine.warm, daemon=True).start())
 
 # PCA V2 quantitative feature suite

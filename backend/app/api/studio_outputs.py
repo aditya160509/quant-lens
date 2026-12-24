@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.api import studio_v3 as studio
 from app.services.studio_v3.core import store, strategy_tests
-from app.services.studio_v3.features import feature_03
+from app.services.studio_v3.registry import get_feature
 
 router = APIRouter(prefix="/studio-v3")
 PARTS = ("configs", "templates", "lens", "prefs", "pins", "settings")  # what a browser keeps about cards
@@ -38,7 +38,10 @@ def _tables(run: dict[str, Any]) -> dict[str, list[dict]]:
 def outputs(job_id: str) -> list[dict[str, Any]]:
     """What a run holds: each output with its rows counted, its columns and what they mean."""
     run = _run(job_id)
-    known = {o["key"]: o for o in feature_03.OUTPUTS} if run.get("feature_id") == feature_03.FEATURE_ID else {}
+    try:
+        known = {o["key"]: o for o in get_feature(str(run.get("feature_id"))).OUTPUTS}
+    except KeyError:
+        known = {}
     return [{"key": k, "title": known.get(k, {}).get("label") or k.replace("_", " ").capitalize(), "rows": len(rows), "columns": list(dict.fromkeys(c for r in rows[:200] for c in r)), "fields": known.get(k, {}).get("fields") or {}} for k, rows in _tables(run).items()]
 
 

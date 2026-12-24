@@ -45,17 +45,22 @@ def freshness(today: dt.date | None = None) -> dict:
     return {"date": str(to), "age_days": age, "tone": "red" if age > 10 else "amber" if age > 3 else "ok", "label": f"Data to {to} ({age} days old)"}
 
 
+FILL_WORDS = {"next_open": "Signal at the close, fill at the next open", "next_close": "Signal at the close, fill at the next close", "next_average": "Signal at the close, fill at the next day's average price (O+H+L+C)/4",
+              "same_close": "Fill at the signal bar's close (optimistic)"}
+
+
 def run_limits(*, start: str, end: str, requested: int, held: int, delisted: int, fill: str, costs: dict, haircut: float, holdout_from: str | None, top_n: int | None = None) -> list[dict]:
     a, f = audit(), freshness()
     c = costs
-    cost = "Costs off" if not (c["commission_bps"] or c["slippage_bps"] or c["commission_share"] or c["slippage_range"]) else (
-        f"Costs: commission {c['commission_bps']:g} bp, slippage {c['slippage_bps']:g} bp, borrow {c['borrow_bps']:g} bp a year" + (f", at most {c['volume_cap'] * 100:g}% of a bar's volume" if c["volume_cap"] else ""))
+    sized = c.get("spread") or c.get("impact")
+    cost = "Costs off" if not (c["commission_bps"] or c["slippage_bps"] or c["commission_share"] or c["slippage_range"] or sized) else (
+        (f"Slippage read from each order: {c['spread']:g} of the spread and {c['impact']:g} × daily volatility × the root of its share of the day. " if sized else "") + f"Costs: commission {c['commission_bps']:g} bp, slippage {c['slippage_bps']:g} bp, borrow {c['borrow_bps']:g} bp a year" + (f", at most {c['volume_cap'] * 100:g}% of a bar's volume" if c["volume_cap"] else ""))
     rows = [
         ("Data range", f"{start} to {end}"),
         ("Coverage", f"{held} of {requested} names have bars in the range"),
         *([("Universe", f"Top {top_n} by today's liquidity: the list is chosen with hindsight, so past winners are over-represented")] if top_n else []),
         ("Delisted", f"{delisted} of {held} names stop trading inside the range; holdings settle at the last close" + (f" less {haircut * 100:g}%" if haircut else "")),
-        ("Fill model", ("Signal at the close, fill at the next open" if fill == "next_open" else "Fill at the signal bar's close (optimistic)") + "; a gapped stop fills at the open; stop before target inside one bar"),
+        ("Fill model", FILL_WORDS[fill] + "; a gapped stop fills at the open; stop before target inside one bar"),
         ("Costs", cost),
         ("Hold-out", f"Bars from {holdout_from} are sealed for Validate and not shown" if holdout_from else "No hold-out kept"),
         ("Adjustment", a["adjustment"]),

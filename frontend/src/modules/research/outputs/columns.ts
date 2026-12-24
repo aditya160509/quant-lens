@@ -6,7 +6,7 @@ import { isNum, label } from "../format";
 
 export type Row = Record<string, unknown>;
 export type ColKind = "number" | "date" | "text" | "bool";
-export type Unit = "ratio" | "pct" | "money" | "count" | "days" | "p" | "times" | "year" | "date" | "text" | "bool";
+export type Unit = "ratio" | "pct" | "money" | "price" | "count" | "days" | "p" | "times" | "year" | "date" | "text" | "bool";
 /** What an output says about its own column: its name, how to write it, and its part in a chart. */
 export type Field = { label: string; unit: Unit; part: "x" | "value" | "low" | "high" | "group" | "was" };
 export type Fields = Record<string, Field>;
@@ -38,7 +38,9 @@ export function write(unit: Unit | undefined, v: number): string {
   switch (unit) {
     case "pct": return `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) < 0.1 ? 1 : 0 })}%`;
     case "money": return Math.abs(v) >= 1e6 ? v.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 }) : Math.round(v).toLocaleString("en-US");
+    case "price": return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
     case "count": case "days": return Number.isInteger(v) ? v.toLocaleString("en-US") : short(v, 3);
+    case "date": return new Date(v < 1e11 ? v * 1000 : v).toISOString().slice(0, 10);
     case "year": return String(Math.round(v));
     case "p": return v < 0.01 ? v.toFixed(3) : v.toFixed(2);
     case "times": return `${Number(v.toFixed(2))}×`;

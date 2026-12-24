@@ -9,7 +9,9 @@ type Node = { label: string; children?: Node[]; size?: number; colorValue?: numb
 type ColorMode = { key: string; label: string };
 
 /** Zoom from families/sectors into their members. Rectangles and labels encode magnitude; signed colour retains its sign. */
-export function Treemap({ items, title, sizeLabel, alternativeSizeLabel, colorLabel, colorModes, colorScale = "diverging", colorAggregate = "sum", format = fmtTick, colorFormat = fmtTick, onFilterGroup }: {
+export function Treemap({ items, title, sizeLabel, alternativeSizeLabel, colorLabel, colorModes, colorScale = "diverging", colorAggregate = "sum", format = fmtTick, colorFormat = fmtTick, onFilterGroup, bare }: {
+  /** No reading notes under it. */
+  bare?: boolean;
   /** Offered once a group is open: narrow the study to that group. */
   onFilterGroup?: (group: string) => void;
   items: Item[]; title: string; sizeLabel: string; alternativeSizeLabel?: string; colorLabel?: string; colorModes?: ColorMode[]; /** Sequential for magnitudes that cannot be negative (importance); diverging for signed measures. */ colorScale?: "diverging" | "sequential"; /** A group takes the sum of its members' colour values (weights) or their mean (returns, ratios). */ colorAggregate?: "sum" | "mean"; format?: (v: number) => string; colorFormat?: (v: number) => string;
@@ -52,6 +54,6 @@ export function Treemap({ items, title, sizeLabel, alternativeSizeLabel, colorLa
         {w > 65 && h > 40 ? <text x={n.x0 + 8} y={n.y0 + 20} fontSize={12} fill="var(--text)">{n.data.label.slice(0, Math.max(3, Math.floor((w - 16) / 7)))}<tspan x={n.x0 + 8} dy={18} fontSize={11}>{format(n.value ?? 0)}</tspan></text> : null}
       </g>;
     })}</Svg> : <p className="chart-empty">No positive magnitudes for this size measure.</p>}
-    <p className="calendar-note" role="status">{inspect ?? `Area: absolute ${alternate ? alternativeSizeLabel : sizeLabel}.${activeColorLabel ? ` Colour: ${activeColorLabel}, ${colorScale === "sequential" ? "low to high" : "negative to positive"}; missing values use a neutral category tint.` : ""} ${group ? "Escape or right-click returns to all groups." : "Select a group to inspect its members."}`}</p>
+    {bare && !inspect ? null : <p className="calendar-note" role="status">{inspect ?? `Area: absolute ${alternate ? alternativeSizeLabel : sizeLabel}.${activeColorLabel ? ` Colour: ${activeColorLabel}, ${colorScale === "sequential" ? "low to high" : "negative to positive"}; missing values use a neutral category tint.` : ""} ${group ? "Escape or right-click returns to all groups." : "Select a group to inspect its members."}`}</p>}
   </div>;
 }

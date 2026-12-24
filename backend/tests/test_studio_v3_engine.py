@@ -1,5 +1,6 @@
 """Studio v3 engine: the fill model on hand-built bars, and the vector engine against the event engine trade for trade."""
 
+import math
 import time
 
 import numpy as np
@@ -110,7 +111,11 @@ def random_market(T=400, N=12, seed=0):
     Params(fill=1, stop=0.05, target=0.05, max_positions=3, size_mode=fills.CASH, size=20_000, leverage=2.0, slippage_range=0.05),
     Params(stop=0.05, max_positions=4, size_mode=fills.SCORE),
     Params(stop=0.05, target=0.08, max_positions=4, size_mode=fills.KELLY, size=0.25),
-], ids=["defaults", "bracket", "trail_time_volcap", "risk_breakeven_scale", "same_close_leverage", "score_weight", "kelly"])
+    Params(fill=2, stop=0.05, target=0.06, time_stop=9, max_positions=4),
+    Params(fill=3, trail=0.05, max_positions=3, delist_haircut=0.1, cash_bps=400),
+    Params(stop=0.04, target=0.05, target_first=1, lot=10, scale_at=0.03, scale_frac=0.4, max_positions=5),
+    Params(spread=0.5, impact=1.0, slippage_bps=0, volume_cap=0.05, max_positions=4, leverage=2.0, financing_bps=500, cash_bps=300, capital=5_000_000),
+], ids=["defaults", "bracket", "trail_time_volcap", "risk_breakeven_scale", "same_close_leverage", "score_weight", "kelly", "next_close", "next_average", "target_first_lots", "order_size_costs"])
 def test_vector_engine_matches_event_engine_trade_for_trade(p):
     b, e, x, score, dist = random_market()
     r = both(b, e, x, p, score=score)
@@ -231,3 +236,43 @@ def test_borrowed_cash_pays_interest_on_both_engines():
     assert paid.gross_equity[-1] == pytest.approx(10_000)
     assert both(b, e, x, Params(**two, leverage=2.0)).equity[-1] == pytest.approx(10_000)
     assert both(b, e, x, Params(**{**two, "size": 1.0}, leverage=1.0, financing_bps=500)).equity[-1] == pytest.approx(10_000)
+
+
+def test_next_close_and_next_average_fill_late_in_the_next_day():
+    o, h, l, c = [100, 104, 104, 104, 110, 110], [101, 112, 106, 105, 118, 111], [99, 100, 98, 103, 106, 109], [100, 108, 102, 104, 114, 110]
+    b, (e, x) = bars(o, h, l, c), sig(6, entries=[0], exits=[3])
+    assert [both(b, e, x, Params(fill=f, size_mode=fills.SHARES, size=1, **FREE)).trades[0, [2, 4, 3, 5]].tolist() for f in (2, 3)] == [[1, 108, 4, 114], [1, 106, 4, 112]]
+    # a stop inside the entry day is not hit: the shares were bought after that day's low
+    kept = both(b, e, x, Params(fill=2, stop=0.05, size_mode=fills.SHARES, size=1, **FREE)).trades[0]
+    assert (kept[3], kept[11]) == (2, 2)
+    # the day an exit is waiting to fill, a stop still comes first
+    out = both(bars(o, h, [99, 100, 98, 103, 90, 109], c), e, x, Params(fill=2, stop=0.12, size_mode=fills.SHARES, size=1, **FREE)).trades[0]
+    assert (out[3], out[11]) == (4, 2)
+
+
+def test_target_first_turns_the_order_round():
+    b, (e, x) = bars([100, 100, 100], [100, 101, 115], [100, 99, 85], [100, 100, 100]), sig(3, entries=[0])
+    p = {"stop": 0.10, "target": 0.10, "size_mode": fills.SHARES, "size": 1, **FREE}
+    assert [both(b, e, x, Params(**p, target_first=f)).trades[0, 5] for f in (0, 1)] == pytest.approx([90, 110])
+
+
+def test_slippage_grows_with_the_root_of_the_order():
+    T = 60
+    c = 100 * np.cumprod(1 + np.where(np.arange(T) % 2, 0.01, -0.01))
+    b, (e, x) = bars(c, c, c, c, np.full(T, 1e6)), sig(T, entries=[30], exits=[40])
+    paid = [both(b, e, x, Params(**{**FREE, "impact": 1.0}, size_mode=fills.SHARES, size=n, capital=1e12)).trades[0, 17] / n for n in (100, 10_000, 1_000_000)]
+    assert paid[1] / paid[0] == pytest.approx(10, rel=0.01)
+    assert paid[2] / paid[1] == pytest.approx(10, rel=0.01)
+    assert paid[1] == pytest.approx(2 * 0.01 * math.sqrt(10_000 / 1e6) * 100, rel=0.05)  # in and out, volatility 1% a day, 1% of the volume
+
+
+def test_idle_cash_earns_and_lots_are_whole():
+    T = 253
+    flat = np.full(T, 50.0)
+    b, (e, x) = bars(flat, flat, flat, flat), sig(T)
+    assert both(b, e, x, Params(**FREE, cash_bps=500)).equity[-1] == pytest.approx(100_000 * (1 + 0.05 / 252) ** 253)
+    e[0] = 1
+    held = both(b, e, x, Params(**FREE, lot=100, size_mode=fills.SHARES, size=250))
+    assert held.trades[0, 6] == 200
+    short = both(b, -e, x, Params(**FREE, cash_bps=500, size_mode=fills.SHARES, size=1000))
+    assert short.equity[-1] < 100_000 * (1 + 0.05 / 252) ** 253 + 1  # the money from the short sale earns nothing

@@ -157,7 +157,7 @@
 .ch-rows th .va-mark { margin-inline-end: 6px; }
 
 /* Settings of a card, in the menu at its top right */
-.dv-menu:has(.vs-set) { padding: 12px 14px; }
+.dv-menu:has(.vs-set) { padding: 12px 14px; } .vs-set .tr-pick > span { white-space: nowrap; }
 .vs-set { display: grid; gap: 10px; width: min(272px, calc(100vw - 48px)); }
 .vs-set > .input, .vs-set select { width: 100%; }
 .vs-set :is(.tr-dial, .tr-pick) > span[data-changed]::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-inline-start: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }

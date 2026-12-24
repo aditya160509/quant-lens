@@ -35,7 +35,7 @@ def load(path: Path) -> dict:
 # --- statistics --------------------------------------------------------------------------------------------------
 
 
-def metrics_of(equity: np.ndarray, gross: np.ndarray, bench: np.ndarray | None, dates: pd.DatetimeIndex, traded: float, closed: dict[str, np.ndarray], capital: float) -> dict[str, dict]:
+def metrics_of(equity: np.ndarray, gross: np.ndarray, bench: np.ndarray | None, dates: pd.DatetimeIndex, traded: float, closed: dict[str, np.ndarray], capital: float, held: np.ndarray | None = None) -> dict[str, dict]:
     """The full statistics of one run or one slice of it, in the four groups the report uses. `closed` holds one array per trade column."""
     ret = M.return_metrics(equity, dates)
     years = ret.get("years") or len(dates) / M.ANN
@@ -44,7 +44,7 @@ def metrics_of(equity: np.ndarray, gross: np.ndarray, bench: np.ndarray | None, 
     base = capital + np.concatenate(([0.0], np.cumsum(closed["pnl"])[:-1])) if len(closed["pnl"]) else np.empty(0)
     lean = M.lean_trade_stats(closed["pnl"], base)
     extra = {**M.extra_metrics(equity, bench, dates), "psr_benchmark_sharpe": 1.0, "profit_loss_ratio": lean.get("profit_loss_ratio"), "lean_expectancy": lean.get("expectancy"),
-             "fees_total": float((gross[-1] - gross[0]) - (equity[-1] - equity[0])), "volume_traded": traded}
+             "fees_total": float((gross[-1] - gross[0]) - (equity[-1] - equity[0])), "volume_traded": traded, **M.more_metrics(equity, bench, dates, held, closed["pnl"]), "turnover": traded / float(equity.mean()) / years if years else None}
     return {"returns": ret, "trades": trades, "benchmark": against, "extra": extra}
 
 
@@ -64,7 +64,8 @@ def slice_stats(result: dict, start: str | None = None, end: str | None = None, 
     closed = {k: np.array([np.nan if t.get(k) is None else t[k] for t in trades], dtype=float) for k in ("pnl", "return", "bars", "mae", "mfe", "risk")}
     capital = result["meta"]["settings"]["capital"] if lo == 0 else float(equity[0])
     traded = float(sum(r.get("traded") or 0.0 for r in result["charts"]["exposure"][lo:hi])) if whole else float(sum(t["shares"] * (t["entry"] + t["exit"]) for t in trades))
-    groups = metrics_of(equity, gross, None if np.isnan(bench).all() else pd.Series(bench).bfill().to_numpy(), dates[lo:hi], traded, closed, capital)
+    held = np.array([r.get("gross") or 0.0 for r in result["charts"]["exposure"][lo:hi]], dtype=float) if whole else None
+    groups = metrics_of(equity, gross, None if np.isnan(bench).all() else pd.Series(bench).bfill().to_numpy(), dates[lo:hi], traded, closed, capital, held)
     if not whole:
         groups["extra"]["fees_total"] = float(sum(t["costs"] or 0.0 for t in trades))
     return {"from": first, "to": last, "sessions": hi - lo, "side": side, "metrics": {k: v for g in groups.values() for k, v in g.items()}}
@@ -81,7 +82,7 @@ def what_if(result: dict, stop: float | None = None, target: float | None = None
     p = data.panel(sorted({t["symbol"] for t in trades}), trades[0]["entry_date"] if len(trades) == 1 else min(t["entry_date"] for t in trades), max(t["exit_date"] for t in trades))
     column, row = {s: i for i, s in enumerate(p.symbols)}, {str(d.date()): i for i, d in enumerate(p.dates)}
     pnl, day, moved = np.zeros(len(trades)), np.zeros(len(trades), int), {"stop": 0, "target": 0, "time": 0}
-    skip = int(result["meta"].get("fill_model") == "same_close")  # entered at the close: that bar's range came before the entry
+    skip = int(result["meta"].get("fill_model", "next_open") != "next_open")  # entered late in the day: that bar's range came before the entry
     first = lambda hit: int(np.argmax(hit[skip:])) + skip if hit[skip:].any() else 10**9
     for k, t in enumerate(trades):
         n, a, b, up = column[t["symbol"]], row[t["entry_date"]], row[t["exit_date"]], 1 if t["side"] == "long" else -1
@@ -138,7 +139,7 @@ def trade(result: dict, number: int, before: int = 40, after: int = 20) -> dict:
     bars = [{"date": str(p.dates[i].date()), **{k: step(getattr(p, k)[i, 0]) for k in ("open", "high", "low", "close", "volume")}} for i in range(lo, end)]
     roles = [("entry", spec.entry_long if t["side"] == "long" else spec.entry_short, t["signal_date"])]
     if t["exit_reason"] == "signal":
-        roles.append(("exit", spec.exit_long if t["side"] == "long" else spec.exit_short, str(p.dates[max(b - (result["meta"]["fill_model"] == "next_open"), 0)].date())))
+        roles.append(("exit", spec.exit_long if t["side"] == "long" else spec.exit_short, str(p.dates[max(b - (result["meta"]["fill_model"] != "same_close"), 0)].date())))
     readings = []
     if not spec.code.strip():
         sig = {k: getattr(p, k) for k in ("open", "high", "low", "close", "volume")}
@@ -285,8 +286,41 @@ def borrow_cost(trades: np.ndarray, close: np.ndarray, bps: float) -> float:
     return total * bps / 1e4 / 252.0
 
 
+def doubts(r: engine.Result, p: data.Panel, closed: np.ndarray, dates: pd.DatetimeIndex) -> list[tuple[str, str, str]]:
+    """What the account itself gives away: profit from a short stretch, growth that is only compounding, orders its names could not take, and days whose order of events is unknown."""
+    out, eq, n = [], r.equity, len(dates)
+    daily = np.diff(eq) / eq[:-1]
+    total = float(np.log(max(eq[-1], 1e-9) / eq[0])) if eq[0] > 0 else 0.0
+    if n > 500 and total > 0.1:
+        late = float(np.log(max(eq[-1], 1e-9) / max(eq[n * 3 // 4], 1e-9))) / total
+        year = np.convolve(np.log1p(np.maximum(daily, -0.999)), np.ones(252), "valid")
+        if late > 0.7:
+            out.append(("medium", f"{late:.0%} of the growth came in the last quarter of the run", f"Before {dates[n * 3 // 4].date()} it made little."))
+        elif year.max() / total > 0.6 and n > 1000:
+            at = int(np.argmax(year))
+            out.append(("medium", f"One year made {year.max() / total:.0%} of the growth", f"{dates[at].date()} to {dates[at + 252].date()}."))
+        flat = float(daily.sum())
+        if eq[-1] / eq[0] - 1 > 3 * flat and flat > 0:
+            out.append(("low", f"Compounding turns {flat:.0%} into {eq[-1] / eq[0] - 1:.0%}", "At a constant size the same trades add up to the first number."))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        usual = pd.DataFrame(p.volume).rolling(20, min_periods=1).mean().shift(1).to_numpy()
+        share = r.trades[:, engine.T_SHARES] / usual[r.trades[:, engine.T_ENTRY_BAR].astype(int), r.trades[:, engine.T_SYM].astype(int)]
+    share = share[np.isfinite(share)]
+    if len(share) and np.quantile(share, 0.9) > 0.01:
+        out.append(("high" if np.quantile(share, 0.9) > 0.05 else "medium", f"One entry in ten is over {np.quantile(share, 0.9):.0%} of a day's volume", "Orders that size move the price. Charge for it with the cost profile By order size."))
+    both = closed[np.isfinite(closed[:, engine.T_STOP]) & np.isfinite(closed[:, engine.T_TGT])]
+    if len(both):
+        at, k, up = both[:, engine.T_EXIT_BAR].astype(int), both[:, engine.T_SYM].astype(int), both[:, engine.T_DIR] > 0
+        o, h, low, stop, target = p.open[at, k], p.high[at, k], p.low[at, k], both[:, engine.T_STOP], both[:, engine.T_TGT]
+        with np.errstate(invalid="ignore"):
+            unclear = int(np.where(up, (low <= stop) & (h >= target) & (o > stop) & (o < target), (h >= stop) & (low <= target) & (o < stop) & (o > target)).sum())
+        if unclear > max(3, 0.02 * len(closed)):
+            out.append(("medium", f"{unclear} trades ended on a day that held both the stop and the target", "Daily bars cannot say which came first; the stop is assumed."))
+    return out
+
+
 def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cost_share: float | None, same_close: bool, dead: int, picked: bool, gaps: int, params: dict, thirds: list, unfilled: int,
-             holdout_from: str | None, free_leverage: float, findings: list[dict]) -> list[dict]:
+             holdout_from: str | None, free_leverage: float, findings: list[dict], more: list[tuple[str, str, str]] = ()) -> list[dict]:
     """Reasons to doubt this run, worst first. Each is a fact about the run, not a judgement of the idea."""
     out: list[dict] = []
 
@@ -303,6 +337,8 @@ def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cos
     best = next((c for c in carried if c["top"] == 1), None)
     if best and best["share"] is not None and best["share"] > 0.2:
         add("high", f"One trade made {best['share']:.0%} of the profit", "Above 20%, the result rests on a single event.")
+    for level, title, detail in more:
+        add(level, title, detail)
     if costs_off:
         add("high", "Costs are off", "No commission or slippage was charged.")
     elif cost_share is not None and cost_share > 0.5:
@@ -322,4 +358,4 @@ def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cos
         add("low", f"{gaps:,} missing prices", "Bars missing inside a name's life were carried forward for indicators.")
     if holdout_from:
         add("low", f"Hold-out sealed from {holdout_from}", "Nothing after that date is in these numbers.")
-    return out
+    return sorted(out, key=lambda w: ("high", "medium", "low").index(w["level"]))

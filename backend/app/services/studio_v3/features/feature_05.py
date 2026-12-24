@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core import backtest, live
+from ..core import backtest, fields, live
 from .inputs import field, parse, shared_inputs
 
 FEATURE_ID = "st05"
@@ -21,6 +21,7 @@ OUTPUTS = [
     {"key": "deliveries", "source": "tables", "render": "table", "label": "Alerts"},
     {"key": "segments", "source": "tables", "render": "table", "label": "Paper segments"},
 ]
+OUTPUTS = [{**o, "fields": fields.of(o["key"])} for o in OUTPUTS]
 
 
 def parse_trades(text: str) -> list[dict]:
