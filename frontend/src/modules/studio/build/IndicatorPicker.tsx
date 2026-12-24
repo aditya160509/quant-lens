@@ -1,7 +1,7 @@
 "use client";
 
-import { Star } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Search, Star } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { studio } from "../api";
 
@@ -30,39 +30,36 @@ export function insertUse(code: string, ind: Pick<IndicatorInfo, "name" | "input
   return /^\s*(from\s+studio\s+import\s+.*\bta\b|import\s+studio\.ta)/m.test(out) ? out : `from studio import ta\n${/^(import|from)\s/.test(out) ? "" : "\n"}${out}`;
 }
 
-/** TradingView's indicator dialog for a code-first chart: search, favourites, overlays and oscillators; picking one writes the `self.use` line. */
+/** Every indicator the code can use, favourites first; picking one writes its `self.use` line. Arrows move, Enter adds. */
 export function IndicatorPicker({ onPick, onClose }: { onPick: (ind: IndicatorInfo) => void; onClose: () => void }) {
   const { data, error } = useQuery({ queryKey: ["studio", "indicators"], queryFn: () => studio<{ indicators: IndicatorInfo[] }>("GET", "/indicators"), staleTime: Infinity });
-  const [q, setQ] = useState("");
-  const [fav, setFav] = useState(readFav);
+  const [q, setQ] = useState(""), [at, setAt] = useState(0), [fav, setFav] = useState(readFav);
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => { box.current?.showModal(); }, []);
   const toggle = (n: string) => setFav((f) => { const next = f.includes(n) ? f.filter((x) => x !== n) : [...f, n]; try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch { /* blocked */ } return next; });
   const groups = useMemo(() => {
-    const hit = (data?.indicators ?? []).filter((i) => !q || `${i.name} ${i.title}`.toLowerCase().includes(q.toLowerCase()));
-    return [["Favourites", hit.filter((i) => fav.includes(i.name))], ["On price", hit.filter((i) => i.overlay)], ["Own pane", hit.filter((i) => !i.overlay)]] as const;
+    const hit = (data?.indicators ?? []).filter((i) => !q || `${i.name} ${i.title}`.toLowerCase().includes(q.toLowerCase())), rest = hit.filter((i) => !fav.includes(i.name));
+    return ([["Favourites", hit.filter((i) => fav.includes(i.name))], ["On price", rest.filter((i) => i.overlay)], ["In its own pane", rest.filter((i) => !i.overlay)]] as const).filter(([, l]) => l.length);
   }, [data, q, fav]);
+  const flat = groups.flatMap(([, l]) => l), on = flat[Math.min(at, flat.length - 1)];
+  useEffect(() => { box.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" }); }, [on]);
   return (
-    <div className="dv-ind" role="dialog" aria-label="Indicators">
-      <header>
-        <input className="input sm" autoFocus placeholder="Search" aria-label="Search indicators" value={q} onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { const first = groups.flatMap(([, l]) => l)[0]; if (e.key === "Escape") onClose(); if (e.key === "Enter" && first) onPick(first); }} />
-        <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>×</button>
-      </header>
-      {error ? <p className="dv-empty">{(error as Error).message}</p> : !data ? <p className="dv-empty">Loading</p> : (
-        <div className="dv-ind-list">
-          {groups.map(([label, list]) => list.length ? (
-            <section key={label}><h5>{label}</h5>
-              {list.map((i) => (
-                <div key={i.name} className="dv-ind-row">
-                  <button type="button" className="dv-ind-pick" onClick={() => onPick(i)} title={`Adds self.use(ta.${i.name}) to Strategy.init`}>
-                    <b>{i.title}</b><code>{i.name}{Object.keys(i.inputs).length ? `(${Object.values(i.inputs).map((v) => v[0]).join(", ")})` : ""}</code>
-                  </button>
-                  <button type="button" className="icon-btn" aria-label={fav.includes(i.name) ? `Unstar ${i.title}` : `Star ${i.title}`} aria-pressed={fav.includes(i.name)} onClick={() => toggle(i.name)}><Star size={13} /></button>
-                </div>
-              ))}
-            </section>
-          ) : null)}
-        </div>
-      )}
-    </div>
+    <dialog ref={box} className="ch-ind" aria-label="Indicators" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+      <label className="ch-ind-q"><Search size={16} aria-hidden /><input autoFocus placeholder="Search indicators" aria-label="Search indicators" value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && on) { e.preventDefault(); onPick(on); }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt((x) => Math.max(0, Math.min(flat.length - 1, x + (e.key === "ArrowDown" ? 1 : -1)))); }
+        }} /></label>
+      <div className="ch-ind-list" role="listbox" aria-label="Indicators">
+        {error ? <p className="dv-empty">{(error as Error).message}</p> : data && !flat.length ? <p className="dv-empty">Nothing matches</p> : null}
+        {groups.map(([label, list]) => <section key={label} role="group" aria-label={label}><h3>{label}</h3>
+          {list.map((i) => (
+            <div key={i.name} role="option" aria-selected={i === on} title={`Adds self.use(ta.${i.name}) to Strategy.init`} onMouseMove={() => setAt(flat.indexOf(i))} onClick={() => onPick(i)}>
+              <b>{i.title}</b><code>{i.name}{Object.keys(i.inputs).length ? `(${Object.values(i.inputs).map((v) => v[0]).join(", ")})` : ""}</code>
+              <button type="button" className="icon-btn" title={fav.includes(i.name) ? "Remove from favourites" : "Add to favourites"} aria-label={`Favourite ${i.title}`} aria-pressed={fav.includes(i.name)} onClick={(e) => { e.stopPropagation(); toggle(i.name); }}><Star size={14} /></button>
+            </div>))}
+        </section>)}
+      </div>
+    </dialog>
   );
 }
