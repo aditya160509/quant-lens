@@ -29,9 +29,9 @@ import { DevRuns, type RunEntry } from "./DevRuns";
 import { DevTearsheet } from "./DevTearsheet";
 import { PaneBoundary } from "./PaneBoundary";
 import { bpExtra, DebugPane, NO_BP_OPT } from "./DebugPane";
-import { ResultsPane } from "./ResultsPane";
+import { ResultsPane, type Source } from "./ResultsPane";
 import { NotifyBell } from "./NotifyBell";
-import { CellPlots, finder, KV, pct, show, Spark, tableOf, VarGrid } from "./DevParts";
+import { CellPlots, Empty, finder, KV, pct, show, Spark, tableOf, VarGrid } from "./DevParts";
 import type { Point, DevPreview, Profile, QuickRun, Sym, Debug, QC, Member, Version, Timeline, Snapshot, Shelved, Snippet, RunSum, Logpoint, Tab, CellPlot, CellRow, View, Rail, TestRow, Spec, Saved } from "./devTypes";
 import { Terminal, type TerminalHost } from "./Terminal";
 
@@ -178,6 +178,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const [preview, setPreview] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string[]>([]);
   const [logTop, setLogTop] = useState(0);
+  // Results shown: a new run takes the screen, before any run the preview does. Overview and Trades share the choice.
+  const [from, setFrom] = useState<Source | null>(null);
+  useEffect(() => setFrom(null), [quick?.job_id]);
   const [profile, setProfile] = useState<Profile | "loading" | null>(null);
   const [strict, setStrict] = useState(() => { try { return localStorage.getItem("studio:dev:strict") === "1"; } catch { return false; } });
   const [timeline, setTimeline] = useState<Timeline[]>([]);
@@ -810,8 +813,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                   plots: (p) => <CellPlots plots={p as CellPlot[]} />,
                   render: (v) => (tableOf(v) ? <VarGrid t={tableOf(v)!} open /> : typeof v === "object" ? <KV rows={v as Record<string, unknown>} /> : <pre>{show(v)}</pre>) };
   // Two tab rows, one at a time: what the run gave, and the tools. The strip on the left picks the row.
+  const runTrades = quick?.result?.tables?.trades, tradeRows = runTrades && (from ?? "run") !== "preview" ? runTrades : prev?.trades ?? [];
   const RESULTS: Tab[] = ["tester", "trades", "plots", "tearsheet", "robust", "runs"];
-  const TABS: [Tab, string, number | null][] = [["tester", "Overview", null], ["trades", "Trades", prev?.trades.length || null], ["plots", "Plots", plots.length + Object.keys(prev?.tables ?? {}).length || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ["runs", "Runs", runLog.length || null],
+  const TABS: [Tab, string, number | null][] = [["tester", "Overview", null], ["trades", "Trades", tradeRows.length || null], ["plots", "Plots", plots.length + Object.keys(prev?.tables ?? {}).length || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ["runs", "Runs", runLog.length || null],
     ["problems", "Problems", problems.length || null], ["output", "Output", prev?.logs?.length || null], ["debug", "Debug", null], ["console", "Console", null], ...(hasCells || cellOut ? [["cells", "Cells", null] as [Tab, string, null]] : []), ["preview", "Preview", null]];
   // Tabs that do not fit the panel width move into a More menu (measured, so it follows panel resizes).
   const shownTabs = TABS.filter(([k]) => !moved.includes(k) && RESULTS.includes(k) === RESULTS.includes(tab));
@@ -966,14 +970,17 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                   {!plots.length && !Object.keys(prev?.tables ?? {}).length ? <p className="dv-empty">No plots</p> : null}
                 </div>
               ) : null}
-              {tab === "tester" ? <ResultsPane quick={quick ?? null} prev={prev} symbol={dbg?.symbol ?? symbol} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} starting={starting} stale={!!stale} profile={profile} onProfile={setProfile} onPreview={onPreview} onRun={() => runCode()} inputs={Object.keys(inputs).length ? inputList : null} /> : null}
+              {tab === "tester" ? <ResultsPane quick={quick ?? null} prev={prev} symbol={dbg?.symbol ?? symbol} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} starting={starting} stale={!!stale} pick={from} onPick={setFrom} profile={profile} onProfile={setProfile} onPreview={onPreview} onRun={() => runCode()} inputs={Object.keys(inputs).length ? inputList : null} /> : null}
               {tab === "tearsheet" ? <DevTearsheet quick={quick ?? null} /> : null}
               {tab === "robust" ? <DevRobust quick={quick ?? null} /> : null}
               {tab === "runs" ? <DevRuns runs={runLog} onPin={pinRun} onRename={renameRun} /> : null}
-              {tab === "trades" ? (prev?.trades.length ? <DataTable rows={prev.trades} opts={{ viewKey: "studio:dev:trades", rowActions: (r: Record<string, unknown>) => {
-                const d = String(r.entry_date ?? "").slice(0, 10), o = d ? prev.order_lines?.find((x) => x.dates.some((y) => y.slice(0, 10) === d)) : undefined;
-                return o ? <button className="icon-btn" title={`Go to ${o.file}:${o.line}`} aria-label="Go to the line that placed this order" onClick={() => goto(o.file, o.line)}><FileCode2 size={12} /></button> : null;
-              } }} /> : <p className="dv-empty">No trades in the preview</p>) : null}
+              {tab === "trades" ? <>
+                {runTrades && prev ? <div className="dv-srcbar"><span className="ch-seg" role="group" aria-label="Trades from">{(["run", "preview"] as const).map((k) => <button key={k} type="button" aria-pressed={(from ?? "run") === k} onClick={() => setFrom(k)}>{k === "preview" ? "Preview" : quick?.level === "full" ? "Full run" : "Quick run"}</button>)}</span></div> : null}
+                {tradeRows.length ? <DataTable rows={tradeRows} opts={{ viewKey: "studio:dev:trades", rowActions: (r: Record<string, unknown>) => {
+                  const d = String(r.entry_date ?? "").slice(0, 10), o = d ? prev?.order_lines?.find((x) => x.dates.some((y) => y.slice(0, 10) === d)) : undefined;
+                  return o ? <button className="icon-btn" title={`Go to ${o.file}:${o.line}`} aria-label="Go to the line that placed this order" onClick={() => goto(o.file, o.line)}><FileCode2 size={12} /></button> : null;
+                } }} /> : <Empty text="No closed trades" />}
+              </> : null}
               {tab === "cells" ? <label className="dv-strict"><input type="checkbox" checked={autoCells} onChange={(e) => setAutoCells(e.target.checked)} />Auto-run on edit</label> : null}
               {tab === "cells" ? (cellOut === "running" ? <p className="dv-empty">Running…</p> : !cellOut ? <p className="dv-empty">Ctrl+Enter runs the cell at the cursor</p> : (
                 <div className="dv-cells">{cellOut.rows.map((r, i) => (

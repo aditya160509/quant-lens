@@ -14,8 +14,8 @@ import { drawdown, monthly, returns, rollingSharpe, stats, topDrawdowns } from "
 
 const SECTIONS = ["Statistics", "Monthly returns", "Drawdown", "Rolling Sharpe", "Distribution"] as const;
 const KEY = "studio:dev:tearsheet";
-const pc = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1)}%`);
-const fx = (v: number | null) => (v === null ? "—" : v.toFixed(2));
+const pc = (v: number | null | undefined) => (v == null ? "–" : `${(v * 100).toFixed(1).replace("-", "−")}%`);
+const fx = (v: number | null | undefined) => (v == null ? "–" : v.toFixed(2).replace("-", "−"));
 const ANNUAL = "Annualised over 252 periods a year with a zero risk-free rate";
 const TIPS: Record<string, string> = { CAGR: "Compound annual growth from first to last equity, by calendar days", Sharpe: ANNUAL, Sortino: `${ANNUAL}; downside deviation only`, Calmar: "CAGR over max drawdown", Volatility: ANNUAL };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -30,13 +30,12 @@ export function DevTearsheet({ quick }: { quick: QuickRun | null }) {
   const dd = useMemo(() => drawdown(eq), [eq]);
   const worst = useMemo(() => topDrawdowns(eq), [eq]);
   const roll = useMemo(() => rollingSharpe(eq), [eq]);
-  const trades = quick?.result?.tables?.trades ?? [];
+  // Win rate and profit factor come from the run itself, so they match Overview (closed trades only).
+  const x = quick?.result?.meta?.metrics ?? {};
   if (!s) return <Empty text="The tearsheet comes from a finished run" />;
   const on = (n: string) => !off.includes(n);
-  const rate = (trades.length ? trades.filter((t) => Number(t.pnl) > 0).length / trades.length : 0);
-  const gain = trades.reduce((a, t) => a + Math.max(0, Number(t.pnl)), 0), loss = trades.reduce((a, t) => a + Math.min(0, Number(t.pnl)), 0);
   const cards: [string, string][] = [["CAGR", pc(s.cagr)], ["Sharpe", fx(s.sharpe)], ["Sortino", fx(s.sortino)], ["Max drawdown", pc(s.maxdd)], ["Calmar", fx(s.calmar)], ["Volatility", pc(s.vol)], ["Best day", pc(s.best)], ["Worst day", pc(s.worst)],
-    ["Win rate", pc(rate)], ["Profit factor", loss ? (gain / -loss).toFixed(2) : "—"]];
+    ["Win rate", pc(x.win_rate)], ["Profit factor", fx(x.profit_factor)]];
   return (
     <div className="dv-tear">
       <details className="dv-view dv-gear" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>

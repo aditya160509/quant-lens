@@ -7,7 +7,7 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
 import type { QuickRun } from "./devTypes";
 
-const pct = (v?: number | null) => (v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
+const pct = (v?: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`);
 const sign = (v: number | null | undefined, f: (x: number) => string) => (v == null ? "" : `${v >= 0 ? "+" : "−"}${f(Math.abs(v))}`);
 /** Below this many closed trades, ratios such as win rate and profit factor are noise and show as n/a. */
 export const MIN_TRADES = 10;
@@ -27,7 +27,7 @@ export function RunSummary({ quick, compact }: { quick: QuickRun; compact?: bool
   const stats: Stat[] = [
     { label: "Return", value: pct(m.total_return), tone: (m.total_return ?? 0) >= 0 ? "up" : "down", sub: d ? sign(d.total_return, (v) => `${(v * 100).toFixed(1)} pts`) : undefined },
     { label: "CAGR", value: pct(x.cagr) },
-    { label: "Sharpe", value: x.sharpe?.toFixed(2) ?? "—", sub: d ? sign(d.sharpe, (v) => v.toFixed(2)) : undefined },
+    { label: "Sharpe", value: x.sharpe?.toFixed(2).replace("-", "−") ?? "–", sub: d ? sign(d.sharpe, (v) => v.toFixed(2)) : undefined },
     { label: "Max drawdown", value: pct(x.max_drawdown), tone: "down" },
     { label: "Win rate", ...thin(x.win_rate == null ? "—" : `${(x.win_rate * 100).toFixed(1)}%`) },
     { label: "Profit factor", ...thin(x.profit_factor?.toFixed(2) ?? "—") },

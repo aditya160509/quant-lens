@@ -2,23 +2,20 @@
 
 import Link from "next/link";
 import { ExternalLink, X } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { DataTable } from "@/kit/DataTable";
 import { Empty, Flame, pct, PreviewSummary } from "./DevParts";
 import type { DevPreview, Profile, QuickRun, RunSum } from "./devTypes";
 import { RunSummary, StatStrip } from "./RunSummary";
 
-type Source = "run" | "preview" | "saved";
+export type Source = "run" | "preview" | "saved";
 /** Overview tab: the finished run or the live preview, one at a time, with the strategy's inputs beside it. */
-export function ResultsPane({ quick, prev, symbol, saved, version, canRun, starting, stale, profile, onProfile, onPreview, onRun, inputs }: {
-  quick: QuickRun | null; prev: DevPreview | null; symbol: string; saved?: RunSum; version?: number; canRun: boolean; starting: boolean; stale: boolean; profile: Profile | "loading" | null; onProfile: (p: null) => void;
+export function ResultsPane({ quick, prev, symbol, saved, version, canRun, starting, stale, pick, onPick, profile, onProfile, onPreview, onRun, inputs }: {
+  quick: QuickRun | null; prev: DevPreview | null; symbol: string; saved?: RunSum; version?: number; canRun: boolean; starting: boolean; stale: boolean; pick: Source | null; onPick: (s: Source) => void; profile: Profile | "loading" | null; onProfile: (p: null) => void;
   onPreview: () => void; onRun: () => void; inputs: ReactNode;
 }) {
   const m = quick?.result?.meta, busy = starting || quick?.status === "queued" || quick?.status === "running", failed = quick?.status === "failed";
   const has: Source[] = [...(quick || busy ? ["run" as const] : []), ...(prev ? ["preview" as const] : []), ...(!quick && saved ? ["saved" as const] : [])];
-  const [pick, setPick] = useState<Source | null>(null);
-  // A new run takes the screen; before any run the preview does.
-  useEffect(() => setPick(null), [quick?.job_id]);
   const src = pick && has.includes(pick) ? pick : has[0], label: Record<Source, string> = { run: quick?.level === "full" ? "Full run" : "Quick run", preview: "Preview", saved: `Version ${version}` };
   if (profile) return (
     <div className="dv-over-pane">
@@ -34,7 +31,7 @@ export function ResultsPane({ quick, prev, symbol, saved, version, canRun, start
     <div className="dv-over-pane" data-inputs={inputs ? "" : undefined}>
       <div className="dv-over-main">
         {has.length ? <div className="dv-srcbar">
-          <span className="ch-seg" role="group" aria-label="Results from">{has.map((s) => <button key={s} type="button" aria-pressed={src === s} onClick={() => setPick(s)}>{label[s]}</button>)}</span>
+          <span className="ch-seg" role="group" aria-label="Results from">{has.map((s) => <button key={s} type="button" aria-pressed={src === s} onClick={() => onPick(s)}>{label[s]}</button>)}</span>
           {stale && src !== "preview" ? <span className="dv-stale" title="The code differs from the run shown">Edited since</span> : null}
           <span style={{ flex: 1 }} />
           {src === "run" && m && quick ? <><Link className="btn sm ghost" href={`/studio/report/${quick.job_id}`}>Report</Link>

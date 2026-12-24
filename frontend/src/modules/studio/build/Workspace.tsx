@@ -15,7 +15,7 @@ export type Workspace = { id: string; name: string; builtin?: boolean; layout: L
 const L = (open: Partial<Record<PanelId, boolean>>, right = 42, tester = 24, rail = 16): Layout => ({ open: { rail: false, chart: false, preview: false, tester: false, ...open }, size: { rail, right, tester } });
 const BUILTIN: Workspace[] = [
   // Code on the left at full height; the chart and the results under it on the right.
-  { id: "side", name: "Code, chart and results", builtin: true, layout: { ...L({ chart: true, tester: true }, 52, 38), dock: { panel: "chart" } } },
+  { id: "side", name: "Code, chart and results", builtin: true, layout: { ...L({ chart: true, tester: true }, 52, 45), dock: { panel: "chart" } } },
   { id: "code", name: "Code only", builtin: true, layout: L({}) },
   { id: "code-chart", name: "Code and chart", builtin: true, layout: L({ chart: true }) },
   { id: "debug", name: "Debug", builtin: true, layout: { ...L({ chart: true, tester: true }, 38, 40), focus: { tab: "debug" } } },

@@ -407,7 +407,6 @@
 .dv-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
 .dv-view-pane { position: absolute; inset: 0; z-index: 3; background: var(--island); display: grid; min-height: 0; min-width: 0; }
 .dv-view-pane > .dv-pbody { overflow: auto; padding: clamp(10px, 1.5cqi, 20px); }
-.dv-tear { position: relative; display: grid; gap: 12px; padding-top: 4px; }
 .dv-gear { position: absolute; top: 0; right: 0; z-index: 2; }
 
 .dv-runs { display: grid; gap: 2px; }

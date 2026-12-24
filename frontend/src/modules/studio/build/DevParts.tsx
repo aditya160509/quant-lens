@@ -8,7 +8,7 @@ import type { CellPlot } from "./devTypes";
 import { MIN_TRADES, type Stat, StatStrip } from "./RunSummary";
 
 export const show = (v: unknown) => (v === null || v === undefined ? "—" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : typeof v === "object" ? JSON.stringify(v) : String(v));
-export const pct = (v?: number) => (v === undefined ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
+export const pct = (v?: number) => (v === undefined ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`);
 export const money = (v: number) => `${v < 0 ? "−" : ""}$${Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 /** Icicle chart: one row per stack depth, width = inclusive seconds; callees sit inside their caller's span. */
 export function Flame({ stacks }: { stacks: { path: string[]; seconds: number }[] }) {

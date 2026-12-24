@@ -9,7 +9,7 @@ import { bootstrapTrades, percentile, shuffleTrades } from "./devStats";
 const SEED = 42;
 // runs × trades per click; past this the synchronous resampling freezes the page.
 const MAX_DRAWS = 2_000_000;
-const pc = (v: number) => `${(v * 100).toFixed(1)}%`;
+const pc = (v: number) => `${(v * 100).toFixed(1).replace("-", "−")}%`;
 
 /** Monte Carlo over a finished run's trades: reorder them (timing luck) or resample them (sample luck), and see where the real result sits. */
 export function DevRobust({ quick }: { quick: QuickRun | null }) {
@@ -27,15 +27,14 @@ export function DevRobust({ quick }: { quick: QuickRun | null }) {
   return (
     <div className="dv-tear">
       <div className="dv-dbar">
-        <span className="seg" role="group" aria-label="Method" title="Trades resampled IID at fixed capital: a diagnostic of luck, not a forecast">{(["shuffle", "bootstrap"] as const).map((m) => <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}>{m === "shuffle" ? "Reorder" : "Resample"}</button>)}</span>
+        <span className="seg" role="group" aria-label="Method" title={`Trades resampled independently at fixed capital (seed ${SEED}): a check on luck, not a forecast`}>{(["shuffle", "bootstrap"] as const).map((m) => <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}>{m === "shuffle" ? "Reorder" : "Resample"}</button>)}</span>
         <select className="input sm" aria-label="Runs" value={runs} onChange={(e) => setRuns(Number(e.target.value))}>{[500, 1000, 5000].map((n) => <option key={n} value={n}>{n} runs</option>)}</select>
         {n < runs ? <span className="dv-count">capped at {n} runs ({pnl.length} trades)</span> : null}
-        <span className="dv-count">seed {SEED}</span>
       </div>
-      <p className="bd-desc">{verdict}{method === "shuffle" ? ` Final return stays at ${pc(mc.orig.ret)} when the same trade P&L is reordered.` : ""}</p>
+      <p className="dv-verdict">{verdict}{method === "shuffle" ? ` Final return stays at ${pc(mc.orig.ret)} when the same trade P&L is reordered.` : ""}</p>
       <div className="dv-dgrid">
-        {method === "bootstrap" ? <div className="dv-plot"><b>Final return · original {pc(mc.orig.ret)} · percentile {retPct.toFixed(0)}</b><Distribution values={mc.final} observed={mc.orig.ret} xLabel="Final return" height={200} format={pc} /></div> : null}
-        <div className="dv-plot"><b>Max drawdown · original {pc(mc.orig.dd)} · percentile {ddPct.toFixed(0)}</b><Distribution values={mc.dd} observed={mc.orig.dd} xLabel="Max drawdown" height={200} format={pc} /></div>
+        {method === "bootstrap" ? <div className="dv-plot"><b>Final return {pc(mc.orig.ret)}, above {retPct.toFixed(0)}% of resamples</b><Distribution values={mc.final} observed={mc.orig.ret} xLabel="Final return" height={200} format={pc} /></div> : null}
+        <div className="dv-plot"><b>Max drawdown {pc(mc.orig.dd)}, deeper than {(100 - ddPct).toFixed(0)}% of {method === "shuffle" ? "reorderings" : "resamples"}</b><Distribution values={mc.dd} observed={mc.orig.dd} xLabel="Max drawdown" height={200} format={pc} /></div>
       </div>
     </div>
   );
