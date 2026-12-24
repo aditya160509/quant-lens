@@ -122,14 +122,14 @@ class Studio:
             time.sleep(every)
         if state["status"] != "completed":
             raise RuntimeError(state.get("error") or state["status"])
-        return Validation(state["result"])
+        return Validation(state["result"], self)
 
 
 class Validation:
     """A finished validation: `grade`, `reason`, every test as a data frame, and any table by name."""
 
-    def __init__(self, result: dict[str, Any]):
-        self.result, self.meta = result, result["meta"]
+    def __init__(self, result: dict[str, Any], studio: Studio | None = None):
+        self.result, self.meta, self._studio = result, result["meta"], studio
         self.grade, self.reason = self.meta["grade"]["grade"], self.meta["grade"]["reason"]
 
     @property
@@ -138,3 +138,13 @@ class Validation:
 
     def table(self, name: str) -> pd.DataFrame:
         return pd.DataFrame(self.result["tables"].get(name) or self.result["charts"].get(name) or [])
+
+    def ask(self, kind: str, **options: Any) -> dict[str, Any]:
+        """A question about this run: "shock", "markets", "money", "challenge" or "versus", e.g. ask("money", fall=0.2, chance=0.05, years=3)."""
+        if self._studio is None:
+            raise RuntimeError("This validation was not made by a Studio connection")
+        who = self.meta.get("strategy") or {}
+        saved = {"strategy_id": who["id"], "version": who["version"]} if who.get("id") else {"spec": self.meta["spec"]}
+        costs = dict(self.meta["settings"]["costs"])
+        setup = {k: v for k, v in self.meta["settings"].items() if k != "costs"} | {"cost_profile": costs.pop("profile", "Custom"), **costs}
+        return self._studio.call("POST", f"/validation/ask/{kind}", {"payload": {**setup, **saved}, "options": options})

@@ -113,7 +113,7 @@ export function TradeLuck({ result }: ViewProps) {
   const x = nums(tab(result, "exits"), "mean_trade"), w = vmeta(result).fewer_wins, mc = tab(result, "mc_trades");
   if (!x.length && !mc.length) return <Skipped reason={testOf(result, "exits")?.reason || "not run"} />;
   return (
-    <div className="rs"><Say result={result} test="exits" /><div className="ch-split">
+    <div className="rs"><Say result={result} test="exits" /><Say result={result} test="stops" /><div className="ch-split">
       {x.length ? <Distribution values={x} observed={0} tail="left" xLabel="Average trade with exits moved" observedLabel="Nothing" height={200} /> : <span />}
       <div className="rs">
         {w ? <table className="ch-rows"><thead><tr><th scope="col">Trades won</th><th scope="col">Middle return</th><th scope="col">Near worst</th></tr></thead><tbody>{w.rows.map((r) => <tr key={r.win_rate}><th scope="row">{pct(r.win_rate, 0)}</th><td data-tone={r.median < 0 ? "down" : undefined}>{pct(r.median, 0)}</td><td data-tone={r.p5 < 0 ? "down" : undefined}>{pct(r.p5, 0)}</td></tr>)}</tbody><tfoot><tr><th scope="row">Nothing left at {pct(w.break_even, 0)}</th><td /><td /></tr></tfoot></table> : null}
@@ -130,9 +130,10 @@ export function States({ rows, result }: ViewProps) {
 /** Shocks, later starts, other names and halves of the names in one table. */
 export function Elsewhere({ result }: ViewProps) {
   const rel = tab(result, "related")[0], rows: [string, string, number | null, number | null][] = [
-    ...tab(result, "shocks").map((r) => [String(r.shock), `Worst fall ${pct(r.max_drawdown as number, 0)}, was ${pct(r.base_drawdown as number, 0)}`, null, r.total_return as number] as [string, string, number | null, number | null]),
+    ...tab(result, "shocks").map((r) => [String(r.shock), isNum(r.worst) ? `Down ${pct(Math.abs(r.worst), 0)}, ${r.days_back === null ? "not won back" : `won back in ${r.days_back} days`}` : `Worst fall ${pct(r.max_drawdown as number, 0)}`, null, r.total_return as number] as [string, string, number | null, number | null]),
     ...tab(result, "shifted").filter((r) => r.months_later).map((r) => [`Started ${r.months_later} months later`, String(r.start), r.sharpe as number, r.total_return as number] as [string, string, number | null, number | null]),
     ...tab(result, "unseen").map((r) => [`Half ${r.half} of the names`, `${r.names} names`, r.sharpe as number, r.total_return as number] as [string, string, number | null, number | null]),
+    ...tab(result, "markets").map((r) => [String(r.name), r.reason ? String(r.reason) : `${r.names} names`, (r.sharpe as number) ?? null, (r.total_return as number) ?? null] as [string, string, number | null, number | null]),
     ...(rel ? [[`${rel.names} names it was not built on`, `${rel.first} to ${rel.last}`, rel.sharpe as number, rel.total_return as number] as [string, string, number | null, number | null]] : [])];
   if (!rows.length) return <Skipped reason="not run" />;
   return <div className="rs-scroll"><table className="ch-rows"><thead><tr><th scope="col">Case</th><th scope="col" className="ch-set">Detail</th><th scope="col">Sharpe</th><th scope="col">Return</th></tr></thead><tbody>{rows.map(([a, b, c, d]) => <tr key={a}><th scope="row">{a}</th><td className="ch-set">{b}</td><td data-tone={isNum(c) && c < 0 ? "down" : undefined}>{c === null ? "" : f2(c)}</td><td data-tone={isNum(d) && d < 0 ? "down" : undefined}>{pct(d, 0)}</td></tr>)}</tbody></table></div>;

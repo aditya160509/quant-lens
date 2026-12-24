@@ -11,7 +11,7 @@ import { Skipped } from "../BacktestViews";
 import { studio } from "../../api";
 import { STUDIO_BASE } from "../../base";
 import { Pop } from "../../chart/Pop";
-import { f2, shown, vmeta, type State, type Status, type Test } from "./shared";
+import { f2, payloadOf, shown, vmeta, type Reason, type State, type Status, type Test, type VMeta, type Work } from "./shared";
 import "../run/run.css";
 import "../sweep/choice.css";
 import "./validate.css";
@@ -30,22 +30,37 @@ function Gauge({ t }: { t: Test }) {
 }
 
 const ORDER = { fail: 0, warn: 1, pass: 2, skipped: 3 };
-/** The grade, its reason, and the four questions it was built from; each opens to its tests. */
+const upper = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
+/** The four questions a grade was built from; each opens to its tests. */
+export function Questions({ grade: g, tiles }: { grade: VMeta["grade"]; tiles: Test[] }) {
+  const worst = Object.entries(g.questions).find(([, q]) => q.state === "no")?.[0] ?? Object.entries(g.questions).find(([, q]) => q.state === "maybe")?.[0];
+  return (
+    <div className="va-qs">{Object.entries(g.questions).map(([key, q]) => { const mine = tiles.filter((t) => t.question === key).sort((a, b) => ORDER[a.status] - ORDER[b.status] || Number(b.decides) - Number(a.decides)); return (
+      <details key={key} open={key === worst}>
+        <summary><Mark status={q.state} /><b>{q.question}</b><span className="num">{q.passed} of {q.of}</span></summary>
+        <table className="ch-rows va-tests"><tbody>{mine.map((t) => <tr key={t.test}><th scope="row"><Mark status={t.status} />{t.name}</th><td className="num">{shown(t, t.value)}</td><td className="va-bar"><Gauge t={t} /></td><td className="va-find">{t.status === "skipped" ? t.reason : t.finding}</td></tr>)}</tbody></table>
+      </details>); })}</div>
+  );
+}
+
+/** The strongest reasons on each side. The one the grade already gives is not said twice. */
+export function Reasons({ grade: g }: { grade: VMeta["grade"] }) {
+  const sides = ([["For", g.for], ["Against", g.against]] as [string, Reason[] | undefined][]).map(([label, all]) => [label, (all ?? []).filter((r) => r.finding !== g.reason)] as const).filter(([, all]) => all.length);
+  return sides.length ? <div className="va-sides">{sides.map(([label, all]) => <section key={label}><h4>{label}</h4><ul>{all.map((r) => <li key={r.test}><Mark status={r.status} />{upper(r.finding)}</li>)}</ul></section>)}</div> : null;
+}
+
+/** The grade, its reason, and what it was built from. */
 export function Verdict({ result }: ViewProps) {
   const m = vmeta(result), g = m.grade, [bars, setBars] = useState(false);
   const newer = useQuery({ queryKey: ["studio", "validations", m.strategy?.id], enabled: !!m.strategy?.id, staleTime: 15_000, queryFn: () => studio<{ version: number }>("GET", `/strategies/${m.strategy!.id}/validations`) }).data?.version;
-  const worst = Object.entries(g.questions).find(([, q]) => q.state === "no")?.[0] ?? Object.entries(g.questions).find(([, q]) => q.state === "maybe")?.[0];
   return (
     <div className="rs">
-      <div className="va-head"><b className="va-grade" data-g={g.grade}>{g.grade}</b><p>{g.reason.replace(/^./, (c) => c.toUpperCase())}</p>
+      <div className="va-head"><b className="va-grade" data-g={g.grade}>{g.grade}</b><p>{upper(g.reason)}</p>
         {isNum(newer) && isNum(m.strategy?.version) && newer !== m.strategy!.version ? <span className="chip warn">Version {newer} is not validated</span> : null}
         <Pop label="More" text="More" end><button type="button" role="menuitem" onClick={() => setBars(true)}><SlidersHorizontal size={13} />Change the bars</button>
           {m.run?.id ? <><hr />{(["xlsx", "json"] as const).map((f) => <a key={f} role="menuitem" href={`${STUDIO_BASE}/validation/${m.run!.id}/export?format=${f}`} download>{f === "xlsx" ? "Excel" : "JSON"}</a>)}</> : null}</Pop></div>
-      <div className="va-qs">{Object.entries(g.questions).map(([key, q]) => { const mine = m.tiles.filter((t) => t.question === key).sort((a, b) => ORDER[a.status] - ORDER[b.status] || Number(b.decides) - Number(a.decides)); return (
-        <details key={key} open={key === worst}>
-          <summary><Mark status={q.state} /><b>{q.question}</b><span className="num">{q.passed} of {q.of}</span></summary>
-          <table className="ch-rows va-tests"><tbody>{mine.map((t) => <tr key={t.test}><th scope="row"><Mark status={t.status} />{t.name}</th><td className="num">{shown(t, t.value)}</td><td className="va-bar"><Gauge t={t} /></td><td className="va-find">{t.status === "skipped" ? t.reason : t.finding}</td></tr>)}</tbody></table>
-        </details>); })}</div>
+      <Reasons grade={g} />
+      <Questions grade={g} tiles={m.tiles} />
       {m.what_would_change.length ? <p className="bd-find"><b>It still needs</b>{m.what_would_change.join("; ")}</p> : null}
       {bars ? <Bars onClose={() => setBars(false)} /> : null}
     </div>
@@ -113,8 +128,8 @@ type Tested = { worlds: number; grades: Record<string, number>; wrong: number | 
 /** The same grade given to the same rule where no rule can work. */
 export function GradeCheck({ result }: ViewProps) {
   const m = vmeta(result), key = `studio:grade-check:${m.run?.id}`, [job, setJob] = useState<string | null>(() => { try { return sessionStorage.getItem(key); } catch { return null; } });
-  const q = useQuery({ queryKey: ["studio", "grade-check", job], enabled: !!job, queryFn: () => studio<{ status: string; progress: number | null; result: Tested | null; error: string | null }>("GET", `/validation/test-grade/${job}`), refetchInterval: (s) => (["queued", "running"].includes(s.state.data?.status ?? "queued") && !s.state.error ? 1200 : false) });
-  const go = () => void studio<{ job_id: string }>("POST", "/validation/test-grade", { payload: m.run?.payload ?? {}, worlds: 20 }).then((r) => { setJob(r.job_id); try { sessionStorage.setItem(key, r.job_id); } catch { /* storage blocked */ } }, (e: Error) => toast.error(e.message));
+  const q = useQuery({ queryKey: ["studio", "grade-check", job], enabled: !!job, queryFn: () => studio<Work<Tested>>("GET", `/validation/work/${job}`), refetchInterval: (s) => (["queued", "running"].includes(s.state.data?.status ?? "queued") && !s.state.error ? 1200 : false) });
+  const go = () => void studio<{ job_id: string }>("POST", "/validation/test-grade", { payload: payloadOf(result), worlds: 20 }).then((r) => { setJob(r.job_id); try { sessionStorage.setItem(key, r.job_id); } catch { /* storage blocked */ } }, (e: Error) => toast.error(e.message));
   const r = q.data?.result, busy = !!job && !r && !q.error && !["failed", "cancelled"].includes(q.data?.status ?? "");
   if (!r) return <div className="rs"><button type="button" className="btn sm" style={{ justifySelf: "start" }} disabled={busy || !m.run?.payload} onClick={go}>{busy ? `Testing, ${Math.round(q.data?.progress ?? 0)}%` : "Grade this rule on 20 shuffled markets"}</button>{q.data?.error || q.error ? <span className="bd-find error" role="alert">{q.data?.error ?? (q.error as Error).message}</span> : null}</div>;
   const good = (r.grades.A ?? 0) + (r.grades.B ?? 0);

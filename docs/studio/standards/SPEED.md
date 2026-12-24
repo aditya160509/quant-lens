@@ -58,7 +58,7 @@ Profile each before changing it. "Where to look" comes from reading or searching
 | Studio indicators | `ema`, `rma`, `rsi`, `atr` compiled | `rank`, 11.8 ms on 100 names; `rsi` 8.7 ms; `highest` 8.1 ms (measured) |
 | Studio sweep statistics | NumPy | `goals.measure` to Numba, for the 100,000 settings a minute target (O-140) |
 | Optimise page | Measured in development mode | Table tab, 0.7 s |
-| Studio validate | Shuffling and `sma` compiled | One process; the shuffled markets could use every core |
+| Studio validate | Shuffling and `sma` compiled; altered pasts spread over all cores | Python strategies: 0.3 s of each pass is starting the child |
 | Studio portfolio, live | Not profiled | |
 | Factors, Screener, Portfolio, Research, Volatility | Some Numba already, in `core/performance.py` or `core/stats.py` | `apply` and `iterrows` in `core` |
 | ML, PCA, Macro, Options | No Numba | `apply` and `iterrows` in ML |
@@ -76,3 +76,4 @@ Four shared cores, 2026-12-24. Times are single runs.
 | `goals.measure`, 2,400 days | 0.84 ms | 0.51 ms | Within 1e-8 on 400 random curves |
 | Sweep of 20,000 settings, one name | not measured on one core | 17.5 s on four | Test compares one core with four |
 | Quick validation, 100 names (`reordered`, `sma` compiled) | 19.7 s | 13.4 s with first compile | `sma` within 1e-13 of pandas, `test_studio_v3_ta.py` |
+| Quick validation, 100 names, altered pasts on one core and on four | 15.0 s | 13.2 s | Every test's number equal |

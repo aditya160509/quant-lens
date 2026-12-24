@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -264,3 +265,12 @@ def test_library_internals_are_not_importable_from_strategy_source():
     assert pycode.check("from numpy import __doc__", {}, entry=False)
     assert pycode.check("import numpy.ctypeslib", {}, entry=False)
     assert pycode.check("import time", {}, entry=False) and pycode.check("import datetime", {}, entry=False)
+
+
+def test_children_start_under_their_limits_while_other_threads_work():
+    """Setting the limits between fork and exec could stop the whole server when several children started at once."""
+    ask = ["-c", "import resource; print(resource.getrlimit(resource.RLIMIT_CPU), resource.getrlimit(resource.RLIMIT_AS))"]
+    with ThreadPoolExecutor(8) as pool:
+        said = list(pool.map(lambda _: subprocess.run(pycode.limited(*ask), capture_output=True, text=True, timeout=20, check=True).stdout.strip(), range(40)))
+    both = lambda n: f"({n}, {n})"
+    assert set(said) == {f"{both(pycode.TIMEOUT_S)} {both(pycode.MEMORY_LIMIT)}"} or sys.platform == "darwin"

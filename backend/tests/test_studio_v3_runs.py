@@ -9,8 +9,8 @@ from tests.test_studio_v3_backtest import SMA, studio  # noqa: F401  (fixture)
 API = "/api/studio-v3"
 
 
-def _wait(client, job_id):
-    for _ in range(500):
+def _wait(client, job_id, looks=500):
+    for _ in range(looks):
         out = client.get(f"{API}/build/run/{job_id}").json()
         if out["status"] in {"completed", "failed", "cancelled"}:
             return out
@@ -144,8 +144,8 @@ def test_assert_invariant_marks_violations_and_fails_validate(studio):  # noqa: 
     assert len(broken["rows"]) <= 500
     clean = studio.post(f"{API}/preview", json={"symbol": "SPY", "spec": {"code": _INVARIANT.replace("ctx.t < 50", "ctx.t >= 0")}}).json()
     assert "invariants" not in clean
-    job = studio.post(f"{API}/feature/st03/jobs", json={"payload": {"spec": {"code": _INVARIANT}, "symbols": ["AAA", "BBB"], "profile": "quick"}}).json()
-    out = _wait(studio, job["job_id"])
+    job = studio.post(f"{API}/feature/st03/jobs", json={"payload": {"spec": {"code": _INVARIANT}, "symbols": ["AAA", "BBB"], "profile": "check"}}).json()
+    out = _wait(studio, job["job_id"], 3000)  # about ninety runs of a Python child
     assert out["status"] == "completed", out
     tile = next(t for t in out["result"]["tables"]["tiles"] if t["test"] == "invariants")
     assert tile["status"] == "fail" and out["result"]["meta"]["grade"]["grade"] == "F"

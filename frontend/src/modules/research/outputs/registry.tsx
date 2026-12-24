@@ -66,6 +66,8 @@ export function viewFor(name: string): ComponentType<ViewProps> {
 
 /** Another lab adds its own views; chart views also get SVG and PNG export on their cards. */
 export function registerViews(views: Record<string, ComponentType<ViewProps>>, charts: string[] = []) {
+  // Two pages once took the same name and one silently showed the other's card. Reloading a module in development registers again, so only tests refuse it.
+  for (const name of Object.keys(views)) if (VIEWS[name] && VIEWS[name] !== views[name] && process.env.NODE_ENV === "test") throw new Error(`Two views are called ${name}`);
   Object.assign(VIEWS, views);
   charts.forEach((c) => CHART_VIEWS.add(c));
 }

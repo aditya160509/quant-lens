@@ -223,7 +223,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
 
       <div style={{ padding: "6px 18px 22px" }}>
         {run.error && !running ? <RunError message={run.error} fixes={lab().fixes?.(run.error, feature, run.form) ?? []} onFix={(patch) => run.setForm((c) => ({ ...c, ...patch }))} /> : null}
-        {result && !running ? <Skipped result={result} /> : null}
+        {result && !running && !layout.bare ? <Skipped result={result} /> : null}
         {result && against && !printing ? <RunCompare feature={feature} result={result} jobId={run.jobId} againstId={against} onClose={() => setAgainst(null)} /> : null}
         {result && printing ? (
           <div className="report">

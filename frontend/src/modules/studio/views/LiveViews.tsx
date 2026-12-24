@@ -8,7 +8,7 @@ import { studio } from "../api";
 import { Skipped } from "./BacktestViews";
 
 type Forward = { status: string; from: string; to?: string | null; backdated: boolean; reason?: string; days?: number; return?: number; expected?: number; band?: number; drift?: boolean; drift_from?: string | null;
-  live_sharpe?: number | null; backtest_sharpe?: number; drawdown_odds?: { at_backtest: number; at_half: number } };
+  stop_below?: number; stopped?: boolean; live_sharpe?: number | null; backtest_sharpe?: number; drawdown_odds?: { at_backtest: number; at_half: number } };
 type LiveMeta = { as_of: string; stale: boolean; stale_days: number; orders: string; forward: Forward | null; channels: string[]; strategy?: { id: string | null; version: number | null; name: string };
   reconcile: { matched?: number; model?: number; real?: number; same_share?: number | null; avg_fill_bps?: number | null; skipped?: number; extra?: number } };
 const meta = (r: ViewProps["result"]) => r.meta as unknown as LiveMeta;
@@ -45,6 +45,7 @@ export function Paper({ result }: ViewProps) {
       {f?.status === "ok" ? (
         <>
           <div className="st-fig"><b style={{ color: f.drift ? "var(--down)" : undefined }}>{pct(f.return, 1)}</b><span>paper since {f.from}{f.backdated ? " (backdated)" : ""} · expected {pct(f.expected, 1)} ± {pct(f.band, 1)}{f.drift ? ` · outside the band from ${f.drift_from}` : ""}</span></div>
+          {isNum(f.stop_below) ? <p className={`bd-find${f.stopped ? " error" : ""}`}><b>Stop below</b>{pct(f.stop_below, 1)}{f.stopped ? ", and it is below" : ` after ${f.days} days`}</p> : null}
           <p className="bd-find"><b>Sharpe</b>{isNum(f.live_sharpe) ? f.live_sharpe.toFixed(2) : "—"} live vs {isNum(f.backtest_sharpe) ? f.backtest_sharpe.toFixed(2) : "—"} backtest</p>
           {f.drawdown_odds ? <p className="bd-find"><b>This drawdown</b>{pct(f.drawdown_odds.at_backtest, 0)} likely if the backtest is right, {pct(f.drawdown_odds.at_half, 0)} if the edge is half</p> : null}
         </>

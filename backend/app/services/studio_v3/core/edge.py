@@ -53,14 +53,20 @@ def p_above_zero(r: np.ndarray, lags: int | None = None) -> tuple[float, float]:
     return t, float(st.t.sf(t, n - 1))
 
 
-def _blocks(rng, n: int, runs: int, length: int) -> np.ndarray:
-    """Stationary bootstrap days: runs of consecutive days of random length (Politis and Romano)."""
-    jump = rng.random((runs, n)) < 1 / length
+def said(who: str, gain: float, p: float) -> str:
+    """The skill in a sentence: what was earned beyond holding the same names in the same size, and how easily luck explains it."""
+    return f"{who} lost {-gain:.1%} a year against holding the same names in the same size" if gain < 0 else f"{who} earned {gain:.1%} a year beyond holding the same names in the same size{', which luck explains easily' if p > 0.15 else ', which could be luck' if p > 0.05 else ''} (p {p:.2f})"
+
+
+def _blocks(rng, n: int, runs: int, length: int, days: int | None = None) -> np.ndarray:
+    """Stationary bootstrap days: runs of consecutive days of random length (Politis and Romano). `days` long, or as long as the past."""
+    days = days or n
+    jump = rng.random((runs, days)) < 1 / length
     jump[:, 0] = True
-    start = rng.integers(0, n, (runs, n))
-    at = np.where(jump, np.arange(n), 0)
+    start = rng.integers(0, n, (runs, days))
+    at = np.where(jump, np.arange(days), 0)
     at = np.maximum.accumulate(at, axis=1)
-    return (np.take_along_axis(start, at, axis=1) + np.arange(n) - at) % n
+    return (np.take_along_axis(start, at, axis=1) + np.arange(days) - at) % n
 
 
 def spa(skills: np.ndarray, seed: int, runs: int = 500, length: int = 10) -> float | None:

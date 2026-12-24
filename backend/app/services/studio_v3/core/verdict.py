@@ -26,11 +26,14 @@ TESTS = {
     "delay": ("One bar late", "stress", False, 0.50, 0.25, True, "pct"),
     "costs": ("Costs it can bear", "stress", False, 2.0, 1.25, True, "x"),
     "fills": ("Missed and worse fills", "stress", False, 0.60, 0.30, True, "pct"),
+    "stops": ("Stops and targets moved", "stress", False, 0.60, 0.30, True, "pct"),
     "exits": ("Exits moved", "stress", False, 0.60, 0.30, True, "pct"),
     "skip_trades": ("Trades skipped", "stress", False, 0.0, -0.25, True, "num"),
     "regimes": ("Every market state", "stress", False, 0.0, -0.3, True, "num"),
     "unseen": ("Other half of the names", "stress", False, 0.50, 0.0, True, "pct"),
     "redrawn": ("Redrawn history", "stress", False, 0.80, 0.60, True, "pct"),
+    "members": ("Without its best member", "stress", False, 0.50, 0.25, True, "pct"),
+    "together": ("Members stay apart", "stress", False, 0.50, 0.70, False, "num"),
     "invariants": ("Your own rules", "trust", True, 0, 0, False, "int"),
     "lookahead": ("No peeking ahead", "trust", True, 0, 0, False, "int"),
     "data": ("Price data", "trust", False, 0, 3, False, "int"),
@@ -110,4 +113,6 @@ def judge(tests: list[dict], few: bool) -> dict:
     if cap and letter < cap:
         letter, reason = cap, "too few trades to say more"
     done = [t for t in tests if t["status"] != "skipped"]
-    return {"grade": letter, "score": sum(t["status"] == "pass" for t in done) / len(done) if done else None, "reason": reason, "cap": cap, "questions": said}
+    weight = lambda t: (not t["decides"], list(QUESTIONS).index(t["question"]))
+    speaks = lambda states, order: [{"test": t["name"], "finding": t["finding"], "status": t["status"]} for t in sorted((t for t in done if t["status"] in states and t["finding"] and t["test"] not in ("sample", "reason", "lookahead", "invariants")), key=order)[:3]]
+    return {"for": speaks(("pass",), weight), "against": speaks(("fail", "warn"), lambda t: (t["status"] != "fail", *weight(t))), "grade": letter, "score": sum(t["status"] == "pass" for t in done) / len(done) if done else None, "reason": reason, "cap": cap, "questions": said}

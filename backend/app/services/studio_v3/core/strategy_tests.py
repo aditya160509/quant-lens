@@ -114,9 +114,9 @@ def kernel_run(key: str, files: dict[str, str], file: str, indices: list[int], s
             while len(_kernels) >= MAX_KERNELS:
                 oldest = min(_kernels, key=lambda n: _kernels[n]["used"])
                 _kernels.pop(oldest)["p"].kill()
-            from .pycode import _limits
-            proc = subprocess.Popen([sys.executable, "-I", str(THIS)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                    preexec_fn=_limits, env={"PATH": "/usr/bin:/bin"})  # noqa: PLW1509 same limits as the one-shot child
+            from .pycode import limited
+            proc = subprocess.Popen(limited(THIS), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                    env={"PATH": "/usr/bin:/bin"})
             proc.stdin.write(json.dumps({"files": sources, "fixture": FIXTURE, "cells": {"kernel": True, "bars": _bars_payload(symbols), "file": file, "parts": [], "only": False}}) + "\n")
             k = _kernels[key] = {"p": proc, "symbols": tuple(symbols), "used": now, "lock": threading.Lock()}
         k["used"] = now
@@ -177,12 +177,12 @@ def run(files: dict[str, str], file: str | None = None, name: str | None = None)
 
 
 def _child(payload: dict, todo: list) -> list[dict]:
-    from .pycode import TIMEOUT_S, _limits
+    from .pycode import TIMEOUT_S, limited
 
     out: list[dict] = []
     try:
-        p = subprocess.run([sys.executable, "-I", str(THIS)], input=json.dumps(payload), capture_output=True, text=True, timeout=TIMEOUT_S,
-                           preexec_fn=_limits, env={"PATH": "/usr/bin:/bin"}, check=False)
+        p = subprocess.run(limited(THIS), input=json.dumps(payload), capture_output=True, text=True, timeout=TIMEOUT_S,
+                           env={"PATH": "/usr/bin:/bin"}, check=False)
         stdout, stderr = p.stdout, p.stderr
     except subprocess.TimeoutExpired as e:
         stdout, stderr = (e.stdout.decode() if isinstance(e.stdout, bytes) else e.stdout) or "", f"Stopped after {TIMEOUT_S} s"

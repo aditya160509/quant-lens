@@ -58,11 +58,13 @@ class Scorer:
         found = pycode.check(sources[script], {}, modules={n[:-3] for n in sources}, entry=False)
         if found:
             raise ObjectiveError(found[0]["message"], found[0]["line"], script)
-        self._job, self._lock, self._limits = {"files": sources, "days": days, "script": script, "entry": entry}, threading.Lock(), pycode._limits
+        self._job, self._lock = {"files": sources, "days": days, "script": script, "entry": entry}, threading.Lock()
 
     def __enter__(self) -> Self:
-        self._child = subprocess.Popen([sys.executable, "-I", str(THIS)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                       preexec_fn=self._limits, env={"PATH": "/usr/bin:/bin"})  # noqa: PLW1509 the strategy sandbox's own limits
+        from . import pycode
+
+        self._child = subprocess.Popen(pycode.limited(THIS), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                       env={"PATH": "/usr/bin:/bin"})
         self._ask(self._job)
         return self
 

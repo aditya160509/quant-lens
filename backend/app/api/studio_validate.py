@@ -10,7 +10,17 @@ from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app.api import studio_v3 as studio
-from app.services.studio_v3.core import backtest, store, validate, validations, verdict
+from app.services.studio_v3.core import (
+    backtest,
+    booktest,
+    portfolio,
+    rounds,
+    store,
+    tryout,
+    validate,
+    validations,
+    verdict,
+)
 
 router = APIRouter(prefix="/studio-v3")
 
@@ -72,7 +82,12 @@ class Worlds(BaseModel):
 def test_grade(request: Worlds) -> dict[str, Any]:
     """Grades the same rule on shuffled prices, where it cannot have skill. The answer is in the job's result."""
     spec, settings, *_ = _asked_plain(request.payload)
-    job = studio.JOBS.create(job_type="studio_v3_test_grade", params={"payload": request.payload, "worlds": request.worlds, "policy": verdict.policy()})
+    return _job("studio_v3_test_grade", {"payload": request.payload, "worlds": request.worlds, "policy": verdict.policy()}, lambda tell: validate.grade_the_grade(spec, settings, request.worlds, None, tell))
+
+
+def _job(kind: str, params: dict[str, Any], work) -> dict[str, Any]:
+    """Queues `work(tell)`; /validation/work/{job_id} has its progress and result."""
+    job = studio.JOBS.create(job_type=kind, params=params)
     jid = job["job_id"]
 
     def tell(message: str, percent: float) -> None:
@@ -80,25 +95,106 @@ def test_grade(request: Worlds) -> dict[str, Any]:
 
     tell.cancelled = lambda: (studio.JOBS.get(jid) or {}).get("status") == "cancelled"  # type: ignore[attr-defined]
     if job["status"] == "queued":
-        studio.JOBS.submit(jid, validate.grade_the_grade, spec, settings, request.worlds, None, tell)
+        studio.JOBS.submit(jid, lambda: backtest._clean(work(tell)))
     return {"job_id": jid}
 
 
 def _asked_plain(payload: dict[str, Any]):
+    """(strategy, settings, id, version), with at least the hold-out the reader's bars ask for, so no question reads a sealed day."""
     try:
-        return studio.parse_payload(payload)
+        spec, settings, sid, version = studio.parse_payload(payload)
+        return spec, settings.model_copy(update={"holdout": max(settings.holdout, verdict.policy()["holdout"])}), sid, version
     except KeyError as exc:
         raise HTTPException(404, str(exc).strip("'\"")) from exc
     except (ValueError, TypeError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.get("/validation/test-grade/{job_id}")
-def tested_grade(job_id: str) -> dict[str, Any]:
+@router.get("/validation/work/{job_id}")
+def work(job_id: str) -> dict[str, Any]:
+    """A grade check, a set of rounds or a strategy set under way, and its result."""
     job = studio.JOBS.get(job_id)
     if not job:
         raise HTTPException(404, "Unknown run")
-    return {"status": job["status"], "progress": (job.get("progress") or {}).get("percent"), "result": job.get("result"), "error": job.get("error")}
+    p = job.get("progress") or {}
+    return {"status": job["status"], "progress": p.get("percent"), "message": p.get("message"), "result": job.get("result"), "error": job.get("error")}
+
+
+class Ask(BaseModel):
+    payload: dict[str, Any]
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/validation/ask/{kind}")
+def ask(kind: Literal["shock", "markets", "money", "challenge", "versus"], request: Ask) -> dict[str, Any]:
+    """One question about a validated run, answered at once: see core/tryout.py."""
+    spec, settings, *_ = _asked_plain(request.payload)
+    return _asked(tryout.ASK[kind], spec, settings, request.options)
+
+
+@router.get("/validation/kept")
+def kept() -> dict[str, Any]:
+    """The reader's own shocks, markets, challenge rules and plans of rounds."""
+    return {**{k: tryout.own(k) for k in tryout.KINDS}, "rounds": rounds.kept_plans(), "statistics": list(rounds.KNOWN)}
+
+
+@router.post("/validation/places")
+def places(request: Ask) -> list[dict[str, Any]]:
+    """Ready markets for this run."""
+    return _asked(tryout.places, _asked_plain(request.payload)[1])
+
+
+@router.put("/validation/kept/{kind}")
+def keep(kind: Literal["shocks", "markets", "challenges", "rounds"], item: dict[str, Any]) -> list[dict[str, Any]]:
+    if kind == "rounds":
+        _asked(rounds.checked, item.get("rounds") or [])
+    return _asked(tryout.keep, kind, item)
+
+
+@router.delete("/validation/kept/{kind}/{name}")
+def forget(kind: Literal["shocks", "markets", "challenges", "rounds"], name: str) -> list[dict[str, Any]]:
+    return tryout.forget(kind, name)
+
+
+class Rounds(BaseModel):
+    payload: dict[str, Any]
+    rounds: list[dict[str, Any]] = Field(min_length=1, max_length=8)
+    settings: int = Field(16, ge=0, le=60)
+    strategies: list[str] = Field(default_factory=list, max_length=60)
+
+
+@router.post("/validation/rounds")
+def start_rounds(request: Rounds, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    """Settings of the strategy and other saved ones put through rounds; see core/rounds.py."""
+    spec, settings, sid, _ = _asked_plain(request.payload)
+    _asked(rounds.checked, request.rounds)
+    actor = studio._actor(x_studio_actor)
+    return _job("studio_v3_rounds", request.model_dump(), lambda tell: rounds.run(spec, settings, sid, request.rounds, request.settings, request.strategies, actor, tell))
+
+
+class Set(BaseModel):
+    payload: dict[str, Any]
+    strategies: list[str] = Field(min_length=2, max_length=12)
+    method: str = "equal"
+    weights: dict[str, float] = Field(default_factory=dict)
+
+
+@router.post("/validation/set")
+def start_set(request: Set) -> dict[str, Any]:
+    """The verdict for several strategies held together."""
+    _, settings, *_ = _asked_plain(request.payload)
+    members = _asked_members(request.strategies)
+    if request.method != "fixed" and request.method not in portfolio.METHODS:
+        raise HTTPException(422, f"The method is one of {', '.join(portfolio.METHODS)}, fixed")
+    versions = [v for _, v, _ in members]
+    return _job("studio_v3_set", {**request.model_dump(), "versions": versions, "policy": verdict.policy()}, lambda tell: booktest.run(members, settings, request.method, request.weights, str(request.payload.get("profile") or "quick"), None, tell))
+
+
+def _asked_members(ids: list[str]):
+    try:
+        return portfolio.members_from(list(dict.fromkeys(ids)))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc).strip("'\"")) from exc
 
 
 class Many(BaseModel):

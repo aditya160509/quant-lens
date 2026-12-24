@@ -24,7 +24,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Chart | 79 | 2 | 4 | 19 |
 | Backtest | 54 | 3 | 3 | 3 |
 | Optimise | 149 | 1 | 0 | 7 |
-| Validate | 67 | 3 | 7 | 1 |
+| Validate | 79 | 0 | 0 | 1 |
 | Portfolio | 20 | 3 | 4 | 1 |
 | Live | 10 | 8 | 10 | 14 |
 | Library | 3 | 7 | 13 | 10 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 677 | 75 | 76 | 108 |
+| **Total** | 689 | 72 | 69 | 108 |
 
 ## Next
 
@@ -40,7 +40,7 @@ Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in 
 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
 2. Live: order sheet (L-47), health (L-48), live against test (L-10), sealed record (L-50).
-3. The new Validate, Backtest, Build and Portfolio items marked "What people pay for".
+3. The new Backtest, Build and Portfolio items marked "What people pay for".
 4. Portfolio merge (OD-20), Library screens, Home.
 5. Every page: phone, keyboard, themes. Then LEAN checks for fills, costs and statistics.
 
@@ -868,7 +868,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 ### Scale and gates
 
 - [x] V-31 The same validation for many strategies, best first; each can be opened
-- [ ] V-34 Same suite on a portfolio, including correlation stability **Partly.** Left: the full suite on a portfolio (combined grade exists)
+- [x] V-34 The same verdict for a set of strategies: four questions, weights chosen again on every past, how members move together on bad days, and the set without each member
 - [x] V-35 Live gate: a deployment can require a minimum grade; override needs a typed reason in the audit log
 - [x] V-36 Simulations default 1,000, up to 100,000; fixed or random seed; compute budget
 
@@ -888,7 +888,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] V-59 The grade tested on the reader's own rule: how often it gives A or B on shuffled prices where no skill can exist (nobody shows this)
 - [x] V-60 The page's measured error rates kept as a test: A or B in at most 5% of markets without an edge, and a planted edge found
 - [x] V-61 Breaking points: the smallest delay, cost, missed fills, price change and setting change that halves the result
-- [ ] V-62 The strongest reasons for and against, taken from the tests **Partly.** Left: reasons for it (reasons against are shown)
+- [x] V-62 The strongest reasons for and against, taken from the tests
 - [x] V-63 A written reason why the edge should exist is asked for before the grade can be complete
 
 ### More ways to break it
@@ -903,7 +903,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 ### What to expect
 
 - [x] V-70 Sharpe to expect: tested, without the market, after every try, beside the 73% median loss from test to live found over 215 bank strategies (Suhonen, Lennkh and Perez 2017)
-- [ ] V-71 Alarm line: the return below which the live strategy no longer matches its test, after 1, 3, 6 and 12 months; Live uses the same line **Partly.** Left: Live reading the same line
+- [x] V-71 Alarm line: the return below which the live strategy no longer matches its test, after 1, 3, 6 and 12 months; Live reads the same line and says when it is crossed
 - [x] V-72 Opened hold-out drawn against the range the test expected, with its skill
 
 ### Working with it
@@ -920,13 +920,15 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ### What people pay for (prices read 2026-12-24)
 
-- [ ] V-82 Choose which other markets to test on, beside the next band of names (StrategyQuant, Build Alpha)
-- [ ] V-83 Design a shock: gap, volatility, correlation, length and date, saved beside the three ready ones
-- [ ] V-84 Stop, target and holding time moved at random for each trade, beside the moved exit day (StrategyQuant)
-- [ ] V-85 Rounds: each with its own dates, tests and bars; only survivors go on, and every rejected one keeps its reason and still counts as a try (StrategyQuant Professional, Build Alpha Sequence Workflows)
-- [ ] V-86 Money needed: the smallest start that keeps the chance of a set fall below a set limit, for 1, 3 and 5 years (AlgoChef, StrategyProof)
-- [ ] V-87 Funded-account challenge: the reader types target, daily loss, trailing fall and days; chance to pass, days to pass, chance of a payout and money left after the fee, from every start date. Says that a daily loss inside the day cannot be seen on daily bars (Build Alpha, new in 2026)
-- [ ] V-88 Chance that one strategy is really better than another on the same days, not only a higher number (AlgoChef)
+- [x] V-82 Choose which other markets to test on; kept ones run in every validation, and any market can be read one name at a time (StrategyQuant, Build Alpha)
+- [x] V-83 Design a shock: opening jump, drift, size of moves, names moving as one, length, who it hits and when (a date, or 24 dates); kept ones run in every validation
+- [x] V-84 Stops moved at random for each trade, targets and time limits for each run, with the whole account traded again; graded (StrategyQuant)
+- [x] V-85 Rounds: each with its own dates, tests and bars; only survivors go on, and every rejected one keeps its reason and still counts as a try (StrategyQuant Professional, Build Alpha Sequence Workflows)
+- [x] V-86 Money needed: the largest size, and the money for it, that keeps a chosen fall under a chosen chance over 1 to 10 years, with live earning less than the test (AlgoChef, StrategyProof)
+- [x] V-87 Funded-account challenge: every rule can be set and kept; chance to pass, days, payouts, money a try after the fee, best size, and how a try from each start date ends. Says that daily bars miss a loss won back before the close (Build Alpha, new in 2026)
+- [x] V-88 Chance that one strategy is really better than another on the same days, with the range of the difference (AlgoChef)
+- [x] V-89 Python strategies are validated by their own engine in every test, not turned into signals first (most of them failed before)
+- [x] V-90 The verdict says when no name in the test ever stopped trading, so past losers are missing
 
 ## Portfolio
 

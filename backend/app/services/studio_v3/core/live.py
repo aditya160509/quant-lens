@@ -96,7 +96,7 @@ def band(daily: np.ndarray, days: int, seed: int, n: int = 2000) -> tuple[np.nda
     """Bootstrap of development-period daily returns: 5th, 50th, 95th percentile of cumulative return after each day."""
     rng = np.random.default_rng(seed)
     d = daily[np.isfinite(daily)]
-    paths = np.cumprod(1 + rng.choice(d, size=(n, max(days, 1))), axis=1) - 1
+    paths = np.cumprod(1 + rng.choice(d, size=(n, max(days, 252))), axis=1)[:, :max(days, 1)] - 1  # a year is always drawn, so a shorter ask reads the same line
     return tuple(np.percentile(paths, q, axis=0) for q in (5, 50, 95))  # type: ignore[return-value]
 
 
@@ -170,6 +170,7 @@ def run_live(spec: Strategy, settings: Settings, sid: str | None, version: int |
         else:
             eq = equity[lo:] / equity[lo]
             p5, p50, p95 = band(dev_daily, len(eq) - 1, settings.seed)
+            year = band(dev_daily, 252, settings.seed)[0]
             curve = [{"date": str(dates[lo + i].date()), "paper": float(eq[i]), "p5": float(1 + (p5[i - 1] if i else 0)), "p50": float(1 + (p50[i - 1] if i else 0)),
                       "p95": float(1 + (p95[i - 1] if i else 0))} for i in range(len(eq))]
             out_of = [c["date"] for c in curve[1:] if not c["p5"] <= c["paper"] <= c["p95"]]
@@ -177,7 +178,7 @@ def run_live(spec: Strategy, settings: Settings, sid: str | None, version: int |
             live_daily = np.diff(eq) / eq[:-1]
             sr_bt = M.sharpe(dev_daily) or 0.0
             forward = {"status": "ok", "from": seg["from"], "to": seg.get("to"), "backdated": seg["backdated"], "days": len(eq) - 1, "return": float(eq[-1] - 1), "expected": float(p50[-1]),
-                       "band": float((p95[-1] - p5[-1]) / 2), "drift": bool(out_of), "drift_from": out_of[0] if out_of else None,
+                       "band": float((p95[-1] - p5[-1]) / 2), "drift": bool(out_of), "drift_from": out_of[0] if out_of else None, "stop_below": float(p5[-1]), "stopped": bool(eq[-1] - 1 < p5[-1]), "alarm": [{"day": d, "low": float(year[d - 1])} for d in (21, 63, 126, 252)],
                        "live_sharpe": M.sharpe(live_daily) if len(live_daily) > 2 else None, "backtest_sharpe": sr_bt,
                        "drawdown_odds": _drawdown_odds(dev_daily, float(M.max_drawdown(eq)), len(eq), settings.seed)}
     rec = reconcile([x for x in trades_table(r, p)], real_trades) if real_trades else None

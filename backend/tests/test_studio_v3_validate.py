@@ -1,5 +1,7 @@
 """Validate acceptance (PAGES V-1, V-4, V-5, V-7, V-8)."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -112,7 +114,7 @@ def test_lookahead_check_passes_a_causal_rule():  # V-30
     import pandas as pd
     dates = pd.bdate_range("2020-01-01", periods=n)
     spec = V.Strategy(entry_long="crosses_above(sma(close, 10), sma(close, 30))", exit_long="crosses_below(sma(close, 10), sma(close, 30))")
-    rows = V.lookahead(spec, bars, dates, C.signals(spec, bars, dates), 7)
+    rows = V.lookahead(spec, SimpleNamespace(sig_bars=bars, panel=SimpleNamespace(dates=dates)), V.Settings(), C.signals(spec, bars, dates), None, 7)
     assert len(rows) == 5 and all(r["ok"] for r in rows)
 
 

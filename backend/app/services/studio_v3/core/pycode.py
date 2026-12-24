@@ -832,8 +832,8 @@ def _execute(code, bars, dates, params, symbols, cache, output, *, event_setting
         src, dst = Path(d) / "in.npz", Path(d) / "out.npz"
         np.savez(src, meta=np.array(json.dumps(meta)), **{f: np.asarray(bars[f], dtype=float) for f in ("open", "high", "low", "close", "volume")}, **vals, **(extras or {}))
         try:
-            p = subprocess.run([sys.executable, "-I", str(RUNNER), str(src), str(dst)], check=False, input=code, capture_output=True, text=True, timeout=TIMEOUT_S,
-                               preexec_fn=_limits, cwd=d, env={"PATH": "/usr/bin:/bin"})
+            p = subprocess.run(limited(RUNNER, src, dst), check=False, input=code, capture_output=True, text=True, timeout=TIMEOUT_S,
+                               cwd=d, env={"PATH": "/usr/bin:/bin"})
         except subprocess.TimeoutExpired as e:
             raise CodeError(f"Stopped after {TIMEOUT_S} s", None) from e
         try:
@@ -865,15 +865,19 @@ def _execute(code, bars, dates, params, symbols, cache, output, *, event_setting
             return dict(z)
 
 
-def _limits() -> None:
-    import resource
+_START = """import os, resource, sys
+resource.setrlimit(resource.RLIMIT_CPU, (int(sys.argv[1]),) * 2)
+try:
+    resource.setrlimit(resource.RLIMIT_AS, (int(sys.argv[2]),) * 2)
+except (ValueError, OSError):  # macOS ignores address-space limits
+    pass
+os.execv(sys.executable, [sys.executable, "-I", *sys.argv[3:]])"""
 
-    resource.setrlimit(resource.RLIMIT_CPU, (TIMEOUT_S, TIMEOUT_S))
-    try:
-        resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT, MEMORY_LIMIT))
-    except (ValueError, OSError):  # macOS ignores address-space limits
-        pass
-    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+
+def limited(*command: str | Path) -> list[str]:
+    """A Python child that takes its limits on itself before it becomes the script, so user code never runs without them. They used to be set by a `preexec_fn`,
+    which runs Python in a copy of this process between its threads: with a few children starting at once it could stop the whole server for good."""
+    return [sys.executable, "-I", "-S", "-c", _START, str(TIMEOUT_S), str(MEMORY_LIMIT), *map(str, command)]
 
 
 def from_formulas(spec) -> str:

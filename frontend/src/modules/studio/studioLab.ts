@@ -80,9 +80,12 @@ registerViews({ stTiles: VV.Tiles, stCertificate: VV.Certificate, stWfMatrix: VV
 const VA = group(() => import("./views/validate/Verdict") as Promise<Record<string, unknown>>);
 const VE = group(() => import("./views/validate/Evidence") as Promise<Record<string, unknown>>);
 const VR = group(() => import("./views/validate/Record") as Promise<Record<string, unknown>>);
+const VT = group(() => import("./views/validate/Try") as Promise<Record<string, unknown>>);
+const VC = group(() => import("./views/validate/Compare") as Promise<Record<string, unknown>>);
+registerViews({ stMoney: VT.Money, stShock: VT.Shock, stChallenge: VT.Challenge, stMarkets: VT.Markets, stVersus: VC.Versus, stRounds: VC.Rounds, stSet: VC.StrategySet });
 registerViews({ stVerdict: VA.Verdict, stEdge: VA.EdgeSplit, stBreaking: VA.Breaking, stExpectLive: VA.Expect, stGradeCheck: VA.GradeCheck,
-  stShuffled: VE.Shuffled, stRandomEntries: VE.RandomEntries, stWalk: VE.WalkForward, stSplits: VE.Splits, stLuck: VE.Luck, stHangs: VE.Hangs, stOtherPasts: VE.OtherPasts, stSensitivity: VE.Sensitivity, stExecution: VE.Execution, stTradeLuck: VE.TradeLuck, stMarketStates: VE.States, stCases: VE.Elsewhere, stFaults: VE.DataFaults,
-  stHoldout: VR.Holdout, stHistory: VR.History, stPeers: VR.Peers, stManyValid: VR.Many, stTradeList: VR.TradeList }, ["stVerdict", "stEdge"]);
+  stShuffled: VE.Shuffled, stRandomEntries: VE.RandomEntries, stWalk: VE.WalkForward, stSplits: VE.Splits, stLuck: VE.Luck, stHangs: VE.Hangs, stOtherPasts: VE.OtherPasts, stEachSetting: VE.Sensitivity, stExecution: VE.Execution, stTradeLuck: VE.TradeLuck, stMarketStates: VE.States, stCases: VE.Elsewhere, stFaults: VE.DataFaults,
+  stHoldout: VR.Holdout, stValidations: VR.History, stPeers: VR.Peers, stManyValid: VR.Many, stTradeList: VR.TradeList }, ["stVerdict", "stEdge"]);
 const LV = group(() => import("./views/LiveViews") as Promise<Record<string, unknown>>);
 registerViews({ stOrders: LV.Orders, stPaper: LV.Paper, stAlerts: LV.Alerts, stReconcile: LV.Reconcile }, ["stOrders", "stPaper"]);
 const TS = group(() => import("@/modules/screener/test/TearSheet") as Promise<Record<string, unknown>>);
@@ -173,7 +176,7 @@ export const STUDIO_LAB: LabConfig = {
     },
     st03: {
       bare: true,
-      drop: ["verdict", "search", "luck", "windows", "splits", "folds", "cpcv", "pbo_pairs", "noise_runs", "redrawn", "parameters", "nudge", "cost_sweep", "mc_trades", "years", "unseen", "related", "shifted", "sanity", "holdout"],
+      drop: ["verdict", "search", "luck", "windows", "splits", "folds", "cpcv", "pbo_pairs", "noise_runs", "redrawn", "parameters", "nudge", "cost_sweep", "mc_trades", "years", "unseen", "related", "markets", "stops", "shifted", "sanity", "holdout"],
       sections: [
         { id: "verdict", label: "Verdict", items: [
           { keys: ["tiles"], span: 12, view: "stVerdict", title: "Verdict" },
@@ -196,19 +199,30 @@ export const STUDIO_LAB: LabConfig = {
         ] },
         { id: "stress", label: "Stress", items: [
           { keys: ["noise"], span: 12, view: "stOtherPasts", title: "Other pasts" },
-          { keys: ["sensitivity"], span: 12, view: "stSensitivity", title: "One setting at a time" },
+          { keys: ["sensitivity"], span: 12, view: "stEachSetting", title: "One setting at a time" },
           { keys: ["execution"], span: 12, view: "stExecution", title: "Costs and fills" },
           { keys: ["exits"], span: 12, view: "stTradeLuck", title: "Trades" },
           { keys: ["regimes"], span: 6, view: "stMarketStates", title: "Market states" },
           { keys: ["data"], span: 6, view: "stFaults", title: "Price data" },
           { keys: ["shocks"], span: 12, view: "stCases", title: "Other cases" },
         ] },
+        { id: "try", label: "Try", items: [
+          { keys: ["tiles"], span: 12, view: "stMoney", title: "How big, how much money" },
+          { keys: ["tiles"], span: 12, view: "stShock", title: "Your own shock" },
+          { keys: ["tiles"], span: 12, view: "stChallenge", title: "Funded-account challenge" },
+          { keys: ["tiles"], span: 12, view: "stMarkets", title: "Other markets" },
+        ] },
+        { id: "compare", label: "Compare", items: [
+          { keys: ["tiles"], span: 12, view: "stVersus", title: "Which is really better" },
+          { keys: ["tiles"], span: 12, view: "stRounds", title: "Rounds" },
+          { keys: ["tiles"], span: 12, view: "stSet", title: "Held together" },
+          { keys: ["tiles"], span: 6, view: "stManyValid", title: "The same validation for others" },
+          { keys: ["peers"], span: 6, view: "stPeers", title: "Is it new" },
+        ] },
         { id: "record", label: "Record", items: [
           { keys: ["tiles"], span: 6, view: "stHoldout", title: "Hold-out" },
           { keys: ["tiles"], span: 6, view: "stCertificate", title: "Certificate" },
-          { keys: ["tiles"], span: 12, view: "stHistory", title: "Every validation" },
-          { keys: ["peers"], span: 6, view: "stPeers", title: "Is it new" },
-          { keys: ["tiles"], span: 6, view: "stManyValid", title: "Other strategies" },
+          { keys: ["tiles"], span: 12, view: "stValidations", title: "Every validation" },
           { keys: ["tiles"], span: 12, view: "stTradeList", title: "Trades from elsewhere" },
         ] },
       ],

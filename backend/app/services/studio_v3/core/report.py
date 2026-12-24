@@ -48,8 +48,8 @@ def build(files: dict[str, str], *, dates, symbols, bars: dict, equity, gross, b
             path = Path(folder) / "run.npz"
             np.savez(path, equity=equity, gross=gross, **({} if benchmark is None else {"benchmark": benchmark}), **{f"x_{k}": v for k, v in exposure.items()}, **{f"b_{k}": v for k, v in bars.items()})
             try:
-                p = subprocess.run([sys.executable, "-I", str(THIS), str(path)], input=json.dumps(job, default=str), capture_output=True, text=True, timeout=TIMEOUT_S,
-                                   preexec_fn=pycode._limits, cwd=folder, env={"PATH": "/usr/bin:/bin"}, check=False)
+                p = subprocess.run(pycode.limited(THIS, path), input=json.dumps(job, default=str), capture_output=True, text=True, timeout=TIMEOUT_S,
+                                   cwd=folder, env={"PATH": "/usr/bin:/bin"}, check=False)
                 out = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {**out, "error": {"message": (p.stderr.strip().splitlines() or ["the page stopped"])[-1][:500], "line": None, "file": SCRIPT}}
             except subprocess.TimeoutExpired:
                 out["error"] = {"message": f"Stopped after {TIMEOUT_S} s", "line": None, "file": SCRIPT}
