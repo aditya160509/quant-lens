@@ -45,6 +45,7 @@ export type DevPreview = {
   symbol_stats?: { symbol: string; trades: number; pnl: number; wins: number; max_dd: number; win_rate: number }[] | null;
   regimes?: { regime: string; from: string; to: string }[] | null;
   regime_pnl?: { regime: string; trades: number; pnl: number; win_rate: number; days: number }[] | null;
+  usage?: { seconds: number; seconds_limit: number; memory_mb: number; memory_limit_mb: number } | null;
   invariants?: { count: number; rows: { date: string; symbol: string | null; file: string; line: number; text: string }[] } | null;
   coverage?: Record<string, { hit: number[]; lines: number[] }> | null;
 };
@@ -71,7 +72,7 @@ export type QuickRun = { job_id: string; level: "quick" | "full"; status: string
       period?: [string, string]; universe?: { requested?: number; held?: number }; holdout_from?: string | null; fill_model?: string; data_version?: string; exposure?: { time_in_market?: number } } } };
 type Sym = { name: string; kind: string; line: number; column: number; children: Sym[] };
 type Debug = { date: string; symbol: string; bar_index: number; state: Record<string, unknown>; context: Record<string, number | null>; orders: Record<string, unknown>[]; fills: Record<string, unknown>[];
-  previous_date: string | null; next_date: string | null; breakpoint?: { file: string; line: number; hit_count: number; locals: Record<string, unknown>; watch?: { name: string; before: unknown; after: unknown } | null } | null; equity_change?: number | null };
+  previous_date: string | null; next_date: string | null; breakpoint?: { file: string; line: number; hit_count: number; locals: Record<string, unknown>; stack?: { file: string; line: number; function: string }[]; exception?: string | null; watch?: { name: string; before: unknown; after: unknown } | null } | null; equity_change?: number | null };
 type QC = { ok: boolean; code: string; symbols: string[]; converted: { line: number; before: string; after: string }[]; unconverted: { line: number; source: string; reason: string }[] };
 type Member = { name: string; kind: string; signature: string | null; documentation: string | null };
 type Version = { version: number; created: number; actor: string };
@@ -640,9 +641,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     void studio("POST", `/strategies/${strategyId}/comments`, { ...thread, text: cmtText.trim(), ...(first ? { thread_id: first.thread_id } : {}) }).then(() => { setCmtText(""); loadCmts(); }, (e: Error) => toast.error(e.message));
   };
   const dropCmt = (id: string) => void studio("DELETE", `/strategies/${strategyId}/comments/${id}`).then(loadCmts, (e: Error) => toast.error(e.message));
-  const stepLine = (cursorLine?: number) => {
+  const stepLine = (cursorLine?: number, how: "into" | "over" | "out" = "into") => {
     const b = dbg?.breakpoint;
-    debug({ date: dbg?.date, step_line: true, breakpoint: { file: b?.file ?? active, line: b?.line ?? cursorLine ?? cursor.line } });
+    debug({ date: dbg?.date, step_line: how, breakpoint: { file: b?.file ?? active, line: b?.line ?? cursorLine ?? cursor.line } });
   };
   const debug = (body: Record<string, unknown>, quiet = false): Promise<void> | void => {
     const date = String(body.date || dbg?.date || dbgDate || (prev?.trades.at(-1)?.entry_date ?? prev?.bars?.[0]?.date ?? ""));
@@ -881,6 +882,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     { id: "studio.logpoint", label: "Debug: add or edit logpoint", keys: (m) => [m.KeyMod.Shift | m.KeyCode.F9], run: (line) => editLogpoint(line) },
     { id: "studio.step", label: "Debug: step one bar", keys: (m) => [m.KeyCode.F10], run: () => debug({ step: 1 }) },
     { id: "studio.stepline", label: "Debug: step line", keys: (m) => [m.KeyCode.F11], run: (l) => stepLine(l) },
+    { id: "studio.stepover", label: "Debug: step over", run: (l) => stepLine(l, "over") },
+    { id: "studio.stepout", label: "Debug: step out", keys: (m) => [m.KeyMod.Shift | m.KeyCode.F11], run: (l) => stepLine(l, "out") },
+    { id: "studio.breakexc", label: "Debug: stop at the next exception", run: () => debug({ breakpoint: { file: active, line: 1, exceptions: true } }) },
     { id: "studio.stepback", label: "Debug: step back one bar", keys: (m) => [m.KeyMod.Shift | m.KeyCode.F10], run: () => debug({ step: -1 }) },
     { id: "studio.layouts", label: "View: customise layouts", keys: (m) => [m.KeyMod.CtrlCmd | m.KeyMod.Shift | m.KeyCode.Backslash], run: () => setLayoutsOpen(true) },
     { id: "studio.chartfirst", label: "View: chart first", run: () => ws.flipChartFirst() },
@@ -1158,6 +1162,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                     <button className="btn sm" disabled={!dbg?.previous_date} onClick={() => debug({ step: -1 })}><StepBack size={13} />Bar</button>
                     <button className="btn sm" disabled={!dbg?.next_date} onClick={() => debug({ step: 1 })}><StepForward size={13} />Bar<kbd>F10</kbd></button>
                     <button className="btn sm" disabled={!dbg} onClick={() => stepLine()}><CornerDownRight size={13} />Line<kbd>F11</kbd></button>
+                    <button className="btn sm" disabled={!dbg?.breakpoint} title="Run called functions without stopping in them" onClick={() => stepLine(undefined, "over")}>Over</button>
+                    <button className="btn sm" disabled={(dbg?.breakpoint?.stack?.length ?? 0) < 2} title="Run to the caller (⇧F11)" onClick={() => stepLine(undefined, "out")}>Out</button>
+                    <button className="btn sm" onClick={() => debug({ breakpoint: { file: active, line: 1, exceptions: true } })}>Next exception</button>
                     <button className="btn sm" disabled={!dbg} onClick={() => debug({ event: "order" })}>Next order</button>
                     <button className="btn sm" disabled={!dbg} onClick={() => debug({ event: "fill" })}>Next fill</button>
                     <button className="btn sm" disabled={!dbg} onClick={() => debug({ event: "equity", loss_fraction: 0.05 })}>Next 5% loss day</button>
@@ -1173,7 +1180,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                   {dbg ? (
                     <div className="dv-dgrid">
                       <div><h4>{dbg.symbol} · {dbg.date} · bar {dbg.bar_index}{dbg.breakpoint ? ` · hit ${dbg.breakpoint.hit_count}` : ""}{dbg.breakpoint?.watch ? ` · ${dbg.breakpoint.watch.name}: ${JSON.stringify(dbg.breakpoint.watch.before)} → ${JSON.stringify(dbg.breakpoint.watch.after)}` : ""}{dbg.equity_change != null ? ` · ${pct(dbg.equity_change)}` : ""}</h4>
-                        <KV rows={dbg.context} /></div>
+                        {dbg.breakpoint?.exception ? <p className="bd-find error"><b>{dbg.breakpoint.exception}</b></p> : null}
+                        <KV rows={dbg.context} />
+                        {(dbg.breakpoint?.stack?.length ?? 0) > 1 ? <div className="dv-trace">{dbg.breakpoint!.stack!.map((f, i) => <button key={i} className="dv-item" onClick={() => goto(f.file, f.line)}>{f.function}<span>{f.file}:{f.line}</span></button>)}</div> : null}</div>
                       <div><h4>{dbg.breakpoint ? "Locals and self" : "self"}</h4>
                         {Object.entries({ ...dbg.state, ...(dbg.breakpoint?.locals ?? {}) }).filter(([, v]) => Array.isArray(v) && v.length > 0 && typeof v[0] === "object" && v[0] !== null && "entry_date" in v[0]).map(([k]) => <button key={k} className="btn sm ghost" onClick={() => setTab("trades")}>{k}: open in Trades</button>)}
                         {Object.keys({ ...dbg.state, ...(dbg.breakpoint?.locals ?? {}) }).length ? <KV rows={{ ...dbg.state, ...(dbg.breakpoint?.locals ?? {}) }} /> : <p className="dv-empty">No attributes</p>}</div>
@@ -1512,7 +1521,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
         {quick && ["queued", "running"].includes(quick.status) ? <span className="dv-runchip">{quick.progress?.partial ? `bar ${quick.progress.partial.bars?.toLocaleString() ?? "…"} · ${quick.progress.partial.symbols ?? "…"} symbols · ${quick.progress.partial.elapsed_seconds?.toFixed(1) ?? "0"} s of ${quick.progress.partial.budget_seconds ?? "…"} s` : `${quick.level} run ${quick.progress?.percent ?? 0}%`}</span> : null}
         {trial}
         {open_.chart ? <a href="https://www.vela.dev" target="_blank" rel="noreferrer">Vela™</a> : null}
-        <span title={lastPreview ? `Preview ran at ${lastPreview}` : undefined}>{prev ? (prev.status === "ok" ? `${symbol}${prev.bars?.length ? ` · data to ${prev.bars.at(-1)!.date}` : ""}` : prev.status) : "no preview"}</span><NotifyBell />
+        <span title={[lastPreview ? `Preview ran at ${lastPreview}` : "", prev?.usage ? `${prev.usage.seconds} s of ${prev.usage.seconds_limit} s, ${Math.round(prev.usage.memory_mb)} MB of ${(prev.usage.memory_limit_mb / 1024).toFixed(0)} GB` : ""].filter(Boolean).join("\n") || undefined}>{prev ? (prev.status === "ok" ? `${symbol}${prev.bars?.length ? ` · data to ${prev.bars.at(-1)!.date}` : ""}` : prev.status) : "no preview"}</span><NotifyBell />
       </footer>
 
       <dialog ref={qcRef} className="sh-import" aria-label="Open a QuantConnect algorithm" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>

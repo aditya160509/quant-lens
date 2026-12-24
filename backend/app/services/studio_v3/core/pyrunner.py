@@ -11,6 +11,7 @@ import json
 import math
 import operator
 import re
+import resource
 import sys
 import time
 import traceback
@@ -140,6 +141,16 @@ def _user_site():
             return name[8:-1], frame.f_lineno
         frame = frame.f_back
     return None
+
+
+def _studio_stack(frame):
+    """The strategy's own frames under `frame`, innermost first."""
+    rows = []
+    while frame is not None:
+        if frame.f_code.co_filename.startswith("<studio:"):
+            rows.append({"file": frame.f_code.co_filename[8:-1], "line": frame.f_lineno, "function": frame.f_code.co_name})
+        frame = frame.f_back
+    return rows
 
 
 class _LineProfiler:
@@ -1464,24 +1475,39 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
         comparisons = {"Eq": operator.eq, "NotEq": operator.ne, "Lt": operator.lt, "LtE": operator.le,
                        "Gt": operator.gt, "GtE": operator.ge}
 
-        armed = False
+        raised = None  # the last exception seen, for one that ends the run before the chosen date
+        armed = None  # strategy frames deep where line stepping started
         trigger = bp.get("trigger") if bp else None
         triggered = trigger is None
         need = (bp or {}).get("hit") or 1
         watched = [_MISSING]
 
         def trace(frame, trace_event, arg):
-            nonlocal hit, hit_count, armed, triggered
+            nonlocal hit, hit_count, armed, triggered, raised
             name = frame.f_code.co_filename
-            if bp.get("step"):  # F11: after the given line runs on the paused bar, stop at the next line of any strategy file
+            if bp.get("exceptions"):  # stop where any exception is raised, caught later or not
+                if not name.startswith("<studio:"):
+                    return None
+                ctx = current_context() if trace_event == "exception" and hit is None else None
+                if ctx is not None and not issubclass(arg[0], (StopIteration, GeneratorExit)):
+                    text = f"{arg[0].__name__}: {arg[1]}"[:512]
+                    if ctx.t > after or not (raised and raised["exception"] == text and raised["bar"] == ctx.t):  # keep the innermost frame as it unwinds
+                        raised = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": 1, "bar": ctx.t, "locals": _debug_value(dict(frame.f_locals)),
+                                  "stack": _studio_stack(frame), "exception": text}
+                    if ctx.t > after:
+                        hit = raised
+                return trace
+            if bp.get("step"):  # after the given line runs on the paused bar, stop at the next line: "into" any call, "over" calls, or "out" of this function
                 if not name.startswith("<studio:"):
                     return None
                 ctx = current_context() if trace_event == "line" else None
                 if ctx is not None and hit is None and ctx.t == after and (ctx.symbol is None or ctx.symbol == target) and column in available[ctx.t]:
-                    if armed:
-                        hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": 1, "bar": ctx.t, "locals": _debug_value(dict(frame.f_locals))}
+                    if armed is not None:
+                        stack = _studio_stack(frame)
+                        if bp["step"] == "into" or len(stack) < armed + (bp["step"] == "over"):
+                            hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": 1, "bar": ctx.t, "locals": _debug_value(dict(frame.f_locals)), "stack": stack}
                     elif name == f"<studio:{bp['file']}>" and frame.f_lineno == bp["line"]:
-                        armed = True
+                        armed = len(_studio_stack(frame))
                 return trace
             if bp.get("watch"):  # data breakpoint: stop at the first line where the watched value differs from its last seen value
                 if not name.startswith("<studio:"):
@@ -1493,7 +1519,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
                         if watched[0] is not _MISSING and _changed(watched[0], value) and ctx is not None and (ctx.symbol is None or ctx.symbol == target) and column in available[ctx.t]:
                             hit_count += 1
                             if ctx.t > after and hit_count >= need:
-                                hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": hit_count, "bar": ctx.t, "locals": _debug_value(dict(frame.f_locals)),
+                                hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": hit_count, "bar": ctx.t, "locals": _debug_value(dict(frame.f_locals)), "stack": _studio_stack(frame),
                                        "watch": {"name": bp["watch"], "before": _debug_value(watched[0]), "after": _debug_value(value)}}
                         watched[0] = copy.copy(value)
                 return trace
@@ -1510,7 +1536,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
                         hit_count += 1
                         if ctx.t > after and hit is None and hit_count >= need:
                             hit = {"file": bp["file"], "line": bp["line"], "hit_count": hit_count, "bar": ctx.t,
-                                   "locals": _debug_value(dict(frame.f_locals))}
+                                   "locals": _debug_value(dict(frame.f_locals)), "stack": _studio_stack(frame)}
             return trace
 
         def stop_at_event(t, equity):
@@ -1550,6 +1576,12 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
             sys.settrace(trace)
         try:
             result = account.run(adapter, stop_after=stop_at_event if event else None)
+        except Exception:
+            hit = hit or raised
+            if hit is None or not bp.get("exceptions"):
+                raise
+            paused = (hit["bar"], captured_fills.get(hit["bar"], []))  # it stopped the run: show that bar instead of only the error
+            result = (np.zeros((0, engine.NT)), *(np.zeros(hit["bar"] + 1) for _ in range(6)), 0.0)
         finally:
             if bp:
                 sys.settrace(None)
@@ -1753,7 +1785,9 @@ def main():
     risk_events = arrays.pop("risk_events", [])
     orders = arrays.pop("orders", [])
     np.savez(sys.argv[2], **arrays)
-    sys.stdout.write(json.dumps({"ok": True, "logs": logs, "plots": plots, "plot_charts": plot_charts, "draw": draw, "marks": marks, "tables": tables, "repaint": repaint, "entry_signals": entry_signals, "warmup": warmup_report, "debug": debug, "risk_events": risk_events, "orders": orders,
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    peak = usage.ru_maxrss / (1 << 20 if sys.platform == "darwin" else 1 << 10)  # bytes on macOS, KB on Linux
+    sys.stdout.write(json.dumps({"ok": True, "usage": {"seconds": round(usage.ru_utime + usage.ru_stime, 3), "memory_mb": round(peak, 1)}, "logs": logs, "plots": plots, "plot_charts": plot_charts, "draw": draw, "marks": marks, "tables": tables, "repaint": repaint, "entry_signals": entry_signals, "warmup": warmup_report, "debug": debug, "risk_events": risk_events, "orders": orders,
                                 "order_lines": sorted(order_lines.values(), key=lambda r: (r["file"], r["line"])), "invariants": invariants,
                                 "profile": profiler.report({"main.py": src, **meta["modules"]}) if profiler else None,
                                 "coverage": logpoints.coverage({"main.py": compiled, **{f"{k}.py": v for k, v in helper_code.items()}}) if logpoints and logpoints.hit is not None else None}))

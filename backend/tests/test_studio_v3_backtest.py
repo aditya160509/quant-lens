@@ -1074,7 +1074,7 @@ def test_on_data_preview_covers_only_the_window_and_describes_on_data(studio):
     assert result["status"] == "ok"
     start = result["window"]["start"]
     assert start == result["bars"][0]["date"] and result["window"]["end"] == result["bars"][-1]["date"]
-    assert all(t["entry_date"] >= start for t in result["trades"])
+    assert result["trades"] and all(t["exit_date"] >= start for t in result["trades"])  # a position held into the window shows
     assert result["total_return"] < 5
     checked = studio.post("/api/studio-v3/compile", json={"spec": spec}).json()
     assert "on_data" in checked["description"]
@@ -1287,3 +1287,34 @@ def test_short_window_never_shows_the_sealed_holdout(studio):
     short = backtest.prepare(Settings(**{**SETTINGS, "start": str(mid.date())}))
     assert short.holdout_from == full.holdout_from  # one hold-out date for every run, from the whole history
     assert short.panel.dates[-1] < pd.Timestamp(full.holdout_from)
+
+
+def test_debug_steps_over_and_out_and_stops_on_exceptions(studio):  # EX-94
+    code = """def half(x):
+    y = x / 2
+    return y
+
+class Strategy:
+    def on_bar(self, ctx):
+        a = half(ctx.close[-1])
+        b = a + 1
+        try:
+            self.missing
+        except Exception:
+            b = 0
+"""
+    start = studio.post("/api/studio-v3/preview", json={"symbol": "AAA", "spec": {"code": code}}).json()["bars"][5]["date"]
+
+    def debug(**body):
+        r = studio.post("/api/studio-v3/build/debug", json={"symbol": "AAA", "date": start, "spec": {"code": code}, "settings": {"symbols": ["AAA"], "benchmark": ""}, **body})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    into = debug(step_line="into", breakpoint={"line": 7})["breakpoint"]
+    assert into["line"] == 2 and [f["function"] for f in into["stack"]] == ["half", "on_bar"]
+    assert debug(step_line="over", breakpoint={"line": 7})["breakpoint"]["line"] == 8
+    assert debug(step_line="out", breakpoint={"line": 2})["breakpoint"]["line"] == 8
+    caught = debug(breakpoint={"line": 1, "exceptions": True})["breakpoint"]
+    assert caught["line"] == 10 and caught["exception"].startswith("AttributeError")
+    code = code.replace("except Exception:\n            b = 0", "finally:\n            b = 0")
+    assert debug(breakpoint={"line": 1, "exceptions": True})["breakpoint"]["line"] == 10

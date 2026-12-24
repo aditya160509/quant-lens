@@ -28,6 +28,7 @@ from . import engine, formula, pyrunner
 
 RUNNER = Path(__file__).with_name("pyrunner.py")
 TIMEOUT_S = 120
+MEMORY_LIMIT = 4 << 30
 BANNED_NAMES = {"eval", "exec", "compile", "open", "globals", "locals", "vars", "getattr", "setattr", "delattr", "input", "breakpoint", "help", "memoryview", "type"}
 # A7: the numerical libraries a strategy may import. Everything else is refused, and the runner repeats the list.
 ALLOWED_IMPORTS = {
@@ -826,6 +827,7 @@ def _execute(code, bars, dates, params, symbols, cache, output, *, event_setting
         if output is not None:
             output.update({field: res[field] for field in ("logs", "plots", "plot_charts", "draw", "marks", "tables", "risk_events")})
             output["orders"] = res.get("orders") or []
+            output["usage"] = {**res["usage"], "seconds_limit": TIMEOUT_S, "memory_limit_mb": MEMORY_LIMIT >> 20}
             if res.get("entry_signals") is not None:
                 output["entry_signals"] = res["entry_signals"]
             if res.get("debug") is not None:
@@ -850,7 +852,7 @@ def _limits() -> None:
 
     resource.setrlimit(resource.RLIMIT_CPU, (TIMEOUT_S, TIMEOUT_S))
     try:
-        resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
+        resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT, MEMORY_LIMIT))
     except (ValueError, OSError):  # macOS ignores address-space limits
         pass
     resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))

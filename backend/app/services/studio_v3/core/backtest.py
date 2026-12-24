@@ -653,7 +653,7 @@ def preview(spec: Strategy, symbol: str, years: float = 2.0, symbols: list[str] 
         if repaint:
             output["repaint"] = repaint_check(spec, prep, lo, full=sig)
     start = str(p.dates[lo].date())
-    trades = [t for t in trades_table(r, p) if t["entry_date"] >= start]
+    trades = [t for t in trades_table(r, p) if t["exit_date"] >= start]  # a position carried into the window counts
     # Per-symbol stats on the server (CH-12): a 4,000-name preview sends one row per name, and closes only for the first
     # name and the 50 busiest; the chart fetches bars for the symbol it shows.
     stats: dict[str, dict] = {}
@@ -669,10 +669,7 @@ def preview(spec: Strategy, symbol: str, years: float = 2.0, symbols: list[str] 
     by_symbol = {name: [{"date": str(d.date()), "close": float(c)} for d, c in zip(p.dates[lo:], p.close[lo:, i], strict=True) if np.isfinite(c)]
                  for i, name in enumerate(p.symbols) if name in keep}
     bars = by_symbol[p.symbols[0]]
-    if len(p.symbols) > 1:  # a book: the return is the account's, not a product of trade returns
-        total = float(r.equity[-1] / r.equity[lo - run_from if spec.code.strip() else lo] - 1)
-    else:
-        total = float(np.prod([1 + t["return"] for t in trades]) - 1) if trades else 0.0
+    total = float(r.equity[-1] / r.equity[lo - run_from if spec.code.strip() else lo] - 1)  # the account's return over the window
     risk = [{"date": str(p.dates[e["bar"]].date()), "kind": e["kind"], "value": e["value"], "limit": e["limit"]} for e in r.risk_events]
     output.pop("risk_events", None)
     if isinstance(output.get("warmup"), dict):  # B-53: the longest window any rule needs, when the code sets no warmup of its own
@@ -688,8 +685,7 @@ def preview(spec: Strategy, symbol: str, years: float = 2.0, symbols: list[str] 
     cut = [0, *(i for i in range(1, len(reg)) if reg[i] != reg[i - 1]), len(reg)]
     regimes = [{"regime": reg[a], "from": str(p.dates[lo + a].date()), "to": str(p.dates[lo + z - 1].date())} for a, z in itertools.pairwise(cut)]
     at = {str(d.date()): i - lo for i, d in enumerate(p.dates[lo:], lo)}
-    held = [t for t in trades if t["entry_date"] in at]
-    regime_pnl = paths.by_regime(reg, np.array([at[t["entry_date"]] for t in held], dtype=int), np.array([t["pnl"] for t in held]), np.array([t["return"] for t in held]))
+    regime_pnl = paths.by_regime(reg, np.array([at.get(t["entry_date"], 0) for t in trades], dtype=int), np.array([t["pnl"] for t in trades]), np.array([t["return"] for t in trades]))
     return {"status": "ok", "symbol": p.symbols[0], "symbols": list(p.symbols), "bars_by_symbol": by_symbol, "window": {"start": start, "end": str(p.dates[-1].date())}, "bars": bars, "trades": trades, "symbol_stats": symbol_stats, "total_return": total, **output, "risk_events": risk, "regimes": regimes, "regime_pnl": regime_pnl}
 
 

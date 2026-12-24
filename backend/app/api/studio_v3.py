@@ -667,6 +667,7 @@ class PreviewResult(BaseModel):
     warmup: PreviewWarmup | None = None
     risk_events: list[dict[str, Any]] | None = None
     settings_overrides: dict[str, Any] | None = None
+    usage: dict[str, float] | None = None  # seconds and memory_mb of the strategy process, with their limits
     order_lines: list[dict[str, Any]] | None = None  # {file, line, count, dates[<=5]}: strategy lines that placed orders
     profile: dict[str, Any] | None = None  # only from POST /build/profile
     coverage: dict[str, Any] | None = None  # {file: {hit, lines}} when the request asked for coverage
@@ -679,6 +680,7 @@ class DebugBreakpointRequest(BaseModel):
     condition: str | None = Field(default=None, max_length=500)
     hit: int | None = Field(default=None, ge=1)  # stop on the Nth condition-true hit of the run
     trigger: dict[str, Any] | None = None  # {file, line}: the breakpoint is live only after this line ran
+    exceptions: bool = False  # stop where any exception is raised, even one the code catches
     watch: str | None = Field(default=None, max_length=64, pattern=r"^(self\.)?[A-Za-z_]\w*$")  # data breakpoint: stop where this value changes
 
 
@@ -688,7 +690,7 @@ class BuildDebugRequest(PreviewRequest):
     event: Literal["order", "fill", "equity"] | None = None
     loss_fraction: float | None = Field(default=None, gt=0, le=1)
     breakpoint: DebugBreakpointRequest | None = None
-    step_line: bool = False  # with `breakpoint` naming the paused line: stop at the next executed line on the same bar (F11)
+    step_line: bool | Literal["into", "over", "out"] = False  # with `breakpoint` naming the paused line: stop at the next line on the same bar; true means "into"
     settings: Settings | None = None
 
 
@@ -730,6 +732,8 @@ class DebugBreakpointHit(BaseModel):
     hit_count: int
     locals: dict[str, Any]
     watch: dict[str, Any] | None = None  # data breakpoint: {name, before, after}
+    stack: list[dict[str, Any]] = []  # the strategy's frames, innermost first: {file, line, function}
+    exception: str | None = None
 
 
 class BuildDebugResult(BaseModel):
@@ -772,8 +776,8 @@ def debug_python(request: BuildDebugRequest) -> dict:
             if tsource is None or not isinstance(trigger.get("line"), int) or not 1 <= trigger["line"] <= len(tsource.splitlines()):
                 raise HTTPException(422, "The trigger must be an existing line in a Python project file.")
             trigger = {"file": trigger["file"], "line": trigger["line"]}
-        breakpoint = {"file": request.breakpoint.file, "line": request.breakpoint.line, "condition": condition, "step": request.step_line,
-                      "hit": request.breakpoint.hit, "trigger": trigger, "watch": request.breakpoint.watch}
+        breakpoint = {"file": request.breakpoint.file, "line": request.breakpoint.line, "condition": condition, "step": "into" if request.step_line is True else request.step_line,
+                      "hit": request.breakpoint.hit, "trigger": trigger, "watch": request.breakpoint.watch, "exceptions": request.breakpoint.exceptions}
     try:
         return backtest.debug_bar(spec, settings, symbol, request.date.isoformat(), request.step,
                                   "breakpoint" if breakpoint else request.event, breakpoint, request.loss_fraction)
