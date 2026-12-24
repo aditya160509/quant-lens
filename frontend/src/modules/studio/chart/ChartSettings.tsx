@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowLeft, Bookmark, Download, Eye, GitCompareArrows, Palette, X } from "lucide-react";
+import { Bookmark, Download, Eye, GitCompareArrows, Palette, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Spread, View } from "./view";
+import "../build/settings.css";
 
 const PAGES = [["Display", Eye], ["Compare", GitCompareArrows], ["Templates", Bookmark], ["Export", Download]] as const;
 export type SettingsPage = (typeof PAGES)[number][0];
@@ -20,11 +21,9 @@ export function ChartSettings({ page, onPage, onClose, sym, view, setV, onLooks,
       <nav className="bd-set-nav" aria-label="Chart settings pages">
         {PAGES.map(([n, I]) => <button key={n} type="button" aria-current={page === n ? "page" : undefined} onClick={() => onPage(n)}><I size={16} />{n}</button>)}
         <button type="button" onClick={(e) => { e.currentTarget.closest("dialog")?.close(); onLooks(); }}><Palette size={16} />Colours and axes…</button>
-        <span style={{ flex: 1 }} />
-        <button type="button" onClick={(e) => e.currentTarget.closest("dialog")?.close()}><ArrowLeft size={16} />Back</button>
       </nav>
       <div className="bd-set-main">
-        <div className="bd-set-hd"><span className="bd-set-crumb"><b>{page}</b></span></div>
+        <div className="bd-set-hd"><h2 className="bd-set-crumb">{page}</h2><button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={(e) => e.currentTarget.closest("dialog")?.close()}><X size={15} /></button></div>
         <div className="bd-set-body"><div className="bd-set-col">
           {page === "Display" ? <>
             <h3>Price</h3>

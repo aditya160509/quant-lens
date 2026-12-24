@@ -1,6 +1,6 @@
 "use client";
 
-import { Command as CommandIcon, BookmarkPlus, Code2, Download, GitBranch, GitCompare, GitMerge, Link2, MoreHorizontal, Save, Search, Settings2, Upload } from "lucide-react";
+import { Command as CommandIcon, BookmarkPlus, Download, GitBranch, GitCompare, GitMerge, Link2, MoreHorizontal, Save, Search, Settings2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import toast from "react-hot-toast";
@@ -370,7 +370,6 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
   const projectActions: [ReactNode, string, boolean, () => void][] = [
     [<Link2 key="l" size={13} />, "Copy read-only link", !loaded || !!readOnly, () => { if (loaded) void studio<{ token: string }>("POST", `/strategies/${loaded.id}/share`).then((r) => { const u = `${location.origin}/studio/build?share=${r.token}`; void copyText(u, "Read-only link copied"); }, fail); }],
     [<GitBranch key="b" size={13} />, `Branch from v${loaded?.version ?? 1}`, !loaded || !!readOnly, () => { if (loaded) void studio<{ id: string }>("POST", `/strategies/${loaded.id}/versions/${loaded.version}/branch`).then((b) => router.push(`/studio/build/${b.id}`), fail); }],
-    [<Code2 key="p" size={13} />, "Copy as Python", !!spec.code.trim() || blank, () => void studio<{ code: string }>("POST", "/to-python", { spec }).then((r) => copyText(r.code), fail)],
     [<Download key="d" size={13} />, "Export project (.zip)", !loaded, () => { if (loaded) window.location.assign(`${STUDIO_BASE}/strategies/${loaded.id}/export.zip`); }],
     [<Upload key="u" size={13} />, "Import project (.zip)", !!readOnly, () => zipInput.current?.click()],
     [<GitMerge key="m" size={13} />, "Compare and merge…", !loaded || !!readOnly, () => setDialog("branches")],
@@ -426,7 +425,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
       {diff ? <VersionDiff diff={diff} loaded={loaded} onClose={() => setDiff(null)} /> : null}
       {ui === "dev" ? <DevIDE tools={tools} settings={settings} canRun={canRun} starting={starting} onPreview={() => setNudge((n) => n + 1)} spec={spec} edit={edit} symbol={symbol} onSymbol={setSymbol} prev={prev} checks={<Checks checks={checks} compiled={compiled} />} failing={checks.filter((c) => c.ok === false).length} onSave={formatSave} compileProblems={compileProblems}
         strategyId={loaded?.id} versions={loaded?.versions ?? []} runs={loaded?.runs_by_version ?? {}} saved={savedState} readOnly={!!readOnly} version={loaded?.version} stale={stale} font={font} savedFiles={loaded ? { "main.py": (loaded.spec as Spec).code ?? "", ...(((loaded.spec as Spec).files as Record<string, string>) ?? {}) } : undefined} quick={quick} onQuickRun={(l, st) => void quickRun(l, st)} logpoints={logpoints} onLogpoints={setLogpoints} coverage={coverage} onCoverage={setCoverage} onCancel={cancelRun} onOpenFeature={(fid, slug) => void openFeature(fid, slug)} onReload={() => loaded && void load(loaded.id)} />
-        : <SimpleView tools={tools} settings={settings} checks={checks} compiled={compiled} symbol={symbol} onSymbol={setSymbol} years={years} onYears={setYears} prev={prev} stale={stale} strategyId={loaded?.id} saved={loaded?.runs_by_version[loaded.version]} version={loaded?.version} quick={quick} starting={starting} canRun={canRun && compiled?.ok !== false}
+        : <SimpleView spec={spec} tools={tools} settings={settings} checks={checks} compiled={compiled} symbol={symbol} onSymbol={setSymbol} years={years} onYears={setYears} prev={prev} stale={stale} strategyId={loaded?.id} saved={loaded?.runs_by_version[loaded.version]} version={loaded?.version} quick={quick} starting={starting} canRun={canRun && compiled?.ok !== false}
             onRun={(l, st) => void quickRun(l, st)} onCancel={cancelRun} onPreview={() => setNudge((n) => n + 1)} onBacktest={() => void run()} highlight={highlight} paused={pausedAt} onPause={setPausedAt}
             start={blank && templates.data ? <Starters list={templates.data} mine={mine} onPick={applyTemplate} onDelete={(t) => saveMine(mine.filter((x) => x.name !== t.name))} /> : null}
             board={(hidden) => <RuleBoard hidden={hidden} spec={spec} edit={edit} mode={mode} setMode={setMode} compiled={compiled} symbol={symbol} years={years} paused={pausedAt} catalogue={catalogue} reference={reference} highlight={highlight} onHighlight={setHighlight} focus={focus} loaded={loaded} onLift={() => { setSeed({ q: "parameter" }); setPalette(true); }} onFind={() => setDialog("find")} onDev={() => switchUi("dev")} />} />}

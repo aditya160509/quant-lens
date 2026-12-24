@@ -61,8 +61,10 @@ const heat = (): Paint => { let off: HTMLCanvasElement | null = null, heatKey = 
   if (key !== heatKey) {
     heatKey = key;
     const grid = volumeMap(bars as readonly Ohlcv[], from, to, rows, paint.half, (p) => (coords.priceToY(p, scale, bounds) - bounds.top) / ROW);
-    // The top of the ramp is the 99th percentile on screen, so one record day does not wash out the rest.
-    const seen = grid.filter((x) => x > 0).sort(), top = seen[Math.floor(seen.length * 0.99)] || 1, L = lut[paint.light ? "light" : "dark"];
+    // The top of the ramp is the 99th percentile on screen, so one record day does not wash out the rest. A sample of the cells is enough to place it.
+    const step = Math.max(1, Math.floor(grid.length / 4000)), some = new Float32Array(Math.ceil(grid.length / step)); let n = 0;
+    for (let i = 0; i < grid.length; i += step) if (grid[i]! > 0) some[n++] = grid[i]!;
+    const seen = some.subarray(0, n).sort(), top = seen[Math.floor(n * 0.99)] || 1, L = lut[paint.light ? "light" : "dark"];
     off.width = cols; off.height = rows;
     const c = off.getContext("2d")!, img = c.createImageData(cols, rows);
     for (let x = 0; x < cols; x++) for (let r = 0; r < rows; r++) {
@@ -139,14 +141,16 @@ const higher: Paint = (ctx, a, from, to) => {
   ctx.globalAlpha = 1;
 };
 
-/** Bars coloured from code (ctx.barcolor) or by relative volume, over the chart's own candles. */
+/** Bars coloured from code (ctx.barcolor) or by relative volume, over the chart's own candles: the same device-pixel sizes Vela uses, so nothing shows at the edges. */
 const barColors: Paint = (ctx, a, from, to) => {
   if (!paint.bars.size || !/^(candles|bars)$/.test(a.priceStyle)) return;
-  const { coords, scale, bounds } = a, w = Math.max(1, Math.floor(coords.bodySpacing() * 0.7));
+  const { coords, scale, bounds } = a, dpr = coords.dpr, gap = coords.bodySpacing(), snap = (v: number) => Math.round(v * dpr) / dpr;
+  const wick = Math.max(1, Math.round(Math.max(1, Math.min(1.5, Math.max(0.5, Math.floor(gap * 0.7) / 2))) * dpr)), body = Math.max(wick, Math.round(Math.floor(gap * 0.7) * dpr)), wide = body + ((body - wick) % 2);
   for (let i = from; i <= to; i++) {
     const b = a.bars[i]!, c = paint.bars.get(b.time); if (!c) continue;
-    const x = Math.round(coords.logicalToX(i)), y = (v: number) => coords.priceToY(v, scale, bounds), top = y(Math.max(b.open, b.close)), h = Math.max(1, y(Math.min(b.open, b.close)) - top);
-    ctx.fillStyle = c; ctx.fillRect(x - 0.5, y(b.high), 1, y(b.low) - y(b.high)); ctx.fillRect(x - w / 2, top, w, h);
+    const left = Math.round(coords.logicalToX(i) * dpr - wick / 2), y = (v: number) => snap(coords.priceToY(v, scale, bounds)), top = y(Math.max(b.open, b.close)), high = y(b.high);
+    ctx.fillStyle = c; ctx.fillRect(left / dpr, high, wick / dpr, y(b.low) - high);
+    if (gap >= 3) ctx.fillRect((left - (wide - wick) / 2) / dpr, top, wide / dpr, Math.max(1 / dpr, y(Math.min(b.open, b.close)) - top));
   }
 };
 

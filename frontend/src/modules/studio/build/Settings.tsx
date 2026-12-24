@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, Bookmark, Code2, FilePlus2, Keyboard, LayoutPanelLeft, Palette as PaletteIcon, PlayCircle, RotateCcw, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowUp, Bookmark, Code2, FilePlus2, Keyboard, LayoutPanelLeft, Palette as PaletteIcon, PlayCircle, RotateCcw, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { Segmented } from "@/workspace/ui";
@@ -10,6 +10,7 @@ import { EXITS, FieldSection, Num, Row, Section } from "./fields";
 import { FIXED, conflictWith } from "./keymap";
 import { useServerPref } from "./serverPref";
 import { BLANK, PROFILE_KEYS, readDefaults, writeDefaults, type Defaults, type Profile, type Spec, type Values } from "./strategySpec";
+import "./settings.css";
 
 const NAV_ICONS: Record<string, ReactNode> = { General: <SlidersHorizontal size={16} />, Editor: <Code2 size={16} />, Appearance: <PaletteIcon size={16} />, Layout: <LayoutPanelLeft size={16} />, Run: <PlayCircle size={16} />, Keybindings: <Keyboard size={16} />, Profiles: <Bookmark size={16} />, "New strategy": <FilePlus2 size={16} /> };
 
@@ -50,13 +51,12 @@ export function SettingsDialog({ spec, onClose, sections = [], start, font, onFo
       <nav className="bd-set-nav" aria-label="Settings pages">
         <label className="bd-set-search"><Search size={15} /><input type="search" aria-label="Search settings" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /><kbd>/</kbd></label>
         {pages.map((n) => <button key={n} type="button" aria-current={!q && page === n ? "page" : undefined} onClick={() => { setQ(""); setJson(null); setPage(n); }}>{NAV_ICONS[n] ?? <SlidersHorizontal size={16} />}{n}</button>)}
-        <span style={{ flex: 1 }} />
-        <button type="button" onClick={() => ref.current?.close()}><ArrowLeft size={16} />Back</button>
       </nav>
       <div className="bd-set-main">
-      <div className="bd-set-hd"><span className="bd-set-crumb">Settings <i>/</i> <b>{q ? "Search" : page}</b></span>
+      <div className="bd-set-hd"><h2 className="bd-set-crumb">{q ? "Search" : page}</h2>
         <button className="bd-set-link" aria-pressed={json !== null} onClick={() => setJson(json === null ? JSON.stringify(d, null, 2) : null)}>JSON</button>
-        <button className="bd-set-link" onClick={() => setD({})}><RotateCcw size={14} />Restore defaults</button></div>
+        <button className="bd-set-link" onClick={() => setD({})}><RotateCcw size={14} />Restore defaults</button>
+        <button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={() => ref.current?.close()}><X size={15} /></button></div>
       {json !== null ? <><textarea className="input bd-json" aria-label="Settings JSON" spellCheck={false} value={json} onChange={(e) => setJson(e.target.value)} /><button className="btn sm" onClick={() => fromJson(json)}>Apply JSON</button></> : null}
       <div ref={body} hidden={json !== null} className="bd-set-body"><div className="bd-set-col">
       {show("General") ? <div className="bd-nums">
@@ -81,7 +81,7 @@ export function SettingsDialog({ spec, onClose, sections = [], start, font, onFo
         <label className="bd-num"><span>Run and Debug lenses above Strategy</span><input type="checkbox" checked={!!d.lens} onChange={(e) => setD({ ...d, lens: e.target.checked })} /></label>
       </div> : null}
       {show("Keybindings") ? <div className="bd-nums">
-        <div className="bd-num"><span>Dev shortcuts</span><div className="bd-keys">
+        <div className="bd-num"><div className="bd-keys">
           <div className="km-bar"><input className="input" aria-label="Search shortcuts" type="search" placeholder="Search" value={kq} onChange={(e) => setKq(e.target.value)} /><button type="button" className="btn" onClick={() => setD({ ...d, keys: {} })}>Reset</button></div>
           {FIXED.filter(([, l, k]) => `${l} ${k}`.toLowerCase().includes(kq.toLowerCase())).map(([kid, l, k]) => <div key={kid} className="km-fixed"><span>{l}</span><kbd>{k}</kbd></div>)}
           {REBINDABLE.filter(([kid, l]) => `${l} ${d.keys?.[kid] ?? ""}`.toLowerCase().includes(kq.toLowerCase())).map(([kid, l]) => { const v = d.keys?.[kid] ?? "", c = conflictWith(kid, v, d.keys ?? {}), cl = c && (FIXED.find((f) => f[0] === c)?.[1] ?? REBINDABLE.find((r) => r[0] === c)?.[1]); return (
@@ -109,7 +109,7 @@ export function SettingsDialog({ spec, onClose, sections = [], start, font, onFo
       {q ? null : sections.map(([n, node]) => (page === n ? <div key={n} className="bd-set-extra">{node}</div> : null))}
       </div></div>
       <div className="bd-set-ft">
-        <button className="btn" onClick={() => setD({ ...d, exits: spec.exits, sizing: spec.sizing })}>Use this strategy's</button>
+        {page === "New strategy" && !q ? <button className="btn" onClick={() => setD({ ...d, exits: spec.exits, sizing: spec.sizing })}>Use this strategy's</button> : null}
         <button className="btn" onClick={() => ref.current?.close()}>Cancel</button>
         <button className="btn primary" onClick={save}>Save</button>
       </div>

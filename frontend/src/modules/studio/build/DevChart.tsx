@@ -41,12 +41,19 @@ const linked = typeof window === "undefined" ? null : decodeLink(new URLSearchPa
 
 type Snap = { view: View; compare: string[]; spread: Spread | null };
 type Panel = "stats" | "objects" | null;
+const big = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+/** Vela writes every value to two decimals; from a million up the size is what matters. */
+const short = (v: string) => { const n = Number(v); return v.trim() && Math.abs(n) >= 1e6 ? big.format(n) : v; };
+const HEIGHTS = "studio:chart:heights";
+/** A pane by what it holds: its id changes on every load. */
+const paneKey = (p: { kind: string; indicators: { title: string }[] }) => (p.kind === "price" ? "price" : p.indicators.map((i) => i.title.replace(/\(.*/, "")).join("+"));
 
 /** Build's chart: price with the strategy's trades, plots and drawings, volume at price, and replay controls that drive the debugger. */
-export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing, speed, onPlay, onSpeed, onGo, onExit, onMark, onNote, notes = NO_NOTES, drawKey, max, onMax, onAddIndicator, onSymbol, highlight }: {
+export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing, speed, onPlay, onSpeed, onGo, onExit, onMark, onNote, notes = NO_NOTES, drawKey, max, onMax, onAddIndicator, onSymbol, highlight, orders }: {
   symbol: string; prev: DevPreview | null; drawKey: string; pausedAt: string | null; playing: boolean; speed: number;
   onPlay: (on: boolean) => void; onSpeed: (s: number) => void; onGo: (date: string | null, step?: 1 | -1) => void; onExit?: () => void; onMark?: (date: string) => void; onNote?: (date: string) => void; notes?: string[]; max?: boolean; onMax?: () => void; onAddIndicator?: (ind: IndicatorInfo) => void;
   /** Asked for a name the preview does not hold; the page previews it. */ onSymbol?: (s: string) => void; /** Dates to shade: where a rule was true. */ highlight?: string[];
+  /** What the code ordered on the paused bar. */ orders?: Record<string, unknown>[];
 }) {
   const root = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<VelaChart | null>(null);
@@ -262,6 +269,9 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
       e.h.setVisible(list.some((n) => !hidden.includes(n)));
     });
     handles.current.forEach((e, g) => { if (!(g in groups)) { e.h.remove(); handles.current.delete(g); } });
+    // Each indicator pane comes back at the height it was dragged to.
+    const tall = load<Record<string, number>>(HEIGHTS, {});
+    chart.panes.list().forEach((p) => { const w = tall[paneKey(p)]; if (w) chart.panes.setHeightWeight(p.id, w); });
     const el = box.current ?? undefined, bar = (d: string) => { const i = Math.min(data.length - 1, firstAt(data, ms(d))); return { from: data[i]!.time, to: data[i + 1]?.time ?? data[i]!.time + 864e5 }; };
     feed.bg = (prev?.draw?.bg ?? []).map((b) => ({ ...bar(b.date), color: b.color }));
     // Green above SPY's 200-day mean, red below; stronger in high volatility.
@@ -289,7 +299,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     paint.trades = trades.map((t): TradeMark => {
       const long = String(t.side).toLowerCase() !== "short", open = !!cut && String(t.exit_date) > cut, a = String(t.entry_date), z = String(t.exit_date), end = open ? cut : z;
       return { from: snapTo(a), to: snapTo(end), entry: Number(t.entry), exit: open ? data[Math.min(data.length - 1, firstAt(data, ms(end)))]!.close : Number(t.exit), long, open, win: open || Number(t.pnl) >= 0, label: pct(t.return), date: a,
-        lines: open ? [long ? "Long, open" : "Short, open", `${a} at ${Number(t.entry).toFixed(2)}`] : [`${long ? "Long" : "Short"} ${pct(t.return)}`, `${a} at ${Number(t.entry).toFixed(2)}`, `${z} at ${Number(t.exit).toFixed(2)}`, ...(t.exit_reason ? [`${t.tag ? `${String(t.tag)}, ` : ""}${String(t.exit_reason)}, ${Number(t.bars) || 0} bars`] : []), `Worst ${pct(t.mae)}, best ${pct(t.mfe)}`] };
+        lines: open ? [long ? "Long, open" : "Short, open", `${a} at ${Number(t.entry).toFixed(2)}`] : [`${long ? "Long" : "Short"} ${pct(t.return)}`, `${a} at ${Number(t.entry).toFixed(2)}${Number(t.shares) ? `, ${Number(t.shares).toLocaleString("en-US", { maximumFractionDigits: 0 })} shares` : ""}`, `${z} at ${Number(t.exit).toFixed(2)}`, ...(t.exit_reason ? [`${t.tag ? `${String(t.tag)}, ` : ""}${String(t.exit_reason)}, ${Number(t.bars) || 0} bars`] : []), `Worst ${pct(t.mae)}, best ${pct(t.mfe)}`] };
     });
     chart.marks.defineGroup({ id: "marks", label: "Marks" }); chart.marks.defineGroup({ id: "notes", label: "Comments" }); chart.marks.defineGroup({ id: "baseline", label: "Baseline entries" });
     const now = new Set(shown.map((t) => String(t.entry_date))), base = baseline?.sym === sym ? baseline.dates : [];
@@ -308,14 +318,25 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
         ...(cut ? [] : [...(Number.isFinite(Number(cur.mae)) ? [{ price: en * (1 + dir * Number(cur.mae)), color: down, title: "Worst", ...span }] : []), ...(Number.isFinite(Number(cur.mfe)) ? [{ price: en * (1 + dir * Number(cur.mfe)), color: up, title: "Best", ...span }] : [])]),
       ];
     } else feed.tradeLines = [];
+    // Orders the code placed on the paused bar, drawn ahead of it at their limit and stop.
+    if (pausedAt) for (const o of orders ?? []) for (const k of ["limit", "stop"] as const) {
+      const price = o[k], n = Number(o.quantity_or_direction); if (typeof price !== "number" || o.symbol !== sym) continue;
+      feed.tradeLines.push({ price, color: n < 0 ? down : up, title: `${n < 0 ? "Sell" : "Buy"} ${k}${Math.abs(n) > 2 ? ` ${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 })}` : ""}`, from: at, to: at + 864e5 * 20 });
+    }
     push();
     if (pausedAt) { const r = chart.getVisibleRange(); if (r && (at < r.from || at > r.to)) { const w = r.to - r.from; chart.setVisibleRange({ from: at - w / 2, to: at + w / 2 }); } }
-  }, [chart, data, shown, prev?.marks, sym, pausedAt, notes, baseline, view.blind, view.heat, light]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chart, data, shown, prev?.marks, sym, pausedAt, orders, notes, baseline, view.blind, view.heat, light]); // eslint-disable-line react-hooks/exhaustive-deps
   // Shading a rule that is true on no visible bar goes to the last one.
   useEffect(() => {
     const r = chart?.getVisibleRange(), last = highlight?.at(-1); if (!chart || !r || !last) return;
     if (!highlight!.some((d) => { const t = ms(d); return t >= r.from && t <= r.to; })) { const w = (r.to - r.from) / 2, t = ms(last); chart.setVisibleRange({ from: t - w, to: t + w }); }
   }, [chart, highlight]);
+  useEffect(() => {
+    const el = box.current; if (!chart || !el) return;
+    // Vela does not announce a drag of the line between panes, so the heights are read when the pointer lifts.
+    const up = () => { const p = chart.panes.list(); if (p.length > 1) store(HEIGHTS, { ...load<Record<string, number>>(HEIGHTS, {}), ...Object.fromEntries(p.flatMap((x) => (x.heightWeight ? [[paneKey(x), x.heightWeight]] : []))) }); };
+    el.addEventListener("pointerup", up); return () => el.removeEventListener("pointerup", up);
+  }, [chart]);
   // The crosshair's date is broadcast; the editor lights the lines that placed orders that day.
   useEffect(() => {
     if (!chart) return;
@@ -459,7 +480,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
           <div className="ch-canvas" ref={box} data-rail={view.rail || undefined} />
           {chart && data.length ? <Legend chart={chart} bars={data} heat={!!view.heat} light={!!light} /> : null}
           {error ? <div className="ch-msg" role="alert"><p>{error}</p><button type="button" className="btn sm" onClick={() => setSeed("")}>Change symbol</button></div> : null}
-          {readout?.date ? <div className="ch-dw" aria-label="Data window"><b>{readout.date}</b>{readout.groups.map((g) => <dl key={g.name}>{g.rows.map((r) => <Fragment key={r.label}><dt style={{ color: r.color }}>{r.label}</dt><dd>{r.value}</dd></Fragment>)}</dl>)}</div> : null}
+          {readout?.date ? <div className="ch-dw" aria-label="Data window"><b>{readout.date}</b>{readout.groups.map((g) => <dl key={g.name}>{g.rows.map((r) => <Fragment key={r.label}><dt style={{ color: r.color }}>{r.label}</dt><dd>{short(r.value)}</dd></Fragment>)}</dl>)}</div> : null}
         </div>
         {panel === "stats" ? <StatsPanel perSym={perSym} prev={prev} symbol={symbol} current={sym} bars={data} onPick={setPick} onGo={onGo} onClose={() => setPanel(null)} /> : null}
         {panel === "objects" && chart && !grid ? <ObjectsPanel chart={chart} nameKey={`studio:chart:names:${drawKey}:${sym}`} plots={plotRows} onColor={setColor} onHide={(n) => setHidden((h) => (h.includes(n) ? h.filter((x) => x !== n) : [...h, n]))} onOwn={(n) => setOwn((o) => ({ ...o, [n]: !feed.own[n] }))} onClose={() => setPanel(null)} /> : null}

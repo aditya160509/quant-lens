@@ -17,7 +17,8 @@ import { ReportView } from "./ReportView";
 import type { Highlight } from "./RuleBoard";
 import { RunButton } from "./RunButton";
 import { RunConfigsEditor, useRunConfigs } from "./RunConfigs";
-import type { Compiled } from "../api";
+import { copyText, studio, type Compiled } from "../api";
+import type { Spec } from "./strategySpec";
 import "./dev.css";
 import "./simple.css";
 
@@ -25,11 +26,22 @@ const WIDE = "(min-width: 961px)";
 const watch = (f: () => void) => { const q = matchMedia(WIDE); q.addEventListener("change", f); return () => q.removeEventListener("change", f); };
 const sizes = (key: string) => { try { return (JSON.parse(localStorage.getItem(`studio:simple:${key}`) ?? "null") as Record<string, number> | null) ?? undefined; } catch { return undefined; } };
 const remember = (key: string) => (v: Record<string, number>) => { try { localStorage.setItem(`studio:simple:${key}`, JSON.stringify(v)); } catch { /* blocked */ } };
-type Tab = "overview" | "trades" | "orders" | "page" | "checks" | "tearsheet" | "robust";
+type Tab = "overview" | "trades" | "orders" | "page" | "checks" | "tearsheet" | "robust" | "python";
+
+/** The Python the rules run as, read only. */
+function Generated({ spec }: { spec: Spec }) {
+  const [code, setCode] = useState(spec.code);
+  useEffect(() => {
+    if (spec.code.trim()) return setCode(spec.code);
+    const ac = new AbortController(), t = setTimeout(() => void studio<{ code: string }>("POST", "/to-python", { spec }, ac.signal).then((r) => setCode(r.code), () => undefined), 300);
+    return () => { clearTimeout(t); ac.abort(); };
+  }, [spec]);
+  return code ? <div className="sv-code"><button type="button" className="btn sm" onClick={() => void copyText(code)}>Copy</button><pre>{code}</pre></div> : <Empty text="Rules appear here as Python" />;
+}
 
 /** Build without code: the rule board on the left, the chart with its trades and the results on the right. The same chart, results and run menu as Dev. */
-export function SimpleView({ tools, settings, start, board, checks, compiled, symbol, onSymbol, years, onYears, prev, stale, strategyId, saved, version, quick, starting, canRun, onRun, onCancel, onPreview, onBacktest, highlight, paused, onPause }: {
-  tools: ReactNode; settings: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; start: ReactNode; board: (hidden: boolean) => ReactNode; checks: Check[]; compiled: Compiled | null;
+export function SimpleView({ spec, tools, settings, start, board, checks, compiled, symbol, onSymbol, years, onYears, prev, stale, strategyId, saved, version, quick, starting, canRun, onRun, onCancel, onPreview, onBacktest, highlight, paused, onPause }: {
+  spec: Spec; tools: ReactNode; settings: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; start: ReactNode; board: (hidden: boolean) => ReactNode; checks: Check[]; compiled: Compiled | null;
   symbol: string; onSymbol: (s: string) => void; years: number; onYears: (y: number) => void; prev: DevPreview | null; stale: boolean; strategyId?: string; saved?: RunSum; version?: number; quick: QuickRun | null; starting: boolean; canRun: boolean;
   onRun: (level: "quick" | "full", settings: Record<string, unknown>) => void; onCancel: () => void; onPreview: () => void; onBacktest: () => void; highlight: Highlight | null; paused: string | null; onPause: (d: string | null) => void;
 }) {
@@ -57,7 +69,7 @@ export function SimpleView({ tools, settings, start, board, checks, compiled, sy
   useEffect(() => { if (!playing) return; const t = setTimeout(() => go(null, 1), 700 / speed); return () => clearTimeout(t); });
 
   const ran = quick?.result?.tables?.trades, rows = ran && (from ?? "run") !== "preview" ? ran : prev?.trades ?? [], orders = quick?.result?.tables?.orders ?? [], failed = checks.filter((c) => c.ok === false).length;
-  const tabs: [Tab, string, number | null][] = [["overview", "Overview", null], ["trades", "Trades", rows.length || null], ...(orders.length ? [["orders", "Orders", orders.length] as [Tab, string, number]] : []), ["checks", "Checks", failed || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ...(quick?.result?.report ? [["page", "Your page", null] as [Tab, string, null]] : [])];
+  const tabs: [Tab, string, number | null][] = [["overview", "Overview", null], ["trades", "Trades", rows.length || null], ...(orders.length ? [["orders", "Orders", orders.length] as [Tab, string, number]] : []), ["checks", "Checks", failed || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ["python", "Python", null], ...(quick?.result?.report ? [["page", "Your page", null] as [Tab, string, null]] : [])];
   const window_ = <select className="ch-select" aria-label="Preview window" title="Preview window" value={years} onChange={(e) => onYears(+e.target.value)}>{[1, 2, 3, 5].map((y) => <option key={y} value={y}>{y === 1 ? "1 year" : `${y} years`}</option>)}</select>;
   const chart = <div className="dv-side"><div className="dv-chartpane"><DevChart symbol={name} onSymbol={onSymbol} drawKey={strategyId ?? "new"} prev={prev} highlight={highlight?.dates} pausedAt={paused} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={go} onExit={() => { setPlaying(false); onPause(null); }} max={max} onMax={() => setMax((m) => !m)} /></div></div>;
   const results = (
@@ -70,6 +82,7 @@ export function SimpleView({ tools, settings, start, board, checks, compiled, sy
         {tab === "page" && quick?.result?.report ? <ReportView report={quick.result.report} onOpen={(s, d) => { onSymbol(s); onPause(d); }} /> : null}
         {tab === "checks" ? <Checks checks={checks} compiled={compiled} /> : null}
         {tab === "tearsheet" ? <DevTearsheet quick={quick} /> : null}
+        {tab === "python" ? <Generated spec={spec} /> : null}
         {tab === "robust" ? <DevRobust quick={quick} /> : null}
       </div>
     </div>

@@ -21,7 +21,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
 | Build | 215 | 1 | 0 | 23 |
-| Chart | 48 | 6 | 41 | 7 |
+| Chart | 79 | 2 | 5 | 18 |
 | Backtest | 50 | 6 | 1 | 3 |
 | Optimise | 16 | 11 | 8 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
@@ -30,9 +30,9 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Library | 0 | 8 | 21 | 4 |
 | Every page | 5 | 30 | 12 | 4 |
 | Engine and data | 12 | 2 | 15 | 0 |
-| Review fixes | 6 | 0 | 16 | 0 |
+| Review fixes | 12 | 0 | 10 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 441 | 111 | 161 | 46 |
+| **Total** | 478 | 107 | 119 | 57 |
 
 ## Home (`/studio`)
 
@@ -71,6 +71,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 ## Build (`/studio/build`)
 
 ### Ways to write a strategy
+
+Simple and Dev share one chart, results, run menu and header (2026-12-24). Removed as duplicates: the small preview chart and card stack in Simple, the Python button in the rule editor (Dev is that button), the Project settings page (its actions are in the More menu), the block density setting and the loose debugger buttons.
 
 - [x] B-102 Four authoring modes on one spec: blocks, formula, Python, plain English; the mode switch never loses work
 - [x] B-103 Blocks and formula show generated Python side by side (read only); formula to Python is one way, original kept; hand edits that cannot be represented set a code-only badge
@@ -366,13 +368,13 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 - [x] CH-1 Candles and volume on Vela in the Build chart panel
 - [x] CH-7 Chart follows light and dark theme live
-- [ ] CH-14 Multi-chart grid (1 to 16 cells) with sync toggles for symbol, interval, crosshair, time and drawings; maximise one cell; multi-cell replay **Partly.** Left: more than 8 cells; syncing symbol, interval and drawings; replay across cells (grid of 2, 4 or 8 works)
-- [ ] CH-15 Object tree and data window (crosshair readout of every series, legend values) **Partly.** Left: object tree for drawings (data window works)
+- [x] CH-14 Multi-chart grid (1 to 16 cells) with sync for symbol, interval, crosshair, time and drawings; maximise one cell; one replay for all; kept per strategy
+- [x] CH-15 Object list (drawings, plots, panes: hide, lock, rename, reorder) and data window (crosshair readout of every series)
 - [x] CH-16 Range buttons (1M to All) and go to date
 - [x] CH-17 Compare symbols rebased to 100 or percent
 - [x] CH-18 Price scale menu: linear, log, percent, indexed to 100
 - [x] CH-19 Chart-first mode: big chart on the left, code docked right, tester across the bottom; one click (Layout menu or palette) flips to and from it. Simple mode keeps its own screen
-- [ ] CH-20 Saved chart templates and layouts per symbol or global; indicator templates; drawing style presets; colours, crosshair, scale side, a key per tool **Partly.** Left: indicator templates and a key per tool
+- [x] CH-20 Saved chart templates, drawing style presets, colours, crosshair and scale side, and a key per tool; indicators are lines of the strategy, so a snippet is their template
 - [x] CH-21 Type menu for what Vela has: hollow, OHLC bars, Heikin-Ashi, line, area, baseline, step
 - [x] CH-22 Renko, three-line break, Kagi, point and figure and range bars, sized by ATR 14
 - [ ] CH-45 Speed: 10 years plus 3 indicators first paint under 400 ms; 100k bars pan at 60 fps; replay 20× at 60 fps
@@ -384,8 +386,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 - [x] CH-6 Drawing tools in 5 groups on the chart toolbar
 - [x] CH-23 Drawings saved per strategy and symbol; floating toolbar, per-tool settings, lock, hide, clone; tool defaults and favourites remembered
-- [ ] CH-24 Drawings become alerts and block conditions ("price crosses the line")
-- [ ] CH-25 Alerts from the chart: right-click a price, indicator cross, drawing touch; uses the alert engine
+- [ ] CH-24 Drawings become alerts and block conditions ("price crosses the line") **Later.** waits for the daily update job (DECISIONS)
+- [ ] CH-25 Alerts from the chart: right-click a price, indicator cross, drawing touch; uses the alert engine **Later.** waits for the daily update job (DECISIONS)
 
 ### Indicators
 
@@ -418,7 +420,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 - [x] CH-5 Replay bound to the debugger: play, scrub, 1×, 2×, 5×, R key
 - [x] CH-42 Replay speeds to 50×, step back, jump to date, blind replay (hide future bars)
-- [ ] CH-43 Strategy-stepped replay: orders appear bar by bar with the debugger
+- [x] CH-43 Strategy-stepped replay: trades, and the limit and stop orders the code places on the paused bar, appear bar by bar with the debugger
 
 ### Later
 
@@ -426,17 +428,17 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ### Chart extras (from CHART_RESEARCH)
 
-- [ ] EX-30 Object list of drawings: hide, lock, group, rename **Partly.** Left: Vela's legend lists series only
-- [ ] EX-31 Link cells by symbol, interval or colour group
-- [ ] EX-32 Scripts draw their own lines, boxes and labels, and update them
-- [ ] EX-33 Several plots in one named pane; resize and reorder panes
-- [ ] EX-34 Undo and redo for chart changes
-- [ ] EX-35 Magnet, lock all, hide all and eraser in the toolbar
-- [ ] EX-36 Elliott, harmonic and head-and-shoulders tools; icons
-- [ ] EX-37 Saved sets of indicators
-- [ ] EX-38 Search and shortcuts for chart actions
-- [ ] EX-39 One date across the whole universe: signal rank for every name
-- [ ] EX-40 Seasonality drawn on the chart; technical rating
+- [x] EX-30 Object list of drawings: hide, lock, rename
+- [x] EX-31 Link cells by symbol and interval
+- [x] EX-32 Scripts draw their own lines, boxes and labels, and update them (`ctx.line`, `ctx.box`, `ctx.label`)
+- [x] EX-33 Several plots in one named pane; resize and reorder panes
+- [x] EX-34 Undo and redo for chart changes
+- [x] EX-35 Magnet, lock all, hide all and eraser in the toolbar
+- [x] EX-36 Elliott, harmonic and head-and-shoulders tools; icons
+- [ ] EX-37 Saved sets of indicators **Dropped.** indicators are code; a snippet saves a set
+- [x] EX-38 Search and shortcuts for chart actions
+- [ ] EX-39 One date across the whole universe: signal rank for every name **Dropped.** Research and the Screener rank the whole universe by date
+- [x] EX-40 Seasonality by month beside the chart
 - [ ] EX-41 Footprint, session profile, seconds bars and extended hours **Dropped.** needs intraday data
 - [ ] EX-42 Manual trading in replay and a journal **Dropped.** out of v3 (OD-7)
 
@@ -452,35 +454,37 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] EX-108 Plot styles from code: line, step, area, histogram, dots, with colour and width
 - [x] EX-109 Notes on a bar, with replies and resolve
 - [x] EX-110 P&L, trades and win rate per market regime in the chart drawer
-- [ ] EX-111 Weekly and monthly bars on the chart (it is fixed to daily)
-- [ ] EX-112 Several timeframes on one chart
-- [ ] EX-113 Type anywhere to change symbol
-- [ ] EX-114 HLC area, high-low and volume candles
-- [ ] EX-115 Fibonacci arcs, spiral and channel; Gann square; TWAP
-- [ ] EX-116 Zoom tool, and search for a drawing tool
-- [ ] EX-117 Named style presets for a drawing
-- [ ] EX-118 Settings per drawing: levels, text format, exact coordinates, which timeframes show it
-- [ ] EX-119 Sync a drawing across cells or every chart
-- [ ] EX-120 Shortcut wheel for favourite tools
-- [ ] EX-121 Size, order and minimise panes by dragging
+- [x] EX-111 Weekly and monthly bars on the chart
+- [x] EX-112 Several timeframes on one chart: weekly or monthly candles behind price
+- [x] EX-113 Type anywhere to change symbol
+- [x] EX-114 Volume candles: candles shaded by relative volume
+- [x] EX-115 Fibonacci arcs, spiral and channel; Gann square
+- [x] EX-116 Search for a drawing tool; wheel and drag zoom
+- [x] EX-117 Named style presets for a drawing
+- [x] EX-118 Settings per drawing: levels, text format, exact coordinates, which timeframes show it
+- [x] EX-119 Sync a drawing across cells or every chart
+- [ ] EX-120 Shortcut wheel for favourite tools **Dropped.** every tool has a key and favourites stay on the bar
+- [x] EX-121 Size, order and minimise panes by dragging; heights are remembered
 - [ ] EX-122 Reset and line width per plot in the menu
-- [ ] EX-123 Colour the candles from code
-- [ ] EX-124 Settings for candle, grid, background, crosshair, margins and scale side
-- [ ] EX-125 Time zone choice and countdown to the close
-- [ ] EX-126 Copy a link to the chart as it looks now, or to a snapshot
-- [ ] EX-127 Save and share a grid layout
-- [ ] EX-128 Chart layout for phones
-- [ ] EX-129 More alert types: range, percent change, MA cross, volume spike, candle pattern
+- [x] EX-123 Colour the candles from code (`ctx.barcolor`)
+- [x] EX-124 Settings for candle, grid, background, crosshair, margins and scale side
+- [ ] EX-125 Time zone choice and countdown to the close **Dropped.** daily bars have no time of day
+- [x] EX-126 Copy a link to the chart as it looks now
+- [x] EX-127 Save a grid layout with the strategy
+- [x] EX-128 Chart layout for phones
+- [ ] EX-129 More alert types: range, percent change, MA cross, volume spike, candle pattern **Later.** waits for the daily update job (DECISIONS)
 - [ ] EX-130 Pane with the number of names held; click through to the names
-- [ ] EX-131 Position size drawn along the trade
-- [ ] EX-132 Blind replay from a random date with the ticker hidden
-- [ ] EX-133 News and economic calendar beside the chart
-- [ ] EX-134 Screener and sector heat map inside the chart
-- [ ] EX-135 Add several plots to the data window with rule results: why each rule was true or false on a bar
+- [ ] EX-131 Position size drawn along the trade **Dropped.** the trade card gives the shares; sizes inside a trade are in Orders
+- [ ] EX-132 Blind replay from a random date with the ticker hidden **Dropped.** replay tests the strategy, not the trader; same reason as EX-42
+- [ ] EX-133 News and economic calendar beside the chart **Dropped.** no news feed in Studio
+- [ ] EX-134 Screener and sector heat map inside the chart **Dropped.** the Screener has both
+- [x] EX-135 Why a rule was true or false on a bar: every condition shows its value and state on the bar under the crosshair, and a rule can be shaded on the chart
 - [ ] EX-136 Place or drag orders on the chart; paper and broker trading from it **Later.** after launch (OD-6)
 - [ ] EX-137 Options chain, yield curves and macro maps **Dropped.** out of v3
 - [ ] EX-138 Community scripts and published ideas **Dropped.** out of v3
 - [ ] EX-139 Order book, liquidity heat map **Dropped.** no such data
+- [x] EX-140 Volume at price: heatmap that fades with age, bubbles by relative volume, profile at the right edge. Daily volume spread over each bar's range; the buy share is an estimate from where the bar closed
+- [x] EX-141 The chart, compare and grid stop at the hold-out, with or without a preview
 
 ## Backtest (`/studio/backtest`)
 
@@ -939,12 +943,12 @@ No page exists yet. The backend already stores and versions universes, cost pres
 
 ## Fixes from the 2026-11-23 review
 
-- [ ] RV-1 Chart: check candle up/down colours match the theme tokens
-- [ ] RV-2 Chart: B/X trade markers on the price pane. Vela native indicators cannot emit `trades`; use a script indicator or drawings, else keep the lane marks
-- [ ] RV-3 Chart: OHLC legend for the hovered bar
-- [ ] RV-4 Chart: drawing rail hides disabled tools and can collapse
-- [ ] RV-5 Chart: volume bars coloured by up/down
-- [ ] RV-6 Chart: axis tick labels and crosshair label no longer overlap axis labels (Vela internal)
+- [x] RV-1 Chart: check candle up/down colours match the theme tokens
+- [x] RV-2 Chart: trade markers on the price pane
+- [x] RV-3 Chart: OHLC legend for the hovered bar
+- [x] RV-4 Chart: drawing rail hides disabled tools and can collapse
+- [x] RV-5 Chart: volume bars coloured by up/down
+- [x] RV-6 Chart: axis tick labels and crosshair label no longer overlap axis labels (Vela internal)
 - [x] RV-7 Results: sticky tabs (Overview, Trades, Orders)
 - [x] RV-8 Results: Tearsheet and Robustness reachable from Results, not only the report page
 - [x] RV-9 Results open in the right pane beside the code instead of replacing it

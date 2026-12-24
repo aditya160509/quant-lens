@@ -723,10 +723,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const openPreview = () => {
-    setTab("preview");
-    setPanelOpen(true);
-  };
   const revealRail = (next: Rail) => {
     setView("code");
     setIconsOpen(true);
@@ -851,14 +847,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
   const focus = !iconsOpen && !railOpen && !panelOpen;
   // Layout, run and appearance pages for the one settings window (gear at the foot of the activity bar).
   const layoutPage = <WorkspaceItems ws={ws} onCustomise={() => { setSettingsAt(null); setLayoutsOpen(true); }}>
-      <div className="hd">Open</div>
-      <button role="menuitem" onClick={() => openTab("tester")}>Results</button>
-      <button role="menuitem" onClick={() => openTab("tearsheet")}>Tearsheet</button>
-      <button role="menuitem" onClick={() => openTab("robust")}>Robustness</button>
-      <button role="menuitem" onClick={() => openTab("page")}>Your page</button>
-      <button role="menuitem" onClick={() => openTab("runs")}>Compare runs</button>
-      <button role="menuitem" onClick={openPreview}>Checks</button>
-      <hr />
       <div className="hd">Show</div>
       <button role="menuitemcheckbox" aria-checked={chartOpen} onClick={() => { if (!chartOpen && open_.chart) setRailOpen(false); else setOpenP("chart", !chartOpen); }}>Chart</button>
       <button role="menuitemcheckbox" aria-checked={panelOpen} onClick={() => setPanelOpen(!panelOpen)}>Results and tools</button>
@@ -1196,7 +1184,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
               onSelection={(t) => { selection.current = t; }} insertRef={insertAt}
               project={{ file: active, files, params: Object.keys(spec.params), symbols: [symbol], goto, replace: replaceFiles, paramSpecs: spec.params, problems,
                 refactor, addParam: (name, value) => edit({ params: { ...spec.params, [name]: { value, min: +(value / 2).toPrecision(3), max: +(value * 2).toPrecision(3), step: Math.max(1, Math.round(value / 10)) } } }),
-                lens: (command, args) => { if (command === "cell") runCell(Number(args.line), args.only !== false, args.below === true); else if (command === "debug") debug({ date: String(args.date ?? "") }); else if (command === "inspect_condition") { setTab("output"); toast(`${String(args.expression)} on ${String(args.symbol)}`); } else if (command === "run_symbol") { openPreview(); onPreview(); } else runCode("full"); } }} />
+                lens: (command, args) => { if (command === "cell") runCell(Number(args.line), args.only !== false, args.below === true); else if (command === "debug") debug({ date: String(args.date ?? "") }); else if (command === "inspect_condition") { setTab("output"); toast(`${String(args.expression)} on ${String(args.symbol)}`); } else if (command === "run_symbol") { openTab("preview"); onPreview(); } else runCode("full"); } }} />
           )}
           </Panel>
           <Separator className={`dv-gutter ${splitDown ? "dv-gutter-vertical" : ""}`} disabled={!split || Boolean(diff)} />
@@ -1246,7 +1234,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
   );
   const chartPane = (
       <aside className="dv-side" inert={!chartOpen}>
-        {chartSeen.current ? <div className="dv-chartpane" hidden={!chartOpen}><PaneBoundary name="Chart"><DevChart onSymbol={dbg ? undefined : onSymbol} onMark={markToCode} onNote={openBarThread} notes={[...new Set(cmts.filter((c) => c.date && !c.resolved && (!c.symbol || c.symbol === (dbg?.symbol ?? symbol).toUpperCase())).map((c) => c.date!))]} symbol={dbg?.symbol ?? symbol} drawKey={strategyId ?? "new"} prev={prev} pausedAt={dbg?.date ?? null} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={replayGo} max={maxChart} onMax={() => setMaxChart((x) => !x)} onAddIndicator={addIndicator} onExit={() => { setPlaying(false); setDbg(null); }} /></PaneBoundary></div> : null}
+        {chartSeen.current ? <div className="dv-chartpane" hidden={!chartOpen}><PaneBoundary name="Chart"><DevChart onSymbol={dbg ? undefined : onSymbol} onMark={markToCode} onNote={openBarThread} notes={[...new Set(cmts.filter((c) => c.date && !c.resolved && (!c.symbol || c.symbol === (dbg?.symbol ?? symbol).toUpperCase())).map((c) => c.date!))]} symbol={dbg?.symbol ?? symbol} drawKey={strategyId ?? "new"} prev={prev} pausedAt={dbg?.date ?? null} orders={dbg?.orders} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={replayGo} max={maxChart} onMax={() => setMaxChart((x) => !x)} onAddIndicator={addIndicator} onExit={() => { setPlaying(false); setDbg(null); }} /></PaneBoundary></div> : null}
       </aside>
   );
   const rightPanel = (
