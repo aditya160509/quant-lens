@@ -634,6 +634,16 @@ class EventEngine:
         if self._fills is not None:
             self._fills.append(Fill(n, t, "buy" if direction > 0 else "sell", shares, price, comm))
 
+    def _room(self, equity: float, gross: float, held: float) -> float:
+        """Dollars of new exposure an order may add in one name, under leverage and the per-name and gross caps."""
+        p = self.p
+        limits = [equity * p.leverage - gross]
+        if p.max_gross > 0:
+            limits.append(equity * p.max_gross - gross)
+        if p.max_position > 0:
+            limits.append(equity * p.max_position - held)
+        return max(min(limits), 0.0)
+
     def _screen_new_orders(self, t: int, before: dict[int, Order]) -> None:
         """Refuse this bar's new exposure while cooling down or past the session's order limit; orders that reduce a position always stand."""
         p, room = self.p, self.p.max_new_orders or math.inf
@@ -706,7 +716,8 @@ class EventEngine:
                 price = fills.fill_price(raw, direction, p.slippage_bps, p.slippage_range, rng[n])
                 if math.isfinite(limit):
                     price = min(price, limit) if direction > 0 else max(price, limit)
-                size = min(remaining, allowance, max(eq * p.leverage - gross, 0.0) / price)
+                held = self.positions.get(n)
+                size = min(remaining, allowance, self._room(eq, gross, abs(held.shares) * price if held else 0.0) / price)
                 if n not in self.positions and 0 < p.max_positions <= count:
                     size = 0.0
                 if pos is not None and pos.shares * direction > 0 and 0 < self.max_entries <= pos.entries:

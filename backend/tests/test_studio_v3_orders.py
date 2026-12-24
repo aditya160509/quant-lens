@@ -84,7 +84,7 @@ def test_order_preview_matches_the_order_that_follows():
     body = "if ctx.t == 0:\n    p = ctx.preview_order('A', 5000)\n    ctx.table('p', {'q': p.quantity, 'cash': p.cash, 'lev': p.leverage, 'by': p.limited_by})\n    ctx.market_order('A', 5000)"
     r = go(body, bars([10, 10, 10]), output=out, leverage=0.2, capital=100_000)
     cells = out["tables"]["p"][0]["cells"]
-    assert cells == {"q": 2000, "cash": 80_000, "lev": 0.2, "by": "buying power"} and r.trades[0, engine.T_SHARES] == 2000
+    assert cells == {"q": 2000, "cash": 80_000, "lev": 0.2, "by": "buying power or a risk cap"} and r.trades[0, engine.T_SHARES] == 2000
 
 
 def test_schedules_at_period_ends_and_weekdays_step_around_holidays():
@@ -196,3 +196,18 @@ def test_research_signals_are_daily_formulas_that_rank_the_whole_universe():  # 
     assert len(signals) == len(formula.RESEARCH) and all(np.isfinite(formula.evaluate(s["example"], data, dates)[-1]).all() for s in signals)
     momentum = formula.evaluate(formula.RESEARCH["mom_12_1"], data, dates)[-1]
     assert np.allclose(momentum, data["close"][-22] / data["close"][-253] - 1)  # twelve months to one month ago, in sessions
+
+
+@pytest.mark.parametrize(("cap", "shares"), [({"max_position": 0.2}, 2000), ({"max_gross": 0.5}, 5000)])
+def test_risk_caps_hold_for_share_orders(cap, shares):
+    r = go("if ctx.t < 3: ctx.market_order('A', 1500)\nif ctx.t < 1: ctx.market_order('A', 4000)", bars([10] * 7), **cap)
+    assert r.trades[:, engine.T_SHARES].sum() == pytest.approx(min(shares, 7000))
+
+
+@pytest.mark.parametrize("extra", [0, 1, 2])
+def test_a_backtest_reports_whatever_its_number_of_bars(extra):
+    from app.services.studio_v3.core import backtest
+    from app.services.studio_v3.core.spec import Settings, Strategy
+    start = str(backtest.prepare(Settings(symbols=["SPY"], benchmark="")).panel.dates[-(300 + extra)].date())
+    out = backtest.run_backtest(Strategy(entry_long="close > sma(close, 5)", exit_long="close < sma(close, 5)"), Settings(symbols=["SPY"], start=start, benchmark=""))
+    assert out["meta"]["headline"]

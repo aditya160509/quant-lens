@@ -439,8 +439,9 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
     episodes = sorted(M.drawdowns(r.equity), key=lambda d: d["depth"])[:5]
     dd_rows = [{"depth": d["depth"], "peak": str(dates[max(d["peak"], 0)].date()), "trough": str(dates[d["trough"]].date()),
                 "recovered": str(dates[d["recovery"]].date()) if d["recovery"] is not None else None, "months": d["bars"] / 21} for d in episodes]
-    third = len(dates) // 3
-    thirds = [M.sharpe(np.diff(r.equity[i * third:(i + 1) * third + 1]) / r.equity[i * third:(i + 1) * third]) for i in range(3)] if third > 20 else []
+    steps = np.diff(r.equity) / r.equity[:-1]
+    third = len(steps) // 3
+    thirds = [M.sharpe(steps[i * third:(i + 1) * third]) for i in range(3)] if third > 20 else []
     # capacity: the capital at which the 10th-percentile trade would be 1% of its entry bar's dollar volume
     eb, sy = r.trades[:, engine.T_ENTRY_BAR].astype(int), r.trades[:, engine.T_SYM].astype(int)
     dollar_volume = p.volume[eb, sy] * p.close[eb, sy]

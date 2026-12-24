@@ -593,7 +593,7 @@ class OrderPreview:
     weight: float  # share of equity the position would have
     cash: float  # after the order
     leverage: float  # gross exposure over equity after the order
-    limited_by: str | None  # "volume", "buying power" or None
+    limited_by: str | None  # "volume", "buying power or a risk cap", or None
 
 
 @dataclass(frozen=True, slots=True)
@@ -915,9 +915,9 @@ class PortfolioContext(Ctx):
         if p.volume_cap > 0 and size > p.volume_cap * current.volume:
             size, limited = p.volume_cap * current.volume, "volume"
         closing = min(size, abs(held)) if held * side < 0 else 0.0
-        room = max(equity * p.leverage - gross + closing * current.close, 0.0) / price
+        room = account._room(equity, gross - closing * current.close, 0.0 if closing else abs(held) * current.close) / price
         if size - closing > room:
-            size, limited = closing + room, "buying power"
+            size, limited = closing + room, "buying power or a risk cap"
         after = held + side * size
         value = size * price
         fee = max(p.commission_min, value * p.commission_bps / 1e4 + size * p.commission_share) if size else 0.0
