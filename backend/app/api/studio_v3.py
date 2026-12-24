@@ -44,6 +44,7 @@ from app.services.studio_v3.core import (
     ta,
     templates,
     validate,
+    validations,
     workspace,
 )
 from app.services.studio_v3.core import compile as compiler
@@ -906,6 +907,7 @@ def holdout_log(sid: str) -> dict[str, Any]:
 
 class FreezeRequest(BaseModel):
     version: int | None = None
+    why: str = ""  # typed when the version is below the grade the reader asks for
     as_of: str | None = None
 
 
@@ -916,6 +918,10 @@ def freeze_paper(sid: str, request: FreezeRequest, x_studio_actor: str | None = 
     if actor.startswith("agent"):
         raise HTTPException(403, "Freezing to paper needs a human click")
     s = _known(store.get, sid, request.version)
+    if (stop := validations.may_go_live(sid, s["version"])) and len(request.why.strip()) < 10:
+        raise HTTPException(409, f"{stop}. Write why it should start anyway.")
+    if stop:
+        store.log(actor, "override_grade", sid, {"version": s["version"], "stopped_by": stop, "why": request.why.strip()})
     return live.freeze(sid, s["version"], request.as_of, actor)
 
 
@@ -1529,6 +1535,8 @@ def _finish(job_id: str | None, feature_id: str, payload: dict[str, Any], result
                          {"headline": meta["headline"], "total_return": meta["total_return"], "sharpe": meta["metrics"].get("sharpe"), "trades": meta["metrics"].get("trades"),
                           "spark": [round(r["strategy"], 2) for r in eq[::step]],
                           **({"drift": bool((meta.get("forward") or {}).get("drift")), "paper_day": paper_day} if feature_id == "st05" else {})})
+        if feature_id == "st03":
+            validations.remember(job_id, meta)
     store.log(actor, feature_id, sid, {"run_hash": meta["run_hash"], "job_id": job_id})
     return result
 
@@ -1898,14 +1906,20 @@ def reproduce(job_id: str) -> dict[str, Any]:
             "grade": (b.get("grade") or {}).get("grade"), "headline": b.get("headline")}
 
 
-@router.post("/jobs/{job_id}/{what}")
-def hold_job(job_id: str, what: Literal["pause", "resume"]) -> dict[str, Any]:
+@router.post("/jobs/{job_id}/resume")
+def resume_job(job_id: str) -> dict[str, Any]:
+    PAUSED.discard(job_id)
+    return {"job_id": job_id, "paused": False}
+
+
+@router.post("/jobs/{job_id}/pause")
+def pause_job(job_id: str) -> dict[str, Any]:
     """A running sweep waits after the settings it has started, and goes on when told to."""
     job = JOBS.get(job_id)
     if not job or job["status"] not in ("queued", "running"):
         raise HTTPException(404, "That run is not in progress")
-    PAUSED.add(job_id) if what == "pause" else PAUSED.discard(job_id)
-    return {"job_id": job_id, "paused": job_id in PAUSED}
+    PAUSED.add(job_id)
+    return {"job_id": job_id, "paused": True}
 
 
 @router.post("/jobs/{job_id}/cancel")

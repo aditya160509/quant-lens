@@ -1,0 +1,25 @@
+import type { ViewProps } from "@/modules/research/outputs/types";
+import type { FeatureResult } from "@/modules/research/types";
+
+export type Status = "pass" | "warn" | "fail" | "skipped";
+export type Test = { test: string; name: string; question: string; decides: boolean; status: Status; value: number | null; good: number; warn: number; up: boolean; unit: string; threshold: string; finding: string; reason: string; low?: number; high?: number; above?: number };
+export type State = "yes" | "maybe" | "no" | "none";
+export type VMeta = {
+  grade: { grade: string; reason: string; cap: string | null; questions: Record<string, { question: string; state: State; passed: number; of: number; why: string }> };
+  tiles: Test[]; what_would_change: string[]; profile: string; seed: number; few_trades: boolean; period: [string, string]; cost_breakeven: number | null; pbo?: number | null;
+  strategy?: { id: string | null; version: number | null; name: string; hypothesis?: string }; run?: { id: string; payload: Record<string, unknown> };
+  edge: { beta: number; skill_sharpe: number; skill_year: number; market_year: number; total_year: number; t: number; p: number };
+  expect: { tested: number; skill: number; after_tries: number | null; typical_loss: number };
+  alarm: { day: number; low: number; middle: number; high: number }[];
+  noise?: { runs: number; profitable: number; half_sharpe: number }; redrawn?: { runs: number; profitable: number };
+  fading: { first: number; second: number; p: number; years: { year: number; skill: number }[] } | null; matrix?: { passed: number; of: number };
+  fewer_wins?: { rows: { win_rate: number; median: number; p5: number }[]; win_rate: number; break_even: number } | null;
+  holdout: { status: string; from: string | null; looks: { actor: string; at: number; version: number | null }[]; sharpe?: number; dev_sharpe?: number; return?: number; skill?: number; held?: boolean };
+};
+export const vmeta = (r: FeatureResult) => r.meta as unknown as VMeta;
+export const testOf = (r: FeatureResult, key: string) => vmeta(r).tiles.find((t) => t.test === key);
+export const f2 = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(2) : "–");
+/** A test's number in its own unit. */
+export const shown = (t: Pick<Test, "unit">, v: number | null) => (v === null ? "–" : t.unit === "pct" ? `${Math.round(v * 100)}%` : t.unit === "p" ? `p ${v < 0.01 ? v.toFixed(3) : v.toFixed(2)}` : t.unit === "x" ? `${Number(v.toFixed(1))}×` : t.unit === "int" ? Math.round(v).toLocaleString("en-US") : t.unit === "bool" ? (v ? "Yes" : "No") : v.toFixed(2));
+export type Row = ViewProps["rows"][number];
+export const tab = (r: FeatureResult, key: string) => (r.tables[key] ?? []) as Row[];

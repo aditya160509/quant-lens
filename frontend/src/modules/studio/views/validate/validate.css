@@ -1,0 +1,75 @@
+/* Validate */
+.va-head { display: flex; align-items: center; gap: 14px; }
+.va-head > .ch-pop, .va-head > .chip { margin-inline-start: auto; }
+.va-head > .chip + .ch-pop { margin-inline-start: 0; }
+.va-head p { min-width: 0; margin: 0; max-width: 72ch; font-size: 15px; font-weight: 550; line-height: 1.4; color: var(--text); }
+.va-grade { font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.03em; color: var(--text); }
+.va-grade:is([data-g="A"], [data-g="B"]) { color: var(--up); }
+.va-grade:is([data-g="D"], [data-g="F"]) { color: var(--down); }
+.va-grade[data-g="C"] { color: var(--warn); }
+.va-qs { display: grid; }
+.va-qs > details { border-top: 1px solid var(--line); }
+.va-qs > details > summary { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 14px; align-items: center; gap: 10px; min-height: 42px; font-size: 13.5px; list-style: none; cursor: pointer; }
+.va-qs > details > summary::-webkit-details-marker { display: none; }
+.va-qs > details > summary::after { content: ""; width: 6px; height: 6px; margin-inline: 2px; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; }
+.va-qs > details[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+.va-qs > details > summary:hover { background: var(--hover); }
+.va-qs summary b { font-weight: 550; color: var(--text); }
+.va-qs summary span.num { font-size: 12px; color: var(--text-3); }
+.va-qs .va-tests { margin: 0 0 12px 28px; width: calc(100% - 28px); }
+.va-mark { display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--text-4); vertical-align: -3px; }
+.va-mark[data-s="pass"] { color: var(--up); }
+.va-mark[data-s="warn"] { color: var(--warn); }
+.va-mark[data-s="fail"] { color: var(--down); }
+.va-tests th { width: 210px; }
+.va-tests th .va-mark { margin-inline-end: 8px; }
+.va-tests .va-find { width: 99%; padding-block: 6px; text-align: start; white-space: normal; color: var(--text-2); }
+.va-tests .va-bar { width: 96px; min-width: 96px; }
+.va-gauge { position: relative; display: block; width: 80px; height: 4px; border-radius: 2px; background: var(--line-3); }
+.va-gauge i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--up) 55%, transparent); }
+.va-gauge b { position: absolute; top: -3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--up); box-shadow: 0 0 0 2px var(--panel); }
+.va-gauge b[data-s="warn"] { background: var(--warn); }
+.va-gauge b[data-s="fail"] { background: var(--down); }
+.va-none { color: var(--text-3) !important; }
+.va-say { font-size: 13px; font-weight: 500; }
+.va-say[data-tone] { color: var(--text); }
+.va-say[data-tone="down"] { color: var(--down); }
+.va-grades { display: grid; grid-template-columns: repeat(5, 40px); gap: 10px; height: 120px; }
+.va-grades > div { display: grid; grid-template-rows: 1fr auto auto; justify-items: center; gap: 2px; font-size: 12px; color: var(--text-3); }
+.va-grades i { align-self: end; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--text-4); }
+.va-grades > div:is([data-g="A"], [data-g="B"]) i { background: var(--down); }
+.va-grades b { font-weight: 550; color: var(--text); }
+.va-sens th i { display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 2px; }
+.va-sens tbody td { height: 58px; vertical-align: bottom; padding-bottom: 6px; text-align: center; }
+.va-sens thead th:not(:first-child) { text-align: center; }
+.va-sens td span { display: block; width: 26px; margin: 0 auto 3px; border-radius: 2px 2px 0 0; opacity: .45; }
+.va-sens td[data-now] span { opacity: 1; }
+.va-sens td[data-now] { font-weight: 600; }
+.va-moves { white-space: normal !important; }
+.va-moves span:not(.va-mark) { margin-inline-end: 12px; color: var(--text-2); white-space: nowrap; }
+.va-moves .va-mark { margin-inline-end: 3px; }
+.va-why { max-width: 460px; overflow: hidden; text-overflow: ellipsis; color: var(--text-2) !important; }
+.va-sign { display: flex; flex-wrap: wrap; gap: 8px; }
+.va-sign .input { width: 160px; }
+.va-sign .input + .input { flex: 1; width: auto; min-width: 180px; max-width: 420px; }
+.rs-field input.va-cap { width: 104px; }
+.va-paste { width: 100%; min-height: 0; padding: 8px 10px; font: 12px/1.6 var(--code); resize: vertical; }
+.va-bars { width: min(680px, calc(100vw - 32px)); }
+.va-bars .input.sm { width: 76px; }
+.va-bars td span { display: inline-block; width: 12px; color: var(--text-3); }
+.va-bars th label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.va-bars tr[data-off] { opacity: .5; }
+.va-bars .va-group th { height: 38px; padding-top: 10px; font-weight: 600; }
+.va-gate { display: flex; flex-wrap: wrap; gap: 12px 28px; padding-bottom: 10px; }
+.va-gate label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.va-gate .input { width: auto; }
+.va-gate input.input { width: 64px; margin-inline-end: 4px; }
+@media (max-width: 640px) {
+  .va-head { flex-wrap: wrap; }
+  .va-head p { flex-basis: calc(100% - 60px); font-size: 14px; }
+  .va-qs .va-tests { margin-inline-start: 0; width: 100%; }
+  .va-tests tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 6px 0; }
+  .va-tests :is(th, td) { width: auto; height: auto; padding: 2px 0; }
+  .va-tests .va-bar { display: none; }
+  .va-tests .va-find { grid-column: 1 / -1; width: auto; }
+}

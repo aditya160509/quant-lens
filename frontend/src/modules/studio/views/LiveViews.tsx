@@ -33,11 +33,12 @@ export function Paper({ result }: ViewProps) {
   const [from, setFrom] = useState("");
   const [busy, setBusy] = useState(false);
   const sid = m.strategy?.id;
+  const [stop, setStop] = useState(""), [why, setWhy] = useState("");
   const freeze = () => {
     if (!sid) return;
     setBusy(true);
-    void studio("POST", `/strategies/${sid}/freeze`, { version: m.strategy?.version, as_of: from || null })
-      .then(() => toast.success("Frozen. Run again to see paper."), (e) => toast.error(e instanceof Error ? e.message : "Failed")).finally(() => setBusy(false));
+    void studio("POST", `/strategies/${sid}/freeze`, { version: m.strategy?.version, as_of: from || null, why })
+      .then(() => { setStop(""); toast.success("Frozen. Run again to see paper."); }, (e: Error & { status?: number }) => (e.status === 409 ? setStop(e.message) : toast.error(e.message))).finally(() => setBusy(false));
   };
   return (
     <div style={{ display: "grid", gap: 10 }}>
@@ -48,6 +49,7 @@ export function Paper({ result }: ViewProps) {
           {f.drawdown_odds ? <p className="bd-find"><b>This drawdown</b>{pct(f.drawdown_odds.at_backtest, 0)} likely if the backtest is right, {pct(f.drawdown_odds.at_half, 0)} if the edge is half</p> : null}
         </>
       ) : f ? <Skipped reason={f.reason ?? "waiting"} /> : <Skipped reason="not frozen to paper" />}
+      {stop ? <label className="bd-find warning"><b>{stop}</b><input className="input" aria-label="Why it should start anyway" value={why} onChange={(e) => setWhy(e.target.value)} /></label> : null}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <input className="input" type="date" aria-label="Backdate start" value={from} onChange={(e) => setFrom(e.target.value)} />
         <button className="btn" disabled={busy || !sid} onClick={freeze}>{busy ? "Freezing…" : `Freeze v${m.strategy?.version ?? ""} to paper`}</button>

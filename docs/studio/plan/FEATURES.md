@@ -24,7 +24,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Chart | 79 | 2 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
 | Optimise | 149 | 1 | 0 | 7 |
-| Validate | 20 | 14 | 6 | 0 |
+| Validate | 67 | 3 | 0 | 1 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
 | Library | 0 | 8 | 21 | 4 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 17 | 0 | 10 | 0 |
 | Checks | 32 | 11 | 20 | 0 |
-| **Total** | 623 | 93 | 108 | 64 |
+| **Total** | 670 | 82 | 102 | 65 |
 
 ## Next
 
@@ -806,40 +806,40 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ### Verdict
 
-- [ ] V-11 Scorecard: each test Pass, Warn or Fail with threshold, actual number, one-line reason and link; weakest test highlighted; thresholds editable per user or team as a validation policy **Partly.** Left: Warn level and saved policy per user (pass or fail, threshold, number and reason exist)
-- [ ] V-12 Profiles Quick (under 10 s), Standard and Full, each a saved list of tests and pass bars in Library; one-click run and a custom checklist **Partly.** Left: Standard profile and saved profiles (Quick and Full exist)
+- [x] V-11 Every test Pass, Close or Fail with its bar, number and one-line finding; bars can be changed and are kept
+- [x] V-12 Profiles Quick, Standard and Full; tests can be left out and the choice is kept
 - [x] V-44 One verdict with a reason chain
 - [x] V-50 Verdict: reason, cap at C on few trades, next test, what would change it (no tuning advice)
-- [ ] V-33 Verdict is bound to the strategy version; a code change marks it stale and says so **Partly.** Left: stale mark on the verdict itself (Home shows "validation expired")
-- [ ] V-40 Customise: test list per profile, pass thresholds, which tests block the verdict **Partly.** Left: saved test list and blocking tests (weights can be edited)
+- [x] V-33 Verdict is bound to the strategy version; a code change marks it stale and says so
+- [x] V-40 Customise: test list per profile, pass thresholds, which tests block the verdict
 - [x] V-46 Robustness tiles: pass, fail, skipped, each with reason and threshold
 - [x] V-45 One-page PDF and /share/<token> link from the run header
-- [ ] V-32 Each test shows a chart, a table, a two-line "how to read this", simulation count, seed and runtime; re-run with more simulations; export **Partly.** Left: "how to read this" and re-run per test (sims and seed can be set)
+- [x] V-32 Each test has its number, a sentence and a chart or table; simulations and seed can be set, and everything can be taken out
 
 ### Walk-forward and splits
 
 - [x] V-13 Walk-forward anchored or rolling, with purge and re-optimise on or off
 - [x] V-14 Stitched out-of-sample periods from walk-forward; efficiency; windows table
-- [ ] V-15 Randomised out-of-sample blocks
-- [ ] V-16 k-fold by time blocks with purge and embargo **Partly.** Left: plain k-fold (combinatorial CPCV paths exist)
-- [ ] V-17 Walk-forward matrix: 3D surface and the "k of n cells pass" rule **Partly.** Left: 3D surface and the k of n rule (heat map exists)
+- [x] V-15 Randomised out-of-sample blocks
+- [x] V-16 k-fold by time blocks with purge and embargo
+- [x] V-17 Walk-forward matrix as a heat map, with how many of the ways to cut the history pass
 - [x] V-39 Out-of-sample on unseen symbols: train on half the universe, test on the other half
 - [x] V-49 Walk-forward efficiency, windows table with chosen parameters, drift line
-- [ ] V-41 Hold-out enforced at project or team level, not only per strategy **Partly.** Left: project and team level (sealed per strategy)
+- [x] V-41 A smallest hold-out can be set for every validation, not only per strategy
 
 ### Robustness
 
 - [x] V-19 Price-path robustness: noise, vs random, vs shifted starts, vs other names, permutation (MCPT)
-- [ ] V-20 Noise test shows band width, not only pass or fail **Partly.** Left: width shown as one number (the run table and stress fan exist)
-- [ ] V-21 Synthetic price paths: block bootstrap and GARCH
-- [ ] V-22 Trade-list Monte Carlo in Validate: reshuffle, resample, random trade skip, randomised exits, variance test; confidence table 80, 90, 95, 99 **Partly.** Left: randomised exits and variance test
+- [x] V-20 Noise test shows band width, not only pass or fail
+- [x] V-21 Pasts redrawn from blocks of real days, and with volatility that feeds on itself (GARCH)
+- [x] V-22 Trade-list Monte Carlo in Validate: reshuffle, resample, random trade skip, randomised exits, variance test; confidence table 80, 90, 95, 99
 - [x] V-23 Delayed entry at 1, 2 and 5 bars
 - [x] V-24 Cost stress 1× to 3× with the break-even marked
 - [x] V-25 Liquidity cap as a share of volume
-- [ ] V-26 Partial fills, spread widening and missed fills **Partly.** Left: partial fills and missed fills (random extra slippage exists)
-- [ ] V-27 Parameter permutation grid around the chosen values; % change randomisation with probability and max change; sensitivity plot; Taguchi; plateau width **Partly.** Left: random % change with probability, Taguchi and sensitivity plot (share of nearby settings in profit exists)
+- [x] V-26 Partial fills, spread widening and missed fills
+- [x] V-27 Nearby settings, every setting nudged at random, and each one from 30% below to 30% above
 - [x] V-37 Skip X% of trades test; per-trade slippage randomisation (from SQX)
-- [ ] V-38 Higher-precision check: re-run on a different fill model
+- [x] V-38 Higher-precision check: re-run on a different fill model
 - [x] V-47 Vs random: histogram of random strategies with the same trade count, holding time, stop and target; ours marked
 - [x] V-48 Shocks: gap down 10%, volatility ×3, everything moves with the market (labelled synthetic)
 
@@ -847,20 +847,66 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 - [x] V-28 Regime tests: performance by regime, worst regime, rolling consistency, year-by-year table
 - [x] V-29 Pass bars must hold in each regime, not only on average
-- [ ] V-30 Sanity: look-ahead re-run on truncated data and compare signals; single-trade dependence; data-leak scan **Partly.** Left: data-leak scan (cut-date re-run and best-trade-removed exist)
+- [x] V-30 Signals compared with later prices hidden, the best trade removed, and the price data checked
 
 ### Luck
 
-- [ ] V-18 White's reality check or SPA test
+- [x] V-18 White's reality check or SPA test
 - [x] V-42 Deflated Sharpe on the effective trial count, carried from Optimise
 - [x] V-43 Luck tests: luck lottery, deflated Sharpe, PBO with logit histogram, Harvey-Liu haircut, minimum track record, power card, CPCV violin
 
 ### Scale and gates
 
-- [ ] V-31 Workflow chaining: run a chain on every strategy in a folder; auto-dismiss on fail; table of survivors
+- [x] V-31 The same validation for many strategies, best first; each can be opened
 - [ ] V-34 Same suite on a portfolio, including correlation stability **Partly.** Left: the full suite on a portfolio (combined grade exists)
-- [ ] V-35 Live gate: a deployment can require a minimum grade; override needs a typed reason in the audit log
+- [x] V-35 Live gate: a deployment can require a minimum grade; override needs a typed reason in the audit log
 - [x] V-36 Simulations default 1,000, up to 100,000; fixed or random seed; compute budget
+
+### Edge or market (research round, 2026-12)
+
+- [x] V-51 Skill apart from the market: the return left after holding the same names in the same average size, drawn beside the total. Every luck test reads this line, not the total
+- [x] V-52 Chance the skill is zero, with errors that allow for days that move together (Newey-West)
+- [x] V-53 Shuffled prices keep names moving together and each day whole (gap, range, volume), and compare skill, not Sharpe
+- [x] V-54 The same search on shuffled prices: the best of all settings against the best the same search finds where nothing exists (Masters, Build Alpha)
+- [x] V-55 Random entries compared without costs on either side
+- [x] V-56 How much hangs on the best days, one year or one name (concentration)
+- [x] V-57 Is it fading: skill by year, first half against second, with the chance the drop is luck
+
+### The grade itself
+
+- [x] V-58 Verdict from four questions in order: an edge, more than luck, survives small changes, a test that can be trusted. No edge stops at D whatever else passes
+- [x] V-59 The grade tested on the reader's own rule: how often it gives A or B on shuffled prices where no skill can exist (nobody shows this)
+- [x] V-60 The page's measured error rates kept as a test: A or B in at most 5% of markets without an edge, and a planted edge found
+- [x] V-61 Breaking points: the smallest delay, cost, missed fills, price change and setting change that halves the result
+- [ ] V-62 The strongest reasons for and against, taken from the tests **Partly.** Left: reasons for it (reasons against are shown)
+- [x] V-63 A written reason why the edge should exist is asked for before the grade can be complete
+
+### More ways to break it
+
+- [x] V-64 Exits moved at random with entries kept (Build Alpha randomised Monte Carlo)
+- [x] V-65 Winning less often: the same trades with 5, 10 and 15 points fewer wins, and the win rate at which the profit is gone (Build Alpha variance test)
+- [x] V-66 One parameter at a time from 30% below to 30% above, as lines
+- [x] V-67 Pasts redrawn from real days, half of them with calm and wild spells in a new order
+- [x] V-68 Width beside the pass: near worst, near best and where the real result sits among the altered runs
+- [x] V-69 Price data checked for the names traded: opens that lean to one side, stuck prices, holes, jumps, prices outside the day (Meena and Pinsky 2026: overfitting tests rate bad data as robust)
+
+### What to expect
+
+- [x] V-70 Sharpe to expect: tested, without the market, after every try, beside the 73% median loss from test to live found over 215 bank strategies (Suhonen, Lennkh and Perez 2017)
+- [ ] V-71 Alarm line: the return below which the live strategy no longer matches its test, after 1, 3, 6 and 12 months; Live uses the same line **Partly.** Left: Live reading the same line
+- [x] V-72 Opened hold-out drawn against the range the test expected, with its skill
+
+### Working with it
+
+- [x] V-73 The reader's own bars, tests that decide and tests left out, saved and used everywhere a grade is given
+- [x] V-74 Every validation of a strategy in one list, with the grade and what changed between two of them
+- [x] V-75 Sign-off with a name and a note, kept with the version
+- [x] V-76 Check a trade list from elsewhere: paste or bring in a file and get the tests that need only trades (StrategyProof, TokIO)
+- [x] V-77 The same validation for many strategies at once, best first
+- [x] V-78 Validate from Python, with every test's number in a data frame
+- [x] V-79 Results out as Excel and JSON with the setup inside
+- [x] V-80 Is it new: how closely it moves with the strategies already saved
+- [ ] V-81 Validation again on its own when new data arrives. Needs the daily update job (DR-3) **Later.** Needs the daily update job (DR-3)
 
 ## Portfolio
 

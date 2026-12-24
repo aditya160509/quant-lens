@@ -18,7 +18,7 @@ from app.services.shared.formula import BINOPS, CMPOPS, SignalError
 from app.services.shared.formula import parse as _parse
 
 from . import (
-    fast,  # noqa: F401  puts the compiled loops into ta
+    fast,  # also puts its loops into ta
     ta,
 )
 
@@ -110,7 +110,7 @@ def _closed_period(x, dates: pd.DatetimeIndex, frequency: str):
 
 # name -> (callable, arg names, doc, example); window args are named "n"
 OPERATORS: dict[str, tuple[Any, list[str], str, str]] = {
-    "sma": (_roll("mean"), ["x", "n"], "Simple moving average over n bars", "sma(close, 50)"),
+    "sma": (lambda x, n: fast.rolling_mean(np.ascontiguousarray(_df(x).to_numpy(float)), n) if n >= 1 else _roll("mean")(x, n), ["x", "n"], "Simple moving average over n bars", "sma(close, 50)"),
     "ema": (_ema, ["x", "n"], "Exponential moving average, span n", "ema(close, 20)"),
     "std": (lambda x, n: _df(x).rolling(n, min_periods=n).std(ddof=0).to_numpy(), ["x", "n"],
             "Population standard deviation over n bars (LEAN StandardDeviation; Bollinger width)", "std(returns, 20)"),

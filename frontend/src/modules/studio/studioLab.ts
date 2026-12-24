@@ -45,13 +45,6 @@ function toSpec(f: RawFeature): FeatureSpec {
 
 const sign = (v: number, d = 0) => `${v > 0 ? "+" : ""}${pct(v, d)}`;
 
-/** Validate hero: the grade and its one reason. */
-function validateHero(r: FeatureResult): HeroSpec | null {
-  const g = (r.meta as { grade?: { grade: string; reason: string; cap: string | null } }).grade;
-  if (!g) return null;
-  return { figure: g.grade, tone: g.grade <= "B" ? "up" : g.grade === "C" ? "warn" : "down", versus: g.cap ? `capped at ${g.cap}` : undefined };
-}
-
 /** Portfolio hero: the combined line against each member. */
 function portfolioHero(r: FeatureResult): HeroSpec | null {
   const m = r.meta as { headline?: string; names?: string[]; total_return?: number };
@@ -83,7 +76,13 @@ registerViews({ stTogether: MV.Together, stStyles: MV.Styles, stStates: MV.Marke
 const PV = group(() => import("./views/PortfolioViews") as Promise<Record<string, unknown>>);
 registerViews({ stTree: PV.Tree, stWeightsTime: PV.WeightsOverTime, stFrontier: PV.FrontierView, stPfRisk: PV.RiskStats, stPfBook: PV.DeployBook }, ["stWeightsTime", "stFrontier"]);
 const VV = group(() => import("./views/ValidateViews") as Promise<Record<string, unknown>>);
-registerViews({ stTiles: VV.Tiles, stScorecard: VV.Scorecard, stStitched: VV.Stitched, stVsRandom: VV.VsRandom, stLottery: VV.Lottery, stHoldout: VV.Holdout, stCertificate: VV.Certificate, stWfMatrix: VV.WfMatrix, stCpcv: VV.Cpcv, stPower: VV.Power, stPboLogits: VV.PboLogits, stPboRanks: VV.PboRanks, stWfBands: VV.WfBands, stStress: VV.Stress }, ["stTiles", "stStitched"]);
+registerViews({ stTiles: VV.Tiles, stCertificate: VV.Certificate, stWfMatrix: VV.WfMatrix, stCpcv: VV.Cpcv, stPower: VV.Power, stPboLogits: VV.PboLogits, stPboRanks: VV.PboRanks }, ["stTiles"]);
+const VA = group(() => import("./views/validate/Verdict") as Promise<Record<string, unknown>>);
+const VE = group(() => import("./views/validate/Evidence") as Promise<Record<string, unknown>>);
+const VR = group(() => import("./views/validate/Record") as Promise<Record<string, unknown>>);
+registerViews({ stVerdict: VA.Verdict, stEdge: VA.EdgeSplit, stBreaking: VA.Breaking, stExpectLive: VA.Expect, stGradeCheck: VA.GradeCheck,
+  stShuffled: VE.Shuffled, stRandomEntries: VE.RandomEntries, stWalk: VE.WalkForward, stSplits: VE.Splits, stLuck: VE.Luck, stHangs: VE.Hangs, stOtherPasts: VE.OtherPasts, stSensitivity: VE.Sensitivity, stExecution: VE.Execution, stTradeLuck: VE.TradeLuck, stMarketStates: VE.States, stCases: VE.Elsewhere, stFaults: VE.DataFaults,
+  stHoldout: VR.Holdout, stHistory: VR.History, stPeers: VR.Peers, stManyValid: VR.Many, stTradeList: VR.TradeList }, ["stVerdict", "stEdge"]);
 const LV = group(() => import("./views/LiveViews") as Promise<Record<string, unknown>>);
 registerViews({ stOrders: LV.Orders, stPaper: LV.Paper, stAlerts: LV.Alerts, stReconcile: LV.Reconcile }, ["stOrders", "stPaper"]);
 const TS = group(() => import("@/modules/screener/test/TearSheet") as Promise<Record<string, unknown>>);
@@ -173,39 +172,45 @@ export const STUDIO_LAB: LabConfig = {
       drop: ["cost_ladder", "my_limits", "limits", "attribution", "weights", "ruin", "streaks", "holdings", "side_stats"],
     },
     st03: {
-      hero: validateHero,
+      bare: true,
+      drop: ["verdict", "search", "luck", "windows", "splits", "folds", "cpcv", "pbo_pairs", "noise_runs", "redrawn", "parameters", "nudge", "cost_sweep", "mc_trades", "years", "unseen", "related", "shifted", "sanity", "holdout"],
       sections: [
         { id: "verdict", label: "Verdict", items: [
-          { keys: ["tiles"], span: 12, view: "stTiles", title: "Tests" },
-          { keys: ["verdict"], span: 12, view: "stScorecard", title: "Scorecard" },
+          { keys: ["tiles"], span: 12, view: "stVerdict", title: "Verdict" },
+          { keys: ["edge"], span: 7, view: "stEdge", title: "Skill and market" },
+          { keys: ["breaking"], span: 5, view: "stBreaking", title: "What breaks it" },
+          { keys: ["tiles"], span: 7, view: "stExpectLive", title: "What to expect live" },
+          { keys: ["tiles"], span: 5, view: "stGradeCheck", title: "Is this grade ever wrong" },
         ] },
-        { id: "wf", label: "Walk-forward", items: [
-          { keys: ["walk_forward"], span: 12, view: "stStitched", title: "Stitched out-of-sample" },
-          { keys: ["windows"], span: 12, view: "stWfBands", title: "In-sample against out-of-sample" },
-          { keys: ["windows"], span: 12, view: "dataTable", title: "Windows" },
-          { keys: ["wf_matrix"], span: 6, view: "stWfMatrix", title: "Windows × in-sample length" },
-          { keys: ["cpcv_paths"], span: 6, view: "stCpcv", title: "CPCV paths" },
+        { id: "edge", label: "Edge", items: [
+          { keys: ["mcpt"], span: 6, view: "stShuffled", title: "Shuffled prices" },
+          { keys: ["vs_random"], span: 6, view: "stRandomEntries", title: "Random entries" },
+          { keys: ["walk_forward"], span: 12, view: "stWalk", title: "Walk-forward" },
+          { keys: ["lottery"], span: 6, view: "stLuck", title: "Against luck" },
+          { keys: ["splits"], span: 6, view: "stSplits", title: "Random unseen parts" },
+          { keys: ["concentration"], span: 12, view: "stHangs", title: "What it hangs on" },
+          { keys: ["wf_matrix"], span: 6, view: "stWfMatrix", title: "Windows by length" },
+          { keys: ["cpcv_paths"], span: 6, view: "stCpcv", title: "Recombined pasts" },
+          { keys: ["pbo_logits"], span: 6, view: "stPboLogits", title: "Overfitting" },
+          { keys: ["tiles"], span: 6, view: "stPower", title: "Would this history show an edge" },
         ] },
-        { id: "robust", label: "Robustness", items: [
-          { keys: ["vs_random"], span: 7, view: "stVsRandom", title: "Vs random entries" },
-          { keys: ["execution"], span: 5, view: "dataTable", title: "Execution" },
-          { keys: ["parameters"], span: 12, view: "dataTable", title: "Nearby settings" },
-          { keys: ["stress"], span: 12, view: "stStress", title: "Stress: moved settings, dearer fills, noisy prices" },
-          { keys: ["noise"], span: 6, view: "dataTable", title: "Price noise" },
-          { keys: ["mcpt"], span: 6, view: "dataTable", title: "Permutation" },
-          { keys: ["shocks"], span: 12, view: "dataTable", title: "Shocks" },
-          { keys: ["shifted"], span: 6, view: "dataTable", title: "Shifted starts" },
-          { keys: ["related"], span: 6, view: "dataTable", title: "Other names" },
+        { id: "stress", label: "Stress", items: [
+          { keys: ["noise"], span: 12, view: "stOtherPasts", title: "Other pasts" },
+          { keys: ["sensitivity"], span: 12, view: "stSensitivity", title: "One setting at a time" },
+          { keys: ["execution"], span: 12, view: "stExecution", title: "Costs and fills" },
+          { keys: ["exits"], span: 12, view: "stTradeLuck", title: "Trades" },
+          { keys: ["regimes"], span: 6, view: "stMarketStates", title: "Market states" },
+          { keys: ["data"], span: 6, view: "stFaults", title: "Price data" },
+          { keys: ["shocks"], span: 12, view: "stCases", title: "Other cases" },
         ] },
-        { id: "luck", label: "Luck", items: [
-          { keys: ["lottery"], span: 7, view: "stLottery", title: "Luck lottery" },
-          { keys: ["luck"], span: 5, view: "dataTable", title: "Luck measures" },
-          { keys: ["pbo_logits"], span: 6, view: "stPboLogits", title: "Overfitting logits" },
-          { keys: ["pbo_pairs"], span: 6, view: "stPboRanks", title: "Winner in vs out of sample" },
-          { keys: ["tiles"], span: 12, view: "stPower", title: "Power" },
+        { id: "record", label: "Record", items: [
+          { keys: ["tiles"], span: 6, view: "stHoldout", title: "Hold-out" },
+          { keys: ["tiles"], span: 6, view: "stCertificate", title: "Certificate" },
+          { keys: ["tiles"], span: 12, view: "stHistory", title: "Every validation" },
+          { keys: ["peers"], span: 6, view: "stPeers", title: "Is it new" },
+          { keys: ["tiles"], span: 6, view: "stManyValid", title: "Other strategies" },
+          { keys: ["tiles"], span: 12, view: "stTradeList", title: "Trades from elsewhere" },
         ] },
-        { id: "holdout", label: "Hold-out", items: [{ keys: ["tiles"], span: 12, view: "stHoldout", title: "Sealed hold-out" }] },
-        { id: "certificate", label: "Certificate", items: [{ keys: ["tiles"], span: 12, view: "stCertificate", title: "Certificate" }] },
       ],
     },
     st04: {

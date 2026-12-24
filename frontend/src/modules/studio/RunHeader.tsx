@@ -71,10 +71,10 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
               </div>
             </details>
           ) : null}
-          {(feature.id === "st01" || feature.id === "st02") && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
+          {feature.id !== "st04" && feature.id !== "st05" && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
           {oneOff ? <span className="chip warn num" title="Run with these values; the saved strategy is unchanged">{Object.entries(oneOff).map(([k, v]) => `${k} ${v}`).join(", ")}</span> : null}
           {feature.id === "st01" ? <MoveParameter meta={r.meta} oneOff={oneOff} /> : null}
-          {(feature.id === "st01" || feature.id === "st02") && m.period ? <span className="chip num" title={sweep?.holdout_from ? `Sealed from ${sweep.holdout_from}` : undefined}>{m.period[0]} to {m.period[1]}</span> : null}
+          {feature.id !== "st04" && feature.id !== "st05" && m.period ? <span className="chip num" title={sweep?.holdout_from ? `Sealed from ${sweep.holdout_from}` : undefined}>{m.period[0]} to {m.period[1]}</span> : null}
           {sweep?.strategy?.id && sweep.run?.id ? <OutOfDate strategyId={sweep.strategy.id} job={sweep.run.id} /> : null}
           <span style={{ flex: 1 }} />
           {feature.id === "st02" ? <SweepsMenu run={run} /> : null}

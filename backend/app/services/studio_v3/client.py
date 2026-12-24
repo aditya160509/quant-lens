@@ -110,3 +110,31 @@ class Studio:
     def open(self, job_id: str) -> Sweep:
         """A sweep that was run before."""
         return Sweep(self, job_id)
+
+    def validate(self, strategy: str, every: float = 0.5, **setup: Any) -> Validation:
+        """Validates a saved strategy (id or name) and waits. `setup` as in the form: profile="full", symbols=[...], start="2012-01-01"."""
+        table = self.strategies()
+        found = table[(table["id"] == strategy) | (table["name"] == strategy)]
+        if found.empty:
+            raise ValueError(f"No saved strategy called {strategy}")
+        job = self.call("POST", "/feature/st03/jobs", {"payload": {"strategy_id": found.iloc[0]["id"], **setup}})["job_id"]
+        while (state := self.call("GET", f"/jobs/{job}"))["status"] in ("queued", "running"):
+            time.sleep(every)
+        if state["status"] != "completed":
+            raise RuntimeError(state.get("error") or state["status"])
+        return Validation(state["result"])
+
+
+class Validation:
+    """A finished validation: `grade`, `reason`, every test as a data frame, and any table by name."""
+
+    def __init__(self, result: dict[str, Any]):
+        self.result, self.meta = result, result["meta"]
+        self.grade, self.reason = self.meta["grade"]["grade"], self.meta["grade"]["reason"]
+
+    @property
+    def tests(self) -> pd.DataFrame:
+        return pd.DataFrame(self.meta["tiles"])[["name", "question", "status", "value", "threshold", "finding"]]
+
+    def table(self, name: str) -> pd.DataFrame:
+        return pd.DataFrame(self.result["tables"].get(name) or self.result["charts"].get(name) or [])

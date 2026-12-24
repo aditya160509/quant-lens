@@ -502,3 +502,14 @@ def test_a_waiting_run_can_go_first(tmp_path):  # O-143
     gate.set()
     [f.result(5) for f in futures]
     assert sorted(order) == [2, 3, 4] and jobs.get(ids[4])["status"] == "completed"
+
+
+def test_no_job_route_hides_another():  # /jobs/{id}/{anything} once answered before /cancel did
+    from fastapi.testclient import TestClient
+
+    from main import app
+
+    web = TestClient(app)
+    for what in ("cancel", "pause"):
+        assert web.post(f"/api/studio-v3/jobs/none/{what}").status_code == 404, what
+    assert web.post("/api/studio-v3/jobs/none/resume").json() == {"job_id": "none", "paused": False}

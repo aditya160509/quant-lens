@@ -172,3 +172,18 @@ def test_the_compiled_loop_gives_the_same_numbers_bit_for_bit(monkeypatch):
             plain = f(v, 14)
             monkeypatch.setattr(ta, "smooth_rows", fast._smooth_rows)
             assert np.array_equal(f(v, 14), plain, equal_nan=True)
+
+
+def test_the_compiled_mean_is_the_pandas_one():
+    import numpy as np
+    import pandas as pd
+
+    from app.services.studio_v3.core import fast
+
+    x = 1e4 + np.cumsum(np.random.default_rng(3).normal(size=(900, 5)), axis=0)
+    x[:50, 1], x[300, 2], x[400:460, 3], x[:, 4] = np.nan, np.nan, 7.25, np.nan
+    for n in (1, 2, 20, 200, 1000):
+        want = pd.DataFrame(x).rolling(n, min_periods=n).mean().to_numpy()
+        got = fast.rolling_mean(x, n)
+        assert np.array_equal(np.isnan(got), np.isnan(want)) and np.allclose(got, want, rtol=1e-13, atol=0, equal_nan=True)
+    assert (fast.rolling_mean(x, 20)[430:455, 3] == 7.25).all()

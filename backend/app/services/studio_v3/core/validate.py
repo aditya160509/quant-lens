@@ -17,13 +17,15 @@ from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle, ha
 from app.services.shared import metrics as M
 
 from . import compile as C
-from . import engine, limits, paths, store
+from . import edge, engine, limits, paths, store, verdict
 from .backtest import FEW_TRADES, Refusal, _simulate_python, prepare, simulate
 from .formula import History
 from .spec import Settings, Strategy
 
-PROFILES = {"quick": {"noise": 20, "mcpt": 20, "random": 300, "windows": 4, "cells": 16},
-            "full": {"noise": 100, "mcpt": 200, "random": 1000, "windows": 8, "cells": 49}}
+PROFILES = {"check": {"noise": 3, "mcpt": 39, "search": 19, "random": 300, "windows": 4, "cells": 16, "splits": 200, "nudge": 3, "fills": 1, "redrawn": 3},  # for testing the grade: only what decides an A or a B
+            "quick": {"noise": 30, "mcpt": 99, "search": 19, "random": 500, "windows": 4, "cells": 16, "splits": 300, "nudge": 30, "fills": 5, "redrawn": 40},
+            "standard": {"noise": 100, "mcpt": 199, "search": 59, "random": 1000, "windows": 6, "cells": 25, "splits": 1000, "nudge": 100, "fills": 15, "redrawn": 100},
+            "full": {"noise": 300, "mcpt": 499, "search": 199, "random": 5000, "windows": 8, "cells": 49, "splits": 2000, "nudge": 200, "fills": 30, "redrawn": 200}}
 WEIGHTS = {"walk_forward": 3, "vs_random": 2, "noise": 2, "mcpt": 2, "delay": 1, "costs": 2, "parameters": 2, "dsr": 3, "pbo": 2,
            "mc_trades": 1, "skip_trades": 2, "regimes": 2, "sanity": 2, "unseen": 1, "invariants": 3}
 NAMES = {"walk_forward": "Walk-forward", "vs_random": "Vs random entries", "noise": "Price noise", "mcpt": "Permutation (MCPT)", "delay": "Delay 1 bar",
@@ -128,7 +130,10 @@ def vs_random(r: engine.Result, close: np.ndarray, n: int, seed: int) -> dict:
         ok = np.isfinite(r0) & np.isfinite(r1) & (r0 > 0)
         means[i] = np.mean(side[ok] * (r1[ok] / r0[ok] - 1)) if ok.any() else np.nan
     means = means[np.isfinite(means)]
-    real = float(np.mean(t[:, engine.T_RET]))
+    e0, s0 = t[:, engine.T_ENTRY_BAR].astype(int), t[:, engine.T_SYM].astype(int)
+    a, b = close[e0, s0], close[np.minimum(e0 + hold, T - 1), s0]
+    ok = np.isfinite(a) & np.isfinite(b) & (a > 0)
+    real = float(np.mean(side[ok] * (b[ok] / a[ok] - 1))) if ok.any() else 0.0  # both sides from close to close and without costs, or random entries would start ahead
     beat = float((real > means).mean())
     return {"status": "pass" if beat >= 0.95 else "fail", "beats": beat, "real": real, "random_median": float(np.median(means)),
             "hist": np.histogram(means, bins=30)[0].tolist(), "edges": np.histogram(means, bins=30)[1].tolist()}
@@ -299,16 +304,75 @@ def open_holdout(sid: str | None, version: int | None, actor: str) -> list[dict]
     return looks
 
 
+def data_checks(panel, traded: np.ndarray) -> list[dict]:
+    """Faults in the prices of the names traded that no overfitting test can see, because they repeat out of sample."""
+    o, h, lo, c, v = (getattr(panel, f)[:, traded] for f in ("open", "high", "low", "close", "volume"))
+    names = [panel.symbols[i] for i in traded]
+    live = np.isfinite(c)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        jump = np.abs(c[1:] / c[:-1] - 1)
+        still = c[1:] == c[:-1]
+        middle = (h + lo) / 2
+        wide = live & (h > lo)
+        up = np.where(wide, o > middle, False).sum(0)
+        n = np.maximum(wide.sum(0), 1)
+        lean = (up / n - 0.5) * 2 * np.sqrt(n)
+        outside = (live & ((o > h * 1.0005) | (o < lo * 0.9995) | (c > h * 1.0005) | (c < lo * 0.9995))).sum(0)
+    runs = np.zeros(len(names), int)
+    longest = runs.copy()
+    for row in still:
+        runs = np.where(row, runs + 1, 0)
+        longest = np.maximum(longest, runs)
+    first, last = live.argmax(0), len(c) - 1 - live[::-1].argmax(0)
+    holes = np.array([(~live[a:b + 1, i]).mean() if live[:, i].any() else 0 for i, (a, b) in enumerate(zip(first, last, strict=True))])
+    rows = [("Prices outside the day's range", outside > 5, outside, "days"), ("Opens lean to one side of the day", np.abs(lean) > 6, np.abs(lean), "standard errors"), ("Price stuck for a week or more", longest >= 5, longest, "days"),
+            ("A move above 50% in a day", (jump > 0.5).sum(0) > 0, (jump > 0.5).sum(0), "days"), ("Missing days", holes > 0.02, holes * 100, "% of days"), ("Days without volume", (live & ~(v > 0)).sum(0) > 0.01 * live.sum(0), (live & ~(v > 0)).sum(0), "days")]
+    return [{"check": label, "ok": not bad.any(), "names": int(bad.sum()), "worst": names[int(np.nanargmax(size))] if bad.any() else None, "size": float(np.nanmax(size)) if bad.any() else 0.0, "unit": unit} for label, bad, size, unit in rows]
+
+
+def moved_exits(trades: np.ndarray, close: np.ndarray, sims: int, seed: int) -> tuple[float, np.ndarray]:
+    """Entries kept, every exit moved at random by up to 30% of the time held (at least a day): the mean trade before, and in each run."""
+    e, x, s = (trades[:, k].astype(int) for k in (engine.T_ENTRY_BAR, engine.T_EXIT_BAR, engine.T_SYM))
+    side, reach = np.sign(trades[:, engine.T_DIR]), np.maximum(1, np.ceil(0.3 * (x - e))).astype(int)
+    filled = pd.DataFrame(close).ffill().to_numpy()
+    cost = float(trades[:, engine.T_COSTS].sum() / max(np.abs(trades[:, engine.T_SHARES] * trades[:, engine.T_ENTRY_PX]).sum(), 1e-9))
+    mean = lambda at: np.nanmean(side * (filled[at, s] / filled[e, s] - 1), axis=-1) - cost
+    rng = np.random.default_rng([seed, 11])
+    return float(mean(x)), np.concatenate([mean(np.clip(x + rng.integers(-reach, reach + 1, (min(500, sims - a), len(x))), e + 1, len(close) - 1)) for a in range(0, sims, 500)])
+
+
+def fewer_wins(pnl: np.ndarray, cap: float, seed: int, sims: int = 1000) -> dict | None:
+    """The same trades winning less often: the middle and the near-worst return, and the win rate at which the profit is gone."""
+    won, lost = pnl[pnl > 0], pnl[pnl <= 0]
+    if len(won) < 5 or len(lost) < 5:
+        return None
+    n, rate, rng = len(pnl), len(won) / len(pnl), np.random.default_rng([seed, 12])
+    rows = []
+    for drop in (0, 0.05, 0.10, 0.15):
+        hits = rng.random((sims, n)) < max(0.0, rate - drop)
+        total = np.where(hits, won[rng.integers(0, len(won), (sims, n))], lost[rng.integers(0, len(lost), (sims, n))]).sum(1) / cap
+        rows.append({"win_rate": rate - drop, "median": float(np.median(total)), "p5": float(np.percentile(total, 5))})
+    even = -lost.mean() / (won.mean() - lost.mean())
+    return {"rows": rows, "win_rate": rate, "break_even": float(even)}
+
+
 def run_validate(spec: Strategy, settings: Settings, sid: str | None = None, version: int | None = None, profile: str = "quick", weights: dict | None = None,
-                 show_holdout: bool = False, actor: str = "human", progress=None, anchored: bool = False, purge: int = 5, reopt: bool = True, volume_cap: float = 0.01, sims: int = 1000) -> dict:
+                 show_holdout: bool = False, actor: str = "human", progress=None, anchored: bool = False, purge: int = 5, reopt: bool = True, volume_cap: float = 0.01, sims: int = 1000,
+                 rules: dict | None = None, prep=None) -> dict:
+    """`rules`: the reader's policy (verdict.policy). `prep`: other prices than the settings', used to test the grade itself."""
     stage = progress or (lambda *_: None)
     sims = max(1, min(int(sims or 1000), MAX_SIMS))
     prof = PROFILES.get(profile, PROFILES["quick"])
+    rules = verdict.policy() if rules is None else rules
+    off = set(rules.get("off") or [])
     if not C.compile_spec(spec)["ok"]:
         raise Refusal("The strategy does not compile.", ["fix the rule in Build"])
-    stage("load", 5)
-    prep = prepare(settings)
-    p, dates, cap = prep.panel, prep.panel.dates, settings.capital
+    if settings.holdout < rules.get("holdout", 0) and prep is None:
+        settings = settings.model_copy(update={"holdout": rules["holdout"]})
+    stage("load", 3)
+    own_world = prep is None
+    prep = prep or prepare(settings)
+    p, dates, cap, seed = prep.panel, prep.panel.dates, settings.capital, settings.seed
     sig = C.signals(spec, prep.sig_bars, dates)
     base = simulate(spec, prep, settings, sig=sig)
     closed = base.trades[base.trades[:, engine.T_REASON] != engine.R_OPEN]
@@ -317,207 +381,287 @@ def run_validate(spec: Strategy, settings: Settings, sid: str | None = None, ver
     years = len(dates) / 252
     base_sr, daily = _sharpe(base.equity), _daily(base.equity)
     few = len(closed) < FEW_TRADES
-    tiles: list[dict] = []
+    market = edge.universe_return(p.close)
+    skill, beta = edge.split(daily, market)
+    skill_sr = edge.sharpe(skill)
+    by_skill = skill_sr > 0  # what is left after a change is read on skill where there is some, on the plain Sharpe otherwise
+    level = skill_sr if by_skill else base_sr
+    rng = np.random.default_rng(seed)
+    q = lambda a, pc: float(np.percentile(a, pc))
+    tests: list[dict] = []
     tables: dict[str, list] = {}
     charts: dict[str, list] = {}
+    detail: dict = {}
 
-    if "assert_invariant" in spec.code:  # B-39: a violated invariant fails the step whatever the other tests say
-        found: dict = {}
-        _simulate_python(spec, prep, settings, output=found)
-        broken = found.get("invariants")
-        tiles.append(_tile("invariants", "fail" if broken else "pass", broken["count"] if broken else 0, "no violation",
-                           f"{broken['count']} violations, first on {broken['rows'][0]['date']} line {broken['rows'][0]['line']}: {broken['rows'][0]['text']}" if broken else "every assert_invariant held"))
-        if broken:
-            tables["invariants"] = broken["rows"]
+    def add(key: str, value, finding: str = "", reason: str = "", **more) -> None:
+        if key not in off:
+            tests.append(verdict.answer(key, value, finding, reason, rules, **more))
 
-    stage("walk-forward", 15)
-    cells = _cells(spec, prof["cells"])
-    curves = [(c, simulate(spec, prep, settings, params=c).equity) for c in cells] if cells else [({}, base.equity)]
-    if few:
-        tiles.append(_tile("walk_forward", "skipped", reason=f"{len(closed)} closed trades; needs {FEW_TRADES}"))
-        wf = None
-    else:
-        wf, rows, curve = walk_forward(curves, dates, prof["windows"], anchored, purge, reopt)
-        tables["windows"], charts["walk_forward"] = rows, curve
-        if len(curves) > 1:
-            tables["wf_matrix"] = wf_matrix(curves, dates, anchored, purge, reopt)
-        ok = wf["wfe"] is not None and wf["wfe"] >= 0.5 and wf["oos_sharpe"] > 0
-        tiles.append(_tile("walk_forward", "pass" if ok else "fail", wf["wfe"], "efficiency ≥ 50% and out-of-sample Sharpe > 0",
-                           f"walk-forward efficiency {wf['wfe'] * 100:.0f}%, {wf['profitable']} of {wf['windows']} windows profitable" if wf["wfe"] is not None
-                           else f"in-sample windows lost money; {wf['profitable']} of {wf['windows']} out-of-sample windows profitable"))
+    def skills_of(eq: np.ndarray, m: np.ndarray = market) -> float:
+        return edge.sharpe(edge.split(_daily(eq), m)[0])
 
-    stage("vs random", 30)
-    vr = vs_random(base, p.close, prof["random"], settings.seed)
+    def read(eq: np.ndarray) -> float:
+        return skills_of(eq) if by_skill else _sharpe(eq)
+
+    def kept(values) -> float | None:
+        return float(np.nanmedian(values) / level) if level > 0.05 and len(values) else None
+
+    nothing = "there is no return to lose"
+
+    # 1. Is there an edge ---------------------------------------------------------------------------------------------
+    stage("edge", 6)
+    t, pv = edge.p_above_zero(skill)
+    gain = float(skill.mean() * 252)
+    add("skill", pv, f"beyond holding the same names in the same size it {'earned' if gain >= 0 else 'lost'} {abs(gain):.1%} a year (p {pv:.2f})", sharpe=skill_sr, t=t)
+    step = max(1, len(daily) // 500)
+    lines = np.stack([edge.curve(daily), edge.curve(beta * market), edge.curve(skill)], 1)
+    charts["edge"] = [{"date": str(dates[i].date()), "strategy": float(a), "market": float(b), "skill": float(c)} for i in [*range(0, len(lines) - 1, step), len(lines) - 1] for a, b, c in [lines[i]]]
+    detail["edge"] = {"beta": beta, "skill_sharpe": skill_sr, "skill_year": gain, "market_year": float(beta * market.mean() * 252), "total_year": float(daily.mean() * 252), "t": t, "p": pv}
+
+    vr = vs_random(base, p.close, prof["random"], seed)
     if vr["status"] == "skipped":
-        tiles.append(_tile("vs_random", "skipped", reason=vr["reason"]))
+        add("vs_random", None, reason=vr["reason"])
     else:
-        tiles.append(_tile("vs_random", vr["status"], vr["beats"], "beats 95%", f"beats {vr['beats'] * 100:.0f}% of {prof['random']} random-entry sets with the same trades and holding times"))
+        add("vs_random", vr["beats"], f"the average trade beats {vr['beats']:.0%} of {prof['random']:,} sets of random entries held as long")
         charts["vs_random"] = [{"bin": (a + b) / 2, "count": c} for a, b, c in zip(vr["edges"][:-1], vr["edges"][1:], vr["hist"], strict=True)]
         tables["vs_random"] = [{"real_mean_trade": vr["real"], "random_median": vr["random_median"], "beats": vr["beats"]}]
 
-    stage("noise", 40)
-    rng = np.random.default_rng(settings.seed)
-    noise_sr = [_sharpe(simulate(spec, prep, settings, sig=C.signals(spec, _noisy(prep.sig_bars, rng, 0.25), dates)).equity) for _ in range(prof["noise"])]
-    med = float(np.nanmedian(noise_sr))
-    tiles.append(_tile("noise", "pass" if base_sr > 0 and med >= 0.5 * base_sr else "fail", med, "median Sharpe ≥ half the original",
-                       f"with price noise the median Sharpe is {med:.2f} (original {base_sr:.2f})"))
-    tables["noise"] = [{"run": i + 1, "sharpe": s} for i, s in enumerate(noise_sr)]
+    stage("settings", 10)
+    cells = _cells(spec, prof["cells"])
+    curves = [(c, simulate(spec, prep, settings, params=c).equity) for c in cells] if cells else [({}, base.equity)]
+    skills = np.stack([edge.split(_daily(eq), market)[0] for _, eq in curves], 1)  # days by settings
+    alone = [(c, cap * edge.curve(skills[:, k])) for k, (c, _) in enumerate(curves)]
 
-    stage("stress", 50)
-    jit = [(k, d) for k, d in spec.parameter_definitions().items() if d.min is not None and d.max is not None and d.max > d.min]
-    stressed = []
-    for _ in range(prof["noise"]):
-        pj = {k: float(np.clip(d.value * (1 + rng.uniform(-0.1, 0.1)), d.min, d.max)) for k, d in jit}
-        pj = {k: float(round(v)) if dict(jit)[k].value.is_integer() else v for k, v in pj.items()}
-        stressed.append(simulate(spec, prep, settings, sig=C.signals(spec, _noisy(prep.sig_bars, rng, 0.1), dates, pj or None), cost_multiple=float(rng.uniform(1.0, 2.0))).equity)
-    charts["stress"], stress_meta = stress(stressed, base.equity, dates, cap)
+    stage("shuffled prices", 16)
+    perm, best_of, searched = [], [], len(curves) > 1
+    for i in range(prof["mcpt"]):
+        if i % 10 == 0:
+            stage(f"shuffled prices {i} / {prof['mcpt']}", 16 + 24 * i / prof["mcpt"])
+        bars = edge.shuffled(prep.sig_bars, rng)
+        world = replace(prep, sig_bars=bars, panel=_panel_from(p, bars))
+        m = edge.universe_return(world.panel.close)
+        perm.append(skills_of(simulate(spec, world, settings).equity, m))
+        if searched and i < prof["search"]:
+            best_of.append(max(skills_of(simulate(spec, world, settings, params=c).equity, m) for c in cells))
+    pval = (1 + sum(x >= skill_sr for x in perm)) / (1 + len(perm))
+    add("mcpt", pval, f"with the days in random order {sum(x >= skill_sr for x in perm)} of {len(perm)} runs showed as much skill (p {pval:.2f})")
+    tables["mcpt"] = [{"run": i + 1, "sharpe": x} for i, x in enumerate(perm)]
 
-    stage("permutation", 55)
-    perm_sr = [_sharpe(simulate(spec, replace(prep, sig_bars=(pb := _permuted(prep.sig_bars, rng)), panel=_panel_from(p, pb)), settings).equity)
-               for _ in range(prof["mcpt"])]
-    pval = float((np.array(perm_sr) >= base_sr).mean()) if perm_sr else 1.0
-    tiles.append(_tile("mcpt", "pass" if pval <= 0.05 else "fail", pval, "p ≤ 0.05", f"{pval * 100:.0f}% of {len(perm_sr)} shuffled-return markets did as well (p = {pval:.2f})"))
-    tables["mcpt"] = [{"run": i + 1, "sharpe": s} for i, s in enumerate(perm_sr)]
+    # 2. Is it more than luck -----------------------------------------------------------------------------------------
+    stage("luck", 41)
+    led = store.ledger(sid) if sid and own_world else {"raw": 1, "effective": 1.0, "trials": []}
+    lk = luck(skill, years, led, [x["sharpe"] for x in led.get("trials", []) if x.get("sharpe") is not None], seed)
+    dsr = lk["dsr"]
+    add("dsr", dsr, f"{lk['raw_trials']:,} tries make luck alone reach Sharpe {lk['lottery_p95']:.1f}; the skill here is {lk['sharpe']:.1f}, a {dsr or 0:.0%} chance it is real" if dsr is not None else "", reason="returns too short or flat")
+    charts["lottery"] = [{"bin": (a + b) / 2, "count": c} for a, b, c in zip(lk["lottery_edges"][:-1], lk["lottery_edges"][1:], lk["lottery_hist"], strict=True)]
+    need = "no parameter has a range"
+    wf = None
+    if searched:
+        top = max(edge.sharpe(skills[:, k]) for k in range(skills.shape[1]))
+        beat = sum(x >= top for x in best_of)
+        add("search", (1 + beat) / (1 + len(best_of)), f"the best of {len(cells)} settings has skill {top:.2f}; the same search on shuffled prices did as well {beat} of {len(best_of)} times", best=top)
+        tables["search"] = [{"run": i + 1, "sharpe": x} for i, x in enumerate(best_of)]
+        sp = edge.spa(skills, seed)
+        add("spa", sp, f"if no setting had skill, the best would still look this good {sp or 1:.0%} of the time", reason="too few days")
+    else:
+        add("search", None, reason=need)
+        add("spa", None, reason=need)
+    if few:
+        add("walk_forward", None, reason=f"{len(closed)} closed trades; needs {FEW_TRADES}")
+    else:
+        wf, rows, _ = walk_forward(alone, dates, prof["windows"], anchored, purge, reopt)
+        raw = walk_forward(curves, dates, prof["windows"], anchored, purge, reopt)
+        tables["windows"] = rows
+        charts["walk_forward"] = [{"date": a["date"], "oos": a["oos"], "skill": b["oos"]} for a, b in zip(raw[2], walk_forward(alone, dates, prof["windows"], anchored, purge, reopt)[2], strict=False)]
+        wfe = None if wf["wfe"] is None else wf["wfe"] if wf["oos_sharpe"] > 0 else min(0.0, wf["wfe"])
+        add("walk_forward", 0.0 if wfe is None else wfe, f"in {wf['windows']} later windows it kept {max(0, wfe or 0):.0%} of its skill; {wf['profitable']} of them paid" if wfe is not None else "there was no skill in the earlier windows to keep")
+        if searched:
+            tables["wf_matrix"] = wf_matrix(alone, dates, anchored, purge, reopt)
+            could = [r for r in tables["wf_matrix"] if r["pass"] is not None]
+            detail["matrix"] = {"passed": sum(r["pass"] for r in could), "of": len(could)}
+    pbo = None
+    if len(curves) >= 8:
+        det = pbo_detail(skills)
+        if det:
+            pbo = det["pbo"]
+            tables["pbo_pairs"], charts["pbo_logits"] = det["pairs"], [{"logit": v} for v in det["logits"]]
+    detail["pbo"] = pbo  # shown, not graded: on markets with and without an edge it passes about as often
+    rs = edge.random_splits(skills, seed, prof["splits"]) if searched else None
+    if rs:
+        add("splits", rs["above_zero"], f"with the unseen part drawn at random {prof['splits']:,} times, the setting chosen on the rest had skill in {rs['above_zero']:.0%}")
+        tables["splits"], tables["folds"] = [{"unseen": x} for x in rs["unseen"]], rs["folds"]
+    else:
+        add("splits", None, reason=need if not searched else "too few days")
+    cp = cpcv(alone, dates)
+    if cp:
+        tables["cpcv"] = [{"path": j + 1, "sharpe": x} for j, x in enumerate(cp["sharpes"])]
+        charts["cpcv_paths"] = cp.pop("curve")
 
-    stage("execution", 70)
-    d1 = _sharpe(simulate(spec, prep, settings, sig=_shift(sig, 1)).equity)
-    d2 = _sharpe(simulate(spec, prep, settings, sig=_shift(sig, 2)).equity)
-    d5 = _sharpe(simulate(spec, prep, settings, sig=_shift(sig, 5)).equity)
-    tiles.append(_tile("delay", "pass" if base_sr > 0 and d1 >= 0.5 * base_sr else "fail", d1, "Sharpe ≥ half the original",
-                       f"one bar late: Sharpe {d1:.2f}; two bars: {d2:.2f}; five bars: {d5:.2f}"))
+    # 3. Does it survive small changes --------------------------------------------------------------------------------
+    stage("altered prices", 50)
+    noisy = [simulate(spec, prep, settings, sig=C.signals(spec, _noisy(prep.sig_bars, rng, 0.25), dates)).equity for _ in range(prof["noise"])]
+    after = [read(e) for e in noisy]
+    k = kept(after)
+    add("noise", k, f"with prices altered a little it keeps {max(0, k or 0):.0%} of its {'skill' if by_skill else 'Sharpe'}; runs range from {q(after, 5):.2f} to {q(after, 95):.2f}", reason=nothing,
+        low=q(after, 5), high=q(after, 95), above=float(np.mean(np.array(after) < level)))
+    charts["noise"], detail["noise"] = stress(noisy, base.equity, dates, cap)
+    tables["noise_runs"] = [{"run": i + 1, "sharpe": x} for i, x in enumerate(after)]
+
+    stage("settings nudged", 58)
+    moving = {k: d for k, d in spec.parameter_definitions().items() if d.value and not isinstance(d.value, bool)}
+    whole = lambda k, v: float(max(1, round(v))) if float(moving[k].value).is_integer() else float(v)
+    if searched:
+        share = float(np.mean([read(eq) > 0 for _, eq in curves]))
+        add("parameters", share, f"{share:.0%} of {len(curves)} settings across the ranges {'have skill' if by_skill else 'make money'}")
+        tables["parameters"] = [{**c, "sharpe": _sharpe(eq), "skill": edge.sharpe(skills[:, i]), "total_return": float(eq[-1] / cap - 1)} for i, (c, eq) in enumerate(curves)]
+    else:
+        add("parameters", None, reason=need)
+    if moving:
+        nudged = []
+        for _ in range(prof["nudge"]):
+            pj = {k: whole(k, d.value * (1 + rng.uniform(-0.2, 0.2))) for k, d in moving.items() if rng.random() < 0.5}
+            nudged.append(read(simulate(spec, prep, settings, params={**{k: float(d.value) for k, d in moving.items()}, **pj}).equity))
+        k = kept(nudged)
+        add("nudge", k, f"with each setting moved up to 20% at random it keeps {max(0, k or 0):.0%}", reason=nothing)
+        tables["nudge"] = [{"run": i + 1, "sharpe": x} for i, x in enumerate(nudged)]
+        tables["sensitivity"] = [{"parameter": k, "move": mv, "value": whole(k, d.value * (1 + mv)), "sharpe": read(simulate(spec, prep, settings, params={k: whole(k, d.value * (1 + mv))}).equity)} for k, d in list(moving.items())[:6] for mv in (-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3)]
+    else:
+        add("nudge", None, reason="there is no number to move")
+
+    stage("execution", 66)
+    late = {n: read(simulate(spec, prep, settings, sig=_shift(sig, n)).equity) for n in (1, 2, 3, 5, 10)}
+    k = kept([late[1]])
+    add("delay", k, f"one bar late it keeps {max(0, k or 0):.0%}, five bars late {max(0, kept([late[5]]) or 0):.0%}", reason=nothing)
     ladder = []
-    for m in (1, 1.5, 2, 2.5, 3, 5, 8):
+    for m in (0, 1, 1.5, 2, 2.5, 3, 5, 8):
         eq = base.equity if m == 1 else simulate(spec, prep, settings, sig=sig, cost_multiple=m).equity
-        ladder.append({"multiple": m, "total_return": float(eq[-1] / cap - 1), "sharpe": _sharpe(eq)})
-    cross = next((i for i, x in enumerate(ladder) if x["total_return"] <= 0), None)
-    breakeven = None if cross is None else ladder[0]["multiple"] if cross == 0 else round(
-        ladder[cross - 1]["multiple"] + (ladder[cross]["multiple"] - ladder[cross - 1]["multiple"]) * ladder[cross - 1]["total_return"]
-        / (ladder[cross - 1]["total_return"] - ladder[cross]["total_return"]), 1)  # linear between the two sweep points around zero
+        ladder.append({"multiple": m, "total_return": float(eq[-1] / cap - 1), "sharpe": _sharpe(eq), "skill": skills_of(eq)})
+    on = "skill" if by_skill else "sharpe"
+    cross = next((i for i, x in enumerate(ladder) if x[on] <= 0), None)
+    breakeven = None if cross is None else 0.0 if cross == 0 else round(ladder[cross - 1]["multiple"] + (ladder[cross]["multiple"] - ladder[cross - 1]["multiple"]) * ladder[cross - 1][on] / (ladder[cross - 1][on] - ladder[cross][on]), 1)
     tables["cost_sweep"] = [{**x, "break_even": breakeven} for x in ladder]
-    c2 = next(x["total_return"] for x in ladder if x["multiple"] == 2)
-    tiles.append(_tile("costs", "pass" if c2 > 0 else "fail", c2, "profitable at 2× costs",
-                       f"profitable at 2× costs; break-even beyond {ladder[-1]['multiple']}×" if c2 > 0 and breakeven is None else
-                       f"costs break it at {breakeven}×" if breakeven else "loses money at 2× costs"))
+    add("costs", 8.0 if breakeven is None else breakeven, "still ahead at 8 times the costs" if breakeven is None else f"{'the skill' if by_skill else 'the profit'} is gone at {breakeven:g} times the costs")
+
+    def thinned(share: float) -> C.Signals:
+        return C.Signals(np.where(rng.random(sig.entries.shape) < share, 0, sig.entries).astype(sig.entries.dtype), sig.exits, sig.score, sig.stop_dist, sig.size_vol)
+
+    missed = {n: float(np.nanmedian([read(simulate(spec, prep, settings, sig=thinned(n)).equity) for _ in range(prof["fills"])])) for n in (0.1, 0.25, 0.5)}
+    other = settings.model_copy(update={"fill": "same_close" if settings.fill == "next_open" else "next_open"})
     capped = settings.model_copy(update={"costs": settings.costs.model_copy(update={"volume_cap": volume_cap})})
-    vc = _sharpe(simulate(spec, prep, capped, sig=sig).equity)
-    stage("shocks", 74)
-    tables["shocks"] = shocks(spec, prep, settings, base)
-    tables["shifted"] = shifted_starts(spec, prep, settings)
-    stage("other names", 77)
-    rel = related(spec, settings)
-    tables["related"] = [rel] if rel["status"] == "ok" else []
-    tables["execution"] = [{"case": "original", "sharpe": base_sr}, {"case": "delay 1 bar", "sharpe": d1}, {"case": "delay 2 bars", "sharpe": d2}, {"case": "delay 5 bars", "sharpe": d5},
-                           {"case": f"volume cap {volume_cap * 100:g}% of the day", "sharpe": vc},
-                           *({"case": f"costs {x['multiple']}×", "sharpe": x["sharpe"], "total_return": x["total_return"]} for x in ladder if x["multiple"] > 1)]
+    swapped, thin = read(simulate(spec, prep, other, sig=sig).equity), read(simulate(spec, prep, capped, sig=sig).equity)
+    worst_fill = min(((missed[0.25], "a quarter of entries missed"), (swapped, f"filled at the {'close' if other.fill == 'same_close' else 'next open'} instead"), (thin, f"orders held to {volume_cap:.1%} of the day's volume")))
+    k = kept([worst_fill[0]])
+    add("fills", k, f"at worst ({worst_fill[1]}) it keeps {max(0, k or 0):.0%}", reason=nothing)
+    tables["execution"] = [{"case": "As tested", "sharpe": level}, *({"case": f"{n} bar{'s' if n > 1 else ''} late", "sharpe": v} for n, v in late.items()), *({"case": f"{n:.0%} of entries missed", "sharpe": v} for n, v in missed.items()),
+                           {"case": "Filled at the close" if other.fill == "same_close" else "Filled at the next open", "sharpe": swapped}, {"case": f"At most {volume_cap:.1%} of the volume", "sharpe": thin}]
 
-    stage("monte carlo", 78)
+    stage("trades", 74)
     pnl, tcost = closed[:, engine.T_PNL], closed[:, engine.T_COSTS]
-    q = lambda a, pc: float(np.percentile(a, pc))
     if len(closed) < 10:
-        for k in ("mc_trades", "skip_trades"):
-            tiles.append(_tile(k, "skipped", reason=f"{len(closed)} closed trades; needs 10"))
+        for key in ("exits", "skip_trades"):
+            add(key, None, reason=f"{len(closed)} closed trades; needs 10")
     else:
-        mc = {m: trade_mc(pnl, tcost, cap, m, sims, settings.seed, years) for m in ("shuffle", "resample", "skip", "slip")}
-        tables["mc_trades"] = [{"method": {"shuffle": "reshuffle", "resample": "resample", "skip": "random skip 10%"}[m], "confidence": c, "max_drawdown": q(mc[m]["dd"], c),
-                                "final_return": q(mc[m]["ret"], 100 - c)} for m in ("shuffle", "resample", "skip") for c in (80, 90, 95, 99)]
-        rs5 = q(mc["resample"]["ret"], 5)
-        tiles.append(_tile("mc_trades", "pass" if rs5 > 0 else "fail", rs5, "5th-percentile final return > 0 when trades are resampled",
-                           f"resampling the {len(closed)} trades {sims:,} times, 95% of runs end above {rs5 * 100:.1f}%; worst-case drawdown at 95%: {q(mc['resample']['dd'], 95) * 100:.0f}%"))
-        tables["skip_trades"] = [{"case": c, "p5_sharpe": q(mc[m]["sharpe"], 5), "median_sharpe": q(mc[m]["sharpe"], 50), "p5_return": q(mc[m]["ret"], 5), "median_return": q(mc[m]["ret"], 50)}
-                                 for c, m in (("skip 10% of trades", "skip"), ("slippage + 0 to 2× cost per trade", "slip"))]
+        was, runs = moved_exits(closed, p.close, min(sims, 5000), seed)
+        k = float(np.median(runs) / was) if was > 0 else None
+        add("exits", k, f"with every exit moved at random the average trade keeps {max(0, k or 0):.0%}; {(runs > 0).mean():.0%} of runs pay", reason="the average trade loses")
+        tables["exits"] = [{"run": i + 1, "mean_trade": float(x)} for i, x in enumerate(runs[:2000])]
+        mc = {m: trade_mc(pnl, tcost, cap, m, sims, seed, years) for m in ("shuffle", "resample", "skip", "slip")}
+        tables["mc_trades"] = [{"method": {"shuffle": "Order changed", "resample": "Drawn again", "skip": "10% skipped"}[m], "confidence": c, "max_drawdown": q(mc[m]["dd"], c), "final_return": q(mc[m]["ret"], 100 - c)} for m in ("shuffle", "resample", "skip") for c in (80, 90, 95, 99)]
         sk5, sl5 = q(mc["skip"]["sharpe"], 5), q(mc["slip"]["sharpe"], 5)
-        tiles.append(_tile("skip_trades", "pass" if sk5 > 0 and sl5 > 0 else "fail", min(sk5, sl5), "5th-percentile Sharpe > 0 with 10% of trades skipped and with random extra slippage",
-                           f"skipping 10% at random: 5th-percentile Sharpe {sk5:.2f}; random extra slippage: {sl5:.2f}"))
+        add("skip_trades", min(sk5, sl5), f"near worst, Sharpe is {sk5:.2f} with a tenth of trades skipped and {sl5:.2f} with random extra slippage")
+        detail["fewer_wins"] = fewer_wins(pnl, cap, seed)
 
-    stage("regimes", 79)
+    stage("market states", 78)
     if prep.benchmark is None:
-        tiles.append(_tile("regimes", "skipped", reason="needs a benchmark"))
+        add("regimes", None, reason="needs a benchmark")
     else:
-        reg, yrs = regime_tables(daily, paths.regimes(pd.Series(prep.benchmark).bfill().to_numpy(), dates), dates)  # bfill only touches the 200-bar warm-up
+        lab = paths.regimes(pd.Series(prep.benchmark).bfill().to_numpy(), dates)  # bfill only touches the 200-bar warm-up
+        reg, yrs = regime_tables(daily, lab, dates)
+        for r in reg:
+            r["skill"] = edge.sharpe(skill[lab[1:] == r["regime"]]) if r["judged"] else None
         tables["regimes"], tables["years"] = reg, yrs
-        judged_r = [r for r in reg if r["judged"]]
-        if not judged_r:
-            tiles.append(_tile("regimes", "skipped", reason="no regime lasts 60 bars"))
+        judged = [r for r in reg if r["judged"]]
+        if judged:
+            worst = min(judged, key=lambda r: r["skill"])
+            add("regimes", worst["skill"], f"weakest when the market is {worst['regime']}: skill {worst['skill']:.2f} over {worst['days']} days")
         else:
-            worst = min(judged_r, key=lambda r: r["sharpe"])
-            tiles.append(_tile("regimes", "pass" if worst["sharpe"] > 0 else "fail", worst["sharpe"], "Sharpe > 0 in every regime of 60+ bars",
-                               f"worst regime: {worst['regime']} (Sharpe {worst['sharpe']:.2f}, {worst['days']} bars); {sum(r['sharpe'] > 0 for r in judged_r)} of {len(judged_r)} regimes positive"))
+            add("regimes", None, reason="no state lasts 60 days")
 
-    stage("sanity", 79)
-    look = lookahead(spec, prep.sig_bars, dates, sig, settings.seed)
-    bad = sum(not r["ok"] for r in look)
-    rows_s = list(look)
-    best_ret = None
-    if len(closed) >= 2:
-        rest = np.delete(pnl, int(np.argmax(pnl)))
-        best_ret = float(rest.sum() / cap)
-        sd = rest.std()
-        rows_s.append({"check": "best trade removed", "ok": best_ret > 0, "total_return": best_ret, "sharpe": float(rest.mean() / sd * math.sqrt(len(rest) / max(years, 0.25))) if sd > 1e-12 else 0.0})
-    tables["sanity"] = rows_s
-    one = best_ret is not None and best_ret <= 0
-    tiles.append(_tile("sanity", "fail" if bad or one else "pass", bad if bad or best_ret is None else best_ret, "signals identical on truncated data; profitable without the best trade",
-                       f"signals changed before {bad} of {len(look)} cut dates: look-ahead" if bad else
-                       "without the best trade the strategy loses money" if one else
-                       f"signals identical at {len(look)} cut dates" + (f"; without the best trade the return is {best_ret * 100:.1f}%" if best_ret is not None else "")))
-
-    stage("unseen symbols", 79)
+    stage("other names", 82)
     ns = len(p.symbols)
     if ns < 10:
-        tiles.append(_tile("unseen", "skipped", reason=f"{ns} symbols; needs 10"))
+        add("unseen", None, reason=f"{ns} names; needs 10")
     else:
-        order = np.random.default_rng(settings.seed).permutation(ns)
-        halves = []
+        order, halves = np.random.default_rng(seed).permutation(ns), []
         for j, idx in enumerate((order[:ns // 2], order[ns // 2:])):
             mask = np.zeros(ns, bool)
             mask[idx] = True
             eq = simulate(spec, prep, settings, sig=sig, mask=mask).equity
-            halves.append({"half": "AB"[j], "names": int(mask.sum()), "sharpe": _sharpe(eq), "total_return": float(eq[-1] / cap - 1)})
+            halves.append({"half": "AB"[j], "names": int(mask.sum()), "sharpe": read(eq), "total_return": float(eq[-1] / cap - 1)})
         tables["unseen"] = halves
-        sh = [h["sharpe"] if math.isfinite(h["sharpe"]) else 0.0 for h in halves]
-        ok = min(sh) > 0 and min(sh) >= 0.5 * max(sh)
-        tiles.append(_tile("unseen", "pass" if ok else "fail", min(sh), "weaker half Sharpe > 0 and ≥ 50% of the stronger",
-                           f"two halves of the universe: Sharpe {sh[0]:.2f} and {sh[1]:.2f}"))
+        a, b = sorted(h["sharpe"] if math.isfinite(h["sharpe"]) else 0.0 for h in halves)
+        add("unseen", a / b if b > 0 else 0.0, f"on two random halves of the names it scores {b:.2f} and {a:.2f}")
+    rel = related(spec, settings) if own_world else {"status": "skipped", "reason": ""}
+    tables["related"] = [rel] if rel["status"] == "ok" else []
 
-    stage("parameters", 80)
-    if len(curves) > 1:
-        rets = [float(eq[-1] / cap - 1) for _, eq in curves]
-        share = float(np.mean([x > 0 for x in rets]))
-        tiles.append(_tile("parameters", "pass" if share >= 0.7 else "fail", share, "≥ 70% of nearby settings profitable", f"{share * 100:.0f}% of {len(rets)} settings across the ranges are profitable"))
-        tables["parameters"] = [{**c, "total_return": float(eq[-1] / cap - 1), "sharpe": _sharpe(eq)} for c, eq in curves]
-    else:
-        tiles.append(_tile("parameters", "skipped", reason="no parameter has a range"))
+    stage("other pasts", 86)
+    made = []
+    for i in range(prof["redrawn"]):
+        bars = (edge.clustered if i % 2 else edge.redrawn)(prep.sig_bars, rng)
+        world = replace(prep, sig_bars=bars, panel=_panel_from(p, bars))
+        made.append(simulate(spec, world, settings).equity)
+    paid = float(np.mean([e[-1] > cap for e in made]))
+    add("redrawn", paid, f"in {len(made)} pasts redrawn from the real days it made money in {paid:.0%}")
+    charts["redrawn"], detail["redrawn"] = stress(made, base.equity, dates, cap)
+    tables["shocks"], tables["shifted"] = shocks(spec, prep, settings, base), shifted_starts(spec, prep, settings)
 
-    stage("luck", 88)
-    led = store.ledger(sid) if sid else {"raw": 1, "effective": 1.0, "trials": []}
-    lk = luck(daily, years, led, [t["sharpe"] for t in led.get("trials", []) if t.get("sharpe") is not None], settings.seed)
-    dsr = lk["dsr"]
-    tiles.append(_tile("dsr", "skipped" if dsr is None else "pass" if dsr >= 0.95 else "fail", dsr, "≥ 0.95",
-                       f"after {lk['raw_trials']:,} tries ({lk['effective_trials']:.0f} effective), noise alone reaches Sharpe {lk['lottery_p95']:.1f}; yours is {lk['sharpe']:.1f}",
-                       reason="returns too short or flat" if dsr is None else ""))
-    pbo = None
-    if len(curves) >= 8:
-        m = np.array([_daily(eq) for _, eq in curves]).T
-        det = pbo_detail(m)
-        if det:
-            pbo = det["pbo"]
-            tables["pbo_pairs"] = det["pairs"]
-            charts["pbo_logits"] = [{"logit": v} for v in det["logits"]]
-    cp = cpcv(curves, dates)
-    if cp:
-        tables["cpcv"] = [{"path": j + 1, "sharpe": s} for j, s in enumerate(cp["sharpes"])]
-        charts["cpcv_paths"] = cp.pop("curve")
-    hurdle_sr = 1.645 / math.sqrt(max(years, 0.25))
-    pw = power(len(dates), len(closed), float(np.mean(np.array(perm_sr) >= hurdle_sr)) if perm_sr else None)
-    tiles.append(_tile("pbo", "skipped" if pbo is None else "pass" if pbo <= 0.5 else "fail", pbo, "≤ 50%",
-                       f"probability the best in-sample setting underperforms out of sample: {pbo * 100:.0f}%" if pbo is not None else "", reason="needs 8 or more parameter settings" if pbo is None else ""))
-    charts["lottery"] = [{"bin": (a + b) / 2, "count": c} for a, b, c in zip(lk["lottery_edges"][:-1], lk["lottery_edges"][1:], lk["lottery_hist"], strict=True)]
+    # 4. Can this test be trusted -------------------------------------------------------------------------------------
+    stage("trust", 92)
+    if "assert_invariant" in spec.code:  # B-39
+        found: dict = {}
+        _simulate_python(spec, prep, settings, output=found)
+        broken = found.get("invariants")
+        add("invariants", broken["count"] if broken else 0, f"{broken['count']} of your rules broken, first on {broken['rows'][0]['date']} at line {broken['rows'][0]['line']}: {broken['rows'][0]['text']}" if broken else "every rule you set held")
+        if broken:
+            tables["invariants"] = broken["rows"]
+    look = lookahead(spec, prep.sig_bars, dates, sig, seed)
+    bad = sum(not r["ok"] for r in look)
+    add("lookahead", bad, f"signals changed in {bad} of {len(look)} runs when later prices were hidden: it reads the future" if bad else f"signals are the same in {len(look)} runs with later prices hidden")
+    traded = np.unique(base.trades[:, engine.T_SYM].astype(int))
+    faults = data_checks(p, traded)
+    wrong = [r for r in faults if not r["ok"]]
+    add("data", len(wrong), f"{wrong[0]['check'].lower()} in {wrong[0]['names']} of {len(traded)} names, worst {wrong[0]['worst']}" if wrong else f"no fault found in {len(traded)} names")
+    tables["data"] = faults
+    add("sample", len(closed), f"{len(closed):,} closed trades over {years:.0f} years")
+    if len(closed) >= 2:
+        rest = float((pnl.sum() - pnl.max()) / cap)
+        add("one_trade", rest, f"without its best trade it returns {rest:.1%}")
+    add("reason", 1 if len(spec.hypothesis.strip()) >= 20 else 0, "the reason it should work is written down" if len(spec.hypothesis.strip()) >= 20 else "no reason why it should work is written in Build")
+    tables["sanity"] = look
+    if own_world and sid:
+        tables["peers"] = _peers(sid, prep, settings, daily, skill, market)
+    held_years = dates[1:].year.to_numpy()
+    tables["concentration"] = edge.concentration(skill, held_years, pnl, closed[:, engine.T_SYM].astype(int), p.symbols)
+    detail["fading"] = edge.fading(skill, dates)
 
-    if weights:
-        for t in tiles:
-            t["weight"] = float(weights.get(t["test"], t["weight"]))
-    g = grade(tiles, few)
+    # What breaks it, and what to expect ------------------------------------------------------------------------------
+    half = lambda v: level > 0.05 and v < 0.5 * level
+    sizes = {0.5: None, 1.0: None, 2.0: None}
+    if level > 0.05:
+        for z in sizes:
+            sizes[z] = float(np.nanmedian([read(simulate(spec, prep, settings, sig=C.signals(spec, _noisy(prep.sig_bars, rng, z), dates)).equity) for _ in range(6)]))
+        point = lambda what, at, most: {"what": what, "at": at, "tested_to": most}
+        tables["breaking"] = [point("Entering late", next((f"{n} bar{'s' if n > 1 else ''}" for n, v in late.items() if half(v)), None), "10 bars"), point("Costs", next((f"{x['multiple']:g} times" for x in ladder if x["multiple"] >= 1 and half(x[on])), None), "8 times"),
+                              point("Entries missed", next((f"{n:.0%}" for n, v in missed.items() if half(v)), None), "50%"), point("Prices altered by", "a quarter of daily volatility" if half(float(np.nanmedian(after))) else next((f"{z:g} times daily volatility" for z, v in sizes.items() if half(v)), None), "2 times daily volatility"),
+                              *(point(k, next((f"{r['move']:+.0%} ({r['value']:g})" for r in sorted((r for r in tables.get("sensitivity", []) if r["parameter"] == k and r["move"]), key=lambda r: abs(r["move"])) if half(r["sharpe"])), None), "30% either way") for k in list(moving)[:6])]
+    detail["expect"] = {"tested": base_sr, "skill": skill_sr, "after_tries": lk["sharpe_after_haircut"], "typical_loss": 0.73}
+    from .live import band
 
-    stage("hold-out", 94)
+    ahead = [band(daily, 252, seed)] if len(daily) > 60 else []
+    detail["alarm"] = [{"day": d, "low": float(lo_[d - 1]), "middle": float(mid[d - 1]), "high": float(hi_[d - 1])} for lo_, mid, hi_ in ahead for d in (21, 63, 126, 252)]
+
+    grade_ = verdict.judge(tests, few)
+    stage("hold-out", 97)
     looks = holdout_looks(sid)
     hold = {"status": "sealed", "from": prep.holdout_from, "looks": looks}
     if show_holdout and prep.holdout_from:
@@ -525,35 +669,77 @@ def run_validate(spec: Strategy, settings: Settings, sid: str | None = None, ver
         full = prepare(settings, include_holdout=True)
         eq = simulate(spec, full, settings).equity
         cut = int(full.panel.dates.searchsorted(pd.Timestamp(prep.holdout_from)))
-        hold = {"status": "open", "from": prep.holdout_from, "looks": looks, "sharpe": _sharpe(eq[cut:]), "dev_sharpe": base_sr, "return": float(eq[-1] / eq[cut] - 1)}
+        after_ = _daily(eq[cut:])
+        lo_, mid, hi_ = band(daily, len(after_), seed) if len(after_) > 5 else (np.zeros(1),) * 3
+        got = np.cumprod(1 + after_) if len(after_) else np.ones(1)
+        hold = {"status": "open", "from": prep.holdout_from, "looks": looks, "sharpe": _sharpe(eq[cut:]), "dev_sharpe": base_sr, "return": float(eq[-1] / eq[cut] - 1), "skill": edge.sharpe(edge.split(after_, edge.universe_return(full.panel.close)[cut:])[0]),
+                "held": bool(len(after_) and got[-1] - 1 >= lo_[-1])}
+        every = max(1, len(after_) // 250)
+        charts["holdout"] = [{"date": str(full.panel.dates[cut + 1 + i].date()), "actual": float(got[i]), "low": float(1 + lo_[i]), "high": float(1 + hi_[i]), "middle": float(1 + mid[i])} for i in range(0, len(after_), every)]
 
-    nxt = next((t for t in tiles if t["status"] == "skipped"), None)
+    skipped = next((x for x in tests if x["status"] == "skipped"), None)
     change = []
     if few:
-        change.append(f"needs {FEW_TRADES - len(closed)} more closed trades")
-    if breakeven:
-        change.append(f"costs break it at {breakeven}×")
-    if lk["track_record_years"]:
-        change.append(f"needs {lk['track_record_years']:.1f} years of record for 95% confidence the Sharpe is above 0")
-    tile_hash = hashlib.sha256(repr([(t["test"], t["status"], None if t["value"] is None else round(float(t["value"]), 6)) for t in tiles]).encode()).hexdigest()[:16]
-    run_hash = hashlib.sha256(f"st03:{spec.hash()}:{settings.hash()}:{profile}:{sims}".encode()).hexdigest()[:16]
-    passed = sum(t["status"] == "pass" for t in tiles)
-    judged = sum(t["status"] in ("pass", "fail") for t in tiles)
-    headline = f"{g['grade']}: {g['reason']}"
+        change.append(f"{FEW_TRADES - len(closed)} more closed trades")
+    if lk["track_record_years"] and lk["track_record_years"] > years:
+        change.append(f"{lk['track_record_years'] - years:.0f} more years at this skill to rule out chance")
+    if not spec.hypothesis.strip():
+        change.append("a written reason in Build")
+    if not searched:
+        change.append("ranges on the parameters, so the search can be tested")
+    tile_hash = hashlib.sha256(repr([(x["test"], x["status"], None if x["value"] is None else round(x["value"], 6)) for x in tests]).encode()).hexdigest()[:16]
+    run_hash = hashlib.sha256(f"st03:{spec.hash()}:{settings.hash()}:{profile}:{sims}:{sorted(rules.items(), key=str)}".encode()).hexdigest()[:16]
+    passed, done = sum(x["status"] == "pass" for x in tests), sum(x["status"] != "skipped" for x in tests)
+    hurdle_sr = 1.645 / math.sqrt(max(years, 0.25))
     return {
         "feature_id": "st03", "status": "ok",
-        "summary_cards": [{"label": "Grade", "value": g["grade"]}, {"label": "Tests passed", "value": f"{passed} of {judged}"}, {"label": "Deflated Sharpe", "value": dsr},
-                          {"label": "Effective trials", "value": lk["effective_trials"], "unit": "trials"}],
+        "summary_cards": [{"label": "Grade", "value": grade_["grade"]}, {"label": "Tests passed", "value": f"{passed} of {done}"}, {"label": "Skill Sharpe", "value": skill_sr}, {"label": "Effective trials", "value": lk["effective_trials"], "unit": "trials"}],
         "charts": charts,
-        "tables": {"tiles": tiles, "verdict": [{"test": t["name"], "weight": t["weight"], "result": t["status"], "value": t["value"], "threshold": t["threshold"]} for t in tiles],
-                   "luck": [{"measure": k, "value": v} for k, v in lk.items() if not isinstance(v, list)], **tables},
-        "meta": {"headline": headline, "grade": g, "tiles": tiles, "luck": {k: v for k, v in lk.items() if not isinstance(v, list)}, "holdout": hold,
-                 "power": pw, "cpcv": cp, "related": rel, "walk_forward_mode": {"anchored": anchored, "purge": purge, "reopt": reopt},
-                 "next_test": f"Run: {nxt['name']} ({nxt['reason']})" if nxt else None, "what_would_change": change, "walk_forward": wf, "stress": stress_meta, "profile": profile, "sims": sims, "seed": settings.seed, "cost_breakeven": breakeven,
+        "tables": {"tiles": tests, "verdict": [{k: x[k] for k in ("name", "question", "status", "value", "threshold", "finding")} for x in tests], "luck": [{"measure": k, "value": v} for k, v in lk.items() if not isinstance(v, list)], **tables},
+        "meta": {"headline": f"{grade_['grade']}: {grade_['reason']}", "grade": grade_, "tiles": tests, "luck": {k: v for k, v in lk.items() if not isinstance(v, list)}, "holdout": hold, **detail,
+                 "power": power(len(dates), len(closed), float(np.mean(np.array(perm) >= hurdle_sr)) if perm else None), "cpcv": cp, "related": rel, "walk_forward_mode": {"anchored": anchored, "purge": purge, "reopt": reopt},
+                 "next_test": f"Run: {skipped['name']} ({skipped['reason']})" if skipped else None, "what_would_change": change, "walk_forward": wf, "stress": detail["noise"], "profile": profile, "sims": sims, "seed": seed, "cost_breakeven": breakeven, "policy": rules,
                  "total_return": float(base.equity[-1] / cap - 1), "metrics": {"sharpe": base_sr, "trades": len(base.trades)},
-                 "run_hash": run_hash, "result_hash": tile_hash, "verdict_chip": f"Grade {g['grade']}", "freshness": limits.freshness(),
+                 "run_hash": run_hash, "result_hash": tile_hash, "verdict_chip": f"Grade {grade_['grade']}", "freshness": limits.freshness(),
                  "period": [str(dates[0].date()), str(dates[-1].date())], "spec": spec.model_dump(), "settings": settings.model_dump(), "few_trades": few},
     }
+
+
+def _peers(sid: str, prep, settings: Settings, daily: np.ndarray, skill: np.ndarray, market: np.ndarray, most: int = 12) -> list[dict]:
+    """How closely the strategy moves with the others saved here, on the same names and days: two of a kind are one bet."""
+    out = []
+    for s in store.list_strategies():
+        if s["id"] == sid or len(out) >= most:
+            continue
+        try:
+            other = Strategy(**store.get(s["id"])["spec"])
+            if other.code.strip():
+                continue
+            d = _daily(simulate(other, prep, settings).equity)
+        except (KeyError, ValueError, Refusal):
+            continue
+        if d.std() < 1e-12 or daily.std() < 1e-12:
+            continue
+        k = edge.split(d, market)[0]
+        out.append({"id": s["id"], "name": s["name"], "together": float(np.corrcoef(daily, d)[0, 1]), "skill_together": float(np.corrcoef(skill, k)[0, 1]) if k.std() > 1e-12 and skill.std() > 1e-12 else None})
+    return sorted(out, key=lambda r: -abs(r["skill_together"] or 0))
+
+
+def grade_the_grade(spec: Strategy, settings: Settings, worlds: int = 40, rules: dict | None = None, progress=None) -> dict:
+    """The same grade given to the same rule on shuffled prices, where it cannot have skill. A or B there is a mistake."""
+    prep, rng, got = prepare(settings), np.random.default_rng([settings.seed, 99]), []
+    for i in range(worlds):
+        if progress:
+            progress(f"shuffled market {i + 1} / {worlds}", 100 * i / worlds)
+            if getattr(progress, "cancelled", lambda: False)():
+                break
+        bars = edge.shuffled(prep.sig_bars, rng)
+        world = replace(prep, sig_bars=bars, panel=_panel_from(prep.panel, bars))
+        try:
+            got.append(run_validate(spec, settings.model_copy(update={"seed": settings.seed + i}), profile="check", rules=rules, prep=world, sims=200)["meta"]["grade"]["grade"])
+        except Refusal:
+            continue
+    return {"worlds": len(got), "grades": {g: got.count(g) for g in "ABCDF"}, "wrong": sum(g in "AB" for g in got) / len(got) if got else None}
 
 
 def _panel_from(p, bars: dict[str, np.ndarray]):
