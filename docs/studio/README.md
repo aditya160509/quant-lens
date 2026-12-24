@@ -6,6 +6,7 @@ Build a trading strategy (blocks, formula, Python or plain English), test it unt
 
 | File | Holds |
 |---|---|
+| [FEATURES.md](plan/FEATURES.md) | Every feature in one list, with what is built |
 | [CHECKLIST.md](plan/CHECKLIST.md) | Build order, phases 0–9, the only progress tracker |
 | [PAGES.md](plan/PAGES.md) | The spec: 9 pages, inputs, outputs, acceptance ids |
 | [PLAN.md](plan/PLAN.md) | Principles, backend architecture, engine, data |
