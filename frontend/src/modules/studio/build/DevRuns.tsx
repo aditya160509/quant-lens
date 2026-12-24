@@ -1,6 +1,6 @@
 "use client";
 
-import { Pin, PinOff } from "lucide-react";
+import { Pin, PinOff } from "@/kit/icons";
 import { useState } from "react";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";

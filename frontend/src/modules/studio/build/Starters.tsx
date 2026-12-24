@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/kit/icons";
 import { useEffect, useState } from "react";
 import { studio } from "../api";
 import { minMax } from "./devStats";

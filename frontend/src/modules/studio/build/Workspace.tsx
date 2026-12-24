@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Save, X } from "lucide-react";
+import { Plus, Save, X } from "@/kit/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import type { ReactNode } from "react";

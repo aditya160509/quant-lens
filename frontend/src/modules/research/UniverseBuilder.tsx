@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ClipboardPaste, X } from "lucide-react";
+import { ClipboardPaste, X } from "@/kit/icons";
 import { Segmented } from "@/workspace/ui";
 import { lab } from "./lab";
 import { useUniverse } from "./api";

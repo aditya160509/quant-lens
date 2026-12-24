@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { AnimatePresence, motion } from "framer-motion";
 import { Children, createElement, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronDown, Link2, Info, Loader2, Pin, Repeat, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, ChevronDown, Link2, Info, Loader2, Pin, Repeat, RotateCcw, Save, Trash2, Upload, X } from "@/kit/icons";
 import { MenuItem, PopMenu, Segmented, Tooltip, type MenuAt } from "@/workspace/ui";
 import { uploadFile, useUniverse, type UploadInfo } from "./api";
 import { label } from "./format";

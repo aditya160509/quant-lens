@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, Square } from "lucide-react";
+import { Play, Square } from "@/kit/icons";
 import type { ReactNode } from "react";
 import { Pop } from "../chart/Pop";
 import type { RunConfigs } from "./RunConfigs";

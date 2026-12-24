@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Bug, Download } from "lucide-react";
+import { Bug, Download } from "@/kit/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Bars } from "@/charts/Bars";

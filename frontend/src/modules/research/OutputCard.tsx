@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement, useState, useRef } from "react";
-import { ArrowDown, ArrowUp, BookOpen, RotateCcw, Pin, Check, ChevronDown, Copy, Download, EyeOff, Maximize2, MoreHorizontal, Minimize2, Settings2, Table2, BarChart3, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, RotateCcw, Pin, Check, ChevronDown, Copy, Download, EyeOff, Maximize2, MoreHorizontal, Minimize2, Settings2, Table2, BarChart3, X } from "@/kit/icons";
 import { Exhibit } from "@/kit/Exhibit";
 import { download, downloadCsv, downloadJson, downloadPng, downloadSvg, downloadTickers, downloadXlsx } from "@/charts/export";
 import { Empty } from "@/kit/DataTable";

@@ -547,3 +547,25 @@
 .dv-html pre { margin: 0; max-height: 480px; overflow: auto; font: 12px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dv-html[data-full] { padding: 12px 16px; background: var(--bg); }
 .dv-html[data-full] iframe, .dv-html[data-full] pre { height: 100%; max-height: none; }
+
+/* Home, Data and Report: flat pages on one surface, hairlines between rows and nothing boxed twice. */
+.sh { max-width: none; margin: 0; padding: 16px 20px; gap: 18px; }
+.sh-top h1, .rp-hd h1, .dbr-hd h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.012em; }
+.sh-q { box-shadow: none; }
+.sh-attn { gap: 0; }
+.sh-attn > div { padding: 6px 4px; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid var(--line); }
+.sh-attn .btn { box-shadow: none; background: var(--panel-2); }
+.dbr { height: 100%; overflow: auto; align-content: start; }
+.dbr-hd input[type="text"], .dbr-hd input:not([type]) { border: 0; background: var(--panel-2); }
+.dbr-tbl td, .dbr-tbl th { border-color: var(--line); }
+.dbr-side { border: 0; background: var(--panel-2); }
+.rp-list { gap: 0; }
+.rp-list a { border-radius: 0; border-bottom: 1px solid var(--line); padding: 9px 4px; grid-template-columns: minmax(140px, 220px) 1fr auto; }
+.sh-card { background: var(--panel-2); box-shadow: none; }
+.sh-card:hover, .sh-card:focus-visible { box-shadow: none; background: var(--raise); }
+.sh-card .chip { background: none; padding: 0; } .sh-card .chip.warn { background: none; }
+.sh-chips { gap: 12px; }
+.sh-name span:first-child { flex: 0 1 auto; } .sh-name .sh-pin { margin-left: auto; }
+.sh-fig b { font: 600 20px/1.2 var(--font); }
+.sh-actions { border-top: 0; padding-top: 0; margin-left: -8px; }
+.sh-card .btn { box-shadow: none; background: none; } .sh-card .btn:hover { background: var(--hover); }

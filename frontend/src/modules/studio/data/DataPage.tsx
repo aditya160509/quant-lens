@@ -27,7 +27,7 @@ export default function DataPage(_: { features: FeatureSpec[] }) {
         <h1>Data</h1>
         <input aria-label="Search symbols" placeholder="Search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         <label><input type="checkbox" checked={flagged} onChange={(e) => { setFlagged(e.target.checked); setPage(0); }} />Flagged only</label>
-        <span className="dbr-n">{d ? `${d.total.toLocaleString()} symbols${d.start ? ` · ${d.start} to ${d.end}` : ""}` : ""}</span>
+        <span className="dbr-n">{d ? `${d.total.toLocaleString()} symbols${d.start ? `, ${d.start} to ${d.end}` : ""}` : ""}</span>
       </header>
       {list.error ? <p className="dv-empty">{(list.error as Error).message}</p> : !d ? <p className="dv-empty">Loading</p> : !d.symbols.length ? <p className="dv-empty">No symbols</p> : (
         <div className="dbr-grid">

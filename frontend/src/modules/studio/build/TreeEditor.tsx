@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, MoreHorizontal, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal, Plus, X } from "@/kit/icons";
 import { useEffect, useRef, useState } from "react";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { studio } from "../api";

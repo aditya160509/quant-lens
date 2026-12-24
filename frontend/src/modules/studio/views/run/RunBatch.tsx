@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueries } from "@tanstack/react-query";
-import { Play, Plus, X } from "lucide-react";
+import { Play, Plus, X } from "@/kit/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";

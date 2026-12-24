@@ -1,6 +1,6 @@
 "use client";
 
-import { GitCompareArrows, Search, Star } from "lucide-react";
+import { GitCompareArrows, Search, Star } from "@/kit/icons";
 import { useEffect, useRef, useState } from "react";
 import { studio } from "../api";
 

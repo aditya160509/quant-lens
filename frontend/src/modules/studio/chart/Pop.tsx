@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/kit/icons";
 import type { ReactNode } from "react";
 
 /** A toolbar button with a menu under it. Fixed positioning, so a scrolling bar never clips it; choosing a radio item closes it, a checkbox keeps it open. */

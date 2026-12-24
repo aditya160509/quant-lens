@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { Blend, Database, FileText, Link2, Radio, FlaskConical, PencilRuler, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { Blend, Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
 import { STUDIO_BASE } from "./base";
 import { StudioContext, StrategiesPicker, StrategyPicker } from "./RunHeader";
 import { isNum, pct } from "@/modules/research/format";
@@ -9,10 +9,11 @@ import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec, RunRecord } from "@/modules/research/types";
 import type { StudioMeta } from "./types";
 import { lead } from "./leads";
+import { StrategyNav } from "./StrategyNav";
 import { SearchSpace } from "./views/sweep/SearchSpace";
 
 const CATALOG: Record<string, FeatureMeta> = {
-  st01: { name: "Backtest", slug: "backtest", icon: FlaskConical, question: "" },
+  st01: { name: "Backtest", slug: "backtest", icon: ChartLine, question: "" },
   st02: { name: "Optimise", slug: "optimise", icon: SlidersHorizontal, question: "" },
   st03: { name: "Validate", slug: "validate", icon: ShieldCheck, question: "" },
   st04: { name: "Portfolio", slug: "portfolio", icon: Blend, question: "" },
@@ -21,10 +22,12 @@ const CATALOG: Record<string, FeatureMeta> = {
 
 const PAGES: Page[] = [
   { id: "build", label: "Build", icon: PencilRuler, question: "", features: [], slug: "build" },
-  { id: "test", label: "Test", icon: FlaskConical, question: "", features: ["st01", "st02", "st03"] },
+  { id: "backtest", label: "Backtest", icon: ChartLine, question: "", features: ["st01"] },
+  { id: "optimise", label: "Optimise", icon: SlidersHorizontal, question: "", features: ["st02"] },
+  { id: "validate", label: "Validate", icon: ShieldCheck, question: "", features: ["st03"] },
   { id: "portfolio", label: "Portfolio", icon: Blend, question: "", features: ["st04"] },
   { id: "live", label: "Live", icon: Radio, question: "", features: ["st05"] },
-  { id: "data", label: "Data", icon: Database, question: "", features: [], slug: "data" },
+  { id: "data", label: "Data", icon: Database, question: "", features: [], slug: "data", divider: true },
   { id: "report", label: "Report", icon: FileText, question: "", features: [], slug: "report" },
   { id: "share", label: "Shared", icon: Link2, question: "", features: [], slug: "share" },
 ];
@@ -291,11 +294,13 @@ export const STUDIO_LAB: LabConfig = {
   signal: false,
   contextBar: StudioContext,
   liveView: LiveSweep,
+  navExtra: StrategyNav,
   widgets: { space: SearchSpace, strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
   takeaway: (_feature, key, view, result) => lead(view ?? key, result),
   runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st04: "Combine", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",
   specials: { build: BuildPage, data: DataPage, report: ReportPage, share: SharePage },
   ownPanels: ["build"],
+  fullWidth: ["home", "data", "report", "share"],
   overview: { home: HomePage, intro: "", stages: [] },
 };

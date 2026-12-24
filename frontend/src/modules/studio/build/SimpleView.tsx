@@ -50,7 +50,7 @@ export function SimpleView({ spec, previewing, tools, settings, start, board, ch
   const [playing, setPlaying] = useState(false), [speed, setSpeed] = useState(1);
   const wide = useSyncExternalStore(watch, () => matchMedia(WIDE).matches, () => true);
   const running = quick?.status === "queued" || quick?.status === "running", name = symbol.trim().toUpperCase(), dates = useMemo(() => prev?.bars?.map((b) => b.date) ?? [], [prev?.bars]);
-  useEffect(() => { const was = useLayout.getState().open.left; useLayout.getState().set("left", false, true); return () => useLayout.getState().set("left", was, true); }, []);
+  useEffect(() => useLayout.getState().borrow("left"), []);
   useEffect(() => setFrom(null), [quick?.job_id]);
   const run = (level: "quick" | "full" = "quick") => { if (canRun && !starting && !running) { setTab("overview"); onRun(level, rc.settings); } };
   useEffect(() => {

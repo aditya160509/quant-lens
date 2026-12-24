@@ -1,6 +1,6 @@
 "use client";
 
-import { Command as CommandIcon, BookmarkPlus, Download, GitBranch, GitCompare, GitMerge, Link2, MoreHorizontal, Save, Search, Settings2, Upload } from "lucide-react";
+import { Command as CommandIcon, BookmarkPlus, Download, GitBranch, GitCompare, GitMerge, Link2, MoreHorizontal, Save, Search, Settings2, Upload } from "@/kit/icons";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import toast from "react-hot-toast";

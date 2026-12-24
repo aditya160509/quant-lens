@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Settings2 } from "lucide-react";
+import { Settings2 } from "@/kit/icons";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useChartScope } from "@/charts/ChartScope";
 import { PopMenu, Segmented, type MenuAt } from "@/workspace/ui";

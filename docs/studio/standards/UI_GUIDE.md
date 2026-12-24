@@ -140,3 +140,20 @@ Modelled on VS Code, QuantConnect's IDE and TradingView's Pine editor.
 - [ ] Empty, loading, error and skipped states present and sized.
 - [ ] Editor screens meet §7.
 - [ ] Checked at 1440 and 390px, light and dark, with real data, console clean.
+
+## Never do these
+
+Every image in `avoid/` of [product-design-rules](https://github.com/smmd999/product-design-rules) is a rule here. The target is `examples/sumble/after.png`. The number is the image.
+
+- Colour: no coloured or gradient icon tiles, rainbow accents or tinted greys (3, 10, 18, 24). Surfaces, text and icons are neutral; colour is for data, state and one accent.
+- Strokes: no outline on cards, chips, badges, buttons in a row or search boxes (13). Tell surfaces apart by fill; rows by a hairline.
+- Shadows: none on panels, cards or inputs; only on things that float over the page (2).
+- Counts: no numbers on tabs or segmented controls (12).
+- Words: no all-caps or eyebrow labels (15, 16), no middle dots or floating metadata (24), no small print repeated on every row (20, 23). Say it once, or put it in a tooltip or behind "About this run".
+- Repeats: a fact appears in one place on a page (20, 22).
+- Sidebar: rows 30px, plain icons, no status dots unless something is running or wrong. The chosen row is darker than the page in light and lighter in dark (7). Panel icons have round corners (21). No promo or progress box at its foot (17).
+- Icons: Phosphor through `@/kit/icons`; never Lucide, never sparkles (1, 11).
+- Siblings: controls side by side share one height, fill and text colour (6).
+- Type: no heading heavier than 600 or larger than 16px on a working page (9).
+- Layout: no empty boxes, oversized buttons or panels that only list shortcuts (4, 13, 24, 25). A page with nothing to set gets the full width.
+- Art: no hand-drawn SVG scenes, decorative icons or soft gradients behind a page (5, 8, 9, 25).

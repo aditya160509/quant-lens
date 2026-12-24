@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings2 } from "lucide-react";
+import { Settings2 } from "@/kit/icons";
 import { useMemo, useState } from "react";
 import { SERIES } from "@/charts/core";
 import { Distribution } from "@/charts/Distribution";

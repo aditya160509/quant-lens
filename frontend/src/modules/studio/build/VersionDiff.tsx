@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { X } from "@/kit/icons";
 import { useEffect, useRef } from "react";
 import type { Loaded, RunSum } from "./strategySpec";
 

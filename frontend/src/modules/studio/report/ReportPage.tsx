@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, Printer, Share2 } from "lucide-react";
+import { Link2, Printer, Share2 } from "@/kit/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";

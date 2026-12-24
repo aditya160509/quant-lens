@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, ClipboardCheck, Download, FlaskConical, Link2, ListChecks, Play, ShieldCheck, Sigma, X } from "lucide-react";
+import { Check, ClipboardCheck, Download, FlaskConical, Link2, ListChecks, Play, ShieldCheck, Sigma, X } from "@/kit/icons";
 import { DataTable } from "@/kit/DataTable";
 import { DUR } from "@/workspace/prefs";
 import { Chip, Segmented } from "@/workspace/ui";

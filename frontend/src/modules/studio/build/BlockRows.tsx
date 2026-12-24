@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkPlus, ChevronDown, ChevronRight, Code2, Copy, FolderPlus, MoreHorizontal, Plus, X } from "lucide-react";
+import { BookmarkPlus, ChevronDown, ChevronRight, Code2, Copy, FolderPlus, MoreHorizontal, Plus, X } from "@/kit/icons";
 import { useRef, useState, type CSSProperties } from "react";
 import toast from "react-hot-toast";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";

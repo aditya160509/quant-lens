@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Play, Save, ZoomIn } from "lucide-react";
+import { Play, Save, ZoomIn } from "@/kit/icons";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Bars } from "@/charts/Bars";

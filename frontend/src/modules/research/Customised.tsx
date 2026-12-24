@@ -1,7 +1,7 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "@/kit/icons";
 import { defaultsFor, type FormState } from "./StudyForm";
 import type { FeatureSpec } from "./types";
 

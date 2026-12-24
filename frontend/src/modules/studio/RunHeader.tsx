@@ -58,7 +58,7 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
         <div className="st-strip" data-testid="studio-strip">
           {m.my_limits?.of ? (
             <details className="st-pop">
-              <summary className={`chip ${m.my_limits.passed === m.my_limits.of ? "up" : "down"}`} data-testid="my-limits">Passes {m.my_limits.passed} of {m.my_limits.of}{closestCall(m.my_limits.closest) ? ` · ${closestCall(m.my_limits.closest)}` : ""}</summary>
+              <summary className={`chip ${m.my_limits.passed === m.my_limits.of ? "up" : "down"}`} data-testid="my-limits">Passes {m.my_limits.passed} of {m.my_limits.of}{closestCall(m.my_limits.closest) ? `, ${closestCall(m.my_limits.closest)}` : ""}</summary>
               <div className="st-pop-b">
                 {limits.map((x) => <div key={x.limit} className="st-row"><span>{x.limit}</span><b className="num">{show(x, x.value)}</b><span className="num">limit {show(x, x.bound)}</span><i className={x.pass === null ? "" : x.pass ? "up" : "down"}>{x.pass === null ? "—" : x.pass ? "pass" : "fail"}</i></div>)}
               </div>
@@ -70,13 +70,15 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
           <span style={{ flex: 1 }} />
           {m.costs_off ? <span className="chip warn" data-testid="costs-off">costs off</span> : null}
           {m.few_trades ? <span className="chip warn" title="Fewer than 30 trades: every statistic here is weak">few trades</span> : null}
-          {printed.length ? <details className="st-pop right">
-            <summary className="chip" data-testid="limits-pill">{printed.length} limits</summary>
-            <div className="st-pop-b wide">{printed.map((x) => <div key={String(x.limit)} className="st-limit"><b>{String(x.limit)}</b><span>{String(x.detail)}</span></div>)}</div>
-          </details> : null}
-          {m.freshness ? <FreshnessPill f={m.freshness} /> : null}
-          {m.ledger && feature.id !== "st04" ? <TrialChip ledger={m.ledger} strategyId={m.strategy?.id} /> : null}
-          {feature.id !== "st04" ? <Link className="chip" href="/studio/validate" data-testid="verdict-chip">{m.verdict_chip ?? "not validated"}</Link> : null}
+          <details className="st-pop right">
+            <summary className="chip" data-testid="limits-pill">{m.freshness && m.freshness.tone !== "ok" ? <i className={`dot ${m.freshness.tone === "red" ? "down" : "warn"}`} /> : null}About this run</summary>
+            <div className="st-pop-b wide">
+              {m.freshness ? <div className="st-limit"><b>Data</b><FreshnessPill f={m.freshness} /></div> : null}
+              {m.ledger && feature.id !== "st04" ? <div className="st-limit"><b>Tries</b><TrialChip ledger={m.ledger} strategyId={m.strategy?.id} /></div> : null}
+              {printed.map((x) => <div key={String(x.limit)} className="st-limit"><b>{String(x.limit)}</b><span>{String(x.detail)}</span></div>)}
+            </div>
+          </details>
+          {feature.id !== "st04" ? <Link className="chip" href="/studio/validate" data-testid="verdict-chip">{m.verdict_chip ?? "Not validated"}</Link> : null}
         </div>
       ) : null}
     </>
@@ -99,7 +101,7 @@ export function StrategyPicker({ field, value, onChange }: { field: InputSpec; v
   return (
     <select className="input" aria-label={field.label} value={typeof value === "string" ? value : ""} onChange={(e) => { if (own) try { localStorage.setItem("studio:strategy", e.target.value); } catch { /* storage blocked */ } onChange(e.target.value); }}>
       <option value="">{home.isLoading ? "Loading…" : list.length ? "Pick a strategy" : "No saved strategy yet"}</option>
-      {list.map((s) => <option key={s.id} value={s.id}>{s.name} · v{s.version}</option>)}
+      {list.map((s) => <option key={s.id} value={s.id}>{s.name}, v{s.version}</option>)}
     </select>
   );
 }
@@ -118,7 +120,7 @@ export function StrategiesPicker({ value, onChange }: { field: InputSpec; value:
     <div style={{ display: "grid", gap: 4 }}>
       {list.map((s) => (
         <label key={s.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12.5 }}>
-          <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />{s.name} · v{s.version}
+          <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />{s.name}, v{s.version}
         </label>
       ))}
       {!list.length ? <span className="bd-meta">{home.isLoading ? "Loading…" : "No saved strategy yet"}</span> : null}

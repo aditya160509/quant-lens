@@ -1,6 +1,6 @@
 "use client";
 
-import { Blocks, CandlestickChart, ChartArea, ChartBarBig, ChartCandlestick, ChartColumn, ChartColumnIncreasing, ChartColumnStacked, ChartLine, ChartNoAxesColumn, ChartScatter, ChevronLeft, ChevronRight, Columns3, Flame, Grid2x2, Grid3x3, Layers, Maximize2, Minimize2, Pause, Pencil, Play, Redo2, Search, Settings2, SquareFunction, Table2, TrendingUpDown, Undo2, Waves, X, type LucideIcon } from "lucide-react";
+import { Blocks, CandlestickChart, ChartArea, ChartBarBig, ChartCandlestick, ChartColumn, ChartColumnIncreasing, ChartColumnStacked, ChartLine, ChartNoAxesColumn, ChartScatter, ChevronLeft, ChevronRight, Columns3, Flame, Grid2x2, Grid3x3, Layers, Maximize2, Minimize2, Pause, Pencil, Play, Redo2, Search, Settings2, SquareFunction, Table2, TrendingUpDown, Undo2, Waves, X, type LucideIcon } from "@/kit/icons";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import type { Vela as VelaChart } from "@luxalgo/vela";

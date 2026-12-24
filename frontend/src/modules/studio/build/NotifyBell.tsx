@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell } from "lucide-react";
+import { Bell } from "@/kit/icons";
 import { useEffect, useRef, useState } from "react";
 import { useToasterStore } from "react-hot-toast";
 

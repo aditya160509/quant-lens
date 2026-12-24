@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "@/kit/icons";
 import { useEffect, useState } from "react";
 import { useServerPref } from "./serverPref";
 

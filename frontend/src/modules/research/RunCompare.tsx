@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { X } from "@/kit/icons";
 import { useMemo } from "react";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { openCompare, openQuickLook } from "@/kit/QuickLook";

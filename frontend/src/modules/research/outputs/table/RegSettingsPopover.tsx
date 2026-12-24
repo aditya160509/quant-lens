@@ -1,7 +1,7 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowDown, ArrowUp, Settings2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Settings2 } from "@/kit/icons";
 import type { Row } from "../../types";
 import { allGofKeys, allTermKeys, buildModel } from "./regression";
 import { DEFAULT_REG, useRegSettings, useTableSettings, type StatUnder } from "./settings";

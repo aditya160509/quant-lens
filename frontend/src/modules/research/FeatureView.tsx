@@ -7,7 +7,7 @@ import { ChartScope } from "@/charts/ChartScope";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Bookmark, Braces, GitCompareArrows, Check, ChevronDown, Copy, Download, FileText, Hash, Link2, Loader2, Play, Square } from "lucide-react";
+import { AlertTriangle, Bookmark, Braces, GitCompareArrows, Check, ChevronDown, Copy, Download, FileText, Hash, Link2, Loader2, Play, Square } from "@/kit/icons";
 import { downloadText } from "@/charts/export";
 import toast from "react-hot-toast";
 import { DUR } from "@/workspace/prefs";
@@ -170,7 +170,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
     <div className="fv-run">
       {running && run.status !== "submitting" ? <button className="btn" onClick={run.cancel}><Square size={11} />Cancel</button> : null}
       <button className="btn primary" onClick={run.run} disabled={running} title={`${runLabel(feature.id)} (⌘↵)`}>
-        {running ? <Loader2 size={13} className="spin" /> : <Play size={11} fill="currentColor" />}
+        {running ? <Loader2 size={13} className="spin" /> : <Play size={11} weight="fill" />}
         {running ? "Running" : result ? "Run again" : runLabel(feature.id)}
         <span className="kbd" style={{ background: "transparent", color: "inherit", boxShadow: "none", opacity: 0.55 }}>⌘↵</span>
       </button>
@@ -181,11 +181,10 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
     <ChartScope key={run.jobId ?? feature.id} events={result?.meta.events}>
     <GlassScene className="island results" data-lab={lab().id} material="regular" appearance={glassLook}>
     <GlassContent layout="scroll" ref={scroller} className="results-scroll">
-      <div ref={hero} style={{ padding: "22px 22px 6px" }}>
+      <div ref={hero} style={{ padding: "14px 20px 4px" }}>
         <div className="fv-head" data-inspector={inspectorOpen ? "open" : undefined}>
-          <div className="ov-icon" style={{ width: 40, height: 40, borderRadius: 11 }}><Icon size={19} strokeWidth={1.6} /></div>
           <div style={{ minWidth: 0, flex: "1 1 220px" }}>
-            <div className="fv-title"><h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.2 }}>{meta.name}</h1><RunStamp status={run.status} result={result} /><Customised feature={feature} form={run.form} setForm={run.setForm} /><PageSwitch featureId={feature.id} /></div>
+            <div className="fv-title"><h1>{meta.name}</h1><RunStamp status={run.status} result={result} /><Customised feature={feature} form={run.form} setForm={run.setForm} /><PageSwitch featureId={feature.id} /></div>
             {lab().id !== "ml" && lab().id !== "screener" && lab().id !== "studio" ? <><p style={{ marginTop: 4, color: "var(--text-2)", fontSize: 13.5 }}>{meta.question}</p><p style={{ marginTop: 6, color: "var(--text-3)", fontSize: 12.5, maxWidth: 860, lineHeight: 1.55 }}>{feature.description !== meta.question ? feature.description : null}</p></> : null}
           </div>
           <div className="fv-tools">
@@ -220,7 +219,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
       <div className={`sticky-bar${stuck ? " stuck" : ""}`} inert={stuck}>
         <span className="sticky-title"><Icon size={14} strokeWidth={1.7} style={{ color: "var(--accent)" }} />{meta.name}<span style={{ color: "var(--line-3)" }}>/</span></span>
         <Tabs value={active?.id ?? ""} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
-          tabs={sections.map((s) => ({ id: s.id, label: s.label, count: result ? visible(s).length : undefined }))} />
+          tabs={sections.map((s) => ({ id: s.id, label: s.label }))} />
         <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: "auto" }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
       </div>
 
@@ -276,7 +275,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
     {stuck ? <GlassSurface radius="capsule" material="clear" tint={glassLook === "dark" ? "#0b0c0f" : "#ffffff"} className="sticky-bar stuck glass-bar">
         <span className="sticky-title"><Icon size={14} strokeWidth={1.7} style={{ color: "var(--accent)" }} />{meta.name}<span style={{ color: "var(--line-3)" }}>/</span></span>
         <Tabs value={active?.id ?? ""} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
-          tabs={sections.map((s) => ({ id: s.id, label: s.label, count: result ? visible(s).length : undefined }))} />
+          tabs={sections.map((s) => ({ id: s.id, label: s.label }))} />
         {result ? <span style={{ marginLeft: "auto" }}>{result ? <ExportMenu feature={feature} result={result} jobId={run.jobId} form={run.form} onReport={(one) => setPrinting(one ? "one" : "all")} /> : null}</span> : null}
         <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: result ? 0 : "auto" }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
     </GlassSurface> : null}
@@ -303,7 +302,8 @@ const summarize = (f: InputSpec, v: unknown) => {
 /** Run-context bar: what the shown run used, as chips that open the matching study fields. */
 export function RunContext({ feature, run }: { feature: FeatureSpec; run: FeatureRun }) {
   const [open, setOpen] = useState<{ id: string; at: MenuAt } | null>(null);
-  const groups = CTX.map((g) => ({ ...g, fields: feature.inputs.filter(g.match).slice(0, 5) })).filter((g) => g.fields.length);
+  const applies = (f: InputSpec) => !f.depends_on || f.depends_on.values.includes(run.form[f.depends_on.field] as never);
+  const groups = CTX.map((g) => ({ ...g, fields: feature.inputs.filter((f) => g.match(f) && applies(f)).slice(0, 5) })).filter((g) => g.fields.length);
   if (!groups.length) return null;
   const cur = groups.find((g) => g.id === open?.id);
   return (
@@ -312,8 +312,8 @@ export function RunContext({ feature, run }: { feature: FeatureSpec; run: Featur
         const tickers = g.fields.find((f) => f.type === "ticker_list");
         const defaultUniverse = g.id === "universe" && tickers && !String(run.form[tickers.key] ?? "").trim() ? lab().defaultUniverse : undefined;
         const parts = g.fields.map((f) => ({ f, v: summarize(f, run.form[f.key]) })).filter((x) => x.v).slice(0, 3);
-        // With several values, each carries its field name, so "2y · 6" reads as "Lookback 2y · Horizon 6".
-        const text = defaultUniverse ?? (parts.map((x) => (parts.length > 1 && g.id !== "universe" ? `${x.f.label} ${x.v}` : x.v)).join(" · ") || "Default");
+        // With several values, each carries its field name, so "2y, 6" reads as "Lookback 2y, Horizon 6".
+        const text = defaultUniverse ?? (parts.map((x) => (parts.length > 1 && g.id !== "universe" ? `${x.f.label} ${x.v}` : x.v)).join(", ") || "Default");
         return (
           <button key={g.id} type="button" className="chip" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setOpen({ id: g.id, at: { x: r.left, y: r.bottom + 4 } }); }}>
             <span style={{ color: "var(--text-4)" }}>{g.label}</span>{text}<ChevronDown size={11} />
@@ -438,7 +438,7 @@ function Placeholder({ items, running, onRun, featureId }: { items: Item[]; runn
         <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "start center", paddingTop: 70 }}>
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DUR.base }}
             style={{ textAlign: "center", background: "var(--panel)", padding: 14, borderRadius: 14, boxShadow: "var(--shadow)", maxWidth: 400 }}>
-            <button className="btn primary" onClick={onRun}><Play size={11} fill="currentColor" />{lab().runLabel ? runLabel(featureId) : "Run with these settings"}<span className="kbd" style={{ background: "transparent", color: "inherit", boxShadow: "none", opacity: 0.55 }}>⌘↵</span></button>
+            <button className="btn primary" onClick={onRun}><Play size={11} weight="fill" />{lab().runLabel ? runLabel(featureId) : "Run with these settings"}<span className="kbd" style={{ background: "transparent", color: "inherit", boxShadow: "none", opacity: 0.55 }}>⌘↵</span></button>
           </motion.div>
         </div>
       ) : null}
@@ -476,7 +476,7 @@ function RunStamp({ status, result }: { status: string; result: FeatureResult | 
   const n = result?.meta.universe_count;
   return (
     <span className="fv-stamp">
-      {PILL[status] ? <span className={`st-pill ${PILL[status]}`}>{status}</span> : null}
+      {PILL[status] && status !== "completed" ? <span className={`st-pill ${PILL[status]}`}>{status}</span> : null}
       {typeof asOf === "string" ? <span className="num">as of {asOf}</span> : null}
       {isNum(n) && n > 0 ? <span className="num">{n.toLocaleString()} names</span> : null}
     </span>

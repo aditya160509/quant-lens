@@ -1,4 +1,4 @@
-import { BrainCircuit, CandlestickChart, FlaskConical, ListFilter, type LucideIcon } from "lucide-react";
+import { BrainCircuit, CandlestickChart, FlaskConical, ListFilter, type LucideIcon } from "@/kit/icons";
 
 export type ModuleLink = { id: string; label: string; href: string; icon: LucideIcon; blurb: string; pages?: { label: string; href: string }[] };
 

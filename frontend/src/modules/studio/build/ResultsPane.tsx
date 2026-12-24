@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink, X } from "@/kit/icons";
 import type { ReactNode } from "react";
 import { DataTable } from "@/kit/DataTable";
 import { Empty, Flame, pct, PreviewSummary } from "./DevParts";

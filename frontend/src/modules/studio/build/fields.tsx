@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "@/kit/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 

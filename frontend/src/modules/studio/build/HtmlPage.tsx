@@ -1,6 +1,6 @@
 "use client";
 
-import { Code2, Download, Maximize2, Minimize2, Play, Square } from "lucide-react";
+import { Code2, Download, Maximize2, Minimize2, Play, Square } from "@/kit/icons";
 import { useEffect, useRef, useState } from "react";
 import { MAX_HEIGHT, SANDBOX, lockPage, readMessage, themeOf } from "./lockedPage";
 

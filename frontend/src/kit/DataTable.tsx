@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowDown, ArrowUp, ChevronRight, CircleDashed, Columns3, Download, GitCompareArrows, Link2, Pin, RotateCcw, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, CircleDashed, Columns3, Download, GitCompareArrows, Link2, Pin, RotateCcw, Search, X } from "@/kit/icons";
 import { Spark } from "@/charts/RankList";
 import { downloadCsv, downloadXlsx } from "@/charts/export";
 import { MAX_COMPARE, openCompare, openQuickLook } from "./QuickLook";

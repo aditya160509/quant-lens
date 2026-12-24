@@ -5,7 +5,7 @@ import "./workspace.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Command as CommandIcon, Home, CloudDownload, CloudUpload, FileDown, FileUp, Moon, PanelBottom, PanelLeft, PanelRight, Search, Settings2, Sun, type LucideIcon } from "lucide-react";
+import { Command as CommandIcon, Home, CloudDownload, CloudUpload, FileDown, FileUp, Moon, PanelBottom, PanelLeft, PanelRight, Search, Settings2, Sun, type LucideIcon } from "@/kit/icons";
 import * as Popover from "@radix-ui/react-popover";
 import { QuickLook } from "@/kit/QuickLook";
 import { SearchOverlay } from "@/modules/screener/search/SearchOverlay";

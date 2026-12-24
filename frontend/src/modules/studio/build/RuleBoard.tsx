@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Eye, EyeOff, Search, Trash2, X } from "lucide-react";
+import { BookOpen, Eye, EyeOff, Search, Trash2, X } from "@/kit/icons";
 import { useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { copyText, studio, type Compiled } from "../api";
 import { GroupEditor, groupFormula, toGroup, traced } from "./BlockRows";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, FolderKanban, Lock, NotebookPen, Plus, Unlock } from "lucide-react";
+import { ChevronDown, FolderKanban, Lock, NotebookPen, Plus, Unlock } from "@/kit/icons";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { createProject, preregister, setHoldout, useActiveSignal, useHoldout, useLedger, useProjects } from "./api";
 

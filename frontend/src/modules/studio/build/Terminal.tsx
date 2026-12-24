@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns2, Copy, Download, Pin, RotateCcw, Tag, Trash2 } from "lucide-react";
+import { Columns2, Copy, Download, Pin, RotateCcw, Tag, Trash2 } from "@/kit/icons";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import toast from "react-hot-toast";

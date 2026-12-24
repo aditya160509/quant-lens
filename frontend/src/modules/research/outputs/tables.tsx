@@ -6,7 +6,7 @@ import "./tables.css";
 import { RegSettingsPopover } from "./table/RegSettingsPopover";
 import { buildModel, notesText, regressionLatex, starsFor, statText } from "./table/regression";
 import { useRegSettings } from "./table/settings";
-import { Check, ChevronRight, Copy, Download, FileDown } from "lucide-react";
+import { Check, ChevronRight, Copy, Download, FileDown } from "@/kit/icons";
 import { downloadBase64, downloadCsv, downloadText } from "@/charts/export";
 import { columns, fmtKey, isNum, isPKey, isTKey, label, num, pTone, pval, rowsOf, toneVar, tstat } from "../format";
 import type { Row } from "../types";

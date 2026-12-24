@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Check, ClipboardCheck, FlaskConical, Layers, Save, Search, Sparkles, X } from "lucide-react";
+import { BookOpen, Check, ClipboardCheck, FlaskConical, Layers, Save, Search, Sparkles, X } from "@/kit/icons";
 import { Bars } from "@/charts/Bars";
 import { Chip, Segmented } from "@/workspace/ui";
 import { combineExprs, saveSignal, useActiveSignal, useFields, useLibrary, useLiterature, useOperators, useSavedSignal, useSavedSignals, validateExpr, type LibrarySignal, type Validation } from "./api";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, X } from "@/kit/icons";
 import { useActiveSignal, useRuns } from "./api";
 
 const KEY = "research-onboarding-v1";

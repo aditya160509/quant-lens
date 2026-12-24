@@ -3,7 +3,7 @@
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SVGProps } from "react";
 import { create } from "zustand";
 import type { ScaleLinear } from "d3";
-import { EyeOff } from "lucide-react";
+import { EyeOff } from "@/kit/icons";
 import "./charts.css";
 
 export type Margin = { top: number; right: number; bottom: number; left: number };

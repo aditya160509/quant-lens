@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX } from "@/kit/icons";
 import type { Compiled } from "../api";
 import type { DevPreview } from "./devTypes";
 

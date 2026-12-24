@@ -1,4 +1,4 @@
-import { ClipboardCheck, CloudLightning, Crosshair, FlaskConical, GitFork, Hourglass, Layers, PawPrint, ShieldCheck, Sigma, Stethoscope, Table2 } from "lucide-react";
+import { ClipboardCheck, CloudLightning, Crosshair, FlaskConical, GitFork, Hourglass, Layers, PawPrint, ShieldCheck, Sigma, Stethoscope, Table2 } from "@/kit/icons";
 import { lab, type FeatureMeta, type Page } from "./lab";
 
 export type { Page } from "./lab";

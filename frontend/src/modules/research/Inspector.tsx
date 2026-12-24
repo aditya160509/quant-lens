@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { History, Keyboard, Play, RotateCcw } from "lucide-react";
+import { History, Keyboard, Play, RotateCcw } from "@/kit/icons";
 import { Dot, Segmented } from "@/workspace/ui";
 import { featureHref, metaFor } from "./catalog";
 import { runLabel } from "./lab";

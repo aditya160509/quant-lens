@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download, GitCompareArrows, ListPlus, Maximize2, Minimize2, Pencil, Plus, X } from "lucide-react";
+import { Check, Download, GitCompareArrows, ListPlus, Maximize2, Minimize2, Pencil, Plus, X } from "@/kit/icons";
 import toast from "react-hot-toast";
 import { PriceChart, type TradeMark } from "@/charts/PriceChart";
 import { useQuery } from "@tanstack/react-query";

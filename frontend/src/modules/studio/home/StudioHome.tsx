@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, FileJson, Pin, PinOff, Play, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Copy, FileJson, Pin, PinOff, Play, Plus, RotateCcw, Search, Trash2 } from "@/kit/icons";
 import { CompareDialog } from "./Compare";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,7 +14,6 @@ import { useStudies } from "@/modules/research/store";
 import type { FeatureSpec } from "@/modules/research/types";
 import { STUDIO_BASE } from "../base";
 import { studio, useHome, useTemplates, type Compiled, type StrategyCard, type Template } from "../api";
-import { FreshnessPill } from "../RunHeader";
 import { Segmented } from "@/workspace/ui";
 import "../studio.css";
 
@@ -49,8 +48,8 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
   const trash = useQuery({ queryKey: ["studio", "trash"], queryFn: () => studio<{ strategies: StrategyCard[]; days: number }>("GET", "/trash"), enabled: trashOpen });
   const [picked, setPicked] = useState<string | null>(null);
   const params = useSearchParams();
-  const view = (params?.get("layout") ?? home.data?.prefs?.layout) === "table" ? "table" : "cards";
-  const setView = (v: "cards" | "table") => { const u = new URL(location.href); if (v === "table") u.searchParams.set("layout", "table"); else u.searchParams.delete("layout"); router.replace(u.pathname + u.search, { scroll: false }); savePrefs({ layout: v }); };
+  const view = (params?.get("layout") ?? home.data?.prefs?.layout) === "cards" ? "cards" : "table";
+  const setView = (v: "cards" | "table") => { const u = new URL(location.href); if (v === "cards") u.searchParams.set("layout", "cards"); else u.searchParams.delete("layout"); router.replace(u.pathname + u.search, { scroll: false }); savePrefs({ layout: v }); };
   const [slow, setSlow] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -119,13 +118,14 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
   const list = all.filter((s) => (!status || (s.status ?? "Draft") === status) && (!term || (hitIds ? hitIds.has(s.id) : `${s.name} ${s.tags.join(" ")} ${s.folder}`.toLowerCase().includes(term.toLowerCase()))))
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (sort === "name" ? a.name.localeCompare(b.name) : (b.last_run?.at ?? b.updated) - (a.last_run?.at ?? a.updated)));
   const loading = home.isLoading;
+  // A draft is marked on its own row; here only what needs a decision.
+  const attention = (home.data?.attention ?? []).filter((a) => a.kind !== "draft");
 
   return (
     <div className="island">
       <div className="sh" data-testid="studio-home">
         <div className="sh-top">
           <h1>Studio</h1>
-          {home.data ? <FreshnessPill f={home.data.freshness} /> : null}
           <label className="sh-q"><Search size={13} /><input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search strategies" /></label>
           <select className="input" style={{ width: 120, height: 30 }} aria-label="Sort" value={sort} onChange={(e) => { setSort(e.target.value as "last" | "name"); savePrefs({ sort: e.target.value }); }}><option value="last">Last run</option><option value="name">Name</option></select>
           <Segmented<"cards" | "table"> label="Layout" value={view} onChange={setView} options={[{ value: "cards", label: "Cards" }, { value: "table", label: "Table" }]} />
@@ -133,11 +133,10 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
           <Link className="btn primary" href="/studio/build"><Plus size={14} />New</Link>
         </div>
 
-        {home.data?.attention.length ? (
+        {attention.length ? (
           <section>
-            <h2>Needs attention</h2>
             <div className="sh-attn" data-testid="attention">
-              {home.data.attention.map((a, i) => <div key={i}><i className={a.tone === "red" ? "red" : ""} /><span>{a.text}</span><Link className="btn sm" href={a.action.href}>{a.action.label}</Link></div>)}
+              {attention.map((a, i) => <div key={i}><i className={a.tone === "red" ? "red" : ""} /><span>{a.text}</span><Link className="btn sm" href={a.action.href}>{a.action.label}</Link></div>)}
             </div>
           </section>
         ) : null}
@@ -163,7 +162,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
             <h2>Strategies</h2>
             <div className="sh-status" role="group" aria-label="Filter by status">
               {(["Draft", "Backtested", "Validated", "Paper", "Live"] as const).filter((k) => counts[k]).map((k) => (
-                <button key={k} type="button" className="pill" aria-pressed={status === k} onClick={() => setStatus(status === k ? null : k)}>{k}<span className="num">{counts[k]}</span></button>
+                <button key={k} type="button" className="pill" aria-pressed={status === k} onClick={() => setStatus(status === k ? null : k)}>{k}</button>
               ))}
             </div>
             {(filters.data ?? []).map((f) => (
@@ -206,13 +205,12 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
                     <>
                       <Spark values={s.last_run.spark} />
                       <div className="sh-fig"><b className={s.last_run.total_return >= 0 ? "st-up" : "st-down"}>{s.last_run.total_return > 0 ? "+" : ""}{pct(s.last_run.total_return, 0)}</b>
-                        <span>Sharpe {s.last_run.sharpe?.toFixed(2) ?? "—"}</span><span>{s.last_run.trades} trades</span><span>{day(s.last_run.at)}</span></div>
+                        <span>Sharpe {s.last_run.sharpe?.toFixed(2) ?? "—"}</span><span title={`Last run ${day(s.last_run.at)}, ${s.trials.raw} tries that count as ${s.trials.effective}`}>{s.last_run.trades} trades</span></div>
                     </>
                   ) : <div className="st-skip" style={{ minHeight: 76 }}>not run</div>}
                   <div className="sh-chips">
                     <span className={`chip${s.validation_expired ? " warn" : ""}`}>{s.validation_expired ? "validation expired" : (s.status ?? "Draft")}</span>
-                    <span className="chip">{s.trials.raw} raw / {s.trials.effective} effective trials</span>
-                    {s.has_draft ? <span className="chip warn">draft</span> : null}
+                    {s.has_draft ? <span className="chip warn">Unsaved draft</span> : null}
                   </div>
                   <div className="sh-actions" onClick={(e) => e.stopPropagation()}>
                     <button className="btn sm" onClick={() => (s.last_run ? open(s) : openIn(s.id, "go=1"))}><Play size={12} />{s.last_run ? "Open" : "Run"}</button>

@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "@/kit/icons";
 import type { ComponentType } from "react";
 import type { FeatureLayout } from "./layouts";
 import type { FeatureRun } from "./ResearchApp";
@@ -11,11 +11,13 @@ import type { FeatureResult, FeatureSpec, InputSpec, RunRecord } from "./types";
  * saved forms never collide in the shared stores.
  */
 export type FeatureMeta = { name: string; slug: string; icon: LucideIcon; question: string };
-export type Page = { id: string; label: string; icon: LucideIcon; question: string; features: string[]; slug?: string };
+export type Page = { id: string; label: string; icon: LucideIcon; question: string; features: string[]; slug?: string; /** A line above this page in the sidebar. */ divider?: boolean };
 
 export type LabConfig = {
   id: string;
   title: string;
+  /** More of the lab's own content under the pages in the sidebar. */
+  navExtra?: ComponentType;
   /** Name of the root page in the nav; "Overview" when unset. */
   homeLabel?: string;
   /** Route root, e.g. "/research". */
@@ -40,6 +42,8 @@ export type LabConfig = {
   inspectorClosed?: string[];
   /** Special pages that bring their own panels; the study inspector and runs dock stay out of their way. */
   ownPanels?: string[];
+  /** Pages with nothing to set ("home" is the root page): full width, no inspector or runs dock. */
+  fullWidth?: string[];
   /** Saves the current settings under a name (the Screener keeps them as a saved screen). */
   save?: (name: string, feature: FeatureSpec, payload: Record<string, unknown>) => Promise<unknown>;
   /** One-click fixes for a failed run: a label and the form change that addresses the message. */

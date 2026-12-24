@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Download, Eye, GitCompareArrows, Palette, X } from "lucide-react";
+import { Bookmark, Download, Eye, GitCompareArrows, Palette, X } from "@/kit/icons";
 import type { ReactNode } from "react";
 import type { Spread, View } from "./view";
 import "../build/settings.css";

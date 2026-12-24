@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type DragEvent } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/kit/icons";
 import { DUR } from "@/workspace/prefs";
 import { Chip, Dot } from "@/workspace/ui";
 import { latestRun, useJob } from "./api";

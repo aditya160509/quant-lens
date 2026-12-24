@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Bookmark, Code2, FilePlus2, Keyboard, LayoutPanelLeft, Palette as PaletteIcon, PlayCircle, RotateCcw, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowUp, Bookmark, Code2, FilePlus2, Keyboard, LayoutPanelLeft, Palette as PaletteIcon, PlayCircle, RotateCcw, Search, SlidersHorizontal, Trash2, X } from "@/kit/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { Segmented } from "@/workspace/ui";

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToDot, ArrowUpFromDot, Redo, StepBack, StepForward, X } from "lucide-react";
+import { ArrowDownToDot, ArrowUpFromDot, Redo, StepBack, StepForward, X } from "@/kit/icons";
 import { useEffect, useState } from "react";
 import { DataTable } from "@/kit/DataTable";
 import { studio } from "../api";

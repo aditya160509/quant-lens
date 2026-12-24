@@ -15,19 +15,29 @@ type LayoutStore = {
   animate: boolean;
   toggle: (r: Region) => void;
   set: (r: Region, open: boolean, animate?: boolean) => void;
+  /** Closes a region while one page needs the room; the returned call puts it back. A reload in between still remembers it as it was. */
+  borrow: (r: Region) => () => void;
+  borrowed: Partial<Record<Region, boolean>>;
 };
 
 /** Which workspace regions are open. Shared by the top-bar toggles, the shortcuts and each module's panels. */
 export const useLayout = create<LayoutStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
+      borrowed: {},
+      borrow: (r) => {
+        const was = get().open[r];
+        set((s) => ({ borrowed: { ...s.borrowed, [r]: was } }));
+        get().set(r, false, true);
+        return () => { set((s) => ({ borrowed: { ...s.borrowed, [r]: undefined } })); get().set(r, was, true); };
+      },
       regions: ALL_REGIONS,
       open: { left: true, right: true, bottom: false },
       animate: false,
       toggle: (r) => set((s) => ({ open: { ...s.open, [r]: !s.open[r] }, animate: true })),
       set: (r, open, animate = false) => set((s) => (s.open[r] === open ? s : { open: { ...s.open, [r]: open }, animate })),
     }),
-    { name: "ws-layout", storage: createJSONStorage(() => localStorage), partialize: (s) => ({ open: s.open }), version: 2, migrate: (p) => { const o = p as { open: LayoutStore["open"] }; return { ...o, open: { ...o.open, left: true } }; } },
+    { name: "ws-layout", storage: createJSONStorage(() => localStorage), partialize: (s) => ({ open: { ...s.open, ...Object.fromEntries(Object.entries(s.borrowed).filter(([, v]) => v !== undefined)) } }), version: 3, migrate: (p) => { const o = p as { open: LayoutStore["open"] }; return { ...o, open: { ...o.open, left: true } }; } },
   ),
 );
 

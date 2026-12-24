@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Maximize2, Minimize2, Minus, Trash2 } from "lucide-react";
+import { Maximize2, Minimize2, Minus, Trash2 } from "@/kit/icons";
 import { useLayout } from "@/workspace/layout";
 import { Chip, Tabs } from "@/workspace/ui";
 import { useRuns } from "./api";

@@ -1,7 +1,7 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { ChevronDown, Home, LayoutGrid } from "lucide-react";
+import { ChevronDown, Home, LayoutGrid } from "@/kit/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type KeyboardEvent as ReactKeyEvent } from "react";

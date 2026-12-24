@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { FileText, Link2, X } from "lucide-react";
+import { FileText, Link2, X } from "@/kit/icons";
 import toast from "react-hot-toast";
 import { Heatmap } from "@/charts/Heatmap";
 import { Radar } from "@/charts/Radar";

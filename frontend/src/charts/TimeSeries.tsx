@@ -2,7 +2,7 @@
 
 import { area as d3area, curveMonotoneX, curveStepAfter, line as d3line, scaleLinear, scaleTime } from "d3";
 import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Camera, MessageSquarePlus, Minus, RectangleHorizontal, RotateCcw, TrendingUp, X } from "lucide-react";
+import { Camera, MessageSquarePlus, Minus, RectangleHorizontal, RotateCcw, TrendingUp, X } from "@/kit/icons";
 import { useChartScope } from "./ChartScope";
 import { useNotes } from "./annotations";
 import { useDataWindow } from "./dataWindow";

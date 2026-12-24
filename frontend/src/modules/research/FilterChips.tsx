@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, Plus, Redo2, Undo2, X } from "lucide-react";
+import { Eye, EyeOff, Plus, Redo2, Undo2, X } from "@/kit/icons";
 import { useMemo, useState } from "react";
 import { create } from "zustand";
 import { useJob, useRuns } from "./api";

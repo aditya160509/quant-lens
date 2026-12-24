@@ -1,7 +1,7 @@
 "use client";
 
 import type { Vela } from "@luxalgo/vela";
-import { ChevronsDownUp, Eye, EyeOff, Lock, PanelTop, Plus, Rows3, Trash2, Unlock, X } from "lucide-react";
+import { ChevronsDownUp, Eye, EyeOff, Lock, PanelTop, Plus, Rows3, Trash2, Unlock, X } from "@/kit/icons";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { minMax } from "../build/devStats";
 import type { DevPreview } from "../build/devTypes";

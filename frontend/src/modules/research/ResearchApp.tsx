@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useMemo, useState, useSyncExternalStore } from "react";
-import { Bookmark, ClipboardCheck, FlaskConical, GitCompare, History, LayoutGrid, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { createElement, useCallback, useEffect, useRef, useMemo, useState, useSyncExternalStore } from "react";
+import { Bookmark, ClipboardCheck, FlaskConical, GitCompare, History, LayoutGrid, SlidersHorizontal, Trash2, X } from "@/kit/icons";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { create } from "zustand";
 import { ALL_REGIONS, useLayout } from "@/workspace/layout";
@@ -147,7 +147,8 @@ function ResearchPanels() {
   }, [runs, library.data, registerPalette, router, L]);
 
   // Pages with their own panels (Studio Build) take the full width: no study inspector, no runs dock.
-  const bare = !!special && !!L.ownPanels?.includes(special.id);
+  const own = !!special && !!L.ownPanels?.includes(special.id);
+  const bare = own || (!feature && !verifiedId && !sharedToken && !!L.fullWidth?.includes(special?.id ?? "home"));
   useEffect(() => {
     useLayout.setState({ regions: bare ? ["left"] : ALL_REGIONS });
     return () => { useLayout.setState({ regions: ALL_REGIONS }); };
@@ -188,7 +189,7 @@ function ResearchPanels() {
           </select>
           {feature ? <button type="button" className="btn" onClick={() => sheet.current?.showModal()}><SlidersHorizontal size={14} />Settings</button> : null}
         </div>
-        <div style={{ flex: 1, minHeight: 0, display: "flex" }}>{center}</div>
+        <div className={bare && !own ? "island page" : undefined} style={{ flex: 1, minHeight: 0, display: "flex" }}>{center}</div>
         {/* Filter sheet: the inspector slides up from the bottom; tap outside or Esc to close. */}
         {feature ? <dialog ref={sheet} className="ws-sheet" aria-label="Settings" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}><InspectorHost feature={feature} settings /></dialog> : null}
       </div>
@@ -202,7 +203,7 @@ function ResearchPanels() {
       </Panel>
       <Separator className="ws-sep" />
       <Panel id="center" minSize={460}>
-        {bare ? <div style={{ height: "100%", display: "flex" }}>{center}</div> : <Group orientation="vertical" id={`${L.id}-rows-v2`} className={animate ? "ws-animate" : undefined} defaultLayout={inner.defaultLayout} onLayoutChanged={inner.onLayoutChanged}>
+        {bare ? <div className={own ? undefined : "island page"} style={{ height: "100%", display: "flex" }}>{center}</div> : <Group orientation="vertical" id={`${L.id}-rows-v2`} className={animate ? "ws-animate" : undefined} defaultLayout={inner.defaultLayout} onLayoutChanged={inner.onLayoutChanged}>
           <Panel id="results" minSize={260}>
             <div style={{ position: "relative", height: "100%", display: "flex" }}>{center}<RunsPill runs={runs} /></div>
           </Panel>
@@ -224,15 +225,13 @@ function FeatureNav({ features, loading, activeId, activePage, runs }: { feature
   const have = new Set(features.map((f) => f.id));
   const L = lab();
   return (
-    <nav className="island" aria-label={`${L.title} features`}>
-      <div className="nav-h"><span>{L.title}</span></div>
+    <nav className="island nav" aria-label={`${L.title} features`}>
       {L.signal ? <ProjectSwitcher /> : null}
-      <div style={{ flex: 1, overflowY: "auto", paddingBottom: 8 }}>
+      <div className="nav-list">
         <Link href={L.root} className="nav-item" title={L.homeLabel ?? "Overview"} aria-current={activeId === null && activePage === null ? "page" : undefined}>
           <LayoutGrid size={15} strokeWidth={1.7} />
           <span className="label">{L.homeLabel ?? "Overview"}</span>
         </Link>
-        <div style={{ height: 1, margin: "6px 16px", background: "var(--line)" }} />
         {loading ? Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="nav-item"><span className="skel" style={{ width: 15, height: 15 }} /><span className="skel" style={{ width: 90 + ((i * 37) % 60), height: 10 }} /></div>
         )) : L.pages.filter((p) => !p.features.length || p.features.some((id) => have.has(id))).map((p) => {
@@ -243,11 +242,11 @@ function FeatureNav({ features, loading, activeId, activePage, runs }: { feature
           const tone = tones.includes("down") ? "down" : tones.includes("warn") ? "warn" : tones.includes("up") ? "up" : null;
           const open = activePage === p.id;
           return (
-            <div key={p.id}>
+            <div key={p.id} className={p.divider ? "nav-div" : undefined}>
               <Link href={pageHref(p)} className="nav-item" aria-current={open && (p.slug || ids.length < 2) ? "page" : undefined} title={p.label}>
                 <Icon size={15} strokeWidth={1.7} />
                 <span className="label">{p.label}</span>
-                <Dot live={live} tone={tone as RunRecord["tone"] ?? null} />
+                {live || tone === "down" || tone === "warn" ? <Dot live={live} tone={tone as RunRecord["tone"] ?? null} /> : null}
               </Link>
               {open && ids.length > 1 ? ids.map((id) => (
                 <Link key={id} href={featureHref(id)} className="nav-item sub" aria-current={activeId === id ? "page" : undefined}>
@@ -258,6 +257,7 @@ function FeatureNav({ features, loading, activeId, activePage, runs }: { feature
             </div>
           );
         })}
+        {L.navExtra ? createElement(L.navExtra) : null}
       </div>
     </nav>
   );
