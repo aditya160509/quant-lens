@@ -29,6 +29,8 @@ import { decodeSettings, defaultsFor, toPayload, validate, type FormState } from
 import type { FeatureSpec, RunRecord } from "./types";
 
 /** Panel sizes persist per device; reads are safe during server rendering and in private windows. */
+/** The value as text with every object's keys in one order: a payload that has been to the server and back comes home reordered. */
+const inOrder = (v: unknown) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 const panelStorage = {
   getItem: (key: string) => { try { return typeof window === "undefined" ? null : window.localStorage.getItem(key); } catch { return null; } },
   setItem: (key: string, value: string) => { try { window.localStorage.setItem(key, value); } catch { /* storage unavailable */ } },
@@ -371,7 +373,7 @@ function useFeatureRun(feature: FeatureSpec) {
     if (record?.payload) setForm(() => ({ ...defaults, ...record.payload }));
   }, [record, setForm, defaults]);
 
-  const stale = Boolean(record?.payload) && (() => { try { return JSON.stringify(studyPart(toPayload(feature, form))) !== JSON.stringify(studyPart(toPayload(feature, { ...defaults, ...record?.payload }))); } catch { return true; } })();
+  const stale = Boolean(record?.payload) && (() => { try { return inOrder(studyPart(toPayload(feature, form))) !== inOrder(studyPart(toPayload(feature, { ...defaults, ...record?.payload }))); } catch { return true; } })();
   const status = submit.isPending ? "submitting" : job.data?.status ?? (jobId && job.isLoading ? "loading" : "idle");
   return {
     form, setForm, undo, redo, errors, run, stale, cancel, status, record, restore, jobId, progress: job.data?.progress,

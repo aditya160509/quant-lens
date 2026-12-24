@@ -12,6 +12,8 @@ export type InputSpec = {
   group: string;
   help?: string;
   options?: (string | number)[];
+  /** Names for the options, when the key alone does not read well. */
+  labels?: Record<string, string>;
   min?: number;
   max?: number;
   /** Rules from the API (docs/architecture/RESEARCH_V3_CONTRACTS.md §3); the form falls back to its own maps when absent. */

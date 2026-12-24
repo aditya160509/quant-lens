@@ -1,0 +1,17 @@
+/* Optimise: the setup form */
+.su-list { display: grid; gap: 6px; }
+.su-list .input.sm { height: 28px; padding-inline: 8px; font-size: 12px; }
+.su-limit { display: grid; grid-template-columns: minmax(0, 1fr) 78px 66px 24px; align-items: center; gap: 4px; }
+.su-limit > .input:first-child:nth-last-child(2) { grid-column: 1 / 4; }
+.su-amount { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: 12px; color: var(--text-3); }
+.su-amount .input { flex: 1; min-width: 0; text-align: end; }
+.su-mix { display: grid; grid-template-columns: minmax(0, 1fr) 76px 34px 24px; align-items: center; gap: 8px; }
+.su-mix .num { font-size: 12px; text-align: end; color: var(--text-2); }
+.su-add { justify-self: start; margin-inline-start: -8px; }
+.su-list .icon-btn { width: 24px; height: 24px; }
+
+.sw-space > div { grid-template-columns: minmax(56px, 1fr) repeat(3, minmax(0, 58px)) 24px; }
+.sw-space .sw-typed { grid-column: 2 / 5; }
+.sw-space [data-off] .input { opacity: .35; }
+.sw-space .ch-pop > summary { width: 24px; height: 24px; padding: 0; justify-content: center; }
+.sw-space > div:first-child .ch-pop > summary { color: var(--text-3); }

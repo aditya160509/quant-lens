@@ -38,7 +38,7 @@ const text = (p: Set1) => Object.entries(p).map(([k, v]) => `${k} ${Number(v.toF
 const STAT: Record<string, [string, (v: number | null | undefined) => string]> = { sharpe: ["Sharpe", f2], cagr: ["CAGR", p1], max_drawdown: ["Max drawdown", p1], profit_factor: ["Profit factor", f2], trades: ["Trades", (v) => (isNum(v) ? Math.round(v).toLocaleString() : "–")], t: ["t", f2] };
 
 /** Backtest a setting, or keep it as a new version. */
-function Use({ result, setting }: { result: FeatureResult; setting: Set1 }) {
+export function Use({ result, setting }: { result: FeatureResult; setting: Set1 }) {
   const router = useRouter(), [busy, setBusy] = useState(false);
   return <span className="ch-use">
     <button type="button" className="icon-btn" disabled={busy} aria-label={`Backtest ${text(setting)}`} title="Backtest" onClick={() => { setBusy(true); void backtest(result, setting).then((h) => router.push(h), (e: Error) => { setBusy(false); toast.error(e.message); }); }}><Play size={13} /></button>

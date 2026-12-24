@@ -265,22 +265,23 @@ function HelpTip({ text }: { text: string }) {
 }
 
 export function Control({ field: f, value, onChange }: { field: InputSpec; value: unknown; onChange: (v: unknown) => void }) {
+  const named = (o: string | number) => f.labels?.[String(o)] ?? (typeof o === "string" ? label(o) : String(o));
   switch (f.type) {
     case "select": {
       const opts = f.options ?? [];
-      if (opts.length <= 4 && opts.every((o) => label(o).length <= 11)) {
-        return <Segmented<string> label={f.label} value={String(value)} onChange={(v) => onChange(opts.find((o) => String(o) === v) ?? v)} options={opts.map((o) => ({ value: String(o), label: typeof o === "string" ? label(o) : String(o) }))} />;
+      if (opts.length <= 4 && opts.every((o) => named(o).length <= 11)) {
+        return <Segmented<string> label={f.label} value={String(value)} onChange={(v) => onChange(opts.find((o) => String(o) === v) ?? v)} options={opts.map((o) => ({ value: String(o), label: named(o) }))} />;
       }
-      if (opts.length <= 8 && opts.every((o) => label(o).length <= 18)) {
+      if (opts.length <= 8 && opts.every((o) => named(o).length <= 18)) {
         return (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-            {opts.map((o) => <button key={String(o)} type="button" className="pill" aria-pressed={String(o) === String(value)} onClick={() => onChange(o)}>{typeof o === "string" ? label(o) : o}</button>)}
+            {opts.map((o) => <button key={String(o)} type="button" className="pill" aria-pressed={String(o) === String(value)} onClick={() => onChange(o)}>{named(o)}</button>)}
           </div>
         );
       }
       return (
         <select className="input" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} aria-label={f.label}>
-          {opts.map((o) => <option key={String(o)} value={String(o)}>{typeof o === "string" ? label(o) : o}</option>)}
+          {opts.map((o) => <option key={String(o)} value={String(o)}>{named(o)}</option>)}
         </select>
       );
     }
@@ -290,7 +291,7 @@ export function Control({ field: f, value, onChange }: { field: InputSpec; value
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
           {(f.options ?? []).map((o) => {
             const on = sel.includes(String(o));
-            return <button key={String(o)} type="button" className="pill" aria-pressed={on} onClick={() => onChange(on ? sel.filter((x) => x !== o) : [...sel, String(o)])}>{label(o)}</button>;
+            return <button key={String(o)} type="button" className="pill" aria-pressed={on} onClick={() => onChange(on ? sel.filter((x) => x !== o) : [...sel, String(o)])}>{named(o)}</button>;
           })}
         </div>
       );

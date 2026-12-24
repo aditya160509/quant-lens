@@ -72,3 +72,13 @@
 .ch-today > b { font-weight: 600; color: var(--text); }
 .ch-today > span:not(.ch-use) { color: var(--text-3); }
 @media (max-width: 760px) { .ch-split, .ch-expect { grid-template-columns: minmax(0, 1fr); gap: 14px; } .ch-path > div { grid-template-columns: 64px minmax(0, 1fr) 62px; gap: 8px; } }
+.ch-pasts .ch-strip { width: 46%; }
+.ch-pasts tr[data-on] .ch-strip b { background: var(--text); }
+.ch-rows .ch-none { text-align: start; color: var(--text-3); }
+.ch-heat th:not(:first-child) { max-width: 92px; height: auto; padding-block: 4px; white-space: normal; line-height: 1.25; vertical-align: bottom; }
+.ch-heat td { padding: 1px; }
+.ch-heat td:nth-child(2) { padding-inline: 10px; }
+.ch-heat td > .num { display: block; height: 28px; border-radius: 4px; line-height: 28px; text-align: center; }
+.ch-heat tbody tr + tr { border-top: 0; }
+.ch-heat [data-strong="true"], .is-light .ch-heat [data-strong="false"] { color: #111; }
+.ch-heat [data-strong="false"], .is-light .ch-heat [data-strong="true"] { color: #fff; }

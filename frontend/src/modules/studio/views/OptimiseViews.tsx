@@ -1,53 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Play, Save, ZoomIn } from "@/kit/icons";
-import { useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import { useEffect, useMemo, useState } from "react";
 import { Bars } from "@/charts/Bars";
 import { Distribution } from "@/charts/Distribution";
 import { TimeSeries } from "@/charts/TimeSeries";
-import { XYPlot } from "@/charts/XYPlot";
-import { PlotlyChart } from "@/components/ui/plotly-chart";
 import { DataTable } from "@/kit/DataTable";
+import { Play, Save, SlidersHorizontal } from "@/kit/icons";
+import { useTableViews } from "@/kit/tableView";
 import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
-import type { FeatureResult, Row } from "@/modules/research/types";
+import type { Row } from "@/modules/research/types";
 import { Segmented } from "@/workspace/ui";
+import { Pop } from "../chart/Pop";
 import { Skipped } from "./BacktestViews";
-import { backtest, cellsOf, fmt, labelOf, metaOf, paramsOf, save, STATS, SWEEP_SPACE, type Cell, type Space } from "./sweep/shared";
+import { bandOf, frontOf, rowFilter, sameTrades, tenths } from "./sweep/calc";
+import { Curve } from "./sweep/Curve";
+import { Dots } from "./sweep/Dots";
+import { Fan } from "./sweep/Fan";
+import { Peek, usePeeking } from "./sweep/Peek";
+import { GoalSelect, Picked, StarButton, StatSelect, useBacktest } from "./sweep/Picked";
+import { cellsOf, chosenOf, fmt, indexOf, labelOf, metaOf, minusOf, paramText, presentOf, save, signOf, statOf, statsOf, type Cell } from "./sweep/shared";
+import { settingKey, useGoal, useMarks, usePicked, usePrefs, type Prefs } from "./sweep/state";
 import "./run/run.css";
 import "./sweep/sweep.css";
 
-const f2 = (v: number) => v.toFixed(2);
-const text = (p: Record<string, number>) => Object.entries(p).map(([k, v]) => `${k} ${Number(v.toFixed(4))}`).join(", ");
-const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+export { ParallelLines } from "./sweep/Lines";
+export { ParamMap } from "./sweep/Map";
 
-function Actions({ result, params }: { result: FeatureResult; params: Record<string, number> }) {
-  const router = useRouter(), [busy, setBusy] = useState(false);
-  const run = () => { setBusy(true); void backtest(result, params).then((href) => router.push(href), (e: Error) => { setBusy(false); toast.error(e.message); }); };
-  return <>
-    <button type="button" className="btn sm" disabled={busy} onClick={run}><Play size={12} />Backtest</button>
-    {metaOf(result).strategy?.id ? <button type="button" className="btn sm ghost" onClick={() => void save(result, params)}><Save size={12} />Save to strategy</button> : null}
-  </>;
-}
+const f2 = (v: number) => v.toFixed(2);
 
 /** The answer: the setting to use, how it scored where the search looked and where it did not, and what the search cost. */
 export function SweepAnswer({ result }: ViewProps) {
-  const m = metaOf(result), p = m.plateau, cells = cellsOf(result), use = p.status === "plateau" ? p.centre : p.best;
+  const run = useBacktest(result), m = metaOf(result), p = m.plateau, cells = cellsOf(result), use = p.status === "plateau" ? p.centre : p.best;
   const cell = use ? cells.find((c) => m.parameters.every((n) => c[n] === use[n])) : undefined;
   if (!use || !cell) return <Skipped reason={p.reason ?? "no setting has a result"} />;
   const label = m.objective_label, tile = (l: string, v: string, title?: string, tone?: "up" | "down" | null) => <div key={l} title={title}><dt>{l}</dt><dd className="num" data-tone={tone ?? undefined}>{v}</dd></div>;
   const num = (v: unknown, f: (x: number) => string) => (isNum(v) ? f(v) : "–"), held = isNum(cell.unseen_sharpe) ? cell.unseen_sharpe > 0 : null;
   return (
     <div className="rs">
-      <div className="rs-bar"><b className="sw-pick num">{text(use)}</b><Actions result={result} params={use} />
+      <div className="rs-bar"><b className="sw-pick num">{paramText(use)}</b><button type="button" className="btn sm" onClick={() => run(cell)}><Play size={12} />Backtest</button>{m.strategy?.id ? <button type="button" className="btn sm ghost" onClick={() => void save(result, use)}><Save size={12} />Save to strategy</button> : null}
         {m.strategy?.id ? <Link className="btn sm ghost" href="/studio/validate">Validate</Link> : null}
         <span className="rs-dates num">{m.cells.toLocaleString()} settings in {m.seconds < 1 ? "under a second" : `${m.seconds.toFixed(0)} s`}{m.stopped_early ? `, stopped: ${m.stopped_early}` : ""}</span></div>
       <dl className="rs-tiles">
-        {tile(p.status === "plateau" ? `${label}, neighbours` : `${label}, best`, num(p.status === "plateau" ? p.centre_score : p.best_score, f2), "Middle score of the settings around it")}
-        {tile("Best single setting", num(p.best_score, f2), p.best ? text(p.best) : undefined)}
+        {tile(p.status === "plateau" ? `${label}, neighbours` : `${label}, best`, num(p.status === "plateau" ? p.centre_score : p.best_score, fmt("score", result)), "Middle score of the settings around it")}
+        {tile("Best single setting", num(p.best_score, fmt("score", result)), p.best ? paramText(p.best) : undefined)}
         {m.objective !== "sharpe" ? tile("Sharpe", num(cell.sharpe, f2)) : null}
         {isNum(m.hurdle) ? tile("Luck alone", f2(m.hurdle), "Sharpe the best of this many tries would reach with no edge at all", isNum(cell.sharpe) ? (cell.sharpe > m.hurdle ? null : "down") : null) : null}
         {m.unseen_from ? tile("Unseen Sharpe", num(cell.unseen_sharpe, f2), `From ${m.unseen_from}, which the search never saw`, held === null ? null : held ? "up" : "down") : null}
@@ -60,110 +57,32 @@ export function SweepAnswer({ result }: ViewProps) {
   );
 }
 
-type Drag = { r0: number; c0: number; r1: number; c1: number };
-/** The objective over any two parameters. Drag across cells to take a region: its middle setting can be run, saved or searched more closely. */
-export function ParamMap({ rows, result }: ViewProps) {
-  const m = metaOf(result), names = m.parameters, cells = cellsOf(result);
-  const [ax, setAx] = useState<[string, string]>([names[0], names[1] ?? names[0]]), [stat, setStat] = useState("score"), [smooth, setSmooth] = useState(false), [three, setThree] = useState(false);
-  const [drag, setDrag] = useState<Drag | null>(null), [down, setDown] = useState(false), [hover, setHover] = useState<[number, number] | null>(null);
-  const grid = useMemo(() => {
-    // A learning search leaves many distinct values; group them so the map stays readable.
-    const axis = (n: string) => { const v = [...new Set(cells.map((c) => c[n] as number))].sort((a, b) => a - b); if (v.length <= 24) return { labels: v.map((x) => String(Number(x.toPrecision(4)))), at: (x: number) => v.indexOf(x), values: v }; const lo = v[0], hi = v[v.length - 1], k = 16, mid = Array.from({ length: k }, (_, i) => lo + ((i + 0.5) * (hi - lo)) / k); return { labels: mid.map((x) => String(Number(x.toPrecision(3)))), at: (x: number) => Math.min(k - 1, Math.floor(((x - lo) / (hi - lo)) * k)), values: mid }; };
-    const xs = axis(ax[0]), one = ax[0] === ax[1], ys = one ? { labels: [""], at: () => 0, values: [0] } : axis(ax[1]);
-    const inCell: Cell[][][] = ys.labels.map(() => xs.labels.map(() => []));
-    for (const c of cells) if (isNum(c[stat])) inCell[ys.at(c[ax[1]] as number)][xs.at(c[ax[0]] as number)].push(c);
-    const top = inCell.map((r) => r.map((list) => list.reduce<Cell | null>((a, c) => (!a || (c[stat] as number) > (a[stat] as number) ? c : a), null)));
-    const raw = top.map((r) => r.map((c) => (c ? (c[stat] as number) : null)));
-    const near = (i: number, j: number) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => (a || b ? raw[i + a]?.[j + b] : undefined))).filter(isNum);
-    const v = smooth ? raw.map((r, i) => r.map((x, j) => (x === null ? null : [x, x, ...near(i, j)].reduce((a, b) => a + b, 0) / (near(i, j).length + 2)))) : raw;
-    const all = raw.flat().filter(isNum), mean = all.reduce((a, b) => a + b, 0) / (all.length || 1), sd = Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / (all.length || 1)) || 1;
-    const peak = raw.map((r, i) => r.map((x, j) => { const n = near(i, j); return x !== null && n.length >= 3 && x > mean + sd && x - n.reduce((a, b) => a + b, 0) / n.length > 1.5 * sd; }));
-    return { xs, ys, v, top, inCell, peak, lo: Math.min(...all), hi: Math.max(...all) };
-  }, [cells, ax, stat, smooth]);
-  if (!rows.length) return <Skipped reason="no settings" />;
-  const box = drag && { r: [Math.min(drag.r0, drag.r1), Math.max(drag.r0, drag.r1)], c: [Math.min(drag.c0, drag.c1), Math.max(drag.c0, drag.c1)] };
-  const inside = (i: number, j: number) => !!box && i >= box.r[0] && i <= box.r[1] && j >= box.c[0] && j <= box.c[1];
-  const inPlateau = (i: number, j: number) => m.plateau.status === "plateau" && grid.top[i][j]?.plateau === true;
-  const chosen = box ? grid.inCell.flatMap((r, i) => r.flatMap((list, j) => (inside(i, j) ? list : []))) : [];
-  const middle = chosen.length ? (() => { const target = Object.fromEntries(names.map((n) => [n, median(chosen.map((c) => c[n] as number))])), span = (n: string) => m.ranges[n][1] - m.ranges[n][0] || 1; return chosen.reduce((a, c) => (names.reduce((s, n) => s + Math.abs((c[n] as number) - target[n]) / span(n), 0) < names.reduce((s, n) => s + Math.abs((a[n] as number) - target[n]) / span(n), 0) ? c : a)); })() : null;
-  const show = fmt(stat), scores = chosen.map((c) => c[stat]).filter(isNum), seen = hover ? grid.top[hover[0]][hover[1]] : null;
-  const colour = (x: number) => { const t = grid.hi > grid.lo ? (x - grid.lo) / (grid.hi - grid.lo) : 0.5, q = Math.min(9, Math.max(1, Math.ceil(t * 9))); return { q, fill: `var(--q${q})` }; };
-  const zoom = () => { const next: Space = Object.fromEntries(names.map((n) => { const v = chosen.map((c) => c[n] as number), step = m.ranges[n][2], pad = step ?? (m.ranges[n][1] - m.ranges[n][0]) / 20; return [n, { on: true, min: Math.min(...v) - (step ? 0 : pad), max: Math.max(...v) + (step ? 0 : pad), ...(step ? { step: step > 1 ? Math.max(1, Math.round(step / 2)) : step } : {}) }]; })); window.dispatchEvent(new CustomEvent(SWEEP_SPACE, { detail: next })); toast.success("Ranges set to this region. Run the sweep again."); };
-  return (
-    <div className="rs">
-      <div className="rs-bar">
-        {names.length > 2 ? [0, 1].map((i) => <select key={i} className="input" aria-label={i ? "Rows" : "Columns"} value={ax[i]} onChange={(e) => { setDrag(null); setAx(i ? [ax[0], e.target.value] : [e.target.value, ax[1]]); }}>{names.map((n) => <option key={n}>{n}</option>)}</select>) : null}
-        <select className="input" aria-label="Statistic" value={stat} onChange={(e) => setStat(e.target.value)}>{STATS.filter(([k]) => cells.some((c) => isNum(c[k]))).map(([k]) => <option key={k} value={k}>{labelOf(k, result)}</option>)}</select>
-        <label className="st-toggle"><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} />Smooth</label>
-        {names.length > 1 ? <label className="st-toggle"><input type="checkbox" checked={three} onChange={(e) => setThree(e.target.checked)} />3D</label> : null}
-        <span className="rs-dates num">{seen ? `${text(paramsOf(result, seen))}: ${show(seen[stat] as number)}` : names.length > 2 ? "best of the other parameters per cell" : ""}</span>
-      </div>
-      {three ? <PlotlyChart className="op-3d" style={{ width: "100%", height: 420 }} config={{ displaylogo: false, responsive: true, scrollZoom: false }}
-        data={[{ type: "surface", x: grid.xs.values, y: grid.ys.values, z: grid.v, colorscale: "Viridis", showscale: false, hovertemplate: `${ax[0]} %{x}<br>${ax[1]} %{y}<br>%{z:.2f}<extra></extra>` }]}
-        layout={{ margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: "rgba(0,0,0,0)", font: { color: "#9aa0a6", size: 11 }, scene: { xaxis: { title: { text: ax[0] } }, yaxis: { title: { text: ax[1] } }, zaxis: { title: { text: labelOf(stat, result) } } } }} />
-        : <div className="rs-scroll" onPointerLeave={() => { setDown(false); setHover(null); }} onPointerUp={() => setDown(false)}>
-          <table className="sw-map" aria-label={`${labelOf(stat, result)} by ${ax.join(" and ")}`}>
-            <tbody>{[...grid.ys.labels.keys()].reverse().map((i) => <tr key={i}><th scope="row">{grid.ys.labels[i]}</th>{grid.v[i].map((x, j) => (
-              <td key={j} data-in={inside(i, j) || undefined} data-plateau={inPlateau(i, j) || undefined} data-strong={x === null ? undefined : colour(x).q >= 6} style={x === null ? undefined : { background: colour(x).fill }} title={grid.peak[i][j] ? "Lone peak: its neighbours do far worse" : undefined}
-                onPointerDown={(e) => { e.currentTarget.releasePointerCapture?.(e.pointerId); setDown(true); setDrag({ r0: i, c0: j, r1: i, c1: j }); }} onPointerEnter={() => { setHover([i, j]); if (down) setDrag((d) => d && { ...d, r1: i, c1: j }); }}>{x === null ? "" : show(x)}{grid.peak[i][j] ? <i aria-label="Lone peak" /> : null}</td>
-            ))}</tr>)}</tbody>
-            <tfoot><tr><th scope="col">{ax[1] === ax[0] ? "" : ax[1]}</th>{grid.xs.labels.map((l) => <th key={l} scope="col">{l}</th>)}</tr><tr><th /><th colSpan={grid.xs.labels.length}>{ax[0]}</th></tr></tfoot>
-          </table>
-        </div>}
-      {middle ? <div className="rs-bar sw-region">
-        <b className="num">{text(paramsOf(result, middle))}</b>
-        <span className="num">{chosen.length === 1 ? show(scores[0]) : `middle of ${chosen.length} settings, ${show(Math.min(...scores))} to ${show(Math.max(...scores))}`}</span>
-        <Actions result={result} params={paramsOf(result, middle)} />
-        {chosen.length > 1 ? <button type="button" className="btn sm ghost" onClick={zoom}><ZoomIn size={12} />Search here</button> : null}
-      </div> : null}
-    </div>
-  );
-}
-
-/** Any statistic against any other, coloured by a parameter; and what a random pick from the sweep would have given. */
+/** The goal against any other statistic; the ranking in ten groups; and what a random pick would have given. */
 export function SweepScatter({ result }: ViewProps) {
-  const m = metaOf(result), cells = cellsOf(result), has = STATS.filter(([k]) => cells.some((c) => isNum(c[k])));
-  const [x, setX] = useState("score"), [y, setY] = useState(has.some(([k]) => k === "unseen_sharpe") ? "unseen_sharpe" : "max_drawdown"), [by, setBy] = useState(m.parameters[0]);
-  const values = [...new Set(cells.map((c) => c[by] as number))].sort((a, b) => a - b), third = (v: number) => (values.indexOf(v) < values.length / 3 ? "Low" : values.indexOf(v) < (values.length * 2) / 3 ? "Middle" : "High");
-  const points = cells.filter((c) => isNum(c[x]) && isNum(c[y])).map((c) => ({ x: c[x] as number, y: c[y] as number, group: `${third(c[by] as number)} ${by}`, detail: m.parameters.map((n) => [n, String(c[n])] as [string, string]) }));
-  // Settings no other one beats on both statistics; every statistic here is better when higher (a drawdown is negative).
-  const front = [...points].sort((a, b) => b.x - a.x || b.y - a.y).reduce<typeof points>((keep, q) => (!keep.length || q.y > keep[keep.length - 1].y ? [...keep, q] : keep), []);
-  const pick = (label: string, v: string, set: (k: string) => void) => <select className="input" aria-label={label} value={v} onChange={(e) => set(e.target.value)}>{has.map(([k]) => <option key={k} value={k}>{labelOf(k, result)}</option>)}</select>;
-  const all = cells.map((c) => c[x]).filter(isNum);
-  if (points.length < 3) return <Skipped reason="needs at least 3 settings" />;
+  const m = metaOf(result), has = statsOf(result), [prefs, set] = usePrefs(result), [goal] = useGoal(result);
+  const [up, by] = useMemo(() => {
+    const { parameters } = metaOf(result), against = [prefs.up, "unseen_sharpe", "max_drawdown", "score"].find((k) => k && k !== goal && statsOf(result).includes(k)) ?? goal;
+    return [against, prefs.colourBy && parameters.includes(prefs.colourBy) ? prefs.colourBy : parameters[0]];
+  }, [result, goal, prefs.up, prefs.colourBy]);
+  const { dots, front } = useMemo(() => {
+    const cells = cellsOf(result), values = [...new Set(cells.map((c) => c[by] as number))].sort((a, b) => a - b), rank = new Map(values.map((v, i) => [v, i / values.length])), group = (v: number) => `${rank.get(v)! < 1 / 3 ? "Low" : rank.get(v)! < 2 / 3 ? "Middle" : "High"} ${by}`;
+    const dots = cells.filter((c) => isNum(c[goal]) && isNum(c[up])).map((c) => ({ x: c[goal] as number, y: c[up] as number, trial: c.trial as number, group: group(c[by] as number) }));
+    return { dots, front: frontOf(dots, signOf(goal, result), signOf(up, result)) };
+  }, [goal, up, by, result]);
+  const groups = useMemo(() => tenths(cellsOf(result), goal, "unseen_sharpe", signOf(goal, result)), [goal, result]), view = prefs.outcome === "tenths" && !has.includes("unseen_sharpe") ? "scatter" : prefs.outcome ?? "scatter";
+  const colours = useMemo(() => ({ [`Low ${by}`]: "var(--q4)", [`Middle ${by}`]: "var(--q6)", [`High ${by}`]: "var(--q9)" }), [by]);
+  if (dots.length < 3) return <Skipped reason="needs at least 3 settings" />;
   return (
     <div className="rs">
-      <div className="rs-bar">{pick("Across", x, setX)}{pick("Up", y, setY)}{m.parameters.length > 1 ? <select className="input" aria-label="Colour by" value={by} onChange={(e) => setBy(e.target.value)}>{m.parameters.map((n) => <option key={n}>{n}</option>)}</select> : null}</div>
-      <XYPlot points={points} lines={x !== y && front.length > 1 ? [{ label: "Best trade-offs", points: front.map((q) => ({ x: q.x, y: q.y })), color: "var(--text-2)" }] : undefined} height={280} xLabel={labelOf(x, result)} yLabel={labelOf(y, result)} formatX={fmt(x)} formatY={fmt(y)} groupColors={{ [`Low ${by}`]: "var(--c1)", [`Middle ${by}`]: "var(--c3)", [`High ${by}`]: "var(--c2)" }} />
-      <Distribution values={all} height={180} xLabel={`${labelOf(x, result)} of every setting tried`} format={fmt(x)} observed={isNum(m.plateau.centre_score) && x === "score" ? m.plateau.centre_score : null} observedLabel="Chosen" />
-    </div>
-  );
-}
-
-const W = 1000, H = 260, PAD = 26;
-/** One line per setting across every parameter and the result. Pick a slice of any axis by clicking a value band. */
-export function ParallelLines({ result }: ViewProps) {
-  const m = metaOf(result), [stat, setStat] = useState("score"), [band, setBand] = useState<{ axis: string; k: number } | null>(null), [over, setOver] = useState<number | null>(null);
-  const cells = cellsOf(result).filter((c) => isNum(c[stat])), axes = [...m.parameters, stat];
-  const scale = useMemo(() => Object.fromEntries(axes.map((a) => { const v = cells.map((c) => c[a] as number); return [a, [Math.min(...v), Math.max(...v)]]; })), [cells, axes.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (cells.length < 3) return <Skipped reason="needs at least 3 settings" />;
-  const u = (a: string, v: number) => (scale[a][1] > scale[a][0] ? (v - scale[a][0]) / (scale[a][1] - scale[a][0]) : 0.5), x = (i: number) => 60 + (i * (W - 120)) / (axes.length - 1), y = (t: number) => H - PAD - t * (H - 2 * PAD);
-  const lit = (c: Cell) => !band || Math.min(4, Math.floor(u(band.axis, c[band.axis] as number) * 5)) === band.k, order = [...cells].sort((a, b) => (a[stat] as number) - (b[stat] as number));
-  const show = (a: string) => (a === stat ? fmt(stat) : (v: number) => String(Number(v.toPrecision(4))));
-  return (
-    <div className="rs">
-      <div className="rs-bar"><select className="input" aria-label="Result" value={stat} onChange={(e) => setStat(e.target.value)}>{STATS.filter(([k]) => cellsOf(result).some((c) => isNum(c[k]))).map(([k]) => <option key={k} value={k}>{labelOf(k, result)}</option>)}</select>
-        {band ? <button type="button" className="btn sm ghost" onClick={() => setBand(null)}>Show all</button> : null}
-        <span className="rs-dates num">{over !== null ? `${text(paramsOf(result, order[over]))}: ${fmt(stat)(order[over][stat] as number)}` : band ? `${cells.filter(lit).length} of ${cells.length}` : ""}</span></div>
-      <div className="rs-scroll"><svg className="sw-lines" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Settings across ${axes.join(", ")}`} onPointerLeave={() => setOver(null)}>
-        {order.map((c, i) => <path key={i} d={axes.map((a, k) => `${k ? "L" : "M"}${x(k)},${y(u(a, c[a] as number))}`).join("")} data-off={!lit(c) || undefined} data-over={over === i || undefined} stroke={`var(--q${Math.min(9, 2 + Math.ceil(u(stat, c[stat] as number) * 7))})`} onPointerEnter={() => setOver(i)} />)}
-        {axes.map((a, k) => <g key={a}>
-          {[0, 1, 2, 3, 4].map((b) => <rect key={b} x={x(k) - 9} y={y((b + 1) / 5)} width={18} height={(H - 2 * PAD) / 5} data-on={(band?.axis === a && band.k === b) || undefined} role="button" aria-label={`${a}, band ${b + 1} of 5`} onClick={() => setBand(band?.axis === a && band.k === b ? null : { axis: a, k: b })} />)}
-          <line x1={x(k)} x2={x(k)} y1={PAD} y2={H - PAD} />
-          <text x={x(k)} y={12} textAnchor="middle" className="sw-name">{a === stat ? labelOf(stat, result) : a}</text>
-          <text x={x(k) + 8} y={PAD + 4}>{show(a)(scale[a][1])}</text><text x={x(k) + 8} y={H - PAD + 2}>{show(a)(scale[a][0])}</text>
-        </g>)}
-      </svg></div>
+      <div className="rs-bar"><GoalSelect result={result} />
+        <Segmented label="View" value={view} onChange={(k) => set({ outcome: k })} options={[{ value: "scatter", label: "Scatter" }, ...(has.includes("unseen_sharpe") ? [{ value: "tenths" as const, label: "Ten groups" }] : []), { value: "spread", label: "Spread" }]} />
+        {view === "scatter" ? <StatSelect label="Against" result={result} value={up} onChange={(k) => set({ up: k })} /> : null}
+        {view === "scatter" && m.parameters.length > 1 ? <Pop label="Colour by" icon={<SlidersHorizontal size={14} />} text="Colour">{m.parameters.map((n) => <button key={n} type="button" role="menuitemradio" aria-checked={n === by} onClick={() => set({ colourBy: n })}>{n}</button>)}</Pop> : null}
+      </div>
+      {view === "scatter" ? <Dots result={result} dots={dots} colours={colours} lines={front.length > 1 ? [{ label: "Best trade-offs", points: front, colour: "var(--text-2)" }] : []} xLabel={labelOf(goal, result)} yLabel={labelOf(up, result)} formatX={fmt(goal, result)} formatY={fmt(up, result)} height={320} diagonal={minusOf(goal, result).includes(up)} />
+        : view === "tenths" ? (groups.length ? <Bars height={260} signed={false} yLabel="Average unseen Sharpe" format={f2} bars={groups.map((g) => ({ label: g.group === 1 ? "Best tenth" : g.group === 10 ? "Worst tenth" : String(g.group), value: g.mean, color: g.group === 1 ? "var(--accent)" : "var(--text-4)", detail: [["Settings", String(g.n)], [labelOf(goal, result), `${fmt(goal, result)(g.from)} to ${fmt(goal, result)(g.to)}`]] }))} /> : <Skipped reason="needs at least 10 settings" />)
+        : <Distribution values={cellsOf(result).map((c) => c[goal]).filter(isNum)} height={260} xLabel={`${labelOf(goal, result)} of every setting tried`} format={fmt(goal, result)} observed={(indexOf(result).cells.get(chosenOf(result) ?? -1)?.[goal] as number | null | undefined) ?? null} observedLabel="Chosen" />}
+      <Picked result={result} />
     </div>
   );
 }
@@ -185,46 +104,94 @@ export function SweepForward({ rows, result }: ViewProps) {
   );
 }
 
-const TABLE = ["trial", "score", "neighbourhood", "robust", "sharpe", "unseen_sharpe", "cagr", "unseen_return", "max_drawdown", "unseen_drawdown", "profit_factor", "win_rate", "trades", "excluded"];
-/** Every setting tried; any row can be backtested in full or saved. */
+const TABLE = ["sharpe", "unseen_sharpe", "cagr", "unseen_return", "max_drawdown", "unseen_drawdown", "profit_factor", "win_rate", "trades", "same_trades", "neighbourhood", "robust", "note", "excluded", "trial"], VIEW = "studio-sweep";
+/** Every setting tried, best on the goal first. Rows can be starred, noted, filtered by a formula and picked together. */
 export function SweepTable({ result }: ViewProps) {
-  const m = metaOf(result), [only, setOnly] = useState("all"), cells = cellsOf(result), robust = cells.filter((c) => c.robust === true);
+  const m = metaOf(result), [prefs, set] = usePrefs(result), [goal] = useGoal(result), [picked, setPicked] = usePicked(result), marks = useMarks(result), peek = usePeeking(), run = useBacktest(result), cells = cellsOf(result);
+  const [text, setText] = useState(prefs.filter ?? ""), show = prefs.show ?? "all", names = useMemo(() => [...m.parameters.map((n) => [n, n] as [string, string]), ...["score", ...statsOf(result), m.objective].map((k) => [k, labelOf(k, result)] as [string, string]), ["trial", "Trial"] as [string, string]], [m, result]);
+  const filter = useMemo(() => rowFilter(text, names), [text, names]), passes = useMemo(() => filter.test ?? rowFilter(prefs.filter ?? "", names).test, [filter, prefs.filter, names]); // half-typed text keeps the last filter that worked
+  const rows = useMemo(() => {
+    const kept = cells.filter((c) => (show === "robust" ? c.robust === true : show === "excluded" ? !!c.excluded : show === "starred" ? marks.all[settingKey(result, c)]?.star : true) && (passes?.(c) ?? true));
+    const one = prefs.apart ? kept.map((cell) => ({ cell, trials: [cell.trial as number] })) : sameTrades(kept), twins = one.some((g) => g.trials.length > 1);
+    // A setting a limit ruled out has no score, but still a value of the statistic the score is.
+    const rank = (c: Cell) => { const v = c[goal] ?? (goal === "score" ? c[m.objective] : null); return isNum(v) ? signOf(goal, result) * v : -Infinity; };
+    return one.sort((a, b) => rank(b.cell) - rank(a.cell))
+      .map(({ cell, trials }) => { const { score, plateau: _p, ...c } = cell, note = marks.all[settingKey(result, cell)]?.note; void _p; return { ...c, ...(m.objective in cell ? {} : { score }), ...(twins ? { same_trades: trials.length } : {}), ...(note ? { note } : {}) } as Row; });
+  }, [cells, show, passes, prefs.apart, goal, marks.all, m.objective, result]);
+  // The statistic the page ranks by is always a column, also when it was hidden before.
+  useEffect(() => { const t = useTableViews.getState(), v = t.live[VIEW]; if (v?.hidden.includes(goal)) t.set(VIEW, { ...v, hidden: v.hidden.filter((k) => k !== goal) }); }, [goal]);
+  // Picks this filter hides stay picked, and a new one goes last so the others keep their colours.
+  const pick = useMemo(() => ({ key: "trial", value: picked, onChange: (k: unknown[]) => { const here = new Set(rows.map((r) => r.trial)); setPicked(k.length ? [...picked.filter((t) => !here.has(t) || k.includes(t)), ...(k as number[]).filter((t) => !picked.includes(t))] : []); } }), [picked, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const columns = useMemo(() => { const { parameters, objective } = metaOf(result); return [...new Set([...parameters, goal === "score" && objective in (cellsOf(result)[0] ?? {}) ? objective : goal, ...TABLE])]; }, [result, goal]);
+  // The table opens on the columns it always had; every other statistic waits in its column menu, already in its own unit.
+  const [labels, start] = useMemo(() => { const keys = [...new Set([...statsOf(result), m.objective])]; return [Object.fromEntries(keys.map((k) => [k, labelOf(k, result)])), { hidden: keys.filter((k) => !TABLE.includes(k) && k !== m.objective && k !== goal), num: Object.fromEntries(keys.map((k) => [k, statOf(k, result).kind]).filter(([, u]) => u !== "int").map(([k, u]) => [k, { style: u === "pct" ? "percent" : "fixed", dp: u === "pct" ? 1 : 2 }])) }]; }, [result, m.objective, goal]);
+  const kinds: [NonNullable<Prefs["show"]>, string][] = [["all", "Every setting"], ["robust", "Robust"], ["starred", "Starred"], ...(cells.some((c) => c.excluded) ? [["excluded", "Ruled out"] as [NonNullable<Prefs["show"]>, string]] : [])];
+  const star = useMemo(() => function Star(r: Row) { const c = indexOf(result).cells.get(r.trial as number); return c ? <StarButton result={result} cell={c} /> : null; }, [result]);
+  const bar = <>
+    <GoalSelect result={result} />
+    <label className="dt-q sw-filter" data-bad={filter.error ? "" : undefined} title={filter.error}><input type="search" spellCheck={false} placeholder="sharpe > 1 & trades > 40" aria-label="Filter by formula" aria-invalid={!!filter.error} value={text} onChange={(e) => { setText(e.target.value); if (rowFilter(e.target.value, names).test) set({ filter: e.target.value }); }} />{filter.error ? <span role="status">{filter.error}</span> : null}</label>
+    <Pop label="Which settings" icon={<SlidersHorizontal size={14} />} text={kinds.find(([k]) => k === show)?.[1] ?? "Every setting"} on={show !== "all"}>
+      {kinds.map(([k, l]) => <button key={k} type="button" role="menuitemradio" aria-checked={show === k} onClick={() => set({ show: k })}>{l}</button>)}
+      <hr /><button type="button" role="menuitemcheckbox" aria-checked={!prefs.apart} onClick={() => set({ apart: !prefs.apart })}>One row for the same trades</button>
+    </Pop></>;
+  const seen = (e: React.SyntheticEvent) => { const tr = (e.target as Element).closest<HTMLElement>("tr[data-key]"); return tr ? Number(tr.dataset.key) : null; };
   return (
-    <div className="rs">
-      <div className="rs-bar"><Segmented label="Show" value={only} onChange={(v) => setOnly(v)} options={[{ value: "all", label: `All ${cells.length.toLocaleString()}` }, { value: "robust", label: `Robust ${robust.length.toLocaleString()}` }]} /></div>
-      <DataTable rows={(only === "robust" ? robust : cells) as Row[]} opts={{ max: 100_000, maxHeight: 560, columns: [...m.parameters, ...TABLE.filter((k) => k !== "score" || m.objective !== "sharpe")], lead: m.parameters.slice(0, 1), viewKey: "studio-sweep", detail: (r: Row) => <div className="rs-bar"><Actions result={result} params={paramsOf(result, r as Cell)} /></div> }} />
+    <div className="rs sw-table">
+      <div onPointerMove={(e) => { if (e.pointerType !== "touch") peek.show((e.target as Element).closest(".dt-chk, .ra, .dt-drawer") ? null : seen(e), { x: e.clientX, y: e.clientY }); }} onPointerLeave={peek.hide} onPointerDown={peek.hide}>
+        <DataTable key={goal} rows={rows} opts={{ max: 100_000, maxHeight: picked.length ? 360 : 560, columns, lead: m.parameters.slice(0, 1), viewKey: VIEW, labels, view: start, pick, bar, rowActions: star, detail: (r: Row) => <Detail key={r.trial as number} result={result} cell={indexOf(result).cells.get(r.trial as number)!} run={run} /> }} />
+      </div>
+      <Peek result={result} owner={peek.owner} />
+      <Picked result={result} />
     </div>
   );
 }
 
-/** Best score found so far against tries: where the search stopped improving. */
-export function History({ rows, result }: ViewProps) {
-  const pts = [...rows].filter((r) => isNum(r.score) && isNum(r.trial)).sort((a, b) => (a.trial as number) - (b.trial as number));
-  let best = -Infinity;
-  const line = pts.map((r) => ({ x: r.trial as number, y: (best = Math.max(best, r.score as number)) }));
-  if (line.length < 2) return <Skipped reason="needs at least 2 settings" />;
-  return <XYPlot points={pts.map((r) => ({ x: r.trial as number, y: r.score as number, group: "Setting" }))} lines={[{ label: "Best so far", points: line, color: "var(--accent)" }]}
-    xLabel="Try" yLabel={metaOf(result).objective_label} formatX={(v) => String(Math.round(v))} formatY={f2} height={220} groupColors={{ Setting: "var(--text-4)" }} />;
+function Detail({ result, cell, run }: { result: ViewProps["result"]; cell: Cell; run: (c: Cell) => void }) {
+  const marks = useMarks(result), m = metaOf(result);
+  return <div className="sw-detail">
+    <div className="rs-bar"><button type="button" className="btn sm" onClick={() => run(cell)}><Play size={12} />Backtest</button>{m.strategy?.id ? <button type="button" className="btn sm ghost" onClick={() => void save(result, Object.fromEntries(m.parameters.map((n) => [n, cell[n] as number])))}><Save size={12} />Save to strategy</button> : null}</div>
+    <textarea className="input" rows={2} aria-label="Note" placeholder="Note" defaultValue={marks.of(cell).note ?? ""} onBlur={(e) => marks.set(cell, { note: e.target.value.trim() || undefined })} />
+  </div>;
 }
+
+/** The goal of each try and the best found so far: where the search stopped improving. */
+export function History({ result }: ViewProps) {
+  const [goal] = useGoal(result), cells = cellsOf(result), label = labelOf(goal, result);
+  const { dots, line } = useMemo(() => {
+    const dots = cells.filter((c) => isNum(c[goal])).map((c) => ({ x: c.trial as number, y: c[goal] as number, trial: c.trial as number, group: "Setting" })).sort((a, b) => a.x - b.x);
+    const sign = signOf(goal, result); let best = -sign * Infinity; const line: { x: number; y: number }[] = [];
+    for (const d of dots) { if (sign * (d.y - best) > 0) { if (line.length) line.push({ x: d.x, y: best }); best = d.y; line.push({ x: d.x, y: best }); } }
+    if (dots.length) line.push({ x: dots[dots.length - 1].x, y: best });
+    return { dots, line };
+  }, [cells, goal, result]);
+  if (dots.length < 2) return <Skipped reason="needs at least 2 settings" />;
+  return <Dots result={result} dots={dots} colours={GREY} lines={[{ label: "Best so far", points: line, colour: "var(--accent)" }]} xLabel="Try" yLabel={label} formatX={(v) => String(Math.round(v))} formatY={fmt(goal, result)} height={240} />;
+}
+const GREY = { Setting: "var(--text-4)" };
 
 export function Importance({ rows }: ViewProps) {
   if (!rows.length) return <Skipped reason="needs at least 3 settings that differ" />;
   return <Bars bars={rows.map((r) => ({ label: String(r.parameter), value: r.share as number }))} format={(v) => pct(v, 0)} signed={false} yLabel="Share of the score's variance" height={220} />;
 }
 
-/** Each parameter moved on its own around the chosen setting: a flat line is safe, a spike is fragile. */
-export function Sensitivity({ rows, result }: ViewProps) {
-  const m = metaOf(result), centre = m.plateau.centre;
-  if (!centre) return <Skipped reason="no plateau centre" />;
-  const lines = m.parameters.map((n) => ({ n, line: rows.filter((r) => isNum(r.score) && m.parameters.every((o) => o === n || r[o] === centre[o])).sort((a, b) => (a[n] as number) - (b[n] as number)) })).filter((l) => l.line.length > 2);
-  if (!lines.length) return <Skipped reason="only a grid tries settings in line with the chosen one" />;
-  return <div className="rs-two">{lines.map((l) => <section key={l.n}><h4>{l.n}</h4><Bars bars={l.line.map((r) => ({ label: String(r[l.n]), value: r.score as number, color: r[l.n] === centre[l.n] ? "var(--accent)" : "var(--text-4)" }))} format={f2} signed={false} height={150} /></section>)}</div>;
+/** Each parameter on its own: the middle over all the others with its band, and the chosen setting's own line where the search tried it. Flat is safe, a spike is fragile. */
+export function Sensitivity({ result }: ViewProps) {
+  const m = metaOf(result), [goal] = useGoal(result), [prefs, set] = usePrefs(result), cells = cellsOf(result), centre = indexOf(result).cells.get(chosenOf(result) ?? -1);
+  const curves = useMemo(() => m.parameters.map((n) => ({ n, band: bandOf(cells, n, goal, m.ranges[n]), own: centre ? cells.filter((c) => isNum(c[goal]) && m.parameters.every((o) => o === n || c[o] === centre[o])).map((c) => ({ x: c[n] as number, y: c[goal] as number })).sort((a, b) => a.x - b.x) : [] })).filter((c) => c.band.length > 1), [m, cells, goal, centre]);
+  if (!curves.length) return <Skipped reason="needs at least 2 values of a parameter" />;
+  return <div className="rs">
+    {m.parameters.length > 1 ? <div className="rs-bar"><Segmented label="Band" value={prefs.wide ? "wide" : "half"} onChange={(k) => set({ wide: k === "wide" })} options={[{ value: "half", label: "Middle half" }, { value: "wide", label: "Lowest to highest" }]} /></div> : null}
+    <div className="sw-curves">{curves.map((c) => <Curve key={c.n} name={c.n} band={c.band} own={c.own.length > 1 ? c.own : []} chosen={centre?.[c.n] as number | undefined} wide={!!prefs.wide} format={fmt(goal, result)} label={labelOf(goal, result)} alone={m.parameters.length === 1} />)}</div>
+  </div>;
 }
 
-/** Equity of every setting on the plateau; the best is drawn bold. */
+/** Equity of the plateau, or of every setting, with the chosen one and the one in use now on top. */
 export function Spread({ rows, result }: ViewProps) {
-  const m = metaOf(result), labels = m.spread_labels ?? [];
-  if (!labels.length) return <Skipped reason="no plateau" />;
-  return <TimeSeries data={rows} series={labels.map((l, j) => ({ key: `c${j}`, label: l, color: j ? "var(--text-4)" : "var(--accent)", width: j ? 1 : 2.5, muted: j > 0 }))} height={240} legend={false} markers={m.unseen_from ? [{ date: m.unseen_from, label: "Unseen from here" }] : undefined}
-    format={(v) => `$${Math.round(v).toLocaleString()}`} />;
+  const m = metaOf(result), labels = m.spread_labels ?? [], [prefs, set] = usePrefs(result), all = indexOf(result).curves.size > 1, view = !labels.length || (all && prefs.fan !== "plateau") ? "all" : "plateau", chosen = chosenOf(result), present = presentOf(result);
+  if (!labels.length && !all) return <Skipped reason="no plateau" />;
+  return <div className="rs">
+    {all && labels.length ? <div className="rs-bar"><Segmented label="Settings" value={view} onChange={(k) => set({ fan: k })} options={[{ value: "all", label: "Every setting" }, { value: "plateau", label: "Plateau" }]} /></div> : null}
+    {view === "all" ? <Fan result={result} height={300} named={[...(present !== chosen ? [{ trial: present, label: "In use now", colour: "var(--text)" }] : []), { trial: chosen, label: "Chosen", colour: "var(--accent)" }]} />
+      : <TimeSeries data={rows} series={labels.map((l, j) => ({ key: `c${j}`, label: l, color: j ? "var(--text-4)" : "var(--accent)", width: j ? 1 : 2.5, muted: j > 0 }))} height={300} legend={false} markers={m.unseen_from ? [{ date: m.unseen_from, label: "Unseen from here" }] : undefined} format={(v) => `$${Math.round(v).toLocaleString()}`} />}
+  </div>;
 }

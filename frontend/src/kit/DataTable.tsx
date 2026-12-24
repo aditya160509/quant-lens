@@ -64,7 +64,7 @@ export function groupCols(cols: string[]): { head: string | null; span: number; 
 }
 
 const ACR: Record<string, string> = { pnl: "P&L", mae: "MAE", mfe: "MFE", var: "VaR", cvar: "CVaR" };
-const colLabel = (c: string) => label(c).replace(/\b(pnl|mae|mfe|cvar|var)\b/gi, (m) => ACR[m.toLowerCase()]);
+const nameOf = (c: string) => label(c).replace(/\b(pnl|mae|mfe|cvar|var)\b/gi, (m) => ACR[m.toLowerCase()]);
 
 const MONEY_COL = /(^|_)(pnl|p&l|costs?|fees?|avg_win|avg_loss|equity|price|entry|exit)$/i;
 const PCT_COL = /(^|_)(returns?|ret|drawdown|mae|mfe|win_rate)$/i;
@@ -85,8 +85,6 @@ export function fixedFmt(c: string, vals: unknown[]): ((v: number) => string) | 
 
 /** Stable hue per name, so a ticker or sector keeps its colour everywhere. */
 const hue = (s: string) => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).reduce((h, c) => (h * 31 + c) % 360, 7);
-
-const shortName = (c: string, head: string | null) => colLabel(head && c.startsWith(`${head}_`) ? c.slice(head.length + 1) : c);
 
 /** GitHub-style table text; pipes are escaped so a cell cannot add a column. */
 export function toMarkdown(cols: string[], rows: Row[]): string {
@@ -112,7 +110,10 @@ const STATUS: Record<string, [string, "green" | "red" | "amber" | "grey"]> = {
 export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<string, unknown> }) {
   const viewKey = opts?.viewKey as string | undefined;
   // Lead columns (ticker, company) start frozen.
-  const [view, update] = useTableView(viewKey, { tint: opts?.tint === true, pinned: (opts?.freeze as string[] | undefined) ?? (opts?.lead as string[] | undefined) ?? [] });
+  // `opts.view` is the arrangement a table opens with and Reset returns to; `opts.labels` names columns whose key says too little.
+  const initial = opts?.view as Partial<TableView> | undefined, labels = opts?.labels as Record<string, string> | undefined;
+  const [view, update] = useTableView(viewKey, { tint: opts?.tint === true, pinned: (opts?.freeze as string[] | undefined) ?? (opts?.lead as string[] | undefined) ?? [], ...initial });
+  const colLabel = (c: string) => labels?.[c] ?? nameOf(c);
   const { order: colOrder, hidden, pinned, widths, sort, density, tint } = view;
   const patch = (p: Partial<TableView>) => update((v) => ({ ...v, ...p }));
   const [query, setQuery] = useState("");
@@ -136,8 +137,13 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
   const hatch = opts?.hatch === true;
   const bulk = opts?.bulk as ((rows: Row[], clear: () => void) => ReactNode) | undefined;
   // Any table of names can be ticked and compared, with or without its own bulk actions.
-  const selectable = Boolean(bulk) || rows.some((r) => typeof r.ticker === "string");
-  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const selectable = Boolean(bulk || opts?.pick) || rows.some((r) => typeof r.ticker === "string");
+  const [ticked, setPicked] = useState<Set<number>>(new Set());
+  // `opts.pick` hands the ticks to the caller: rows are named by a column, so a selection made elsewhere shows here and the reverse; the caller also shows what can be done with it.
+  const pick = opts?.pick as { key: string; value: unknown[]; onChange: (keys: unknown[]) => void } | undefined;
+  const pickValue = pick?.value, pickKey = pick?.key;
+  const picked = useMemo(() => { if (!pickValue || !pickKey) return ticked; const on = new Set(pickValue); return new Set(on.size ? rows.flatMap((r, i) => (on.has(r[pickKey]) ? [i] : [])) : []); }, [pickValue, pickKey, rows, ticked]);
+  const tick = (next: Set<number>) => (pick ? pick.onChange([...next].map((i) => rows[i][pick.key])) : setPicked(next));
   const pickedTickers = [...new Set([...picked].map((i) => rows[i]?.ticker).filter((t): t is string => typeof t === "string"))];
   const canCompare = pickedTickers.length >= 2 && pickedTickers.length <= MAX_COMPARE;
   const [pickedFor, setPickedFor] = useState<Row[]>(rows);
@@ -232,7 +238,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
     window.addEventListener("pointerup", up);
   };
   const groups = groupCols(cols);
-  const twoLevel = groups.some((g) => g.head);
+  const twoLevel = !labels && groups.some((g) => g.head);
   const move = (c: string, d: number) => {
     const o = [...cols]; const i = o.indexOf(c); const j = i + d;
     if (j < 0 || j >= o.length) return;
@@ -299,7 +305,8 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
   // Rendered rows, reused while scrolling: only rows entering the window are built. Any input a row reads resets it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rowCache = useMemo(() => new Map<string, ReactNode>(), [rows, cols, view, range, cut, flash, sel, picked, lefts, numeric, hatch, rowActions, selectable, bars, fixed]);
-  if (!source.length) return <Empty />;
+  // With nothing to show the caller's controls stay where they were, so a filter that matches no row can still be edited.
+  if (!source.length) return opts?.bar ? <div className="dt"><div className="dt-bar">{null}{opts.bar as ReactNode}</div><Empty text="No rows match." /></div> : <Empty />;
   const render = (r: Row, i: number, c: string) => {
     const v = r[c];
     const d = flash[`${i}:${c}`];
@@ -353,7 +360,8 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
             {[null, ...Object.keys(sets)].map((k) => <button key={k ?? "all"} role="tab" aria-selected={(view.set ?? null) === k} onClick={() => patch({ set: k })}>{k ?? "All"}</button>)}
           </div>
         ) : null}
-        <label className="dt-q"><Search size={12} aria-hidden /><input type="search" placeholder="Search" aria-label="Search rows" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} /></label>
+        {/* A table of numbers has nothing to search for: `opts.bar` puts the caller's own controls in the search's place. */}
+        {opts?.bar ? opts.bar as ReactNode : <label className="dt-q"><Search size={12} aria-hidden /><input type="search" placeholder="Search" aria-label="Search rows" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} /></label>}
         {autoHid.map((c) => <span key={c} className="chip" title="Same on every row">{colLabel(c)}: {fmtKey(c, source[0][c])}</span>)}
         <span className="dt-n num">{rows.length === source.length ? rows.length : `${rows.length} of ${source.length}`}</span>
         <Popover.Root>
@@ -367,7 +375,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
                 <button className="btn sm ghost" onClick={() => downloadCsv(shownRows(), "table")}><Download size={11} />CSV</button>
                 {opts?.xlsx ? <button className="btn sm ghost" onClick={() => void downloadXlsx(shownRows(), "table", opts.xlsx as string)}><Download size={11} />Excel</button> : null}
                 <button className="btn sm ghost" onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => toast.success("Link copied"))}><Link2 size={11} />Link</button>
-                <button className="btn sm ghost" onClick={() => update(() => ({ ...EMPTY_VIEW, tint: opts?.tint === true }))}><RotateCcw size={11} />Reset</button>
+                <button className="btn sm ghost" onClick={() => update(() => ({ ...EMPTY_VIEW, tint: opts?.tint === true, ...initial }))}><RotateCcw size={11} />Reset</button>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingBottom: 6 }}>
                 <label className="xc"><span>Group by</span>
@@ -436,7 +444,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
           </Popover.Portal>
         </Popover.Root>
       </div>
-      {selectable && picked.size ? (
+      {selectable && picked.size && !pick ? (
         <div className="dt-bulk" role="toolbar" aria-label="Selected rows">
           <strong className="num">{picked.size}</strong> selected
           {rows.some((r) => typeof r.ticker === "string") ? <button className="btn sm" disabled={!canCompare} title={canCompare ? "Compare these names (C)" : `Tick 2 to ${MAX_COMPARE} names to compare`} onClick={() => openCompare(pickedTickers)}><GitCompareArrows size={11} />Compare<span className="kbd">C</span></button> : null}
@@ -448,7 +456,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
         <table className="tbl">
           <thead>
             {twoLevel ? <tr>{groups.map((g, k) => (g.head ? <th key={k} colSpan={g.span} className="grp">{colLabel(g.head)}</th> : <th key={k} />))}</tr> : null}
-            <tr ref={headRow}>{selectable ? <th className="dt-chk"><input type="checkbox" aria-label="Select all shown" checked={shown.length > 0 && shown.every((i) => picked.has(i))} onChange={(e) => setPicked(e.target.checked ? new Set(shown) : new Set())} /></th> : null}{groups.flatMap((g) => g.cols.map((c) => sortTh(c, shortName(c, g.head))))}{rowActions ? <th aria-label="Actions" /> : null}</tr>
+            <tr ref={headRow}>{selectable ? <th className="dt-chk"><input type="checkbox" aria-label="Select all shown" checked={shown.length > 0 && shown.every((i) => picked.has(i))} onChange={(e) => tick(e.target.checked ? new Set(shown) : new Set())} /></th> : null}{groups.flatMap((g) => g.cols.map((c) => sortTh(c, labels?.[c] ?? nameOf(g.head && c.startsWith(`${g.head}_`) ? c.slice(g.head.length + 1) : c))))}{rowActions ? <th aria-label="Actions" /> : null}</tr>
           </thead>
           <tbody>
             {virtual && windowRows[0]?.start > 0 ? <tr aria-hidden="true"><td colSpan={cols.length + (rowActions ? 1 : 0) + (selectable ? 1 : 0)} style={{ height: windowRows[0].start, padding: 0, border: 0 }} /></tr> : null}
@@ -470,8 +478,8 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
               if (cached) return cached;
               const r = rows[it.i];
               const el = (
-                <tr key={`r${it.i}`} className={`clickable${it.sub ? " sub" : ""}`} data-sel={sel === it.i} tabIndex={0} onClick={() => setSel(it.i)} onKeyDown={(e) => { if (e.key === "Enter") setSel(it.i); }}>
-                  {selectable ? <td className="dt-chk" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${String(r.ticker ?? it.i + 1)}`} checked={picked.has(it.i)} onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(it.i)) n.delete(it.i); else n.add(it.i); return n; })} /></td> : null}
+                <tr key={`r${it.i}`} className={`clickable${it.sub ? " sub" : ""}`} data-sel={sel === it.i} data-key={pick ? String(r[pick.key]) : undefined} tabIndex={0} onClick={() => setSel(it.i)} onKeyDown={(e) => { if (e.key === "Enter") setSel(it.i); }}>
+                  {selectable ? <td className="dt-chk" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${String(r.ticker ?? it.i + 1)}`} checked={picked.has(it.i)} onChange={() => { const n = new Set(picked); if (n.has(it.i)) n.delete(it.i); else n.add(it.i); tick(n); }} /></td> : null}
                   {cols.map((c, j) => (
                     <td key={c} className={`${numeric.has(c) ? "r num" : ""}${j === 0 ? " strong" : ""}${flash[`${it.i}:${c}`] !== undefined ? " flash" : ""}${hatch && (r[c] === null || r[c] === undefined || r[c] === "Unknown") ? " unk" : ""}`} style={{ ...cellStyle(c, r[c]), ...colStyle(c) }}>{render(r, it.i, c)}</td>
                   ))}
@@ -498,7 +506,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
       <div className="dt-cards">
         {!virtual && shown.map((i) => (
           <div key={i} className="dt-card" onClick={() => setSel(i)}>
-            {cols.map((c) => <div key={c}><span>{label(c)}</span><span>{render(rows[i], i, c)}</span></div>)}
+            {cols.map((c) => <div key={c}><span>{colLabel(c)}</span><span>{render(rows[i], i, c)}</span></div>)}
           </div>
         ))}
       </div>
@@ -506,7 +514,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
         <aside className="dt-drawer" aria-label="Row details">
           <h4><span>Row {sel + 1}</span><button className="btn sm ghost" aria-label="Close" onClick={() => setSel(null)}><X size={13} /></button></h4>
           {typeof opts?.detail === "function" ? (opts.detail as (row: Row) => ReactNode)(rows[sel]) : null}
-          <dl className="kv">{base.map((c) => <div key={c}><dt>{label(c)}</dt><dd className={isNum(rows[sel][c]) ? "num" : undefined}>{fmtKey(c, rows[sel][c])}</dd></div>)}</dl>
+          <dl className="kv">{base.map((c) => <div key={c}><dt>{colLabel(c)}</dt><dd className={isNum(rows[sel][c]) ? "num" : undefined}>{numText(c, rows[sel][c])}</dd></div>)}</dl>
         </aside>
       ) : null}
     </div>
