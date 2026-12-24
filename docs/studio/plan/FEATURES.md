@@ -20,8 +20,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 164 | 15 | 11 | 4 |
-| Chart | 38 | 6 | 16 | 3 |
+| Build | 190 | 16 | 29 | 4 |
+| Chart | 48 | 6 | 41 | 7 |
 | Backtest | 24 | 23 | 10 | 2 |
 | Optimise | 16 | 11 | 8 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 0 | 0 | 22 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 348 | 151 | 153 | 22 |
+| **Total** | 384 | 152 | 196 | 26 |
 
 ## Home (`/studio`)
 
@@ -300,6 +300,57 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [ ] EX-28 Git sync for a strategy project
 - [ ] EX-29 AI: explain the paused bar, critique a robustness run, next-edit completion, rules file **Later.** AI comes later (OD-11)
 
+### Build: smaller items from the IDE catalogue
+
+- [x] EX-56 Breadcrumbs above the editor: file, class, method
+- [x] EX-57 Minimap, rulers, word wrap, ligatures, font size, hints and lenses, each with a switch
+- [x] EX-58 Quick fixes from a lightbulb on a problem: unused import, unused variable and more
+- [x] EX-59 Problems for the current file or the whole project
+- [x] EX-60 Recent files, and recent strategies from the palette
+- [x] EX-61 Line values shown in the editor while the debugger is paused
+- [x] EX-62 Variable quick look: shape, types, column summary and rows of a table
+- [x] EX-63 Go to a date from the palette; the chart and debugger move there
+- [x] EX-64 Pin a run and compare it with later runs
+- [x] EX-65 Tearsheet for a run: stats, monthly returns, drawdowns, rolling Sharpe, return distribution
+- [x] EX-66 Robustness check from Build: Monte Carlo on a finished run
+- [x] EX-67 Plots menu: show or hide each series and change its colour
+- [x] EX-68 Compare one strategy across several symbols from the Console
+- [x] EX-69 Rerun the last run with the same settings
+- [ ] EX-70 Rerun only the symbols that failed **Partly.** Left: not found in the code, though DEV_IDEAS marks it built
+- [x] EX-71 Output: soft wrap, scroll to end, clear, and pin an output to its own tab
+- [x] EX-72 Console: each command is a block with status and time; jump between blocks, search and pin history
+- [x] EX-73 Console: click `file.py:42`, a date or a link in the output; "did you mean" on typos
+- [x] EX-74 Console: copy a block as Markdown or save it
+- [x] EX-75 Console: suggestions for commands, flags, tasks and symbols
+- [x] EX-76 Named, coloured Console sessions
+- [x] EX-77 Open a paper day in the debugger, read-only
+- [x] EX-78 Move the panel left or right of the editor, set its width, or maximise it
+- [x] EX-79 Notification bell with history
+- [x] EX-80 Compact layout; the editor follows light and dark
+- [x] EX-81 Name a local history snapshot; diff any two versions
+- [x] EX-82 "What it does": a plain three-line description written from the rules
+
+### Build: ideas from the research passes, not built
+
+- [ ] EX-83 Order types: trailing stop, market on open, market on close, good-til-cancelled
+- [ ] EX-84 Order tags that show in the trade list, chart and logs
+- [ ] EX-85 Partial fill, minimum lot and tick size rules per order
+- [ ] EX-86 Vector mode: `signals(df)` for fast research
+- [ ] EX-87 Hook when names enter or leave the universe
+- [ ] EX-88 Rebalance on the last trading day, or on named weekdays
+- [ ] EX-89 Split a large strategy into universe, signal, sizing, risk and execution files
+- [ ] EX-90 Indicators on the strategy's own equity curve
+- [ ] EX-91 Badge that shows an indicator gives the same result bar by bar and all at once
+- [ ] EX-92 Show the order of events inside one bar
+- [ ] EX-93 Preview of what an order would do now: size, cost, margin
+- [ ] EX-94 Debugger: pause on any exception; step into and out of a function
+- [ ] EX-95 Call hierarchy for a function
+- [ ] EX-96 Diff any two files
+- [ ] EX-97 Blocks that loop over symbols, tag a trade or send a notice
+- [ ] EX-98 Filter templates by style, complexity and mode
+- [ ] EX-99 More editor choices: font family, cursor, whitespace, line numbers, tab size, themes
+- [ ] EX-100 Report how much of a run's time and memory limit was used
+
 ## Chart (inside Build)
 
 ### Symbols and universes
@@ -388,6 +439,48 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [ ] EX-40 Seasonality drawn on the chart; technical rating
 - [ ] EX-41 Footprint, session profile, seconds bars and extended hours **Dropped.** needs intraday data
 - [ ] EX-42 Manual trading in replay and a journal **Dropped.** out of v3 (OD-7)
+
+### Chart: more from the TradingView, TakeProfit and old-chart lists
+
+- [x] EX-101 Line tools: trend, ray, extended, horizontal, vertical, cross, parallel and regression channel
+- [x] EX-102 Fibonacci and Gann: retracement, extension, fan, time zones, pitchfork, Gann fan and box
+- [x] EX-103 Shapes: box, ellipse, triangle, polyline, freehand, highlighter, arrow
+- [x] EX-104 Text and marks: text, note, callout, price label, flag, up and down arrows
+- [x] EX-105 Measure: date and price range, long and short position, anchored VWAP, fixed-range volume profile
+- [x] EX-106 Watchlist in the symbols drawer
+- [x] EX-107 Maximise the chart, or pop it out to a second window
+- [x] EX-108 Plot styles from code: line, step, area, histogram, dots, with colour and width
+- [x] EX-109 Notes on a bar, with replies and resolve
+- [x] EX-110 P&L, trades and win rate per market regime in the chart drawer
+- [ ] EX-111 Weekly and monthly bars on the chart (it is fixed to daily)
+- [ ] EX-112 Several timeframes on one chart
+- [ ] EX-113 Type anywhere to change symbol
+- [ ] EX-114 HLC area, high-low and volume candles
+- [ ] EX-115 Fibonacci arcs, spiral and channel; Gann square; TWAP
+- [ ] EX-116 Zoom tool, and search for a drawing tool
+- [ ] EX-117 Named style presets for a drawing
+- [ ] EX-118 Settings per drawing: levels, text format, exact coordinates, which timeframes show it
+- [ ] EX-119 Sync a drawing across cells or every chart
+- [ ] EX-120 Shortcut wheel for favourite tools
+- [ ] EX-121 Size, order and minimise panes by dragging
+- [ ] EX-122 Reset and line width per plot in the menu
+- [ ] EX-123 Colour the candles from code
+- [ ] EX-124 Settings for candle, grid, background, crosshair, margins and scale side
+- [ ] EX-125 Time zone choice and countdown to the close
+- [ ] EX-126 Copy a link to the chart as it looks now, or to a snapshot
+- [ ] EX-127 Save and share a grid layout
+- [ ] EX-128 Chart layout for phones
+- [ ] EX-129 More alert types: range, percent change, MA cross, volume spike, candle pattern
+- [ ] EX-130 Pane with the number of names held; click through to the names
+- [ ] EX-131 Position size drawn along the trade
+- [ ] EX-132 Blind replay from a random date with the ticker hidden
+- [ ] EX-133 News and economic calendar beside the chart
+- [ ] EX-134 Screener and sector heat map inside the chart
+- [ ] EX-135 Add several plots to the data window with rule results: why each rule was true or false on a bar
+- [ ] EX-136 Place or drag orders on the chart; paper and broker trading from it **Later.** after launch (OD-6)
+- [ ] EX-137 Options chain, yield curves and macro maps **Dropped.** out of v3
+- [ ] EX-138 Community scripts and published ideas **Dropped.** out of v3
+- [ ] EX-139 Order book, liquidity heat map **Dropped.** no such data
 
 ## Backtest (`/studio/backtest`)
 
