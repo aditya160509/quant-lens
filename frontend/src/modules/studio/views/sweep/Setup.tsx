@@ -1,8 +1,9 @@
 "use client";
 
-import { Plus, X } from "@/kit/icons";
+import { Plus, Star, X } from "@/kit/icons";
 import { useState } from "react";
 import type { InputSpec } from "@/modules/research/types";
+import { Pop } from "../../chart/Pop";
 import "./setup.css";
 
 type Statistics = Record<string, [label: string, group: string, unit: "pct" | "num" | "int", higher: boolean]>;
@@ -86,4 +87,26 @@ export function stretch({ min, max, step }: Ranged, by: number): Ranged {
   const mid = (min + max) / 2, half = ((max - min) / 2) * by, s = Math.max(nice((half * 2) / 10), Number.isInteger(step) ? 1 : 0), at = (v: number) => Number((Math.round(v / s) * s).toFixed(6));
   const lo = min >= 0 ? Math.max(min > 0 ? s : 0, at(mid - half)) : at(mid - half);
   return { min: lo, max: Math.max(at(mid + half), Number((lo + s).toFixed(6))), step: s };
+}
+
+const FORMULAS = "studio:goal-formulas";
+/** A formula over the statistics. Names complete as they are typed, and a formula can be kept. */
+export function FormulaBox({ field, value, onChange }: Field) {
+  const all = statisticsOf(field), text = String(value ?? ""), word = /[A-Za-z_]\w*$/.exec(text)?.[0] ?? "", [open, setOpen] = useState(false);
+  const [kept, setKept] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem(FORMULAS) ?? "{}"); } catch { return {}; } });
+  const keep = (next: Record<string, string>) => { setKept(next); try { localStorage.setItem(FORMULAS, JSON.stringify(next)); } catch { /* storage blocked */ } };
+  const found = open && word && !(word in all) ? Object.entries(all).filter(([k, [l]]) => k.includes(word.toLowerCase()) || l.toLowerCase().includes(word.toLowerCase())).slice(0, 6) : [];
+  const take = (k: string) => { onChange(text.slice(0, text.length - word.length) + k); setOpen(false); };
+  return (
+    <div className="su-formula" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <input className="input" aria-label={field.label} spellCheck={false} autoComplete="off" value={text} onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+        onKeyDown={(e) => { if (found.length && (e.key === "Tab" || e.key === "Enter")) { e.preventDefault(); take(found[0][0]); } if (e.key === "Escape") setOpen(false); }} />
+      <Pop label="Saved formulas" icon={<Star size={13} />} end bare>
+        <button type="button" role="menuitem" disabled={!text.trim() || Object.values(kept).includes(text)} onClick={() => keep({ ...kept, [text]: text })}>Save this formula</button>
+        {Object.entries(kept).map(([n, f]) => <button key={n} type="button" role="menuitem" title={f} onClick={() => onChange(f)}>{n}</button>)}
+        {Object.values(kept).includes(text) ? <button type="button" role="menuitem" onClick={() => keep(Object.fromEntries(Object.entries(kept).filter(([, f]) => f !== text)))}>Remove this one</button> : null}
+      </Pop>
+      {found.length ? <ul role="listbox" aria-label="Statistics">{found.map(([k, [l]], i) => <li key={k} role="option" aria-selected={i === 0}><button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => take(k)}><b>{k}</b><span>{l}</span></button></li>)}</ul> : null}
+    </div>
+  );
 }

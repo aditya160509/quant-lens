@@ -42,6 +42,14 @@ export function gridOf(cells: Cell[], ranges: Record<string, Range>, x: string, 
   return { xs, ys, all, top: all.map((r) => r.map((list) => standIn(list, stat, over, sign))) };
 }
 
+/** Two parameters both sweeps moved, over the range that covers them both; null when they share none. */
+export function sharedAxes(a: Cell[], b: Cell[], ra: Record<string, Range>, rb: Record<string, Range>): { x: string; y: string; ranges: Record<string, Range> } | null {
+  const moved = (cells: Cell[], n: string) => new Set(cells.map((c) => c[n])).size > 1, both = Object.keys(ra).filter((n) => n in rb && moved(a, n) && moved(b, n));
+  if (!both.length) return null;
+  const ranges = Object.fromEntries(both.map((n) => { const [p, q] = [ra[n], rb[n]], step = p[2] && q[2] ? Math.min(p[2], q[2]) : null; return [n, [Math.min(p[0], q[0]), Math.max(p[1], q[1]), step] as Range]; }));
+  return { x: both[0], y: both[1] ?? both[0], ranges };
+}
+
 const around = (v: (number | null)[][], i: number, j: number) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => (a || b ? v[i + a]?.[j + b] : undefined))).filter(isNum);
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 /** Each square averaged with its neighbours, its own value counted twice. */

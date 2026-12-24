@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core import store
+from ..core import levers, store
 from ..core.spec import Costs, Settings, Strategy
 
 
@@ -65,11 +65,7 @@ def parse(payload: dict[str, Any]) -> tuple[Strategy, Settings, str | None, int 
     else:
         raise ValueError("Pick a strategy")
     if isinstance(payload.get("params"), dict):  # one setting of a sweep, run without changing the saved strategy
-        known = spec.parameter_definitions()
-        unknown = sorted(set(payload["params"]) - set(known))
-        if unknown:
-            raise ValueError(f"The strategy has no parameter {', '.join(unknown)}")
-        spec = spec.model_copy(update={"params": {**spec.params, **{k: known[k].model_copy(update={"value": float(v)}) for k, v in payload["params"].items()}}})
+        spec = levers.written(spec, {k: float(v) for k, v in payload["params"].items()})
     profile = COST_PROFILES.get(str(payload.get("cost_profile") or "Custom"), {})
     cost_keys = ("commission_bps", "slippage_bps", "borrow_bps", "volume_cap", "commission_share", "commission_min", "slippage_range", "financing_bps")
     costs = Costs(profile=str(payload.get("cost_profile") or "Custom"), **{**{k: payload[k] for k in cost_keys if k in payload}, **profile})

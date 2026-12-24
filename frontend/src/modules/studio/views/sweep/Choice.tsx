@@ -10,7 +10,8 @@ import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import type { FeatureResult } from "@/modules/research/types";
 import { Skipped } from "../BacktestViews";
-import { backtest, metaOf, save, SWEEP_SPACE, type Space } from "./shared";
+import { studio } from "../../api";
+import { backtest, metaOf, paramText, save, SWEEP_SPACE, type Space } from "./shared";
 import "../run/run.css";
 import "./choice.css";
 
@@ -34,7 +35,7 @@ const studyOf = (r: FeatureResult) => (metaOf(r) as unknown as { choice?: Study 
 const missing = (s: Study | undefined) => <Skipped reason={s?.reason ?? "run the sweep again to get this"} />;
 
 const f2 = (v: number | null | undefined) => (isNum(v) ? v.toFixed(2) : "–"), p1 = (v: number | null | undefined) => (isNum(v) ? pct(v, 1) : "–");
-const text = (p: Set1) => Object.entries(p).map(([k, v]) => `${k} ${Number(v.toFixed(4))}`).join(", ");
+const text = (p: Set1) => paramText(p);
 const STAT: Record<string, [string, (v: number | null | undefined) => string]> = { sharpe: ["Sharpe", f2], cagr: ["CAGR", p1], max_drawdown: ["Max drawdown", p1], profit_factor: ["Profit factor", f2], trades: ["Trades", (v) => (isNum(v) ? Math.round(v).toLocaleString() : "–")], t: ["t", f2] };
 
 /** Backtest a setting, or keep it as a new version. */
@@ -65,21 +66,32 @@ export function TuningWorth({ result }: ViewProps) {
   );
 }
 
+/** Several settings held in equal parts, saved as a strategy of its own with a book over it. */
+function SaveGroup({ result, settings }: { result: ViewProps["result"]; settings: Set1[] }) {
+  const [busy, setBusy] = useState(false), id = metaOf(result).strategy?.id, router = useRouter();
+  if (!id) return null;
+  const go = () => { setBusy(true); void studio<{ strategy_id: string; book: { name: string } }>("POST", "/optimise/group", { strategy_id: id, settings }).then((g) => toast.success((t) => <span>Saved as {g.book.name} <button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); router.push(`/studio/portfolio`); }}>Open in Portfolio</button></span>), (e: Error) => toast.error(e.message)).finally(() => setBusy(false)); };
+  return <span className="ch-use"><button type="button" className="icon-btn" disabled={busy} title="Save as one strategy" aria-label="Save the group as one strategy" onClick={go}><Save size={13} /></button></span>;
+}
+
 /** One setting per rule for picking, scored where the search looked and where it did not. */
 export function WaysToPick({ result }: ViewProps) {
   const s = studyOf(result);
   if (s?.status !== "ok") return missing(s);
+  const grades = Object.fromEntries((metaOf(result) as unknown as { grades?: { key: string; grade: string; reason: string }[] }).grades?.map((g) => [g.key, g]) ?? []), graded = Object.keys(grades).length > 0;
+  const chain = (metaOf(result) as unknown as { chain?: { step: string; ok: boolean; note: string }[] }).chain;
   const unseen = s.picks.some((p) => isNum(p.unseen_sharpe)), hi = Math.max(0.01, ...s.picks.flatMap((p) => [p.sharpe ?? 0, p.unseen_sharpe ?? 0]));
   return (
     <div className="rs-scroll"><table className="ch-rows ch-picks">
-      <thead><tr><th scope="col">Pick</th><th scope="col" className="ch-set">Setting</th><th scope="col">Sharpe</th>{unseen ? <th scope="col">Unseen</th> : null}<th scope="col" aria-label="Searched and unseen Sharpe" /><th scope="col">{unseen ? "Unseen CAGR" : "CAGR"}</th><th scope="col">{unseen ? "Unseen worst fall" : "Worst fall"}</th><th scope="col" aria-label="Use it" /></tr></thead>
+      <thead><tr><th scope="col">Pick</th><th scope="col" className="ch-set">Setting</th><th scope="col">Sharpe</th>{unseen ? <th scope="col">Unseen</th> : null}<th scope="col" aria-label="Searched and unseen Sharpe" /><th scope="col">{unseen ? "Unseen CAGR" : "CAGR"}</th><th scope="col">{unseen ? "Unseen worst fall" : "Worst fall"}</th>{graded ? <th scope="col">Grade</th> : null}<th scope="col" aria-label="Use it" /></tr></thead>
       <tbody>{s.picks.map((p) => <tr key={p.key}>
         <th scope="row">{p.way}</th><td className="ch-set" title={p.settings?.map(text).join("\n")}>{p.setting ? text(p.setting) : `${p.note} settings`}</td><td>{f2(p.sharpe)}</td>
         {unseen ? <td data-tone={isNum(p.unseen_sharpe) && p.unseen_sharpe < 0 ? "down" : undefined}>{f2(p.unseen_sharpe)}</td> : null}
         <td className="ch-pair"><i style={{ width: `${(Math.max(0, p.sharpe ?? 0) / hi) * 100}%` }} />{unseen ? <i style={{ width: `${(Math.max(0, p.unseen_sharpe ?? 0) / hi) * 100}%` }} /> : null}</td>
-        <td>{p1(unseen ? p.unseen_cagr : p.cagr)}</td><td>{p1(unseen ? p.unseen_max_drawdown : p.max_drawdown)}</td><td>{p.setting ? <Use result={result} setting={p.setting} /> : null}</td>
+        <td>{p1(unseen ? p.unseen_cagr : p.cagr)}</td><td>{p1(unseen ? p.unseen_max_drawdown : p.max_drawdown)}</td>{graded ? <td title={grades[p.key]?.reason}>{grades[p.key]?.grade ?? ""}</td> : null}<td>{p.setting ? <Use result={result} setting={p.setting} /> : p.settings?.length ? <SaveGroup result={result} settings={p.settings} /> : null}</td>
       </tr>)}</tbody>
-    </table></div>
+    </table>
+      {chain?.length ? <ol className="ch-chain">{chain.map((c) => <li key={c.step} data-tone={c.ok ? "up" : "down"}>{c.ok ? <Check size={14} aria-label="Passed" /> : <X size={14} aria-label="Stopped here" />}<b>{c.step}</b><span>{c.note}</span></li>)}</ol> : null}</div>
   );
 }
 

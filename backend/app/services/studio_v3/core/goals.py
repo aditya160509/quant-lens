@@ -27,12 +27,13 @@ CATALOG = {
     "max_drawdown": ("Max drawdown", "Risk", "pct", True), "tail_loss": ("Average of the worst 5% of days", "Risk", "pct", True), "annual_vol": ("Volatility", "Risk", "pct", False), "ulcer": ("Ulcer index", "Risk", "num", False), "under_water": ("Time below the last high", "Risk", "pct", False), "exposure": ("Average exposure", "Risk", "pct", False),
     "profit_factor": ("Profit factor", "Trades", "num", True), "cautious_factor": ("Profit factor, pessimistic", "Trades", "num", True), "quality": ("System quality number", "Trades", "num", True), "expectancy": ("Average trade", "Trades", "pct", True), "names_up": ("Names in profit", "Trades", "pct", True), "win_rate": ("Win rate", "Trades", "pct", True),
     "trades": ("Trades", "Trades", "int", True), "trades_a_year": ("Trades a year", "Trades", "num", False), "losing_streak": ("Losing trades in a row", "Trades", "int", False), "holding": ("Sessions held", "Trades", "num", False),
+    "folds": ("Middle Sharpe over five folds", "Steadiness", "num", True), "adds": ("Sharpe added to what is held", "Against the benchmark", "num", True),
     "pass_chance": ("Chance of passing the account rules", "Rules", "pct", True),
 }
 NAMES = tuple(CATALOG)
 OBJECTIVES = {**{k: v[0] for k, v in CATALOG.items() if v[3] and k != "trades"}, "mix": "Mix", "custom": "Formula", "python": "objective.py"}
 BASIC = ("sharpe", "cagr", "max_drawdown", "profit_factor", "total_return", "win_rate", "trades")
-MORE = tuple(k for k in NAMES if k not in BASIC and k != "pass_chance")
+MORE = tuple(k for k in NAMES if k not in BASIC and k not in ("pass_chance", "adds"))
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Pow: operator.pow, ast.USub: operator.neg,
         ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge}
@@ -88,6 +89,7 @@ class Frame:
     benchmark: np.ndarray | None = None
     half_life: float = 3.0  # years, for recent_sharpe
     rules: tuple[float, float, float, int] | None = None  # target, daily loss, total loss, days
+    book: np.ndarray | None = None  # daily returns of the strategies already held, over the whole run
     years: list[slice] = field(init=False)
     months: np.ndarray = field(init=False)
     market: np.ndarray | None = field(init=False)
@@ -148,6 +150,12 @@ def measure(eq: np.ndarray, pnl: np.ndarray, frame: Frame | None = None, ret: np
         grown = [float(np.prod(1 + y) - 1) for y in by_year]
         out["worst_year"], out["middle_year"] = min(grown), float(np.median(grown))
         out["worst_year_sharpe"] = min((_ratio(y) or 0.0) for y in by_year)
+    if len(r) >= 300:  # the first week of a fold still holds trades chosen in the last one, so it is left out
+        out["folds"] = float(np.median([_ratio(p[5:]) or 0.0 for p in np.array_split(r, 5)]))
+    if frame.book is not None:
+        held = frame.book[frame.start:frame.cut][1:]
+        if len(held) == len(r) and (now := _ratio(held)) is not None:
+            out["adds"] = (_ratio(0.8 * held + 0.2 * r) or 0.0) - now
     if len(r) >= 100:
         out["worst_fifth"] = min((_ratio(p) or 0.0) for p in np.array_split(r, 5))
     ends = eq[frame.months]

@@ -11,7 +11,7 @@ import type { StudioMeta } from "./types";
 import { lead } from "./leads";
 import { StrategyNav } from "./StrategyNav";
 import { SearchSpace } from "./views/sweep/SearchSpace";
-import { GoalPicker, LimitRows, MixBuilder } from "./views/sweep/Setup";
+import { FormulaBox, GoalPicker, LimitRows, MixBuilder } from "./views/sweep/Setup";
 
 const CATALOG: Record<string, FeatureMeta> = {
   st01: { name: "Backtest", slug: "backtest", icon: ChartLine, question: "" },
@@ -76,7 +76,9 @@ const BV = group(() => import("./views/BacktestViews") as Promise<Record<string,
 const OV = group(() => import("./views/OptimiseViews") as Promise<Record<string, unknown>>);
 const CV = group(() => import("./views/sweep/Choice") as Promise<Record<string, unknown>>);
 const XV = group(() => import("./views/sweep/Pasts") as Promise<Record<string, unknown>>);
-registerViews({ stPasts: XV.OtherPasts, stTuningWorth: CV.TuningWorth, stWaysToPick: CV.WaysToPick, stExpect: CV.HonestExpectation, stProfile: CV.SearchProfile, stGroups: CV.DifferentSettings, stParamWorth: CV.ParameterWorth, stRetune: CV.Retune, stFade: CV.Fade, stSweepAnswer: OV.SweepAnswer, stParamMap: OV.ParamMap, stImportance: OV.Importance, stSweepScatter: OV.SweepScatter, stParallel: OV.ParallelLines, stSweepForward: OV.SweepForward, stSweepTable: OV.SweepTable, stSpread: OV.Spread, stHistory: OV.History, stSensitivity: OV.Sensitivity },
+const MV = group(() => import("./views/sweep/More") as Promise<Record<string, unknown>>);
+const EV = group(() => import("./views/sweep/Batch") as Promise<Record<string, unknown>>);
+registerViews({ stTogether: MV.Together, stStyles: MV.Styles, stStates: MV.MarketStates, stSearchRun: MV.SearchRun, stElsewhere: EV.Elsewhere, stPasts: XV.OtherPasts, stTuningWorth: CV.TuningWorth, stWaysToPick: CV.WaysToPick, stExpect: CV.HonestExpectation, stProfile: CV.SearchProfile, stGroups: CV.DifferentSettings, stParamWorth: CV.ParameterWorth, stRetune: CV.Retune, stFade: CV.Fade, stSweepAnswer: OV.SweepAnswer, stParamMap: OV.ParamMap, stImportance: OV.Importance, stSweepScatter: OV.SweepScatter, stParallel: OV.ParallelLines, stSweepForward: OV.SweepForward, stSweepTable: OV.SweepTable, stSpread: OV.Spread, stHistory: OV.History, stSensitivity: OV.Sensitivity },
   ["stSweepScatter", "stSpread", "stSweepForward", "stHistory"]);
 const PV = group(() => import("./views/PortfolioViews") as Promise<Record<string, unknown>>);
 registerViews({ stTree: PV.Tree, stWeightsTime: PV.WeightsOverTime, stFrontier: PV.FrontierView, stPfRisk: PV.RiskStats, stPfBook: PV.DeployBook }, ["stWeightsTime", "stFrontier"]);
@@ -277,14 +279,19 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["cells"], span: 12, view: "stSweepScatter", title: "One statistic against another" },
           { keys: ["cells"], span: 12, view: "stPasts", title: "On other pasts" },
           { keys: ["cells"], span: 12, view: "stRetune", title: "When to choose again" },
-          { keys: ["cells"], span: 12, view: "stFade", title: "How long a choice lasts" },
+          { keys: ["cells"], span: 6, view: "stFade", title: "How long a choice lasts" },
+          { keys: ["cells"], span: 6, view: "stStates", title: "By market state" },
+          { keys: ["cells"], span: 12, view: "stElsewhere", title: "The same sweep elsewhere" },
           { keys: ["spread"], span: 12, view: "stSpread", title: "Equity of the settings" },
         ] },
         { id: "search", label: "Search", items: [
           { keys: ["cells"], span: 12, view: "stParallel", title: "Every setting" },
           { keys: ["importance"], span: 5, view: "stImportance", title: "What matters" },
           { keys: ["cells"], span: 7, view: "stParamWorth", title: "Worth choosing" },
+          { keys: ["cells"], span: 6, view: "stTogether", title: "Acting together" },
+          { keys: ["cells"], span: 6, view: "stSearchRun", title: "How the search went" },
           { keys: ["cells"], span: 12, view: "stProfile", title: "Health of the search" },
+          { keys: ["cells"], span: 12, view: "stStyles", title: "Best of each style" },
           { keys: ["cells"], span: 12, view: "stGroups", title: "Settings that differ" },
           { keys: ["cells"], span: 12, view: "stHistory", title: "Best so far" },
         ] },
@@ -306,7 +313,7 @@ export const STUDIO_LAB: LabConfig = {
   contextBar: StudioContext,
   liveView: LiveSweep,
   navExtra: StrategyNav,
-  widgets: { space: SearchSpace, objective: GoalPicker, mix: MixBuilder, limits: LimitRows, strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
+  widgets: { space: SearchSpace, objective: GoalPicker, mix: MixBuilder, limits: LimitRows, custom: FormulaBox, held: StrategiesPicker, strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
   takeaway: (_feature, key, view, result) => lead(view ?? key, result),
   runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st04: "Combine", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",

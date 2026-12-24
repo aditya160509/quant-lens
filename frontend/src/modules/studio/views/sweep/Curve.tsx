@@ -7,7 +7,7 @@ import type { Band } from "./calc";
 
 const H = 190, BARS = 26, M = { top: 8, right: 8, bottom: 20, left: 40 };
 /** One parameter: the middle over the others as a line, its spread as a band, and the trades each value made as bars under it. */
-export function Curve({ name, band, own, chosen, wide, format, label, alone }: { name: string; band: Band[]; /** The chosen setting with only this parameter moved. */ own: { x: number; y: number }[]; chosen?: number; wide: boolean; format: (v: number) => string; label: string; /** The only parameter, so there is nothing to spread over. */ alone: boolean }) {
+export function Curve({ name, band, own, chosen, wide, format, label, alone, onPick }: { name: string; band: Band[]; /** The chosen setting with only this parameter moved. */ own: { x: number; y: number }[]; chosen?: number; wide: boolean; format: (v: number) => string; label: string; /** The only parameter, so there is nothing to spread over. */ alone: boolean; onPick?: (value: number) => void }) {
   const [ref, width] = useWidth<HTMLDivElement>(), [at, setAt] = useState<number | null>(null);
   const low = (b: Band) => (wide ? b.lo : b.q1), high = (b: Band) => (wide ? b.hi : b.q3), x1 = Math.max(M.left + 40, width - M.right), y0 = H - M.bottom - BARS - 6;
   const { xs, ys, trades } = useMemo(() => {
@@ -17,8 +17,8 @@ export function Curve({ name, band, own, chosen, wide, format, label, alone }: {
   const path = (p: [number, number][]) => p.map(([x, y], i) => `${i ? "L" : "M"}${xs(x).toFixed(1)},${ys(y).toFixed(1)}`).join(""), values = band.map((b) => b.value), wideBar = Math.min(18, ((x1 - M.left) / band.length) * 0.6), every = Math.ceil(band.length / Math.max(2, Math.floor(width / 44))), b = at === null ? null : band[at], mine = b ? own.find((p) => p.x === b.value) : undefined;
   return (
     <section ref={ref} style={{ position: "relative", minHeight: H + 22 }}><h4>{name}</h4>
-      {width ? <Svg width={width} height={H} tabIndex={0} label={`${label} by ${name}`} onPointerMove={(e) => setAt(nearest(values, xs.invert(e.clientX - e.currentTarget.getBoundingClientRect().left)))} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
-        onKeyDown={(e) => { const s = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); setAt((k) => Math.max(0, Math.min(band.length - 1, (k ?? (s > 0 ? -1 : band.length)) + s))); } }}>
+      {width ? <Svg width={width} height={H} tabIndex={0} label={`${label} by ${name}`} onPointerMove={(e) => setAt(nearest(values, xs.invert(e.clientX - e.currentTarget.getBoundingClientRect().left)))} onPointerLeave={() => setAt(null)} onClick={() => { if (onPick && at !== null) onPick(band[at].value); }} style={onPick ? { cursor: "pointer" } : undefined} onBlur={() => setAt(null)}
+        onKeyDown={(e) => { if (e.key === "Enter" && onPick && at !== null) onPick(band[at].value); const s = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); setAt((k) => Math.max(0, Math.min(band.length - 1, (k ?? (s > 0 ? -1 : band.length)) + s))); } }}>
         <GridY scale={ys} x1={M.left} x2={x1} ticks={4} zero={false} />
         {ys.ticks(4).map((t) => <text key={t} x={M.left - 6} y={ys(t)} dy=".32em" textAnchor="end" className="sw-tick">{format(t)}</text>)}
         {chosen !== undefined ? <line x1={crisp(xs(chosen))} x2={crisp(xs(chosen))} y1={M.top} y2={H - M.bottom} stroke="var(--accent-line)" strokeDasharray="3 3" /> : null}

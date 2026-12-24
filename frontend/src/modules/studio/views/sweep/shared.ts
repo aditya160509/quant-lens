@@ -1,8 +1,10 @@
 import toast from "react-hot-toast";
 import type { FeatureResult } from "@/modules/research/types";
+import { useRuns } from "@/modules/research/api";
 import { studio } from "../../api";
+import { STUDIO_BASE } from "../../base";
 
-export type Space = Record<string, { on?: boolean; min?: number; max?: number; step?: number; log?: boolean; /** Typed instead of a range: 5..50:5, 10..200:20% or 10, 20, 50. */ values?: string }>;
+export type Space = Record<string, { on?: boolean; min?: number; max?: number; step?: number; log?: boolean; /** Typed instead of a range: 5..50:5, 10..200:20% or 10, 20, 50. */ values?: string; /** Which choices of a lever to try. */ picks?: number[] }>;
 /** Fired with new ranges when a region of the map becomes the next search. */
 export const SWEEP_SPACE = "studio:sweep-space";
 
@@ -10,6 +12,7 @@ export type Cell = Record<string, number | string | boolean | null>;
 type Plateau = { status: string; reason?: string; centre?: Record<string, number>; region?: Record<string, [number, number]>; centre_score?: number; best?: Record<string, number>; best_score?: number; best_neighbourhood?: number };
 export type SweepMeta = {
   plateau: Plateau; parameters: string[]; ranges: Record<string, [number, number, number | null]>; objective: string; objective_label: string; strategy?: { id: string | null; version: number | null; name?: string }; stability: { radius: number; cells: number; within_20pct: number } | null;
+  answer?: { text: string; for: string[]; against: string[] } | null; source?: { program: string; file: string; matches?: boolean }; holdout_from?: string | null;
   curve_dates?: string[]; /** key: [label, unit, more is better] */ statistics?: Record<string, [string, "pct" | "num" | "int", boolean]>; choice?: { years?: number[] }; run_hash?: string; spec?: { params?: Record<string, { value: number }> };
   spread_labels: string[]; cells: number; cached: number; seconds: number; cores: number; hurdle: number | null; dropped: number; stopped_early: string | null; unseen_from: string | null; method: string; excluded: Record<string, number>;
   trial_cost?: { raw: number; effective: number }; forward: { status: string; reason?: string; wfe?: number | null; oos_sharpe?: number; profitable?: number }; run?: { id?: string; payload?: Record<string, unknown> };
@@ -50,7 +53,10 @@ export function minusOf(key: string, r: FeatureResult) {
   const { objective } = metaOf(r), scale = [SHARPES, FALLS].map((g) => (g.includes(objective) ? ["score", "neighbourhood", ...g] : g)), group = scale.find((g) => g.includes(key)) ?? (key === "score" || key === "neighbourhood" ? ["score", "neighbourhood"] : []);
   return group.filter((k) => k !== key && statsOf(r).includes(k)).sort((a, b) => Number(b.startsWith("unseen")) - Number(a.startsWith("unseen")));
 }
-export const paramText = (p: Record<string, number>) => Object.entries(p).map(([k, v]) => `${k} ${Number(v.toFixed(4))}`).join(", ");
+/** Levers whose number stands for a word. */
+const WORDS: Record<string, string[]> = { average_kind: ["SMA", "EMA"], entries_on: ["any day", "week start", "month start"], market_filter: ["off", "on"], scale_in: ["off", "on"], score: ["off", "on"], entry_short: ["off", "on"] };
+export const valueText = (k: string, v: number) => (WORDS[k] ?? (/^(short_)?rule_\d+$/.test(k) ? ["off", "on"] : []))[v] ?? String(Number(v.toFixed(4)));
+export const paramText = (p: Record<string, number>) => Object.entries(p).map(([k, v]) => `${k} ${valueText(k, v)}`).join(", ");
 
 type Index = { stats: string[]; cells: Map<number, Cell>; curves: Map<number, number[]> };
 const statKeys = (r: FeatureResult) => [...new Set([...STATS.map(([k]) => k), ...Object.keys(metaOf(r).statistics ?? {})])].filter((k) => k !== metaOf(r).objective && cellsOf(r).some((c) => typeof c[k] === "number"));
@@ -71,17 +77,48 @@ export const presentOf = (r: FeatureResult) => { const p = metaOf(r).spec?.param
 
 /** Runs a full backtest of one setting and returns its page. */
 export async function backtest(r: FeatureResult, params: Record<string, number>): Promise<string> {
+  const no = foreign(r); if (no) throw new Error(no);
   const { space: _s, method: _m, objective: _o, max_cells: _c, unseen: _u, ...base } = metaOf(r).run?.payload ?? {};
   return `/studio/backtest?run=${(await studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { ...base, params } })).job_id}`;
 }
 
-/** Writes one setting into the strategy as a new version. */
+/** A file from another program can name parameters this strategy does not have. */
+const foreign = (r: FeatureResult) => { const s = metaOf(r).source; return s && !s.matches ? "This file's parameters are not the strategy's" : null; };
+/** Writes one setting into the strategy as a new version, and beside it why: the server reads the reason from the stored sweep. */
 export async function save(r: FeatureResult, params: Record<string, number>): Promise<void> {
-  const id = metaOf(r).strategy?.id;
+  const m = metaOf(r), id = m.strategy?.id;
   if (!id) return;
+  const no = foreign(r); if (no) { toast.error(no); return; }
   try {
-    const s = await studio<{ spec: { params: Record<string, { value: number }> } }>("GET", `/strategies/${id}`);
-    const next = { ...s.spec.params, ...Object.fromEntries(Object.entries(params).map(([k, value]) => [k, { ...s.spec.params[k], value }])) };
-    toast.success(`Saved as version ${(await studio<{ latest: number }>("PUT", `/strategies/${id}`, { spec: { ...s.spec, params: next } })).latest}`);
+    // A setting can hold more than parameters (a stop, the number of positions), so the server writes it into the rules.
+    const { spec } = await studio<{ spec: Record<string, unknown> }>("POST", "/optimise/apply", { strategy_id: id, params }), { latest } = await studio<{ latest: number }>("PUT", `/strategies/${id}`, { spec });
+    toast.success(`Saved as version ${latest}`);
+    if (m.run?.id) void studio("POST", `/sweeps/${m.run.id}/chosen`, { params, version: latest }).catch(() => undefined);
   } catch (e) { toast.error((e as Error).message); }
+}
+
+/** Starts a sweep from this one's setup with some of it changed, and gives its page. It joins the run list, so its end is announced like any other. */
+export async function sweepAgain(r: FeatureResult, change: Record<string, unknown>): Promise<string> {
+  const { _actor, ...before } = metaOf(r).run?.payload ?? {}, payload = { ...before, ...change }, job = await studio<{ job_id: string; status: "queued" }>("POST", "/feature/st02/jobs", { payload }); void _actor;
+  useRuns.getState().add({ jobId: job.job_id, featureId: "st02", featureName: "Optimise", startedAt: Date.now(), status: job.status, payload });
+  return `/studio/optimise?run=${job.job_id}`;
+}
+/** One stored sweep, for reading beside another. */
+export const loadSweep = async (id: string) => { const j = await studio<{ status: string; result?: FeatureResult }>("GET", `/jobs/${id}`); if (!j.result) throw new Error("That sweep has no result"); return j.result; };
+
+const RESERVED = new Set("and as break by const continue else enum export false for if import in input method not or series simple strategy switch ta math true type var varip while close open high low volume time na".split(" "));
+/** The setting as inputs to paste at the top of a Pine script; null when a name cannot be a Pine variable. */
+export function pineInputs(params: Record<string, number>, ranges: Record<string, [number, number, number | null]>): string | null {
+  const rows = Object.entries(params);
+  if (!rows.length || rows.some(([n]) => !/^[A-Za-z_]\w*$/.test(n) || RESERVED.has(n))) return null;
+  return rows.map(([n, v]) => {
+    const [lo, hi, step] = ranges[n] ?? [], whole = [v, lo, hi, step].every((x) => x == null || Number.isInteger(x)), f = (x: number) => (whole ? String(x) : Number.isInteger(x) ? x.toFixed(1) : String(Number(x.toPrecision(8))));
+    return `${n} = input.${whole ? "int" : "float"}(${f(v)}, "${n.replace(/_/g, " ")}"${lo != null && hi != null ? `, minval=${f(Math.min(lo, v))}, maxval=${f(Math.max(hi, v))}` : ""}${step ? `, step=${f(step)}` : ""})`;
+  }).join("\n");
+}
+/** The same sweep from a notebook, with the client this server hands out. */
+export function pythonFor(r: FeatureResult): string {
+  const m = metaOf(r), { strategy_id, _actor, spec: _spec, from_run: _from, ...setup } = m.run?.payload ?? {}; void _actor; void _spec; void _from;
+  const py = (v: unknown): string => (v === null || v === undefined ? "None" : v === true ? "True" : v === false ? "False" : Array.isArray(v) ? `[${v.map(py).join(", ")}]` : typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${py(x)}`).join(", ")}}` : JSON.stringify(v));
+  return [`# ${STUDIO_BASE}/client.py, saved as atlas_studio.py`, "from atlas_studio import Studio", "", `sweep = Studio().sweep(${JSON.stringify(strategy_id ?? m.strategy?.name)}${Object.entries(setup).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => `,\n    ${k}=${py(v)}`).join("")})`, "sweep.settings.head(10)"].join("\n");
 }

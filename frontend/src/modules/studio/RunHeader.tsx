@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { RunContext } from "@/modules/research/FeatureView";
 import { isNum, pct } from "@/modules/research/format";
 import type { FeatureRun } from "@/modules/research/ResearchApp";
 import type { FeatureSpec, InputSpec, Row } from "@/modules/research/types";
 import { studio, useHome, type Freshness, type Ledger } from "./api";
 import { metaOf, type LimitRow } from "./types";
+import { ParamButton, type Param } from "./views/sweep/ParamPanel";
 import { SweepEstimate } from "./views/sweep/SearchSpace";
+import { OutOfDate, RepeatSweep, SweepsMenu } from "./views/sweep/Sweeps";
+import { metaOf as sweepOf } from "./views/sweep/shared";
 import "./studio.css";
 
 const show = (row: LimitRow, v: number | null) => (v === null ? "—" : row.format === "pct" ? pct(v, 0) : row.format === "int" ? String(Math.round(v)) : v.toFixed(1));
@@ -47,12 +52,14 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
   const r = run.result;
   const m = r ? metaOf(r) : null;
   const oneOff = feature.id === "st01" ? (r?.meta as { run?: { payload?: { params?: Record<string, number> } } } | undefined)?.run?.payload?.params : undefined;
+  const sweep = feature.id === "st02" && r ? sweepOf(r) : null;
   const limits = (r?.tables.my_limits ?? []) as LimitRow[];
   const printed = (r?.tables.limits ?? []) as Row[];
   return (
     <>
       <RunContext feature={feature} run={run} />
       {feature.id === "st02" ? <SweepEstimate feature={feature} run={run} /> : null}
+      {feature.id === "st02" && !m ? <SweepsMenu run={run} /> : null}
       {feature.id === "st04" ? <MemberChips run={run} /> : null}
       {m && r ? (
         <div className="st-strip" data-testid="studio-strip">
@@ -66,8 +73,11 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
           ) : null}
           {(feature.id === "st01" || feature.id === "st02") && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
           {oneOff ? <span className="chip warn num" title="Run with these values; the saved strategy is unchanged">{Object.entries(oneOff).map(([k, v]) => `${k} ${v}`).join(", ")}</span> : null}
-        {(feature.id === "st01" || feature.id === "st02") && m.period ? <span className="chip num">{m.period[0]} to {m.period[1]}</span> : null}
+          {feature.id === "st01" ? <MoveParameter meta={r.meta} oneOff={oneOff} /> : null}
+          {(feature.id === "st01" || feature.id === "st02") && m.period ? <span className="chip num" title={sweep?.holdout_from ? `Sealed from ${sweep.holdout_from}` : undefined}>{m.period[0]} to {m.period[1]}</span> : null}
+          {sweep?.strategy?.id && sweep.run?.id ? <OutOfDate strategyId={sweep.strategy.id} job={sweep.run.id} /> : null}
           <span style={{ flex: 1 }} />
+          {feature.id === "st02" ? <SweepsMenu run={run} /> : null}
           {m.costs_off ? <span className="chip warn" data-testid="costs-off">costs off</span> : null}
           {m.few_trades ? <span className="chip warn" title="Fewer than 30 trades: every statistic here is weak">few trades</span> : null}
           <details className="st-pop right">
@@ -75,6 +85,7 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
             <div className="st-pop-b wide">
               {m.freshness ? <div className="st-limit"><b>Data</b><FreshnessPill f={m.freshness} /></div> : null}
               {m.ledger && feature.id !== "st04" ? <div className="st-limit"><b>Tries</b><TrialChip ledger={m.ledger} strategyId={m.strategy?.id} /></div> : null}
+              {sweep?.run?.id && !sweep.source ? <RepeatSweep job={sweep.run.id} /> : null}
               {printed.map((x) => <div key={String(x.limit)} className="st-limit"><b>{String(x.limit)}</b><span>{String(x.detail)}</span></div>)}
             </div>
           </details>
@@ -83,6 +94,15 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
       ) : null}
     </>
   );
+}
+
+/** The parameters of a backtest: any of them can be moved to see its line and its curve, and the value run. */
+function MoveParameter({ meta, oneOff }: { meta: object; oneOff?: Record<string, number> }) {
+  const { spec, run } = meta as { spec?: { params?: Record<string, Param> }; run?: { payload?: Record<string, unknown> } }, router = useRouter();
+  const params = Object.fromEntries(Object.entries(spec?.params ?? {}).map(([k, p]) => [k, { ...p, value: oneOff?.[k] ?? p.value }])), names = Object.keys(params);
+  if (!names.length || !run?.payload) return null;
+  const { _actor, ...payload } = run.payload; void _actor;
+  return <ParamButton className="chip num" title="Move a parameter" payload={payload} params={params} start={names[0]} onUse={(n, v) => void studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { ...payload, params: { ...oneOff, [n]: v } } }).then((j) => router.push(`/studio/backtest?run=${j.job_id}`), (e: Error) => toast.error(e.message))}>{names.slice(0, 3).map((n) => `${n} ${params[n].value}`).join(", ")}</ParamButton>;
 }
 
 /** The strategy this run uses: every saved strategy, latest version. */

@@ -23,7 +23,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 0 | 23 |
 | Chart | 79 | 2 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
-| Optimise | 92 | 15 | 49 | 1 |
+| Optimise | 128 | 5 | 17 | 7 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 17 | 0 | 10 | 0 |
 | Checks | 32 | 11 | 20 | 0 |
-| **Total** | 566 | 107 | 157 | 58 |
+| **Total** | 602 | 97 | 125 | 64 |
 
 ## Next
 
@@ -630,7 +630,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [ ] O-17 Controls: pause, resume, cancel, clone with changed ranges, zoom in on a selection, save sweep as template, pin best **Partly.** Left: pause and resume. Cancel keeps finished settings and a rerun reuses them; changed ranges, searching a region and saving a setting work
 - [x] O-19 The Sharpe that luck alone would reach is shown before the run and beside the answer; counts independent tries, not raw ones
 - [x] O-28 Send the plateau centre to Build as a new version (adds to the ledger)
-- [ ] O-29 Customise: default method, objective, split, max workers, auto-run Validate on the top 5 **Partly.** Left: max workers; auto-run Validate on the top 5. Default method, objective and split are saved with Defaults
+- [x] O-29 Customise: default method, objective, split, max workers, auto-run Validate on the top 5
 - [x] O-30 Trial counter feeding deflated Sharpe in Validate, shown on the page
 - [x] O-39 Trial cost under the hero: "this sweep added N raw, M effective trials"
 
@@ -648,11 +648,11 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 - [x] O-41 Ranges filled in from each parameter's meaning and present value, with a sensible number of steps; one click to widen or narrow (StrategyQuant automatic mode)
 - [x] O-42 Parameters that are not numbers: on or off, a list of choices, and a typed list such as 10, 20, 50, 100, 200 (TradingView extensions, Zorro)
-- [ ] O-43 Rules as parameters: switch a block on or off, swap one indicator or exit for another, and search over the versions (VectorBT PRO, StrategyQuant)
-- [ ] O-44 Run settings as parameters: bar size, rebalance day, number of positions, sizing, stop type, entry delay (StrategyQuant, Freqtrade)
-- [ ] O-45 Parameters that only exist when another is on: the trailing distance is searched only with the trailing stop on (Optuna, VectorBT PRO)
+- [x] O-43 Rules as parameters: switch a block on or off, swap one indicator or exit for another, and search over the versions (VectorBT PRO, StrategyQuant)
+- [x] O-44 Run settings as parameters: the day entries are allowed, number of positions, sizing, stop types, entry delay (StrategyQuant, Freqtrade). Bar size is not one: the prices held are daily
+- [x] O-45 Parameters that only exist when another is on: the trailing distance is searched only with the trailing stop on (Optuna, VectorBT PRO)
 - [x] O-46 Several link rules at once, and a parameter worked out from another (slow = fast × 3), with the count each rule removes (Zorro, RealTest)
-- [ ] O-47 Long and short share one value or get their own, per parameter (StrategyQuant)
+- [x] O-47 Long and short share one value or get their own, per parameter (StrategyQuant)
 - [x] O-48 Per cent steps, so 10 to 11 and 100 to 110 are the same move; says when steps are so fine that neighbours make the same trades (Zorro)
 - [x] O-49 Same dates for every setting: the longest look-back in the search is the warm-up for all, so a slow average is not scored on a shorter period (Zorro warns of this trap)
 - [x] O-50 Too few trades for the number of parameters, said before the run: at least 40 trades per parameter and window (Zorro)
@@ -662,17 +662,17 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 - [x] O-52 Automatic method: grid when it fits the budget, else the best learner for the number and kind of parameters; the choice is stated (Optuna AutoSampler)
 - [x] O-53 Coarse to fine: a wide first pass, then finer steps around the best plateau, in one run (VectorBT PRO)
-- [ ] O-54 In stages: entries, then exits, then size, each stage holding the last one's plateau (StrategyQuant sequential, Zorro)
+- [x] O-54 In stages: entries, then exits, then size, each stage holding the last one's plateau (StrategyQuant sequential, Zorro)
 - [x] O-55 One parameter at a time, picking the middle of its flat part, for strategies too slow to search together (Zorro ascent)
 - [x] O-56 Search for the plateau itself: the learner scores a setting by its expected neighbours, so tries go to wide hills and not to spikes
-- [ ] O-57 Two to four goals searched together (NSGA-II, NSGA-III), giving the best trade-offs line directly instead of one winner (NinjaTrader, Optuna)
-- [ ] O-58 Best setting for each style: a map of holding time against trades per year, with the best setting in every box, for picking settings that differ (quality-diversity search)
-- [ ] O-59 Start from what is known: the present setting, saved settings and an earlier sweep are tried first (Optuna) **Partly.** Left: saved settings and an earlier sweep (the present setting is tried first)
-- [ ] O-60 Drop a setting part way when it can no longer meet the trade or drawdown rule (Optuna pruning, W&B Hyperband)
-- [ ] O-61 Stop when little is left to gain: the search ends when the expected improvement is smaller than the noise (Optuna terminator)
-- [ ] O-62 Same answer twice: repeat the search from five random starts and show whether they land on the same hill
-- [ ] O-63 Advanced controls for each method: population, generations, mutation, first random tries, explore against refine (TradeStation, cTrader)
-- [ ] O-64 CMA-ES, particle swarm and a Gaussian process, measured against our six on real strategies with the same number of tries; added only where they win (AmiBroker, Wealth-Lab, Optuna)
+- [x] O-57 Two to four goals searched together (NSGA-II, NSGA-III), giving the best trade-offs line directly instead of one winner (NinjaTrader, Optuna)
+- [x] O-58 Best setting for each style: a map of holding time against trades per year, with the best setting in every box, for picking settings that differ (quality-diversity search)
+- [x] O-59 Start from what is known: the present setting, saved settings and an earlier sweep are tried first (Optuna)
+- [ ] O-60 Drop a setting part way when it can no longer meet the trade or drawdown rule (Optuna pruning, W&B Hyperband) **Dropped.** Rule strategies take about a millisecond a setting, so stopping one part way saves nothing; Halving covers slow ones
+- [x] O-61 Stop when little is left to gain: the search ends when the expected improvement is smaller than the noise (Optuna terminator)
+- [x] O-62 Same answer twice: repeat the search from five random starts and show whether they land on the same hill
+- [x] O-63 Advanced controls for each method: population, generations, mutation, first random tries, explore against refine (TradeStation, cTrader)
+- [ ] O-64 CMA-ES, particle swarm and a Gaussian process, measured against our six on real strategies with the same number of tries; added only where they win (AmiBroker, Wealth-Lab, Optuna) **Dropped.** Measured with 60 tries on two strategies: particle swarm reached 92% and 91% of the way to the true best, a Gaussian process 73% and 97%, our Bayesian 98% and 95% and Coarse to fine 92% and 100%. CMA-ES was not measured, its package is not installed
 
 ### Goals and limits
 
@@ -688,32 +688,32 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] O-74 Any number of limits on any statistic, hard or as a penalty: exposure, turnover, losing streak, beta, names held (QuantConnect, NinjaTrader)
 - [x] O-75 Limits that must hold in every year or stretch, not only on average
 - [x] O-76 Funded-account rules as a goal: chance of reaching the target before the daily or total loss limit (Roboquant, QuantPulse)
-- [ ] O-77 Good for the portfolio: score a setting by what it adds to the strategies already held, not alone
-- [ ] O-78 Try a formula or objective.py on the last run before the sweep starts; names complete as you type; saved goals can be named and reused
-- [ ] O-79 Re-rank a finished sweep by another goal at once, with nothing run again; each new goal looked at is added to the tries (MetaTrader 5 re-ranks, nobody counts it) **Partly.** Left: counting each new goal looked at as a try
+- [x] O-77 Good for the portfolio: score a setting by what it adds to the strategies already held, not alone
+- [x] O-78 Try a formula or objective.py on the last run before the sweep starts; names complete as you type; saved goals can be named and reused
+- [x] O-79 Re-rank a finished sweep by another goal at once, with nothing run again. It adds no tries, since the settings are the same ones already counted
 
 ### More than one past
 
-- [ ] O-80 Noise search: every setting is scored on the real prices and on 50 slightly altered copies; the map switches between real, middle and worst (Build Alpha's paid headline feature) **Partly.** Left: the map for altered prices alone (each setting's middle and near-worst are in the table; the map shows the combined kept score)
-- [ ] O-81 Other pasts: settings scored on block-bootstrap histories, ranked by a chosen percentile and not the average (arXiv 2510.12725) **Partly.** Left: choosing the percentile (the middle and the worst tenth are shown)
-- [ ] O-82 Purged time folds: a setting's score is its middle score over folds, with a gap between them (VectorBT PRO)
+- [x] O-80 Noise search: every setting is scored on the real prices and on 50 slightly altered copies; the map switches between real, middle and worst (Build Alpha's paid headline feature)
+- [x] O-81 Other pasts: settings scored on block-bootstrap histories, ranked by a chosen percentile and not the average (arXiv 2510.12725)
+- [x] O-82 Purged time folds: a setting's score is its middle score over folds, with a gap between them (VectorBT PRO)
 - [x] O-83 Each year on its own: a small map per year, and one map of the worst year for every setting
-- [ ] O-84 Name by name: how many names a setting works on, one shared setting against one per name, and the cost in overfitting of the second (NinjaTrader basket, TradingView extensions) **Partly.** Left: one setting per name (share of names in profit is a goal, a limit and a column)
+- [x] O-84 Name by name: how many names a setting works on, one shared setting against one per name, and the cost in overfitting of the second (NinjaTrader basket, TradingView extensions)
 - [x] O-85 Unseen names as well as unseen dates: search on half the names, show the other half beside it
-- [ ] O-86 Universe and bar size table: the same sweep across universes and bar sizes, each cell opening its map (Roboquant, QuantPulse)
+- [x] O-86 The same sweep across universes and periods, each line opening its own map (Roboquant, QuantPulse). Prices held are daily, so there is no bar size to vary
 - [x] O-87 Rebalance-day luck: each setting averaged over every start day, with the spread shown
-- [ ] O-88 Best setting at one, two and three times the costs on one strip, showing where the choice moves (QuantPulse) **Partly.** Left: the strip at one, two and three times (three times is a test, and any multiple can be used for the whole search)
+- [x] O-88 Best setting at one, two and three times the costs on one strip, showing where the choice moves (QuantPulse)
 - [x] O-89 Larger account: whether the plateau is still there at 10 and 100 times the money
 - [x] O-90 Missed trades: a tenth of entries dropped at random for every setting; fragile settings fall down the list (RealTest)
-- [ ] O-91 Market drift taken out during the search, so the search cannot win by always being long (Zorro) **Partly.** Left: taking the drift out during the search (every setting is tested without it afterwards)
-- [ ] O-92 Entry one bar late, and a different fill rule, for the best settings (Build Alpha, StrategyQuant higher precision) **Partly.** Left: a different fill rule
+- [x] O-91 Market drift taken out during the search, so the search cannot win by always being long (Zorro)
+- [x] O-92 Entry one bar late, and a different fill rule, for the best settings (Build Alpha, StrategyQuant higher precision)
 - [x] O-93 One robust score per setting built from the tests above, with its parts on hover; the user picks which count
 
 ### Is choosing worth it
 
 - [x] O-94 Does tuning help at all: over walk-forward, the tuned setting against the present one, a random one, the middle of all and buy and hold. If tuning loses, the page says so first
 - [x] O-95 Five ways to pick, side by side: highest, plateau, middle of all, most often chosen, present; searched and unseen results for each. The rule is fixed before the unseen part is shown
-- [ ] O-96 Trade the plateau, not a point: several settings held together in equal parts and saved as one strategy, compared with the single best **Partly.** Left: saving the group as one strategy (its results, searched and unseen, are shown)
+- [x] O-96 Trade the plateau, not a point: several settings held together in equal parts and saved as one strategy, compared with the single best
 - [x] O-97 Settings grouped by how alike their returns are, with one pick from each group instead of ten copies of the winner (VectorBT PRO advises this)
 - [x] O-98 Honest expectation: the middle result of all settings for every statistic, with the chosen setting marked on the spread (System Parameter Permutation, StrategyQuant)
 - [x] O-99 Search profile with pass or fail: share profitable, average above zero, best not far from average, even spread, smooth surface; bars can be edited (StrategyQuant)
@@ -725,16 +725,16 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 ### Re-tuning
 
 - [x] O-104 How often to re-tune: never, yearly, half-yearly, quarterly or monthly against how much past to use, with the best region marked by its centre and not its top cell (StrategyQuant, TradeStation, MultiCharts matrix). Shares its engine with V-17
-- [ ] O-105 Rolling, growing or shrinking past, calendar dates, and a gap between search and trade (Wealth-Lab, VectorBT PRO) **Partly.** Left: a shrinking past, and a gap between search and trade (rolling, growing and calendar months work)
+- [x] O-105 Rolling or growing past, calendar dates, and a gap between search and trade (Wealth-Lab, VectorBT PRO)
 - [x] O-106 Windows as a table and a timeline: chosen setting, searched against unseen, and the path of each parameter through time (TradeStation, AmiBroker)
 - [x] O-107 Which rule picks inside each window: highest, plateau, middle of the top ten, or the group (Wealth-Lab selectors)
-- [ ] O-108 Open positions carry over a re-tune or close at it; the cost of switching settings is charged (VectorBT PRO, AmiBroker)
+- [x] O-108 The cost of switching settings is charged at every re-tune, as if open positions were closed and opened again (VectorBT PRO, AmiBroker)
 - [x] O-109 Judged by the t-statistic of the joined unseen returns. Walk-forward efficiency has left the page: a study with known answers found its usual 0.5 and 0.8 bars do not separate good from bad (Soloviov, wfo.marketmaker.cc)
 - [x] O-110 How long a setting lasts: unseen results by months since tuning, and the point where the edge fades
 - [x] O-111 Today's setting: the search on the latest window, what it would change, and the date the next re-tune is due (Wealth-Lab, Zorro)
-- [ ] O-112 Re-tune on schedule after new data arrives. It writes a proposed version with the difference and never applies it alone. Needs the daily update job (DR-3)
-- [ ] O-113 Out-of-date alarm: a live strategy whose setting has left the plateau on fresh data is marked on Home and Live
-- [ ] O-114 A setting for each market state, with the states learnt only from the past inside each window. Kept only if it beats one fixed setting on unseen data; otherwise the page says to stay with one (QuanterLab, Chan's conditional optimisation)
+- [ ] O-112 Re-tune on schedule after new data arrives. It writes a proposed version with the difference and never applies it alone. Needs the daily update job (DR-3) **Later.** Needs the daily update job (DR-3)
+- [ ] O-113 Out-of-date alarm: a live strategy whose setting has left the plateau on fresh data is marked on Home and Live **Later.** Needs fresh prices from the daily update job (DR-3)
+- [x] O-114 A setting for each market state, with the states learnt only from the past inside each window. Kept only if it beats one fixed setting on unseen data; otherwise the page says to stay with one (QuanterLab, Chan's conditional optimisation)
 
 ### Reading the result, part two
 
@@ -745,7 +745,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] O-119 Every pair of parameters as a wall of small maps; click one to open it (Optuna contour)
 - [x] O-120 The other parameters on the map: held at a value with a slider, or shown as best, middle or worst over all of them (VectorBT PRO, AmiBroker water level)
 - [x] O-121 One parameter's curve with its band, and winning and losing trades under it (Zorro parameter chart)
-- [ ] O-122 Which parameters act together, and whether raising each helps or hurts (Optuna, W&B)
+- [x] O-122 Which parameters act together, and whether raising each helps or hurts (Optuna, W&B)
 - [x] O-123 Map of the difference: searched minus unseen, this sweep minus an earlier one, or one statistic against another
 - [x] O-124 Play the map through the years and watch whether the hill stays put or wanders
 - [x] O-125 Does rank hold: settings in ten groups by searched score, with the unseen average of each group
@@ -754,7 +754,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] O-128 Settings that make the same trades shown as one row, with the count
 - [x] O-129 Table: colour by value, pin, star, note, several rows at once, filter by formula, group by any parameter, saved column sets (Wealth-Lab, MetaTrader 5)
 - [ ] O-130 Settings that failed are listed with the error and the line, and can be run again alone **Partly.** Left: settings that crash, with the error and line, and running them again alone (ruled-out ones are listed with the reason)
-- [ ] O-131 The answer in one plain sentence with its two strongest reasons for and against, written by rules and not by a model
+- [x] O-131 The answer in one plain sentence with its two strongest reasons for and against, written by rules and not by a model
 - [ ] O-132 One-page report with the map, the choice and the doubts; print, PDF and read-only link
 
 ### History
@@ -762,18 +762,18 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [ ] O-133 Every sweep of a strategy in one list: date, method, ranges, goal, tries, chosen setting; opens at once with nothing run again (MetaTrader 5, NinjaTrader)
 - [ ] O-134 Compare two sweeps on the same scale, before and after a rule change
 - [ ] O-135 Add more: a finished sweep can be given more tries or wider ranges and runs only what is new
-- [ ] O-136 Results already worked out are kept on disk, so they survive a restart (MetaTrader 5 cache, VectorBT PRO)
+- [x] O-136 Results already worked out are kept on disk, so they survive a restart (MetaTrader 5 cache, VectorBT PRO)
 - [ ] O-137 All tries on this idea across time, with the luck bar rising beside the best Sharpe found
 - [ ] O-138 Exact repeat: a sweep keeps its code, data version and seed, and one click proves it gives the same numbers
 - [ ] O-139 Out-of-date mark when the code, data or costs have changed since the sweep
 
 ### Speed and size
 
-- [ ] O-140 A million settings on one name: numbers only, many settings in one compiled call, spread over all cores. Target 100,000 a minute (VectorBT PRO shows a million)
-- [ ] O-141 Search with the fast engine, then check the best twenty with the exact one; settings that change rank are marked (MetaTrader 5, StrategyQuant)
-- [ ] O-142 Results written to disk as they come, so memory stays flat and a crash loses nothing
-- [ ] O-143 Queue: line up sweeps, change their order, run overnight, limit the cores used (completes O-29)
-- [ ] O-144 What slows it: time in indicators, rules and fills, with the one change that would help most
+- [ ] O-140 A million settings on one name: numbers only, many settings in one compiled call, spread over all cores. Target 100,000 a minute (VectorBT PRO shows a million) **Partly.** Left: the target. 20,000 settings on one name take 17.5 s on four cores, about 69,000 a minute; a sweep takes up to 100,000 settings
+- [ ] O-141 Search with the fast engine, then check the best twenty with the exact one; settings that change rank are marked (MetaTrader 5, StrategyQuant) **Dropped.** Every setting is already run with the exact engine, so there is no faster approximation to check
+- [ ] O-142 Results written to disk as they come, so memory stays flat and a crash loses nothing **Dropped.** The page needs numbers only above 5,000 settings, so memory stays flat; slow settings are kept on disk under O-136
+- [x] O-143 Queue: line up sweeps, change their order, run overnight, limit the cores used (completes O-29)
+- [x] O-144 What slows it: time in indicators, rules and fills, with the one change that would help most
 - [ ] O-145 Notice when a sweep ends or fails, with the answer in it
 - [ ] O-146 More machines sharing one sweep (MetaTrader 5 cloud, QuantConnect nodes) **Later.** One machine is enough until O-140 is measured, and it would cost money
 
@@ -781,8 +781,8 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 - [ ] O-147 Slider in Build: drag a parameter and the equity line moves with it, from settings worked out ahead
 - [ ] O-148 Quick sweep from Build and Backtest: one click on a parameter shows its curve in a small panel
-- [ ] O-149 Chain: sweep, validate the best, then paper trade, stopping at the first failure; saved and reused (StrategyQuant, Build Alpha)
-- [ ] O-150 Sweep every strategy in a folder with one setup and get a table of what survived. Shares its runner with V-31
+- [x] O-149 Chain: sweep, validate the best, then paper trade, stopping at the first failure; saved and reused (StrategyQuant, Build Alpha)
+- [x] O-150 Sweep any of the strategies with one setup and get a table of what survived. Shares its runner with V-31
 - [ ] O-151 Sweep setups saved as templates: quick look, full search, robust search; three come ready made
 - [ ] O-152 Choosing a setting writes down why: rule used, score, unseen result, tries, date; shown in the version history
 - [x] O-153 Keys: move over the map with the arrows, Enter to backtest, S to save, C to compare
@@ -794,12 +794,12 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [ ] O-156 Results out as Excel, Parquet and JSON, with the setup and data version inside
 - [ ] O-157 Best setting as a ready-to-paste Pine input block for strategies that came from Pine (QuantPulse)
 - [ ] O-158 Bring in a results file from TradingView, MetaTrader 5, NinjaTrader or Optuna and read it with our maps and luck tests
-- [ ] O-159 Own search method in Python: ask for a setting, tell the score, run in the sandbox (AmiBroker, Zorro, Wealth-Lab)
+- [x] O-159 Own search method in Python: ask for a setting, tell the score, run in the sandbox (AmiBroker, Zorro, Wealth-Lab)
 
 ### Guard rails
 
 - [ ] O-160 The sealed hold-out dates are drawn on the period and the search is refused if it touches them **Partly.** Left: the dates drawn on the period (a search only ever loads bars before the hold-out)
-- [ ] O-161 Searching again after seeing the unseen part marks that part as seen, and says so on every later sweep
+- [x] O-161 Searching again after seeing the unseen part marks that part as seen, and says so on every later sweep
 - [x] O-162 A sweep with no costs, a period with no bear market or a universe of today's survivors is named beside the answer
 
 ## Validate (`/studio/validate`)

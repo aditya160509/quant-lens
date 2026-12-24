@@ -151,18 +151,23 @@ function Squares({ result, grid, v, peak, lo, hi, painter, plain, label, across,
   );
 }
 
-type Small = { key: string; title?: string; x: string; y: string; v: (number | null)[][]; open: () => void };
+type Small = { title?: string; x: string; y: string; v: (number | null)[][] };
+/** One map without its controls: one shape per shade, so a wall of forty stays a few hundred elements. */
+function Shades({ v, lo, hi, centred, sign }: { v: Small["v"]; lo: number; hi: number; centred: boolean; sign: Sign }) {
+  const shades = new Map<string, string>();
+  v.forEach((r, i) => r.forEach((z, j) => { if (z !== null) { const f = colourOf(z, lo, hi, centred, sign).fill; shades.set(f, `${shades.get(f) ?? ""}M${j},${v.length - 1 - i}h1v1h-1z`); } }));
+  return <svg viewBox={`0 0 ${v[0].length} ${v.length}`} preserveAspectRatio="none" aria-hidden>{[...shades].map(([f, d]) => <path key={f} d={d} fill={f} />)}</svg>;
+}
+/** A map to read and not to work on, with its own scale. */
+export function SmallMap({ title, x, y, v, span, centred = false, sign = 1, show, scale }: Small & { span: [number, number]; centred?: boolean; sign?: Sign; show: (v: number) => string; scale?: boolean }) {
+  return <figure className="sw-small">{title ? <figcaption className="num">{title}</figcaption> : null}<span>{x === y ? "" : y}</span><Shades v={v} lo={span[0]} hi={span[1]} centred={centred} sign={sign} /><span>{x}</span>{scale ? <Scale lo={span[0]} hi={span[1]} show={show} centred={centred} sign={sign} /> : null}</figure>;
+}
 /** Small maps on one colour scale; one opens as the big map. The arrow keys step through them. */
-function Wall({ maps, centred, sign = 1, show, label }: { maps: Small[]; centred?: boolean; sign?: Sign; show: (v: number) => string; label?: string }) {
+function Wall({ maps, centred = false, sign = 1, show, label }: { maps: (Small & { key: string; open: () => void })[]; centred?: boolean; sign?: Sign; show: (v: number) => string; label?: string }) {
   const [lo, hi] = extent(maps.flatMap((p) => p.v));
-  return <><div className="sw-wall" role="toolbar" aria-label="Maps" onKeyDown={(e) => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault(); const all = [...e.currentTarget.querySelectorAll("button")]; all[(all.indexOf(e.target as HTMLButtonElement) + s + all.length) % all.length]?.focus(); }}>{maps.map(({ key, title, x, y, v, open }) => {
-    // One shape per shade: a wall of forty maps stays a few hundred elements.
-    const shades = new Map<string, string>();
-    v.forEach((r, i) => r.forEach((z, j) => { if (z !== null) { const f = colourOf(z, lo, hi, !!centred, sign).fill; shades.set(f, `${shades.get(f) ?? ""}M${j},${v.length - 1 - i}h1v1h-1z`); } }));
-    return <button key={key} type="button" aria-label={`Open ${title ?? `${x} and ${y}`}`} onClick={open} data-title={title ? "" : undefined}>
-      {title ? <b className="num">{title}</b> : null}{title ? null : <span>{y}</span>}<svg viewBox={`0 0 ${v[0].length} ${v.length}`} preserveAspectRatio="none" aria-hidden>{[...shades].map(([f, d]) => <path key={f} d={d} fill={f} />)}</svg>{title ? null : <span>{x}</span>}
-    </button>;
-  })}</div><div className="sw-foot"><Scale lo={lo} hi={hi} show={show} centred={centred} sign={sign}>{label}</Scale></div></>;
+  return <><div className="sw-wall" role="toolbar" aria-label="Maps" onKeyDown={(e) => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault(); const all = [...e.currentTarget.querySelectorAll("button")]; all[(all.indexOf(e.target as HTMLButtonElement) + s + all.length) % all.length]?.focus(); }}>{maps.map(({ key, title, x, y, v, open }) => <button key={key} type="button" aria-label={`Open ${title ?? `${x} and ${y}`}`} onClick={open} data-title={title ? "" : undefined}>
+    {title ? <b className="num">{title}</b> : <span>{y}</span>}<Shades v={v} lo={lo} hi={hi} centred={centred} sign={sign} />{title ? null : <span>{x}</span>}
+  </button>)}</div><div className="sw-foot"><Scale lo={lo} hi={hi} show={show} centred={centred} sign={sign}>{label}</Scale></div></>;
 }
 function Pairs({ result, goal, over, open }: { result: FeatureResult; goal: string; over: Over; open: (x: string, y: string) => void }) {
   const sign = signOf(goal, result);

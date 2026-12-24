@@ -31,6 +31,7 @@ from app.services.studio_v3.core import (
     finder,
     formula,
     imports,
+    levers,
     limits,
     live,
     optimise,
@@ -57,6 +58,7 @@ from app.services.studio_v3.features.inputs import COST_PROFILES
 from app.services.studio_v3.features.inputs import parse as parse_payload
 from app.services.studio_v3.registry import feature_manifest, get_feature, run_feature
 
+PAUSED: set[str] = set()  # sweeps told to wait
 RESULTS_DIR = BACKEND_DATA / "studio_v3" / "results"
 JOBS = JobStore(path=BACKEND_DATA / "studio_v3" / "jobs.json")
 
@@ -1508,8 +1510,7 @@ def _finish(job_id: str | None, feature_id: str, payload: dict[str, Any], result
     meta = result["meta"]
     sid = (meta.get("strategy") or {}).get("id")
     if sid and many:
-        for t in many:  # every sweep cell is a try (O-3)
-            store.record_trial(sid, t["hash"], actor, "optimise", t["sharpe"], t["returns"])
+        store.record_trials(sid, many, actor, "optimise")  # every sweep cell is a try (O-3)
         meta["ledger"] = store.ledger(sid, detail=False)
     elif sid and trial is not None:
         store.record_trial(sid, meta["run_hash"], actor, payload.get("trial_kind") or "backtest", trial["sharpe"], trial["returns"])
@@ -1540,6 +1541,7 @@ def _execute(job_id: str, feature_id: str, payload: dict[str, Any], actor: str) 
             last["partial"] = partial  # kept across the updates in between
         JOBS.update(job_id, progress={"percent": pct, "message": name, **last})
 
+    progress.paused = lambda: job_id in PAUSED  # type: ignore[attr-defined]
     progress.cancelled = lambda: (JOBS.get(job_id) or {}).get("status") == "cancelled"  # type: ignore[attr-defined]
     result = run_feature(feature_id, payload, progress)
     result = _finish(job_id, feature_id, payload, result, actor)
@@ -1610,6 +1612,132 @@ class BuildRunRequest(BaseModel):
 
 class EstimateRequest(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)  # the same payload as a sweep
+
+
+def _sweep_spec(p: dict[str, Any]):
+    try:
+        return parse_payload(p)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc).strip("'\"")) from exc
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/optimise/levers")
+def sweep_levers(request: EstimateRequest) -> list[dict[str, Any]]:
+    """What a sweep of this strategy can move besides its own parameters."""
+    return [{"key": k, "label": v.label, "group": v.group, "stage": v.stage, "value": v.value, "choices": list(v.choices), **(dict(zip(("min", "max", "step"), v.range, strict=True)) if v.range else {})}
+            for k, v in levers.available(_sweep_spec(request.payload)[0]).items()]
+
+
+@router.post("/optimise/apply")
+def sweep_apply(request: EstimateRequest) -> dict[str, Any]:
+    """The strategy with one setting written into it, ready to save as a version."""
+    return {"spec": _sweep_spec(request.payload)[0].model_dump()}
+
+
+class SweepManyRequest(BaseModel):
+    payload: dict[str, Any] = Field(default_factory=dict)  # the sweep to repeat
+    strategies: list[str] = Field(default_factory=list, max_length=60)
+    places: list[dict[str, Any]] = Field(default_factory=list, max_length=20)  # [{name, symbols} or {name, top_n} or {name, start, end}]
+
+
+@router.post("/optimise/many")
+def sweep_many(request: SweepManyRequest, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    """The same sweep for every strategy given, or in every place given. Each is a sweep of its own, queued, and can be opened."""
+    base = {k: v for k, v in request.payload.items() if k not in ("spec", "from_run")}
+    sheet = {**base, "space": None, "link": ""}  # ranges belong to one strategy
+    asked = [({**sheet, "strategy_id": sid, "version": None}, store.get(sid)["name"]) for sid in request.strategies] if request.strategies else [({**request.payload, **{k: v for k, v in p.items() if k != "name"}, "place": str(p.get("name") or "")}, str(p.get("name") or "")) for p in request.places]
+    if not asked:
+        raise HTTPException(422, "Choose strategies or places")
+    out = []
+    for payload, name in asked:
+        try:
+            out.append({"name": name, **create_job("st02", FeatureRequest(payload=payload), x_studio_actor)})
+        except HTTPException as exc:
+            out.append({"name": name, "status": "refused", "reason": str(exc.detail)})
+    return {"sweeps": out}
+
+
+@router.get("/optimise/many")
+def sweep_many_status(ids: str) -> list[dict[str, Any]]:
+    """What each sweep of a batch found, or how far it is."""
+    out = []
+    for job_id in ids.split(",")[:80]:
+        job = JOBS.get(job_id) if re.fullmatch(r"[A-Za-z0-9_-]+", job_id) else None
+        path = RESULTS_DIR / f"{job_id}.json"
+        if job and job["status"] in ("queued", "running", "failed", "cancelled") and not path.is_file():
+            out.append({"job_id": job_id, "status": job["status"], "progress": (job.get("progress") or {}).get("percent"), "reason": job.get("error")})
+            continue
+        if not job or not path.is_file():
+            out.append({"job_id": job_id, "status": "missing"})
+            continue
+        m = json.loads(path.read_text())["meta"]
+        c = m["choice"]
+        pick = next((p for p in c.get("picks", []) if p["key"] == "plateau"), None)
+        out.append({"job_id": job_id, "status": "completed", "strategy": m["strategy"], "setting": pick and pick["setting"], "sharpe": pick and pick["sharpe"], "unseen_sharpe": pick and pick["unseen_sharpe"], "expect": (c.get("expect") or {}).get("sharpe"),
+                    "pbo": c.get("pbo"), "verdict": (c.get("verdict") or {}).get("text") or c.get("reason"), "state": (c.get("verdict") or {}).get("state"), "grade": m["grades"][0]["grade"] if m.get("grades") else None})
+    return out
+
+
+@router.get("/queue")
+def queue() -> list[dict[str, Any]]:
+    """Runs under way, then those waiting in the order they will be done."""
+    line = {j: i for i, j in enumerate(JOBS.waiting())}
+    rows = [j for j in list(JOBS._jobs.values()) if j.get("status") == "running" or j["job_id"] in line and j.get("status") == "queued"]
+    out = []
+    for j in sorted(rows, key=lambda j: line.get(j["job_id"], -1)):
+        params, now = j.get("params") or {}, j.get("progress") or {}
+        sid = (params.get("payload") or {}).get("strategy_id")
+        try:
+            name = store.get(sid)["name"] if sid else "Unsaved strategy"
+        except KeyError:
+            name = "Deleted strategy"
+        if place := (params.get("payload") or {}).get("place"):
+            name = f"{name}, {place}"
+        out.append({"job_id": j["job_id"], "status": j["status"], "feature_id": params.get("feature_id"), "name": name, "progress": now.get("percent") if j["status"] == "running" else None, "paused": j["job_id"] in PAUSED})
+    return out
+
+
+@router.post("/queue/{job_id}/first")
+def queue_first(job_id: str) -> dict[str, Any]:
+    if not JOBS.run_first(job_id):
+        raise HTTPException(404, "That run is not waiting")
+    return {"job_id": job_id}
+
+
+class GroupRequest(BaseModel):
+    strategy_id: str
+    settings: list[dict[str, float]] = Field(min_length=2, max_length=30)
+    name: str = Field("", max_length=120)
+
+
+@router.post("/optimise/group")
+def sweep_group(request: GroupRequest, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    """Several settings held together in equal parts (O-96): a strategy with one version for each, and a book over them, ready for Portfolio and paper."""
+    actor = _actor(x_studio_actor)
+    spec = Strategy(**_known(store.get, request.strategy_id)["spec"])
+    name = request.name.strip() or f"{spec.name}, group of {len(request.settings)}"
+    try:
+        specs = list({w.hash(): w for w in (levers.written(spec, p).model_copy(update={"name": name}) for p in request.settings)}.values())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if len(specs) < 2:
+        raise HTTPException(422, "These settings are all the same strategy")
+    sid = store.create(specs[0], actor)["id"]
+    members = [{"strategy_id": sid, "version": 1, "weight": 1.0}] + [{"strategy_id": sid, "version": store.save_version(sid, w, actor)["version"], "weight": 1.0} for w in specs[1:]]
+    return {"strategy_id": sid, "book": book.freeze(members, name, None, actor)}
+
+
+@router.post("/optimise/try-goal")
+def try_goal(request: EstimateRequest) -> dict[str, Any]:
+    """What a goal, formula or objective.py gives for the strategy as it is, before a whole sweep is spent on it."""
+    spec, settings, *_ = _sweep_spec(request.payload)
+    p = request.payload
+    try:
+        return optimise.try_goal(spec, settings, str(p.get("objective") or "sharpe"), str(p.get("custom") or ""), str(p.get("limits") or ""))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/optimise/estimate")
@@ -1768,6 +1896,16 @@ def reproduce(job_id: str) -> dict[str, Any]:
     return {"job_id": job_id, "feature_id": run["feature_id"], "run_hash": a["run_hash"], "result_hash": a["result_hash"], "reproduced_hash": b["result_hash"],
             "match": a["result_hash"] == b["result_hash"], "data_version": data.data_version(), "at": time.time(),
             "grade": (b.get("grade") or {}).get("grade"), "headline": b.get("headline")}
+
+
+@router.post("/jobs/{job_id}/{what}")
+def hold_job(job_id: str, what: Literal["pause", "resume"]) -> dict[str, Any]:
+    """A running sweep waits after the settings it has started, and goes on when told to."""
+    job = JOBS.get(job_id)
+    if not job or job["status"] not in ("queued", "running"):
+        raise HTTPException(404, "That run is not in progress")
+    PAUSED.add(job_id) if what == "pause" else PAUSED.discard(job_id)
+    return {"job_id": job_id, "paused": job_id in PAUSED}
 
 
 @router.post("/jobs/{job_id}/cancel")

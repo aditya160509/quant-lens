@@ -1,5 +1,6 @@
 "use client";
 
+import { ParamButton, quickRun } from "../views/sweep/ParamPanel";
 import { BookOpen, Eye, EyeOff, Search, Trash2, X } from "@/kit/icons";
 import { useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { copyText, studio, type Compiled } from "../api";
@@ -99,7 +100,7 @@ export function RuleBoard({ spec, edit, mode, setMode, compiled, symbol, years, 
           </Section>}
           <FieldSection title="Risk" add="Add a risk rule" fields={RISK} values={spec.risk ?? {}} off={0} onChange={(v) => edit({ risk: v as Values })} />
           <FieldSection title="Walk away if" add="Add a limit" fields={LIMITS} values={spec.limits} off={null} onChange={(v) => edit({ limits: v as Record<string, number | null> })} />
-          <Inputs spec={spec} edit={edit} compiled={compiled} onAdd={onLift} />
+          <Inputs spec={spec} edit={edit} compiled={compiled} onAdd={onLift} strategyId={loaded?.id} />
           <Section title="Notes">
             {([["hypothesis", "Hypothesis"], ["regime_claim", "Regime it should work in"], ["notes", "Decisions"]] as const).map(([k, l]) => (
               <label key={k} className="rb-note"><span>{l}{k === "regime_claim" && loaded?.regime_written_after ? <b>written after a backtest</b> : null}</span><textarea className="input" rows={1} value={spec[k]} onChange={(e) => edit({ [k]: e.target.value })} /></label>))}
@@ -123,7 +124,7 @@ function Rate({ role, text, trace, on, onShow }: { role: string; text: string; t
 }
 
 /** Named numbers in the rules, with the range a sweep tries. */
-function Inputs({ spec, edit, compiled, onAdd }: { spec: Spec; edit: (next: Partial<Spec>) => void; compiled: Compiled | null; onAdd: () => void }) {
+function Inputs({ spec, edit, compiled, onAdd, strategyId }: { spec: Spec; edit: (next: Partial<Spec>) => void; compiled: Compiled | null; onAdd: () => void; strategyId?: string }) {
   const own = Object.entries(spec.params), code = Object.entries(compiled?.parameters ?? {}).filter(([k]) => !(k in spec.params));
   const sweep = own.reduce((n, [, p]) => (p.min != null && p.max != null && p.step ? n * (Math.floor((p.max - p.min) / p.step + 1e-9) + 1) : n), own.length ? 1 : 0);
   const set = (k: string, next: object) => edit({ params: { ...spec.params, [k]: { ...spec.params[k]!, ...next } } });
@@ -132,7 +133,7 @@ function Inputs({ spec, edit, compiled, onAdd }: { spec: Spec; edit: (next: Part
       {own.length + code.length ? <table className="rb-inputs">
         <thead><tr><th>Name</th><th>Value</th><th>Min</th><th>Max</th><th>Step</th><th>Log</th><th aria-label="Remove" /></tr></thead>
         <tbody>
-          {own.map(([k, p]) => <tr key={k}><th scope="row"><code>{k}</code></th>
+          {own.map(([k, p]) => <tr key={k}><th scope="row"><ParamButton className="rb-move" title={`Move ${k}`} payload={quickRun(spec, strategyId)} params={spec.params} start={k} onUse={(n, value) => set(n, { value })}><code>{k}</code></ParamButton></th>
             <td><Num label={`${k} value`} value={p.value} onChange={(v) => set(k, { value: v ?? 0 })} /></td>
             {(["min", "max", "step"] as const).map((f) => <td key={f}><Num label={`${k} ${f}`} value={p[f]} empty onChange={(v) => set(k, { [f]: v })} /></td>)}
             <td><input type="checkbox" aria-label={`Search ${k} on a log scale`} checked={!!p.log} onChange={(e) => set(k, { log: e.target.checked })} /></td>

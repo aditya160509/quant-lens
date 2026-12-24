@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { TimeSeries } from "@/charts/TimeSeries";
-import { MoreHorizontal, Star, X, ZoomIn } from "@/kit/icons";
+import { GitCompareArrows as ArrowRightLeft, MoreHorizontal, Star, X, ZoomIn } from "@/kit/icons";
 import { isNum } from "@/modules/research/format";
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult, Row } from "@/modules/research/types";
+import { DataTable } from "@/kit/DataTable";
+import { studio } from "../../api";
 import { Pop } from "../../chart/Pop";
 import { middleOf } from "./calc";
 import { Fan } from "./Fan";
@@ -58,8 +61,21 @@ export function Picked({ result }: { result: FeatureResult }) {
                 <button type="button" role="menuitem" onClick={() => marks.set(c, { star: !star })}>{star ? "Remove star" : "Star"}</button>
                 {region ? null : <button type="button" role="menuitem" onClick={() => setPicked(toggled(picked, t))}>Take out</button>}
               </Pop></td></tr>); })}</tbody></table></div>
+      {rows.length === 2 && !region && !m.source ? <TradesApart key={picked.join()} result={result} a={rows[0]} b={rows[1]} colours={[pickColour(picked, picked[0]), pickColour(picked, picked[1])]} /> : null}
     </section>
   );
+}
+
+type Differing = { same: number; a: { trades: number; pnl: number }; b: { trades: number; pnl: number }; rows: (Row & { in: "a" | "b" })[] };
+/** Two settings run again through the engine, and the trades only one of them made. */
+function TradesApart({ result, a, b, colours }: { result: FeatureResult; a: Cell; b: Cell; colours: [string, string] }) {
+  const job = metaOf(result).run?.id, sides = [a, b].map((c) => paramsOf(result, c)), names = sides.map((p, i) => paramText(Object.fromEntries(Object.entries(p).filter(([k, v]) => sides[1 - i][k] !== v)))), [on, setOn] = useState(false);
+  const q = useQuery({ queryKey: ["studio", "trades-apart", job, a.trial, b.trial], enabled: on, staleTime: Infinity, retry: false, queryFn: () => studio<Differing>("POST", `/sweeps/${job}/trades`, { a: sides[0], b: sides[1] }) });
+  const rows = useMemo(() => (q.data?.rows ?? []).map(({ in: only, ...r }) => ({ only: names[only === "a" ? 0 : 1], ...r })), [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on || q.isLoading) return <button type="button" className="btn sm ghost sw-apart" disabled={on} onClick={() => setOn(true)}><ArrowRightLeft size={12} />{on ? "Running both" : "Trades that differ"}</button>;
+  if (q.error || !q.data) return <p className="bd-find error" role="alert">{(q.error as Error).message}</p>;
+  const d = q.data, money = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`;
+  return <div className="rs"><p className="sw-foot num"><span>{d.same.toLocaleString()} trades are the same</span>{([d.a, d.b]).map((x, i) => <span key={i}><i data-key="dot" style={{ background: colours[i] }} />{x.trades.toLocaleString()} only with {names[i]}, {money(x.pnl)}</span>)}</p>{rows.length ? <DataTable rows={rows} opts={{ maxHeight: 280, max: 400, viewKey: "studio-trades-apart" }} /> : null}</div>;
 }
 
 export function StarButton({ result, cell }: { result: FeatureResult; cell: Cell }) {

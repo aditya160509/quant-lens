@@ -262,6 +262,13 @@ def record_trial(sid: str, run_hash: str, actor: str, kind: str, sharpe: float |
         return cur.rowcount > 0
 
 
+def record_trials(sid: str, trials: list[dict], actor: str, kind: str) -> None:
+    """Every setting of a sweep in one write."""
+    now = time.time()
+    with db() as con:
+        con.executemany("INSERT OR IGNORE INTO trials VALUES (?,?,?,?,?,?,?)", [(sid, t["hash"], actor, kind, t["sharpe"], json.dumps([round(float(x), 6) for x in t["returns"]]), now) for t in trials])
+
+
 def effective_trials(returns: list[np.ndarray]) -> float:
     """How many independent tries the trials amount to: the participation ratio of their return correlations' eigenvalues."""
     n = len(returns)

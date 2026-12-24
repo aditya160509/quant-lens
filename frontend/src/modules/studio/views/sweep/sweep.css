@@ -136,3 +136,69 @@
 .sw-detail { display: grid; gap: 8px; margin-bottom: 12px; }
 .sw-detail textarea { height: auto; padding: 8px 10px; resize: vertical; }
 @media (max-width: 640px) { .sw-rest { margin-inline-start: 0; } .sw-filter { flex: 1 1 100%; } }
+
+/* The answer in words */
+.sw-say { max-width: 76ch; }
+.sw-say p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.sw-say ul { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
+.sw-say li { position: relative; padding-inline-start: 16px; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.sw-say li::before { position: absolute; left: 0; content: "\2212"; color: var(--down); }
+.sw-say li[data-for]::before { content: "+"; color: var(--up); }
+
+/* A map to read: the report, two sweeps side by side, a sweep still running */
+.sw-small { display: grid; grid-template: "title title" auto "y map" minmax(120px, 200px) "none x" 18px "none scale" auto / 18px minmax(0, 1fr); gap: 4px; margin: 0; font-size: 12px; color: var(--text-2); }
+.sw-small figcaption { grid-area: title; font-weight: 550; color: var(--text); }
+.sw-small > svg { grid-area: map; width: 100%; height: 100%; border-radius: 4px; background: var(--line); }
+.sw-small > span { grid-area: x; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-small > svg ~ span { grid-area: x; }
+.sw-small > span:first-of-type { grid-area: y; place-self: center; writing-mode: vertical-rl; rotate: 180deg; }
+.sw-small > :last-child:not(span) { grid-area: scale; }
+.sw-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 12px; }
+.sw-side small { display: block; font-size: 11.5px; font-weight: 400; color: var(--text-3); }
+
+.sw-runs tbody tr { cursor: pointer; }
+.sw-runs.sw-runs tbody tr:is(:hover, [data-now]) { background: var(--hover); }
+.sw-runs :is(th, td):nth-child(-n+5) { text-align: start; }
+.sw-runs td:first-child { width: 28px; padding-inline: 4px 0; }
+.sw-runs td:first-child input { display: block; }
+.sw-runs.sw-runs :is(td, th):last-child, .is-light .sw-runs.sw-runs :is(td, th):last-child { position: static; padding-inline-end: 8px; background: none; }
+.sw-runs :is(td, tbody th) { height: 48px; }
+.sw-runs .sw-search::first-letter { text-transform: uppercase; }
+.sw-search small { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.sw-runs th button { padding: 0; font: inherit; color: inherit; }
+.sw-runs th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.sw-side tbody th i.sw-old, .sw-old { display: inline-block; width: 7px; height: 7px; margin-inline: 8px 0; border-radius: 50%; background: var(--warn); }
+.sw-foot .sw-old { margin-inline: 0 6px; }
+
+/* One parameter moved by hand */
+.sw-pop { z-index: 90; width: min(372px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); color: var(--text); }
+.sw-pop:focus { outline: none; }
+.sw-param { display: grid; gap: 10px; font: 12.5px var(--font); }
+.sw-param > header { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.sw-param > header b { font-size: 15px; font-weight: 600; }
+.sw-param > header .btn { margin-inline-start: auto; }
+.sw-param > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sw-param > svg path { fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linejoin: round; }
+.sw-param > svg path[data-was] { stroke: var(--text-4); stroke-width: 1.25; }
+.sw-param dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; margin: 0; }
+.sw-param dt { font-size: 11.5px; color: var(--text-3); }
+.sw-param dd { display: grid; min-height: 34px; align-content: start; margin: 0; font-weight: 550; }
+.sw-param dd small { font-size: 11.5px; font-weight: 400; color: var(--text-3); }
+.sw-param dd small[data-tone="up"] { color: var(--up); } .sw-param dd small[data-tone="down"] { color: var(--down); }
+.sw-param-wait { display: grid; place-items: center; height: 220px; color: var(--text-3); }
+
+/* While it runs */
+.sw-live { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; width: 100%; max-width: 940px; text-align: start; }
+.sw-live > div { display: grid; align-content: start; gap: 12px; }
+.sw-live > div > svg { display: block; width: 100%; height: 74px; }
+.sw-live > div > svg path { fill: none; stroke: var(--accent); stroke-width: 1.75; vector-effect: non-scaling-stroke; }
+.sw-live .sw-side.sw-side :is(td, th):last-child, .is-light .sw-live .sw-side.sw-side :is(td, th):last-child { position: static; background: none; }
+.st-strip .ch-pop > summary { font-size: 12px; }
+.sw-toast { display: grid; gap: 2px; padding: 0; font: 12.5px var(--font); color: inherit; text-align: start; cursor: pointer; }
+.sw-toast span { color: var(--text-2); }
+
+.sw-report > h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.sw-report section > h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.sw-report-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; }
+@media (max-width: 700px) { .sw-live { grid-template-columns: minmax(0, 1fr); } }
+@media print { .sw-report { break-inside: auto; } .sw-report section { break-inside: avoid; } }

@@ -15,3 +15,13 @@
 .sw-space [data-off] .input { opacity: .35; }
 .sw-space .ch-pop > summary { width: 24px; height: 24px; padding: 0; justify-content: center; }
 .sw-space > div:first-child .ch-pop > summary { color: var(--text-3); }
+.sw-space .sw-choices { display: flex; flex-wrap: wrap; gap: 4px; }
+.sw-space .sw-choices .pill { height: 24px; padding: 0 8px; font-size: 11.5px; }
+.sw-space > .sw-more { display: block; margin-inline-start: -6px; }
+.sw-space .sw-more .ch-pop > summary { width: auto; padding: 0 8px; gap: 5px; font-size: 12px; color: var(--text-2); }
+.su-formula { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 4px; }
+.su-formula > .input { font: 12px var(--code); }
+.su-formula ul { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow-pop, 0 8px 30px rgb(0 0 0 / .18)); }
+.su-formula li button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 5px 8px; border-radius: 6px; font-size: 12px; text-align: start; color: var(--text-2); }
+.su-formula li button b { font: 12px var(--code); color: var(--text); }
+.su-formula li:is([aria-selected="true"], :hover) button { background: var(--hover); }

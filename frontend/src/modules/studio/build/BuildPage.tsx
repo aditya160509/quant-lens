@@ -27,6 +27,7 @@ import { SimpleView } from "./SimpleView";
 import { Starters, type Starter } from "./Starters";
 import { BLANK, fail, readDefaults, ROLES, type Defaults, type Loaded, type Spec } from "./strategySpec";
 import { VersionDiff } from "./VersionDiff";
+import { useChosen, WhyKept } from "./WhyKept";
 import "../studio.css";
 
 /** Build: write the rule, see it compile as you type, save immutable versions, run. */
@@ -43,6 +44,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
   const router = useRouter();
   const templates = useTemplates();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const chosen = useChosen(loaded?.id);
   const [spec, setSpec] = useState<Spec>(BLANK);
   const [compiled, setCompiled] = useState<Compiled | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -383,7 +385,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
       <input className="bd-name" aria-label="Strategy name" value={spec.name} onChange={(e) => edit({ name: e.target.value })} />
       {loaded ? <Pop label="Versions" text={<>v{loaded.version}{dirty ? <i className="bd-draft" title="Unsaved edits" /> : null}</>}>
         <div className="hd">Versions</div>
-        {[...loaded.versions].reverse().map((v) => <div key={v.version} className="bd-ver"><button type="button" role="menuitemradio" aria-checked={v.version === loaded.version} onClick={() => void load(loaded.id, v.version)}>v{v.version}<span>{new Date(v.created * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "2-digit" })}</span></button>
+        {[...loaded.versions].reverse().map((v) => <div key={v.version} className="bd-ver"><button type="button" role="menuitemradio" aria-checked={v.version === loaded.version} onClick={() => void load(loaded.id, v.version)}>v{v.version}<span>{new Date(v.created * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "2-digit" })}</span><WhyKept note={chosen[v.version]} /></button>
           <button type="button" className="icon-btn" aria-label={`Compare with v${v.version}`} title="Compare with this draft" onClick={() => compareWith(v.version)}><GitCompare size={13} /></button></div>)}
       </Pop> : null}
       {loaded?.trials.raw ? <TrialChip ledger={loaded.trials} strategyId={loaded.id} /> : null}

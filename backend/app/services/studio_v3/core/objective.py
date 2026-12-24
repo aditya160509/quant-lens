@@ -23,24 +23,42 @@ SCRIPT = "objective.py"
 
 
 class ObjectiveError(ValueError):
-    def __init__(self, message: str, line: int | None = None):
-        super().__init__(f"{SCRIPT}{f' line {line}' if line else ''}: {message}")
+    def __init__(self, message: str, line: int | None = None, script: str = SCRIPT):
+        super().__init__(f"{script}{f' line {line}' if line else ''}: {message}")
         self.line = line
+
+
+class Searcher:
+    """The strategy's own search (O-159): `search.py` with `def ask(history, ranges, left)`, answering a list of settings to try next."""
+
+    def __init__(self, files: dict[str, str]):
+        self._child = Scorer(files, [], script="search.py", entry="ask")
+
+    def __enter__(self) -> Self:
+        self._child.__enter__()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self._child.__exit__()
+
+    def __call__(self, history: list[dict], ranges: dict, left: int) -> list[dict]:
+        return self._child._ask({"history": history, "ranges": ranges, "left": left}) or []
 
 
 class Scorer:
     """`with Scorer(files, days) as score: score(equity, trades, metrics, params)`. Safe to call from several threads."""
 
-    def __init__(self, files: dict[str, str], days: list[str]):
+    def __init__(self, files: dict[str, str], days: list[str], script: str = SCRIPT, entry: str = "objective"):
         from . import pycode
 
         sources = {n: s for n, s in files.items() if n.endswith(".py")}
-        if not sources.get(SCRIPT, "").strip():
-            raise ObjectiveError("the strategy has no such file; add one with def objective(result)")
-        found = pycode.check(sources[SCRIPT], {}, modules={n[:-3] for n in sources}, entry=False)
+        self._script = script
+        if not sources.get(script, "").strip():
+            raise ObjectiveError(f"the strategy has no such file; add one with def {entry}({'result' if entry == 'objective' else 'history, ranges, left'})", None, script)
+        found = pycode.check(sources[script], {}, modules={n[:-3] for n in sources}, entry=False)
         if found:
-            raise ObjectiveError(found[0]["message"], found[0]["line"])
-        self._job, self._lock, self._limits = {"files": sources, "days": days}, threading.Lock(), pycode._limits
+            raise ObjectiveError(found[0]["message"], found[0]["line"], script)
+        self._job, self._lock, self._limits = {"files": sources, "days": days, "script": script, "entry": entry}, threading.Lock(), pycode._limits
 
     def __enter__(self) -> Self:
         self._child = subprocess.Popen([sys.executable, "-I", str(THIS)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
@@ -61,10 +79,10 @@ class Scorer:
             except (BrokenPipeError, OSError):
                 line = ""
         if not line:
-            raise ObjectiveError("stopped: it used too much time or memory")
+            raise ObjectiveError("stopped: it used too much time or memory", None, self._script)
         answer = json.loads(line)
         if answer.get("error"):
-            raise ObjectiveError(answer["error"], answer.get("line"))
+            raise ObjectiveError(answer["error"], answer.get("line"), self._script)
         return answer.get("value")
 
     def __call__(self, equity, trades: dict, metrics: dict, params: dict) -> float | None:
@@ -103,7 +121,11 @@ def _main() -> None:
     def answer(work) -> None:
         try:
             value = work()
-            reply = {"value": None if value is None or not math.isfinite(float(value)) else float(value)}
+            if job["entry"] == "ask":
+                value = [] if value is None else [{str(k): float(v) for k, v in dict(q).items()} for q in value]
+                reply = {"value": value}
+            else:
+                reply = {"value": None if value is None or not math.isfinite(float(value)) else float(value)}
         except BaseException as e:  # noqa: BLE001 the objective's own error goes to the parent
             frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.startswith("<studio:")]
             reply = {"error": f"{type(e).__name__}: {e}"[:500], "line": frames[-1].lineno if frames else getattr(e, "lineno", None)}
@@ -114,15 +136,18 @@ def _main() -> None:
     found: dict = {}
 
     def start():
-        found["objective"] = load(SCRIPT[:-3]).__dict__.get("objective")
-        if not callable(found["objective"]):
-            raise NameError("define def objective(result)")  # noqa: TRY004 a missing name, not a wrong type
+        found["run"] = load(job["script"][:-3]).__dict__.get(job["entry"])
+        if not callable(found["run"]):
+            raise NameError(f"define def {job['entry']}({'result' if job['entry'] == 'objective' else 'history, ranges, left'})")  # noqa: TRY004 a missing name, not a wrong type
 
     answer(start)
     for raw in sys.stdin:
         run = json.loads(raw)
+        if job["entry"] == "ask":
+            answer(lambda run=run: found["run"](run["history"], run["ranges"], run["left"]))
+            continue
         equity = pd.Series(np.array(run["equity"]), index=days[: len(run["equity"])], name="equity")
-        answer(lambda run=run, equity=equity: found["objective"](SimpleNamespace(equity=equity, returns=equity.pct_change().dropna(), trades=pd.DataFrame(run["trades"]), metrics=run["metrics"], params=run["params"])))
+        answer(lambda run=run, equity=equity: found["run"](SimpleNamespace(equity=equity, returns=equity.pct_change().dropna(), trades=pd.DataFrame(run["trades"]), metrics=run["metrics"], params=run["params"])))
 
 
 if __name__ == "__main__":

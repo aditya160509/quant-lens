@@ -7,15 +7,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { DataTable } from "@/kit/DataTable";
-import type { FeatureSpec } from "@/modules/research/types";
+import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import { studio, useHome } from "../api";
 import type { QuickRun } from "../build/devTypes";
 import { DevRobust } from "../build/DevRobust";
 import { DevTearsheet } from "../build/DevTearsheet";
 import { ReportView } from "../build/ReportView";
 import { RunSummary } from "../build/RunSummary";
+import { SweepReport } from "../views/sweep/SweepReport";
 
 const TABS = ["Summary", "Tearsheet", "Robustness", "Trades", "Orders", "Your page", "Certificate"] as const;
+const SWEEP_TABS: readonly (typeof TABS)[number][] = ["Summary", "Certificate"];
 type Cert = { match: boolean; run_hash: string; result_hash: string; reproduced_hash: string; data_version: string; grade: string | null; headline: string | null };
 
 /** Report (W-11): one finished run on its own page, to read, print or share. Without a run id it lists recent runs. */
@@ -37,13 +39,13 @@ export default function ReportPage({ id }: { features: FeatureSpec[]; id?: strin
   }
   const q = run.data ?? null;
   const meta = q?.result?.meta as { strategy?: { id?: string; name?: string; version?: number | null } } | undefined;
-  const name = meta?.strategy?.name ?? "Run";
-  const reproduce = () => { setCert("loading"); void studio<Cert>("POST", `/jobs/${id}/reproduce`).then(setCert, (e: Error) => { setCert(null); toast.error(e.message); }); };
+  const name = meta?.strategy?.name ?? "Run", sweep = (q?.result as { feature_id?: string } | undefined)?.feature_id === "st02" ? (q!.result as unknown as FeatureResult) : null;
+  const reproduce = () => { setCert("loading"); void studio<Cert>("POST", sweep ? `/sweeps/${id}/repeat` : `/jobs/${id}/reproduce`).then(setCert, (e: Error) => { setCert(null); toast.error(e.message); }); };
   return (
     <div className="rp">
       <header className="rp-hd">
         <h1>{name}{meta?.strategy?.version ? <small>v{meta.strategy.version}</small> : null}</h1>
-        <div className="rp-tabs" role="tablist">{TABS.filter((t) => t !== "Your page" || q?.result?.report).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
+        <div className="rp-tabs" role="tablist">{(sweep ? SWEEP_TABS : TABS).filter((t) => t !== "Your page" || q?.result?.report).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
         <span className="rp-act">
           {meta?.strategy?.id ? <Link className="btn sm ghost" href={`/studio/build/${meta.strategy.id}?ui=dev`}>Open in Build</Link> : null}
           <button className="btn sm ghost" aria-label="Copy link" title="Copy link" onClick={() => void navigator.clipboard.writeText(location.href).then(() => toast.success("Link copied"))}><Link2 size={14} /></button>
@@ -53,7 +55,7 @@ export default function ReportPage({ id }: { features: FeatureSpec[]; id?: strin
       </header>
       {run.isLoading ? <p className="dv-empty">Loading</p> : run.error ? <p className="bd-find error"><b>Not found</b>{(run.error as Error).message}</p> : q?.status !== "completed" ? <p className="dv-empty">This run is {q?.status ?? "unknown"}</p> : (
         <div className="rp-body">
-          {tab === "Summary" ? <RunSummary quick={q} /> : null}
+          {tab === "Summary" ? sweep ? <SweepReport result={sweep} /> : <RunSummary quick={q} /> : null}
           {tab === "Tearsheet" ? <DevTearsheet quick={q} strategy={meta?.strategy?.id ?? "new"} /> : null}
           {tab === "Robustness" ? <DevRobust quick={q} /> : null}
           {tab === "Trades" ? (q.result?.tables?.trades?.length ? <DataTable rows={q.result.tables.trades} opts={{ viewKey: "studio:report:trades", rowActions: meta?.strategy?.id ? (r: Record<string, unknown>) => <Link className="btn sm ghost" title="Open Build's chart paused on this entry" href={`/studio/build/${meta.strategy!.id}?ui=dev&symbol=${encodeURIComponent(String(r.symbol ?? ""))}&debug=${String(r.entry_date ?? "")}`}>Chart</Link> : undefined }} /> : <p className="dv-empty">No trades</p>) : null}
@@ -66,10 +68,10 @@ export default function ReportPage({ id }: { features: FeatureSpec[]; id?: strin
               {cert && cert !== "loading" ? (
                 <dl className="dv-kv">
                   <div><dt>Result</dt><dd className={cert.match ? "st-up" : "error"}>{cert.match ? "Reproduced exactly" : "Hashes differ"}</dd></div>
-                  <div><dt>Run hash</dt><dd>{cert.run_hash}</dd></div>
+                  {cert.run_hash ? <div><dt>Run hash</dt><dd>{cert.run_hash}</dd></div> : null}
                   <div><dt>Result hash</dt><dd>{cert.result_hash}</dd></div>
                   <div><dt>Reproduced hash</dt><dd>{cert.reproduced_hash}</dd></div>
-                  <div><dt>Data version</dt><dd>{cert.data_version}</dd></div>
+                  {cert.data_version ? <div><dt>Data version</dt><dd>{cert.data_version}</dd></div> : null}
                   {cert.grade ? <div><dt>Grade</dt><dd>{cert.grade}</dd></div> : null}
                 </dl>
               ) : null}

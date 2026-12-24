@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { axisOf, bandOf, frontOf, gridOf, lonePeaks, middleOf, rowFilter, sameTrades, smoothed, standIn, tenths, type Range } from "../views/sweep/calc";
 import { fmt, groupedStats, labelOf, minusOf, signOf, statsOf, type Cell } from "../views/sweep/shared";
+import { answerOf } from "../views/sweep/Notice";
+import { stopsOf } from "../views/sweep/ParamPanel";
+import { sharedAxes } from "../views/sweep/calc";
+import { pineInputs, pythonFor } from "../views/sweep/shared";
 import type { FeatureResult } from "@/modules/research/types";
 
 // Two parameters on the map (a, b) and a third (k) behind it; score = a + 10b + 100k, so every pick can be checked by hand.
@@ -99,5 +103,47 @@ describe("statistics", () => {
   it("still reads a run from before the server sent its own", () => {
     const old = sweep("sharpe");
     expect([statsOf(old).includes("sharpe"), labelOf("cagr", old), fmt("cagr", old)(0.25), minusOf("score", old)[0]]).toEqual([false, "CAGR", "25.0%", "unseen_sharpe"]);
+  });
+});
+
+describe("taking a sweep elsewhere", () => {
+  it("writes Pine inputs a script accepts, and none when a name could not be one", () => {
+    expect(pineInputs({ fast: 10, slow: 200 }, { fast: [5, 50, 5], slow: [60, 150, 10] })).toBe('fast = input.int(10, "fast", minval=5, maxval=50, step=5)\nslow = input.int(200, "slow", minval=60, maxval=200, step=10)');
+    expect(pineInputs({ stop_pct: 2.5 }, { stop_pct: [1, 5, 0.5] })).toBe('stop_pct = input.float(2.5, "stop pct", minval=1.0, maxval=5.0, step=0.5)');
+    expect(pineInputs({ "exits.stop": 0.1 }, {})).toBeNull();
+    expect(pineInputs({ close: 3 }, {})).toBeNull();
+  });
+  it("writes the same sweep as Python", () => {
+    const text = pythonFor({ meta: { run: { payload: { strategy_id: "abc", _actor: "human", method: "grid", same_dates: true, start: null, limits: "", space: { fast: { min: 5, max: 20, step: 5 } } } } } } as never);
+    expect(text).toContain('Studio().sweep("abc",\n    method="grid",\n    same_dates=True,\n    space={"fast": {"min": 5, "max": 20, "step": 5}})');
+    expect(text).not.toMatch(/_actor|None/);
+  });
+});
+
+describe("two sweeps on one map", () => {
+  const at = (fast: number, slow: number) => ({ fast, slow }) as never;
+  it("covers both ranges with the finer step, over the parameters both moved", () => {
+    const a = [at(5, 50), at(10, 60)], b = [at(10, 50), at(20, 70)];
+    expect(sharedAxes(a, b, { fast: [5, 10, 5], slow: [50, 60, 10] }, { fast: [10, 20, 10], slow: [50, 70, 20] })).toEqual({ x: "fast", y: "slow", ranges: { fast: [5, 20, 5], slow: [50, 70, 10] } });
+  });
+  it("has none when nothing was moved in both", () => {
+    expect(sharedAxes([at(5, 50), at(10, 50)], [at(5, 50), at(5, 60)], { fast: [5, 10, 5], slow: [50, 60, 10] }, { fast: [5, 10, 5], slow: [50, 60, 10] })).toBeNull();
+  });
+});
+
+describe("values a slider stops at", () => {
+  it("uses the parameter's own range and always holds its present value", () => {
+    expect(stopsOf("fast", { value: 12, min: 5, max: 20, step: 5 })).toEqual([5, 10, 12, 15, 20]);
+  });
+  it("thins a long range to at most forty-one", () => {
+    const s = stopsOf("slow", { value: 100, min: 1, max: 1000, step: 1 });
+    expect(s.length).toBeLessThanOrEqual(41); expect(s).toContain(100); expect(s[0]).toBe(1);
+  });
+});
+
+describe("the answer of a finished sweep in one line", () => {
+  it("names the setting, its score and what came after", () => {
+    expect(answerOf({ setting: { fast: 20 }, score: 1.254, goal: "Sharpe", unseen_sharpe: 0.8 })).toMatch(/fast.*20: Sharpe 1\.25, unseen Sharpe 0\.80$/);
+    expect(answerOf({ setting: null, score: null, goal: null, unseen_sharpe: null })).toBe("No setting stands out");
   });
 });

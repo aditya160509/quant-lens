@@ -70,13 +70,16 @@ def _moments(dates: pd.DatetimeIndex, first: int, every: int) -> list[int]:
     return [first, *turns]
 
 
-def walk(p: Panel, dates: pd.DatetimeIndex, first: int, every: int, past: int, rule: str) -> tuple[np.ndarray, list[tuple[int, int, np.ndarray, float]]]:
+def walk(p: Panel, dates: pd.DatetimeIndex, first: int, every: int, past: int, rule: str, gap: int = 0, switch: float = 0.0) -> tuple[np.ndarray, list[tuple[int, int, np.ndarray, float]]]:
     """Choose on the past, hold until the next choice, and join what followed. Returns the joined daily returns and each step."""
     at, out, steps = _moments(dates, first, every), np.zeros(p.r.shape[1] - first), []
     for b, c in zip(at, [*at[1:], p.r.shape[1]], strict=True):
-        score = p.sharpe(max(0, b - past) if past else 0, b)
+        known = max(b - gap, 60)
+        score = p.sharpe(max(0, known - past) if past else 0, known)
         idx = p.pick(rule, score)
         out[b - first:c - first] = p.r[idx, b:c].mean(0)
+        if switch and steps and not np.array_equal(idx, steps[-1][2]):
+            out[b - first] -= switch  # positions of the old setting are closed and the new one's opened
         steps.append((b, c, idx, float(score[idx].mean())))
     return out, steps
 
@@ -95,6 +98,37 @@ def _thin(dates: pd.DatetimeIndex, first: int, lines: dict[str, np.ndarray], poi
     eq = {k: np.concatenate([[1.0], np.cumprod(1 + r)]) for k, r in lines.items()}
     n = len(next(iter(eq.values())))
     return [{"date": str(dates[first + i].date()), **{k: float(v[i]) for k, v in eq.items()}} for i in np.unique(np.linspace(0, n - 1, min(n, points)).astype(int))]
+
+
+def _states(p: Panel, dates: pd.DatetimeIndex, first: int, benchmark: np.ndarray | None, rule: str, fixed: np.ndarray, switch: float) -> dict | None:
+    """A setting of its own for a rising and a falling market, or a calm and a wild one. The state of a day is known at the close before it, and each state's
+    setting is chosen once a year from that state's past days only. It earns its place only by beating one setting for all days."""
+    if benchmark is None:
+        return None
+    b = pd.Series(benchmark).ffill().bfill()
+    vol = b.pct_change().rolling(20).std()
+    kinds = {"Market above or below its 200-day average": (b > b.rolling(200, min_periods=100).mean(), ("Above", "Below")),
+             "Market calm or wild": (vol < vol.expanding(252).median(), ("Calm", "Wild"))}
+    out = []
+    for name, (state, words) in kinds.items():
+        on = state.to_numpy()[:-1]  # known at the close before each return
+        line, last, settings = np.zeros(p.r.shape[1] - first), None, {}
+        for a, z in zip(at := _moments(dates, first, USUAL[0]), [*at[1:], p.r.shape[1]], strict=True):
+            for v in (True, False):
+                days = np.flatnonzero(on[:a] == v)
+                if len(days) < 120:
+                    settings[v] = p.pick(rule, p.sharpe(0, a))
+                    continue
+                r = p.r[:, days]
+                sd = r.std(1)
+                settings[v] = p.pick(rule, np.where(sd > 1e-9, r.mean(1) / np.where(sd > 1e-9, sd, 1) * math.sqrt(M.ANN), 0.0))
+            for t in range(a, z):
+                idx = settings[bool(on[t])]
+                line[t - first] = p.r[idx, t].mean() - (switch if last is not None and not np.array_equal(idx, last) else 0)
+                last = idx
+        said = _verdict(line, fixed, "one setting for every day")
+        out.append({**stats(line), "name": name, "t": said["t"], "better": said["state"] == "paid", "now": {w: [int(i) for i in settings[v][:1]] for w, v in zip(words, (True, False), strict=True)}, "days": float(on[first:].mean())})
+    return {"kinds": out, "fixed": stats(fixed)["sharpe"]}
 
 
 def _groups(p: Panel, score: np.ndarray, cut: int, hood: np.ndarray, keep: int = 6) -> list[dict]:
@@ -119,7 +153,7 @@ def _groups(p: Panel, score: np.ndarray, cut: int, hood: np.ndarray, keep: int =
 
 
 def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeIndex, cut: int, present: tuple[dict, np.ndarray] | None, benchmark: np.ndarray | None,
-          hurdle: float | None, plat: dict, rule: str = "plateau") -> dict:
+          hurdle: float | None, plat: dict, rule: str = "plateau", gap: int = 0, switch: float = 0.0) -> dict:
     """Everything on this page that can be answered from the curves. `cells` carry `_equity`; `cut` is the first unseen bar."""
     ok = [c for c in cells if c["score"] is not None and c.get("_equity") is not None and len(c["_equity"]) == len(dates)]
     if len(ok) < 5 or len(dates) < 504:
@@ -139,7 +173,7 @@ def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeI
     first = int(min(756, max(252, end * 0.35)))
     lines, ways, usual = {}, [], {}
     for key, label in RULES.items():
-        usual[key] = walk(p, dates, first, *USUAL, key)
+        usual[key] = walk(p, dates, first, *USUAL, key, gap, switch)
         ways.append({"way": label, "key": key, "kind": "tuned", **stats(usual[key][0])})
     if now is not None:
         ways.append({"way": "Left alone", "key": "present", "kind": "still", **stats(now[first:])})
@@ -220,7 +254,7 @@ def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeI
         rows = np.flatnonzero([c[n] == fixed for c in ok])
         if len(rows) == len(ok) or len(rows) < (1 if len(names) == 1 else 4) or free is None:
             continue
-        kept = p.r[rows[0], first:] if len(rows) == 1 else walk(Panel(np.array([ok[i]["_equity"] for i in rows], dtype=np.float64), np.delete(x[rows], j, 1) if len(names) > 1 else x[rows]), dates, first, *USUAL, rule)[0]
+        kept = p.r[rows[0], first:] if len(rows) == 1 else walk(Panel(np.array([ok[i]["_equity"] for i in rows], dtype=np.float64), np.delete(x[rows], j, 1) if len(names) > 1 else x[rows]), dates, first, *USUAL, rule, gap, switch)[0]
         frozen = stats(kept)["sharpe"]
         if frozen is not None:
             worth.append({"parameter": n, "at": fixed, "gain": free - frozen, "searched": free, "frozen": frozen})
@@ -229,7 +263,7 @@ def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeI
     schedule, curves, steps = [], {}, []
     for every in EVERY:
         for past in PAST:
-            joined, moves = walk(p, dates, first, every, past, rule)
+            joined, moves = walk(p, dates, first, every, past, rule, gap, switch)
             key = f"{every}:{past}"
             schedule.append({"key": key, "every": every, "past": past, **stats(joined), "changes": sum(not np.array_equal(a[2], b[2]) for a, b in itertools.pairwise(moves))})
             curves[key] = [round(float(v), 4) for v in np.concatenate([[1.0], np.cumprod(1 + joined)])[np.unique(np.linspace(0, len(joined), 120).astype(int))]]
@@ -241,7 +275,9 @@ def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeI
     every, past = list(EVERY)[i], list(PAST)[j]
     low = np.unravel_index(int(np.nanargmin(table)), table.shape)
     # The best of 25 beats the worst of 25 by luck alone, so the bar is higher than for one comparison.
-    apart = _verdict(walk(p, dates, first, every, past, rule)[0], walk(p, dates, first, list(EVERY)[low[0]], list(PAST)[low[1]], rule)[0], "")["t"]
+    apart = _verdict(walk(p, dates, first, every, past, rule, gap, switch)[0], walk(p, dates, first, list(EVERY)[low[0]], list(PAST)[low[1]], rule, gap, switch)[0], "")["t"]
+
+    states = _states(p, dates, first, benchmark, rule, usual[rule][0], switch)
 
     typical_all = []
     for lo, hi in FADE:
@@ -257,6 +293,9 @@ def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeI
         if gaps:
             typical_all.append({"months": f"{lo} to {hi}", "gain": float(np.mean(gaps)), "share": float(np.mean([g > 0 for g in gaps])), "tries": len(gaps)})
 
+    for kind in (states or {}).get("kinds", []):
+        kind["now"] = {w: params(i[0]) for w, i in kind["now"].items()}
+
     latest = p.pick(rule, p.sharpe(max(0, end - past) if past else 0, end))
     today = {"setting": params(int(latest[0])), "count": len(latest), "due": str((dates[-1] + pd.DateOffset(months=every)).date()) if every else None, "as_of": str(dates[-1].date())}
     years = sorted({int(y) for y in dates.year})
@@ -267,5 +306,5 @@ def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeI
             "profile": profile, "pbo": fall["pbo"] if fall else None, "groups": groups, "worth": worth,
             "schedule": schedule, "schedule_dates": [str(dates[first + int(k)].date()) for k in np.unique(np.linspace(0, end - first, 120).astype(int))], "schedule_curves": curves, "steps": steps,
             "advice": {"every": every, "past": past, "key": f"{every}:{past}", "sharpe": float(table[i, j]), "around": float(around[i, j]), "clear": apart >= 3}, "every": {str(k): v for k, v in EVERY.items()}, "past": {str(k): v for k, v in PAST.items()},
-            "fade": typical_all, "today": today,
+            "fade": typical_all, "states": states, "gap": gap, "switch": switch, "today": today,
             "years": [y for y, _, _ in bounds], "by_year": [{"trial": c["trial"], **params(k), "v": [round(float(v), 3) for v in by_year[k]]} for k, c in enumerate(ok)]}

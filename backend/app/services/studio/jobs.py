@@ -74,6 +74,7 @@ class JobStore:
         self._audits: dict[str, list[dict[str, Any]]] = {}
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="studio-job")
         self._futures: dict[str, Future[Any]] = {}
+        self._waiting: list[tuple[str, Future[Any], Any]] = []
         self._cancel_events: dict[str, threading.Event] = {}
         self._load()
 
@@ -227,10 +228,33 @@ class JobStore:
                 return existing
             cancel_event = threading.Event()
             self._cancel_events[job_id] = cancel_event
-            future = self._executor.submit(self.run_sync, job_id, fn, *args, **kwargs)
+            future: Future[Any] = Future()
             self._futures[job_id] = future
+            self._waiting.append((job_id, future, lambda: self.run_sync(job_id, fn, *args, **kwargs)))
+            self._executor.submit(self._run_next)
         future.add_done_callback(lambda _future: self._forget_runtime(job_id))
         return future
+
+    def _run_next(self) -> None:
+        with _LOCK:
+            _, future, work = self._waiting.pop(0)
+        try:
+            future.set_result(work())
+        except BaseException as exc:  # noqa: BLE001
+            future.set_exception(exc)
+
+    def waiting(self) -> list[str]:
+        """Jobs not started yet, next one first."""
+        with _LOCK:
+            return [w[0] for w in self._waiting]
+
+    def run_first(self, job_id: str) -> bool:
+        """Moves a waiting job to the front of the line."""
+        with _LOCK:
+            i = next((i for i, w in enumerate(self._waiting) if w[0] == job_id), None)
+            if i is not None:
+                self._waiting.insert(0, self._waiting.pop(i))
+            return i is not None
 
     def _forget_runtime(self, job_id: str) -> None:
         with _LOCK:
@@ -268,6 +292,8 @@ class JobStore:
 
     def shutdown(self, wait: bool = True) -> None:
         self._executor.shutdown(wait=wait, cancel_futures=True)
+        for _, future, _work in self._waiting:
+            future.cancel()
 
 
 store = JobStore()

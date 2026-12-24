@@ -1,10 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { create } from "zustand";
-import { MoreHorizontal } from "@/kit/icons";
+import { MoreHorizontal, Plus } from "@/kit/icons";
 import type { FeatureRun } from "@/modules/research/ResearchApp";
 import { toPayload } from "@/modules/research/StudyForm";
 import type { FeatureSpec, InputSpec } from "@/modules/research/types";
@@ -19,6 +19,10 @@ type Param = { value: number; min?: number | null; max?: number | null; step?: n
 /** The strategy picked on this page, for controls that only receive their own value. */
 const usePicked = create<{ id: string | null }>(() => ({ id: null }));
 
+/** Something a sweep can move besides the strategy's own parameters. */
+type Lever = { key: string; label: string; group: string; value: number; choices: string[]; min?: number; max?: number; step?: number };
+const useLevers = (id: string | null) => useQuery({ queryKey: ["studio", "levers", id], enabled: !!id, staleTime: 10_000, retry: false, queryFn: () => studio<Lever[]>("POST", "/optimise/levers", { payload: { strategy_id: id } }) });
+
 const item = (on: boolean, label: string, run: () => void) => <button key={label} type="button" role="menuitemcheckbox" aria-checked={on} onClick={run}>{label}</button>;
 const act = (label: string, run: () => void) => <button key={label} type="button" role="menuitem" onClick={run}>{label}</button>;
 
@@ -26,11 +30,12 @@ const act = (label: string, run: () => void) => <button key={label} type="button
 export function SearchSpace({ value, onChange }: { field: InputSpec; value: unknown; onChange: (v: unknown) => void }) {
   const id = usePicked((s) => s.id);
   const params = useQuery({ queryKey: ["studio", "parameters", id], enabled: !!id, staleTime: 10_000, queryFn: async () => (await studio<{ parameters?: Record<string, Param> }>("POST", "/compile", { spec: (await studio<{ spec: Record<string, unknown> }>("GET", `/strategies/${id}`)).spec })).parameters ?? {} });
+  const levers = useLevers(id).data ?? [];
   const space = (value && typeof value === "object" ? value : {}) as Space, rows = Object.entries(params.data ?? {});
   const set = (name: string, patch: Space[string]) => onChange({ ...space, [name]: { ...space[name], ...patch } });
   if (!id || params.isLoading) return <span className="bd-meta">{id ? "Loading" : "Pick a strategy"}</span>;
-  if (!rows.length) return <span className="bd-meta">This strategy has no parameters</span>;
-  const box = (name: string, p: Param, key: "min" | "max" | "step", label: string) => <input className="input sm num" type="number" step="any" aria-label={`${name} ${label}`} placeholder={p[key]?.toString() ?? label} value={space[name]?.[key] ?? ""} onChange={(e) => set(name, { on: true, [key]: e.target.value === "" ? undefined : Number(e.target.value) })} />;
+  if (!rows.length && !levers.length) return <span className="bd-meta">This strategy has no parameters</span>;
+  const box = (name: string, p: Pick<Param, "min" | "max" | "step">, key: "min" | "max" | "step", label: string, at = name) => <input className="input sm num" type="number" step="any" aria-label={`${name} ${label}`} placeholder={p[key]?.toString() ?? label} value={space[at]?.[key] ?? ""} onChange={(e) => set(at, { on: true, [key]: e.target.value === "" ? undefined : Number(e.target.value) })} />;
   const now = (name: string, p: Param): Ranged => { const r = space[name] ?? {}, min = r.min ?? p.min, max = r.max ?? p.max; return min != null && max != null ? { min, max, step: r.step ?? p.step ?? (max - min) / 10 } : rangeFor(name, p.value); };
   const every = (f: (name: string, p: Param) => Space[string]) => onChange({ ...space, ...Object.fromEntries(rows.filter(([n]) => space[n]?.on !== false).map(([n, p]) => [n, { ...space[n], on: true, values: undefined, ...f(n, p) }])) });
   const typed = (name: string, p: Param) => { const r = space[name], a = now(name, p); return r?.values ?? `${a.min}..${a.max}:${Number(a.step.toFixed(4))}`; };
@@ -57,6 +62,20 @@ export function SearchSpace({ value, onChange }: { field: InputSpec; value: unkn
           </div>
         );
       })}
+      {levers.filter((l) => space[l.key]?.on).map((l) => {
+        const chosen = (space[l.key]?.picks ?? l.choices.map((_, i) => i));
+        return (
+          <div key={l.key}>
+            <label title={l.label}><input type="checkbox" checked onChange={() => { const { [l.key]: _, ...rest } = space; void _; onChange(rest); }} />{l.label}</label>
+            {l.choices.length ? <span className="sw-typed sw-choices">{l.choices.map((c, i) => <button key={c} type="button" className="pill" aria-pressed={chosen.includes(i)} disabled={chosen.length <= 2 && chosen.includes(i)} onClick={() => { const next = chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].sort(); set(l.key, { picks: next, values: next.join(", ") }); }}>{c}</button>)}</span>
+              : <>{box(l.label, l, "min", "lowest", l.key)}{box(l.label, l, "max", "highest", l.key)}{box(l.label, l, "step", "step", l.key)}</>}
+            <span />
+          </div>
+        );
+      })}
+      {levers.some((l) => !space[l.key]?.on) ? <div className="sw-more"><Pop label="Also search" text="Also search" icon={<Plus size={12} />} bare>
+        {Object.entries(levers.filter((l) => !space[l.key]?.on).reduce<Record<string, Lever[]>>((m, l) => ({ ...m, [l.group]: [...(m[l.group] ?? []), l] }), {})).map(([g, list]) => <Fragment key={g}><div className="hd">{g}</div>{list.map((l) => act(l.label, () => set(l.key, { on: true })))}</Fragment>)}
+      </Pop></div> : null}
     </div>
   );
 }
@@ -77,12 +96,16 @@ export function SweepEstimate({ feature, run }: { feature: FeatureSpec; run: Fea
   const [settled, setSettled] = useState(now);
   useEffect(() => { const t = setTimeout(() => setSettled(now), 500); return () => clearTimeout(t); }, [now]);
   const q = useQuery({ queryKey: ["studio", "estimate", settled], enabled: !!id && !!settled && !run.result, staleTime: 60_000, retry: false, placeholderData: (old) => old, queryFn: () => studio<Estimate>("POST", "/optimise/estimate", { payload: JSON.parse(settled) as Record<string, unknown> }) });
+  const own = run.form.objective === "custom" || run.form.objective === "python";
+  const goal = useQuery({ queryKey: ["studio", "try-goal", settled], enabled: !!id && own && !run.result, staleTime: 60_000, retry: false, queryFn: () => studio<{ value: number | null; broken: string | null; reason: string | null }>("POST", "/optimise/try-goal", { payload: JSON.parse(settled) }) });
   if (!id || run.result) return null;
+  if (own && goal.error) return <span className="sw-est" data-refused role="status">{(goal.error as Error).message.split(" Likely causes")[0]}</span>;
   if (q.error) return <span className="sw-est" data-refused role="status">{(q.error as Error).message}</span>;
   const e = q.data;
   if (!e) return null;
   return <span className="sw-est num" role="status" aria-busy={q.isFetching || undefined}>
     <b>{e.cells.toLocaleString()}</b> settings by {e.method.toLowerCase()}, <b>{took(e.seconds)}</b>
     {e.hurdle !== null ? <span title={`The best Sharpe expected from ${Math.round(e.tried + e.cells).toLocaleString()} tries of a strategy with no edge, counting every earlier try`}>. Luck alone reaches Sharpe <b>{e.hurdle.toFixed(2)}</b></span> : null}
+    {own && goal.data ? <span>. {goal.data.value === null ? "The goal has no value for the present setting" : <>The present setting scores <b>{goal.data.value.toFixed(2)}</b></>}</span> : null}
   </span>;
 }

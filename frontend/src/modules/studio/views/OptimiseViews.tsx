@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Bars } from "@/charts/Bars";
 import { Distribution } from "@/charts/Distribution";
@@ -12,6 +11,7 @@ import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import type { Row } from "@/modules/research/types";
 import { Segmented } from "@/workspace/ui";
+import { STUDIO_BASE } from "../base";
 import { Pop } from "../chart/Pop";
 import { Skipped } from "./BacktestViews";
 import { bandOf, frontOf, rowFilter, sameTrades, tenths } from "./sweep/calc";
@@ -25,37 +25,11 @@ import { settingKey, useGoal, useMarks, usePicked, usePrefs, type Mark, type Pre
 import "./run/run.css";
 import "./sweep/sweep.css";
 
+export { SweepAnswer } from "./sweep/Answer";
 export { ParallelLines } from "./sweep/Lines";
 export { ParamMap } from "./sweep/Map";
 
 const f2 = (v: number) => v.toFixed(2);
-
-/** The answer: the setting to use, how it scored where the search looked and where it did not, and what the search cost. */
-export function SweepAnswer({ result }: ViewProps) {
-  const run = useBacktest(result), m = metaOf(result), p = m.plateau, cells = cellsOf(result), use = p.status === "plateau" ? p.centre : p.best;
-  const cell = use ? cells.find((c) => m.parameters.every((n) => c[n] === use[n])) : undefined;
-  if (!use || !cell) return <Skipped reason={p.reason ?? "no setting has a result"} />;
-  const label = m.objective_label, tile = (l: string, v: string, title?: string, tone?: "up" | "down" | null) => <div key={l} title={title}><dt>{l}</dt><dd className="num" data-tone={tone ?? undefined}>{v}</dd></div>;
-  const num = (v: unknown, f: (x: number) => string) => (isNum(v) ? f(v) : "–"), held = isNum(cell.unseen_sharpe) ? cell.unseen_sharpe > 0 : null;
-  return (
-    <div className="rs">
-      <div className="rs-bar"><b className="sw-pick num">{paramText(use)}</b><button type="button" className="btn sm" onClick={() => run(cell)}><Play size={12} />Backtest</button>{m.strategy?.id ? <button type="button" className="btn sm ghost" onClick={() => void save(result, use)}><Save size={12} />Save to strategy</button> : null}
-        {m.strategy?.id ? <Link className="btn sm ghost" href="/studio/validate">Validate</Link> : null}
-        <span className="rs-dates num">{m.cells.toLocaleString()} settings in {m.seconds < 1 ? "under a second" : `${m.seconds.toFixed(0)} s`}{m.stopped_early ? `, stopped: ${m.stopped_early}` : ""}</span></div>
-      <dl className="rs-tiles">
-        {tile(p.status === "plateau" ? `${label}, neighbours` : `${label}, best`, num(p.status === "plateau" ? p.centre_score : p.best_score, fmt("score", result)), "Middle score of the settings around it")}
-        {tile("Best single setting", num(p.best_score, fmt("score", result)), p.best ? paramText(p.best) : undefined)}
-        {m.objective !== "sharpe" ? tile("Sharpe", num(cell.sharpe, f2)) : null}
-        {isNum(m.hurdle) ? tile("Luck alone", f2(m.hurdle), "Sharpe the best of this many tries would reach with no edge at all", isNum(cell.sharpe) ? (cell.sharpe > m.hurdle ? null : "down") : null) : null}
-        {m.unseen_from ? tile("Unseen Sharpe", num(cell.unseen_sharpe, f2), `From ${m.unseen_from}, which the search never saw`, held === null ? null : held ? "up" : "down") : null}
-        {m.unseen_from ? tile("Unseen return", num(cell.unseen_return, (v) => pct(v, 1)), `From ${m.unseen_from}`, isNum(cell.unseen_return) ? (cell.unseen_return >= 0 ? "up" : "down") : null) : null}
-        {tile("Max drawdown", num(cell.max_drawdown, (v) => pct(v, 1)), undefined, "down")}
-        {tile("Trades", num(cell.trades, (v) => v.toLocaleString()))}
-        {m.stability ? tile("Nearby within 20%", pct(m.stability.within_20pct, 0), `Of ${m.stability.cells} settings up to ${m.stability.radius} step${m.stability.radius > 1 ? "s" : ""} away`) : null}
-      </dl>
-    </div>
-  );
-}
 
 /** The goal against any other statistic; the ranking in ten groups; and what a random pick would have given. */
 export function SweepScatter({ result }: ViewProps) {
@@ -136,6 +110,7 @@ export function SweepTable({ result }: ViewProps) {
     <Pop label="Which settings" icon={<SlidersHorizontal size={14} />} text={kinds.find(([k]) => k === show)?.[1] ?? "Every setting"} on={show !== "all"}>
       {kinds.map(([k, l]) => <button key={k} type="button" role="menuitemradio" aria-checked={show === k} onClick={() => set({ show: k })}>{l}</button>)}
       <hr /><button type="button" role="menuitemcheckbox" aria-checked={!prefs.apart} onClick={() => set({ apart: !prefs.apart })}>One row for the same trades</button>
+      {m.run?.id ? <><hr /><div className="hd">Every setting, with its setup</div>{(["xlsx", "parquet", "json"] as const).map((f) => <a key={f} role="menuitem" href={`${STUDIO_BASE}/sweeps/${m.run!.id}/export?format=${f}`} download>{{ xlsx: "Excel", parquet: "Parquet", json: "JSON" }[f]}</a>)}</> : null}
     </Pop></>;
   const seen = (e: React.SyntheticEvent) => { const tr = (e.target as Element).closest<HTMLElement>("tr[data-key]"); return tr ? Number(tr.dataset.key) : null; };
   return (

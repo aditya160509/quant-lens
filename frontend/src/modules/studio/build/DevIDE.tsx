@@ -36,6 +36,8 @@ import { toCsv } from "@/charts/export";
 import { NotifyBell } from "./NotifyBell";
 import { CellPlots, Empty, finder, KV, pct, show, Spark, tableOf, VarGrid } from "./DevParts";
 import type { Point, DevPreview, Profile, QuickRun, Sym, Debug, QC, Member, Version, Timeline, Snapshot, Shelved, Snippet, RunSum, Logpoint, Tab, CellPlot, CellRow, View, Rail, TestRow, Spec, Saved } from "./devTypes";
+import { ParamButton, quickRun } from "../views/sweep/ParamPanel";
+import { useChosen, WhyKept } from "./WhyKept";
 import { Terminal, type TerminalHost } from "./Terminal";
 
 const hasCellsFor = (src?: string) => /^\s*# %%/m.test(src ?? "");
@@ -180,6 +182,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, previewing, 
   useEffect(() => setFrom(null), [quick?.job_id]);
   const [profile, setProfile] = useState<Profile | "loading" | null>(null);
   const [strict, setStrict] = useState(() => { try { return localStorage.getItem("studio:dev:strict") === "1"; } catch { return false; } });
+  const chosen = useChosen(strategyId);
   const [timeline, setTimeline] = useState<Timeline[]>([]);
   const [snaps, setSnaps] = useState<Snapshot[]>([]);
   const [snippets, setSnippets] = useState<Snippet[]>([]);
@@ -220,10 +223,10 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, previewing, 
   const setInput = (n: string, p: Spec["params"][string], value: number) => Number.isFinite(value) && edit({ params: { ...spec.params, [n]: { ...p, value } } });
   // One inputs list, shown in the Files rail and in the Tester's settings (TradingView Strategy Tester "Inputs").
   const inputList = Object.keys(inputs).length ? Object.entries(inputs).map(([n, p]) => (
-    <label key={n} className="dv-input">
-      <span><code>{n}</code><input className="input sm" type="number" value={p.value} min={p.min ?? undefined} max={p.max ?? undefined} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /></span>
+    <div key={n} className="dv-input">
+      <span><ParamButton className="rb-move" title={`Move ${n}`} payload={quickRun(spec, strategyId)} params={inputs} start={n} onUse={(k, v) => setInput(k, inputs[k], v)}><code>{n}</code></ParamButton><input className="input sm" type="number" aria-label={n} value={p.value} min={p.min ?? undefined} max={p.max ?? undefined} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /></span>
       {p.min != null && p.max != null ? <input type="range" aria-label={n} value={p.value} min={p.min} max={p.max} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /> : null}
-    </label>
+    </div>
   )) : <p className="dv-empty">None</p>;
   // Name the browser tab after the strategy.
   useEffect(() => { document.title = spec.name ? `${spec.name} · Build · ATLAS` : "Build · ATLAS"; }, [spec.name]);
@@ -1043,6 +1046,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, previewing, 
                     {v.tags.length ? <span className="dv-tags">{v.tags.map((t) => <i key={t}>{t}</i>)}</span> : null}
                     <span>{v.total_return != null ? `${pct(v.total_return)} · Sharpe ${v.sharpe?.toFixed(2) ?? "—"}` : "not run"}</span>
                     {v.spark?.length > 1 ? <Spark values={v.spark} /> : null}
+                    <WhyKept note={chosen[v.version]} />
                   </button>
                   <div className="dv-vact">
                     <button className="icon-btn" title="Name and tags" aria-label={`Name v${v.version}`} onClick={() => labelVersion(v)}><Tag size={12} /></button>
