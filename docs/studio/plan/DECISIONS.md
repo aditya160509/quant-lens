@@ -42,6 +42,7 @@ What the data can and cannot support, and what Studio does about it. Source: `li
 
 ## Decisions already taken
 
+- 2026-12-24 (owner): Studio has seven pages: Home, Build with Chart, Backtest, Optimise, Validate, Live, and Library. Report and Shared left the sidebar; their addresses still work. Data moves into Library and Portfolio moves to the main Portfolio page (OD-20) when those are built.
 - 2026-11-17 (owner):
   - Live in v3 is paper trading plus an order CSV. Broker execution comes after launch (OD-6).
   - Manual replay and journal are out of v3 (OD-7).

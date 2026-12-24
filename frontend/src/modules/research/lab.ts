@@ -11,7 +11,7 @@ import type { FeatureResult, FeatureSpec, InputSpec, RunRecord } from "./types";
  * saved forms never collide in the shared stores.
  */
 export type FeatureMeta = { name: string; slug: string; icon: LucideIcon; question: string };
-export type Page = { id: string; label: string; icon: LucideIcon; question: string; features: string[]; slug?: string; /** A line above this page in the sidebar. */ divider?: boolean };
+export type Page = { id: string; label: string; icon: LucideIcon; question: string; features: string[]; slug?: string; /** A line above this page in the sidebar. */ divider?: boolean; /** Reached from links and the palette, not the sidebar. */ hidden?: boolean };
 
 export type LabConfig = {
   id: string;

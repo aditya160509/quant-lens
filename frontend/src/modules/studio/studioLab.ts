@@ -28,8 +28,8 @@ const PAGES: Page[] = [
   { id: "portfolio", label: "Portfolio", icon: Blend, question: "", features: ["st04"] },
   { id: "live", label: "Live", icon: Radio, question: "", features: ["st05"] },
   { id: "data", label: "Data", icon: Database, question: "", features: [], slug: "data", divider: true },
-  { id: "report", label: "Report", icon: FileText, question: "", features: [], slug: "report" },
-  { id: "share", label: "Shared", icon: Link2, question: "", features: [], slug: "share" },
+  { id: "report", label: "Report", icon: FileText, question: "", features: [], slug: "report", hidden: true },
+  { id: "share", label: "Shared", icon: Link2, question: "", features: [], slug: "share", hidden: true },
 ];
 
 type RawFeature = { id: string; name: string; inputs: InputSpec[]; outputs: { key: string; label: string; source: "tables" | "charts"; render: string }[] };

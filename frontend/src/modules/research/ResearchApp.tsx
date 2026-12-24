@@ -185,7 +185,7 @@ function ResearchPanels() {
         <div className="ws-mobile-bar">
           <select className="input" aria-label="Page" value={special ? pageHref(special) : feature ? featureHref(feature.id) : L.root} onChange={(e) => router.push(e.target.value)}>
             <option value={L.root}>{home}</option>
-            {L.pages.map((p) => <option key={p.id} value={pageHref(p)}>{p.label}</option>)}
+            {L.pages.filter((p) => !p.hidden || p === special).map((p) => <option key={p.id} value={pageHref(p)}>{p.label}</option>)}
           </select>
           {feature ? <button type="button" className="btn" onClick={() => sheet.current?.showModal()}><SlidersHorizontal size={14} />Settings</button> : null}
         </div>
@@ -234,7 +234,7 @@ function FeatureNav({ features, loading, activeId, activePage, runs }: { feature
         </Link>
         {loading ? Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="nav-item"><span className="skel" style={{ width: 15, height: 15 }} /><span className="skel" style={{ width: 90 + ((i * 37) % 60), height: 10 }} /></div>
-        )) : L.pages.filter((p) => !p.features.length || p.features.some((id) => have.has(id))).map((p) => {
+        )) : L.pages.filter((p) => !p.hidden).filter((p) => !p.features.length || p.features.some((id) => have.has(id))).map((p) => {
           const Icon = p.icon;
           const ids = p.features.filter((id) => have.has(id));
           const live = runs.some((r) => ids.includes(r.featureId) && (r.status === "queued" || r.status === "running"));
@@ -415,7 +415,7 @@ function FeatureWorkspace({ feature }: { feature: FeatureSpec }) {
       }
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || document.querySelector("[role='dialog'], [role='menu']")) return;
       if (e.key === "[" || e.key === "]") {
-        const pages = lab().pages;
+        const pages = lab().pages.filter((p) => !p.hidden);
         const i = pages.findIndex((p) => p.id === pageOf(feature.id)?.id);
         const next = pages[(i + (e.key === "]" ? 1 : -1) + pages.length) % pages.length];
         if (next) { e.preventDefault(); router.push(pageHref(next)); }
