@@ -322,3 +322,32 @@ def test_a_run_without_names_uses_the_most_traded_and_says_it_is_hindsight(monke
     out = O.run_optimise(CROSS, Settings(top_n=5, start="2020-06-01", costs={"commission_bps": 0, "slippage_bps": 0}), "grid", "sharpe", 9)
     said = " ".join(w["warning"] for w in out["tables"]["warnings"])
     assert "hindsight" in said and "No costs" in said and "trades to choose" in said
+
+
+def test_other_pasts_keep_what_they_say_they_keep():  # O-80 to O-93
+    from app.services.studio_v3.core import pasts
+    from app.services.studio_v3.core.backtest import prepare
+
+    prep = prepare(Settings(symbols=["SPY", "AAPL"], start="2015-01-01"))
+    close, n = prep.sig_bars["close"], len(prep.panel.dates)
+    same = pasts._rows(prep, np.arange(n))
+    assert np.allclose(same.sig_bars["close"], close, equal_nan=True) and np.allclose(same.sig_bars["high"], prep.sig_bars["high"], equal_nan=True)
+    order = np.concatenate([[0], np.random.default_rng(1).permutation(np.arange(1, n))])
+    mixed = pasts._rows(prep, order).sig_bars["close"]
+    moves = lambda c: np.diff(np.log(c), axis=0)
+    assert np.allclose(np.sort(moves(mixed), axis=0), np.sort(moves(close), axis=0)) and np.allclose(moves(mixed)[:, 0], moves(close)[order[1:] - 1, 0])  # same days, other order, names together
+    drift = np.nanmean(moves(close), axis=0)
+    assert np.allclose(np.nanmean(moves(pasts._rows(prep, np.arange(n), drift).sig_bars["close"]), axis=0), 0, atol=1e-6)
+
+
+def test_every_other_past_is_scored_and_the_same_seed_repeats_it():
+    from app.services.studio_v3.core import pasts
+
+    run = lambda: O.run_optimise(CROSS, Settings(symbols=["SPY", "AAPL", "MSFT", "XOM"], start="2015-01-01"), "grid", "sharpe", 16, unseen=0.3, tests=list(pasts.TESTS), copies=3)["meta"]["pasts"]
+    a, b = run(), run()
+    assert a == b and [t["key"] for t in a["tests"]] == list(pasts.TESTS) and not a["skipped"] and 0 <= a["luck"]["chance"] <= 1
+    for row in a["rows"]:
+        assert 0 <= row["kept"] <= 1 and row["dear"] <= row["real"] + 1e-9 and row["noise_low"] <= row["noise"]
+    python = Strategy(code="class Strategy:\n    params = {'n': (2, 1, 5, 1)}\n    def on_data(self, ctx):\n        ctx.market_order('SPY', ctx.param('n')) if ctx.bar_index == 10 else None\n")
+    out = O.run_optimise(python, Settings(symbols=["SPY"]), "grid", "sharpe", 5, tests=["late", "halves"])["meta"]["pasts"]
+    assert [s["reason"] for s in out["skipped"]] == ["needs rules, not Python", "needs four names or more"]

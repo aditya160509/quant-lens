@@ -25,7 +25,7 @@ CATALOG = {
     "worst_year": ("Worst year", "Steadiness", "pct", True), "middle_year": ("Middle year", "Steadiness", "pct", True), "worst_year_sharpe": ("Sharpe in the worst year", "Steadiness", "num", True), "worst_fifth": ("Sharpe in the worst fifth", "Steadiness", "num", True),
     "good_months": ("Months in profit", "Steadiness", "pct", True), "straightness": ("Straightness of the equity line", "Steadiness", "num", True), "sharpe_without_best": ("Sharpe without the best days", "Steadiness", "num", True),
     "max_drawdown": ("Max drawdown", "Risk", "pct", True), "tail_loss": ("Average of the worst 5% of days", "Risk", "pct", True), "annual_vol": ("Volatility", "Risk", "pct", False), "ulcer": ("Ulcer index", "Risk", "num", False), "under_water": ("Time below the last high", "Risk", "pct", False), "exposure": ("Average exposure", "Risk", "pct", False),
-    "profit_factor": ("Profit factor", "Trades", "num", True), "cautious_factor": ("Profit factor, pessimistic", "Trades", "num", True), "quality": ("System quality number", "Trades", "num", True), "expectancy": ("Average trade", "Trades", "pct", True), "win_rate": ("Win rate", "Trades", "pct", True),
+    "profit_factor": ("Profit factor", "Trades", "num", True), "cautious_factor": ("Profit factor, pessimistic", "Trades", "num", True), "quality": ("System quality number", "Trades", "num", True), "expectancy": ("Average trade", "Trades", "pct", True), "names_up": ("Names in profit", "Trades", "pct", True), "win_rate": ("Win rate", "Trades", "pct", True),
     "trades": ("Trades", "Trades", "int", True), "trades_a_year": ("Trades a year", "Trades", "num", False), "losing_streak": ("Losing trades in a row", "Trades", "int", False), "holding": ("Sessions held", "Trades", "num", False),
     "pass_chance": ("Chance of passing the account rules", "Rules", "pct", True),
 }
@@ -111,7 +111,7 @@ def _ratio(r: np.ndarray) -> float | None:
     return float(r.mean() / sd * math.sqrt(M.ANN)) if sd > 1e-12 else None
 
 
-def measure(eq: np.ndarray, pnl: np.ndarray, frame: Frame | None = None, ret: np.ndarray | None = None, bars: np.ndarray | None = None, exposure: np.ndarray | None = None) -> dict:
+def measure(eq: np.ndarray, pnl: np.ndarray, frame: Frame | None = None, ret: np.ndarray | None = None, bars: np.ndarray | None = None, exposure: np.ndarray | None = None, name: np.ndarray | None = None) -> dict:
     """The sweep's statistics for one curve, by the same definitions as a full run but without its calendar tables. `frame` adds the ones that need dates."""
     out: dict = dict.fromkeys(NAMES)
     out["trades"] = len(pnl)
@@ -172,6 +172,8 @@ def measure(eq: np.ndarray, pnl: np.ndarray, frame: Frame | None = None, ret: np
         if ret is not None:
             out["expectancy"] = float(ret.mean())
             out["quality"] = float(ret.mean() / ret.std(ddof=1) * math.sqrt(min(len(ret), 100))) if len(ret) > 2 and ret.std(ddof=1) > 1e-12 else None
+        if name is not None and len(by := np.unique(name)) > 1:
+            out["names_up"] = float(np.mean([pnl[name == n].sum() > 0 for n in by]))
         if bars is not None:
             out["holding"] = float(bars.mean())
     if frame.rules:

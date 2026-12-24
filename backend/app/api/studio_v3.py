@@ -1619,7 +1619,7 @@ def estimate_sweep(request: EstimateRequest) -> dict[str, Any]:
     try:
         spec, settings, sid, _ = parse_payload(p)
         tried = store.ledger(sid, detail=False)["effective"] if sid else 0
-        return backtest._clean(optimise.estimate(spec, settings, str(p.get("method") or "auto"), int(p.get("max_cells") or 200), p.get("space") if isinstance(p.get("space"), dict) else None, str(p.get("link") or ""), tried))
+        return backtest._clean(optimise.estimate(spec, settings, str(p.get("method") or "auto"), int(p.get("max_cells") or 200), p.get("space") if isinstance(p.get("space"), dict) else None, str(p.get("link") or ""), tried, p.get("tests") or [], int(p.get("copies") or 20)))
     except KeyError as exc:
         raise HTTPException(404, str(exc).strip("'\"")) from exc
     except (ValueError, TypeError) as exc:
@@ -1814,10 +1814,14 @@ def _tool_ledger(args: dict, actor: str) -> dict:
 
 
 def _tool_optimise(args: dict, actor: str) -> dict:
-    payload = args.get("payload", args)
+    payload = dict(args.get("payload", args))
+    payload["max_cells"] = min(int(payload.get("max_cells") or 200), 1_000)  # every setting is a try on the person's ledger
+    payload["budget_s"] = min(float(payload.get("budget_s") or 120), 120)
     result = _finish(None, "st02", payload, run_feature("st02", payload), actor)
     m = result["meta"]
-    return {"headline": m["headline"], "plateau": m["plateau"], "top_sets": result["tables"]["top_sets"], "importance": result["tables"]["importance"], "ledger": m["ledger"],
+    choice, other = m["choice"], m["pasts"] or {}
+    return {"is_tuning_worth_it": (choice.get("verdict") or {}).get("text") or choice.get("reason"), "sharpe_to_expect": choice.get("expect"), "chance_overfit": choice.get("pbo"), "ways_to_pick": choice.get("picks"),
+            "other_pasts": {"tests": other.get("tests"), "best_rows": (other.get("rows") or [])[:5], "luck": other.get("luck")} if other else None, "doubts": result["tables"]["warnings"], "headline": m["headline"], "plateau": m["plateau"], "top_sets": result["tables"]["top_sets"], "importance": result["tables"]["importance"], "ledger": m["ledger"],
             "note": "every cell was counted as a trial; pick the plateau centre, not the best cell"}
 
 
@@ -1841,7 +1845,7 @@ TOOLS: dict[str, tuple[str, dict, Any]] = {
     "backtest": ("Backtest a saved strategy or a spec on the development period. Returns metrics, limits and the trial ledger; every call counts as a trial.",
                  {"payload": {"type": "object", "description": "strategy_id or spec, plus run settings (symbols, top_n, start, end, costs)"}}, lambda a, actor: _agent_backtest(a.get("payload", a), actor)),
     "get_ledger": ("Raw and effective trial counts for a strategy, by actor.", {"strategy_id": {"type": "string"}}, _tool_ledger),
-    "optimise": ("Sweep a saved strategy's parameter ranges (grid, random or optuna). Returns the plateau, not just the best cell; every cell counts as a trial.",
+    "optimise": ("Sweep a saved strategy's parameter ranges (method: auto). Returns whether tuning paid, the plateau and what to expect, not just the best cell; every cell counts as a trial. Up to 1,000 settings and two minutes.",
                  {"payload": {"type": "object", "description": "strategy_id, method, objective, max_cells, plus run settings"}}, _tool_optimise),
     "validate": ("Run the validation suite (walk-forward, robustness, luck, overfitting) and return the server-side grade with its reason.",
                  {"payload": {"type": "object", "description": "strategy_id, profile (quick|full), plus run settings"}}, _tool_validate),

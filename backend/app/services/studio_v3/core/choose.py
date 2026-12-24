@@ -172,6 +172,8 @@ def study(cells: list[dict], names: list[str], ranges: dict, dates: pd.DatetimeI
         add("together", "Plateau held together", region[np.argsort(-hood[region], kind="stable")][:24], note=len(region))
     if often is not None:
         add("often", "Most often chosen", np.array([next(i for i, c in enumerate(ok) if tuple(c[n] for n in names) == often)]))
+    if any("kept" in c for c in ok):
+        add("sturdy", "Strongest on other pasts", np.array([int(np.argmax([c.get("kept", 0) * max(c["sharpe"] or 0, 0) for c in ok]))]))
     add("middle", "Middle of all settings", np.array([middle]))
     if now is not None:
         add("present", "Present", np.array([], int), series=now, setting=present[0])

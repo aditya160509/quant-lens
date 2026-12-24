@@ -22,7 +22,7 @@ from scipy.spatial import cKDTree
 from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle
 from app.services.shared import metrics as M
 
-from . import choose, data, engine, formula, goals, limits, search, validate
+from . import choose, data, engine, formula, goals, limits, pasts, search, validate
 from . import compile as C
 from .backtest import Refusal, prepare, simulate
 from .goals import MORE, OBJECTIVES
@@ -115,7 +115,7 @@ def _cell(spec: Strategy, prep, settings: Settings, key: tuple, params: dict[str
     seen, unseen = closed[(exits < cut) & (exits >= start)], closed[exits >= cut]
     held = seen[:, engine.T_EXIT_BAR] - seen[:, engine.T_ENTRY_BAR]
     e = r.equity[ends]
-    out = {"m": goals.measure(r.equity[start:cut], seen[:, engine.T_PNL], frame, seen[:, engine.T_RET], held, r.gross_exposure[start:cut]),
+    out = {"m": goals.measure(r.equity[start:cut], seen[:, engine.T_PNL], frame, seen[:, engine.T_RET], held, r.gross_exposure[start:cut], seen[:, engine.T_SYM]),
            "oos": goals.measure(r.equity[cut - 1:], unseen[:, engine.T_PNL]) if cut < len(r.equity) else None, "returns": e[1:] / e[:-1] - 1,
            "equity": r.equity.astype(np.float32), "trades": {"pnl": seen[:, engine.T_PNL].tolist(), "return": seen[:, engine.T_RET].tolist(), "bars": held.tolist()}}
     _cache[full] = out
@@ -137,7 +137,7 @@ def _warm(spec: Strategy, space: Space, prep) -> int:
     return max(0, need - prep.sig_bars.lead)
 
 
-def estimate(spec: Strategy, settings: Settings, method: str, n_max: int, space: dict | None = None, link: str = "", tried: float = 0) -> dict:
+def estimate(spec: Strategy, settings: Settings, method: str, n_max: int, space: dict | None = None, link: str = "", tried: float = 0, tests: list[str] | None = None, copies: int = 20) -> dict:
     """How many settings a sweep will run, how long it should take here, and the Sharpe luck alone would reach after that many tries."""
     where = search.space_of(spec, space, link)
     method = search.choose_method(where, n_max) if method == "auto" else method
@@ -158,7 +158,9 @@ def estimate(spec: Strategy, settings: Settings, method: str, n_max: int, space:
     each = _pace[key] / _workers(spec)
     sharpes = np.array([c["m"]["sharpe"] for c in cells if c["m"]["sharpe"] is not None])
     hurdle = _hurdle(tried + store_effective([c["returns"] for c in cells]), sharpes, len(dates))
-    return {"cells": n, "seconds": each * n * (0.5 if method == "halving" else 1), "cores": _workers(spec), "hurdle": hurdle, "tried": tried, "parameters": [*where.axes, *where.derived], "method": METHODS[method], "removed": removed,
+    more = pasts.per_setting([t for t in tests or [] if t in pasts.TESTS], copies)
+    extra = more * min(n, pasts.MOST, max(12, pasts.RUNS // more)) if more else 0
+    return {"cells": n, "seconds": each * (n * (0.5 if method == "halving" else 1) + extra), "cores": _workers(spec), "hurdle": hurdle, "tried": tried, "parameters": [*where.axes, *where.derived], "method": METHODS[method], "removed": removed,
             "trades": float(np.median([c["m"]["trades"] for c in cells])) / len(where.axes)}
 
 
@@ -232,7 +234,7 @@ PREFER = {"score": ("Highest score", "", False), "fewer_trades": ("Fewer trades"
 
 def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objective: str = "sharpe", n_max: int = 200, progress=None, cancelled=lambda: False,
                  custom: str = "", link: str = "", limit: str = "", mix: dict | None = None, radius: int = 1, budget_s: float = 0, unseen: float = 0.0, patience: int = 0,
-                 space: dict | None = None, rule: str = "plateau", same_dates: bool = False, costs: float = 1.0, half_life: float = 3.0, prefer: str = "score", close: float = 0.03) -> dict:
+                 space: dict | None = None, rule: str = "plateau", same_dates: bool = False, costs: float = 1.0, half_life: float = 3.0, prefer: str = "score", close: float = 0.03, tests: list[str] | None = None, copies: int = 20) -> dict:
     stage = progress or (lambda *_: None)
     method, objective = {"optuna": "bayesian"}.get(method, method), {"ulcer": "ulcer_return"}.get(objective, objective)
     if method not in METHODS or objective not in OBJECTIVES or rule not in choose.RULES or prefer not in PREFER:
@@ -245,7 +247,7 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
     bounds = goals.split(limit)
     for expr in bounds + ([custom or "x"] if objective == "custom" else []):
         goals.check_expr(expr, goals.NAMES)
-    asked = method
+    asked, tests = method, [t for t in tests or [] if t in pasts.TESTS]
     if method == "auto":
         method = search.choose_method(where, n_max)
         if objective == "mix" and method in search.LEARN:
@@ -362,6 +364,17 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
     for i, c in enumerate(cells):
         c["trial"] = i + 1
     held = {n: float(where.base[n]) for n in names}
+    other = None
+    if tests and not cancelled():
+        at = [i for i, c in enumerate(cells) if plat.get("centre") and all(c[n] == v for n, v in plat["centre"].items())][:1] + [int(np.argmax([c["score"] if c["score"] is not None else -math.inf for c in cells]))]
+        which = pasts.chosen(cells, tests, copies, at)
+        with ThreadPoolExecutor(_workers(spec)) as pool:
+            tested = pasts.run(spec, prep, settings, [{n: cells[i][n] for n in names} for i in which], tests, copies, start, cut, costs, pool, stage, cancelled)
+        other = pasts.summary(tested, np.array([cells[i]["sharpe"] or 0.0 for i in which]), which, cells, names)
+        kept = {r["trial"]: r for r in other["rows"]}
+        for c in cells:
+            if (r := kept.get(c["trial"])) and "kept" in r:
+                c["kept"] = round(r["kept"], 4)
     choice = choose.study(cells, names, ranges, dates, cut, (held, _cell(spec, prep, settings, key, held, frame, ends, costs)["equity"]), prep.benchmark, hurdle, plat, rule)
     trials = [{"returns": c.pop("_returns"), "sharpe": c["sharpe"], "hash": hashlib.sha256(f"{spec.hash()}:{settings.hash()}:{sorted((k, v) for k, v in c.items() if k in names)}".encode()).hexdigest()[:16]} for c in cells]
     at = np.unique(np.linspace(0, len(dates) - 1, CURVE_POINTS).astype(int))
@@ -381,7 +394,7 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
         headline = f"Spike only: best cell {label} {plat['best_score']:.2f}, its neighbours {plat['best_neighbourhood']:.2f}"
     else:
         headline = f"{len(cells)} cells; {plat['reason']}"
-    run_hash = hashlib.sha256(f"st02:{spec.hash()}:{settings.hash()}:{method}:{objective}:{n_max}:{custom}:{link}:{limit}:{sorted((mix or {}).items())}:{unseen}:{patience}:{rule}:{same_dates}:{costs}:{half_life}:{prefer}:{close}:{sorted((k, repr(a)) for k, a in where.axes.items())}:{spec.files.get("objective.py", "") if scorer else ""}".encode()).hexdigest()[:16]
+    run_hash = hashlib.sha256(f"st02:{spec.hash()}:{settings.hash()}:{method}:{objective}:{n_max}:{custom}:{link}:{limit}:{sorted((mix or {}).items())}:{unseen}:{patience}:{rule}:{same_dates}:{costs}:{half_life}:{prefer}:{close}:{tests}:{copies if tests else 0}:{sorted((k, repr(a)) for k, a in where.axes.items())}:{spec.files.get("objective.py", "") if scorer else ""}".encode()).hexdigest()[:16]
     best = ranked[0]
     return {
         "feature_id": "st02", "status": "ok",
@@ -390,9 +403,9 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
         "charts": {"heatmap": heat, "spread": spread, "walk": forward.pop("curve", []), "by_year": choice.pop("by_year", []), "curves": [c for _, c in sorted(curves, key=lambda x: -x[0])[:CURVES]]},
         "tables": {"cells": ranked, "top_sets": ranked[:20], "stability": [{"score": v} for v in (stab or {}).get("scores", [])], "importance": importance(cells, names), "pareto": pareto(cells), "warnings": _warnings(plat, ranges, cells, unseen, settings, frame.market), "forward_windows": forward.pop("windows", [])},
         "meta": {"headline": headline, "plateau": plat, "parameters": names, "ranges": {k: list(v) for k, v in ranges.items()}, "objective": objective, "objective_label": label,
-                 "method": method, "cells": len(cells), "stability": {k: v for k, v in (stab or {}).items() if k != "scores"} or None, "spread_labels": spread_labels, "choice": choice, "curve_dates": [str(dates[i].date()) for i in at],
+                 "method": method, "cells": len(cells), "stability": {k: v for k, v in (stab or {}).items() if k != "scores"} or None, "spread_labels": spread_labels, "choice": choice, "pasts": other, "curve_dates": [str(dates[i].date()) for i in at],
                  "trial_cost": {"raw": len(cells), "effective": eff}, "excluded": {f"breaks {b}": n for b in bounds if (n := sum(c.get("excluded") == f"breaks {b}" for c in cells))}, "removed": where.removed, "asked": asked, "method_label": METHODS[method], "limits": bounds, "mix": mix if objective == "mix" else None, "costs": costs,
-                 "scored_from": str(dates[start].date()) if start else None, "statistics": {k: [v[0], v[2], v[3]] for k, v in goals.CATALOG.items()},
+                 "scored_from": str(dates[start].date()) if start else None, "statistics": {**{k: [v[0], v[2], v[3]] for k, v in goals.CATALOG.items()}, "kept": ["Kept on other pasts", "pct", True]},
                  "stopped_early": stopped, "cached": cached, "seconds": round(time.perf_counter() - t0, 2), "cores": _workers(spec), "hurdle": hurdle, "unseen_from": str(dates[cut].date()) if cut < len(dates) else None, "forward": forward, "dropped": sum(str(c.get("excluded")).startswith("dropped") for c in cells), "custom": custom if objective == "custom" else None, "link": link or None, "total_return": best["total_return"], "metrics": {"sharpe": best["sharpe"], "trades": best["trades"]},
                  "run_hash": run_hash, "result_hash": hashlib.sha256(str([c["score"] for c in cells]).encode()).hexdigest()[:16], "period": [str(dates[0].date()), str(dates[-1].date())],
                  "spec": spec.model_dump(), "settings": settings.model_dump(), "freshness": limits.freshness(), "verdict_chip": "not validated"},

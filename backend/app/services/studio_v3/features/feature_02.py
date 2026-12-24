@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core import backtest, choose, goals, optimise
+from ..core import backtest, choose, goals, optimise, pasts
 from .inputs import field, parse, shared_inputs
 
 FEATURE_ID = "st02"
@@ -22,6 +22,8 @@ INPUTS = [*_shared[:_split],
           field("method", "Search", "select", "auto", "Search", options=list(optimise.METHODS), labels=optimise.METHODS),
           field("max_cells", "Settings to try", "number", 200, "Search", min=4, max=5000),
           field("unseen", "Kept unseen", "number", 0.3, "Search", min=0, max=0.6),
+          field("tests", "Also test on", "multiselect", [], "Other pasts", options=list(pasts.TESTS), labels={k: v[0] for k, v in pasts.TESTS.items()}),
+          field("copies", "Random copies of each", "number", 20, "Other pasts", min=5, max=100),
           field("rule", "Choose by", "select", "plateau", "Advanced", options=list(choose.RULES), labels=choose.RULES),
           field("prefer", "When settings are close, take", "select", "score", "Advanced", options=list(optimise.PREFER), labels={k: v[0] for k, v in optimise.PREFER.items()}),
           field("close", "Close means within", "number", 0.03, "Advanced", min=0, max=0.3),
@@ -55,7 +57,8 @@ def run(payload: dict[str, Any] | None = None, progress=None) -> dict[str, Any]:
                                 progress, getattr(progress, "cancelled", lambda: False), custom=str(payload.get("custom") or ""), link=str(payload.get("link") or ""), limit=str(payload.get("limits") or ""),
                                 mix={k: float(v) for k, v in (known("mix") or {}).items()}, radius=int(number("radius", 1)), budget_s=number("budget_s", 0), unseen=min(0.6, max(0.0, number("unseen", 0))),
                                 patience=int(number("patience", 0)), space=known("space"), rule=str(payload.get("rule") or "plateau"), same_dates=payload.get("same_dates", True) is not False,
-                                costs=max(0.0, number("stress", 1)), half_life=number("half_life", 3), prefer=str(payload.get("prefer") or "score"), close=number("close", 0.03))
+                                costs=max(0.0, number("stress", 1)), half_life=number("half_life", 3), prefer=str(payload.get("prefer") or "score"), close=number("close", 0.03),
+                                tests=[str(t) for t in payload.get("tests") or []], copies=max(2, min(200, int(number("copies", 20)))))
     out["meta"]["strategy"] = {"id": sid, "version": version, "name": spec.name, "hypothesis": spec.hypothesis, "regime_claim": spec.regime_claim, "notes": spec.notes}
     trials = out.pop("_trials")
     out = backtest._clean(out)
