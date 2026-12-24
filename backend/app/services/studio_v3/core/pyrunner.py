@@ -1286,7 +1286,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
                 ctx = current_context() if trace_event == "line" else None
                 if ctx is not None and hit is None and ctx.t == after and (ctx.symbol is None or ctx.symbol == target) and column in available[ctx.t]:
                     if armed:
-                        hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": 1, "bar": ctx.t, "locals": _debug_value(frame.f_locals)}
+                        hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": 1, "bar": ctx.t, "locals": _debug_value(dict(frame.f_locals))}
                     elif name == f"<studio:{bp['file']}>" and frame.f_lineno == bp["line"]:
                         armed = True
                 return trace
@@ -1300,7 +1300,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
                         if watched[0] is not _MISSING and _changed(watched[0], value) and ctx is not None and (ctx.symbol is None or ctx.symbol == target) and column in available[ctx.t]:
                             hit_count += 1
                             if ctx.t > after and hit_count >= need:
-                                hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": hit_count, "bar": ctx.t, "locals": _debug_value(frame.f_locals),
+                                hit = {"file": name[8:-1], "line": frame.f_lineno, "hit_count": hit_count, "bar": ctx.t, "locals": _debug_value(dict(frame.f_locals)),
                                        "watch": {"name": bp["watch"], "before": _debug_value(watched[0]), "after": _debug_value(value)}}
                         watched[0] = copy.copy(value)
                 return trace
@@ -1317,7 +1317,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
                         hit_count += 1
                         if ctx.t > after and hit is None and hit_count >= need:
                             hit = {"file": bp["file"], "line": bp["line"], "hit_count": hit_count, "bar": ctx.t,
-                                   "locals": _debug_value(frame.f_locals)}
+                                   "locals": _debug_value(dict(frame.f_locals))}
             return trace
 
         def stop_at_event(t, equity):
