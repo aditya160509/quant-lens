@@ -1,4 +1,4 @@
-"""Validate's Try tab, rounds and strategy sets, against numbers worked out by hand (V-34, V-62, V-71, V-82 to V-88)."""
+"""Validate's Scenarios and Compare tabs, rounds and strategy sets, against numbers worked out by hand (V-34, V-62, V-71, V-82 to V-88)."""
 
 import numpy as np
 import pytest

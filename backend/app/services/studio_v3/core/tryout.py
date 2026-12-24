@@ -1,4 +1,4 @@
-"""Validate's Try tab: questions asked of a finished validation one at a time, answered in a second or two and changed by hand.
+"""Validate's Scenarios and Compare tabs: questions asked of a finished validation one at a time, answered in a second or two and changed by hand.
 
 The rule, its settings and its development period are those of the run. Nothing here opens the hold-out or changes the grade."""
 
