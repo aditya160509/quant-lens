@@ -137,10 +137,10 @@ def _warm(spec: Strategy, space: Space, prep) -> int:
     return max(0, need - prep.sig_bars.lead)
 
 
-def estimate(spec: Strategy, settings: Settings, method: str, n_max: int, space: dict | None = None, link: str = "", tried: float = 0, tests: list[str] | None = None, copies: int = 20) -> dict:
+def estimate(spec: Strategy, settings: Settings, method: str, n_max: int, space: dict | None = None, link: str = "", tried: float = 0, tests: list[str] | None = None, copies: int = 20, objective: str = "sharpe") -> dict:
     """How many settings a sweep will run, how long it should take here, and the Sharpe luck alone would reach after that many tries."""
     where = search.space_of(spec, space, link)
-    method = search.choose_method(where, n_max) if method == "auto" else method
+    method = search.choose_method(where, n_max, objective == "mix") if method == "auto" else method
     if method not in METHODS:
         raise Refusal("Unknown search method.", [f"methods: {', '.join(METHODS)}"])
     n = int(min(n_max, where.size())) if method in search.LEARN else len(search.planned("sobol" if method == "halving" else method, where, n_max, settings.seed))
@@ -249,9 +249,7 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
         goals.check_expr(expr, goals.NAMES)
     asked, tests = method, [t for t in tests or [] if t in pasts.TESTS]
     if method == "auto":
-        method = search.choose_method(where, n_max)
-        if objective == "mix" and method in search.LEARN:
-            method = "sobol"
+        method = search.choose_method(where, n_max, objective == "mix")
     if objective == "mix":
         goals.mixed([], mix or {})
         if method in (*search.LEARN, "halving"):

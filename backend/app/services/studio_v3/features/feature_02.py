@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..core import backtest, choose, goals, optimise, pasts
+from . import feature_01
 from .inputs import field, parse, shared_inputs
 
 FEATURE_ID = "st02"
@@ -33,7 +34,8 @@ INPUTS = [*_shared[:_split],
           field("patience", "Stop after this many without a better one", "number", 0, "Advanced", min=0, max=5000),
           field("budget_s", "Time budget", "number", 0, "Advanced", min=0, max=3600, unit="s"),
           field("radius", "Neighbourhood", "number", 1, "Advanced", min=1, max=5, unit="steps"),
-          *_shared[_split:]]
+          *_shared[_split:],
+          *[{**f, "group": "Account rules"} for f in feature_01.INPUTS if f["key"].startswith("rule_")]]
 OUTPUTS = [
     {"key": "heatmap", "source": "charts", "render": "table", "label": "Map", "primary": True},
     {"key": "top_sets", "source": "tables", "render": "table", "label": "Top sets"},

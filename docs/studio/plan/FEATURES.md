@@ -23,7 +23,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 0 | 23 |
 | Chart | 79 | 2 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
-| Optimise | 47 | 4 | 105 | 1 |
+| Optimise | 78 | 12 | 66 | 1 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 17 | 0 | 10 | 0 |
 | Checks | 32 | 11 | 20 | 0 |
-| **Total** | 521 | 96 | 213 | 58 |
+| **Total** | 552 | 104 | 174 | 58 |
 
 ## Next
 
@@ -646,28 +646,28 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ### Ranges
 
-- [ ] O-41 Ranges filled in from each parameter's meaning and present value, with a sensible number of steps; one click to widen or narrow (StrategyQuant automatic mode)
-- [ ] O-42 Parameters that are not numbers: on or off, a list of choices, and a typed list such as 10, 20, 50, 100, 200 (TradingView extensions, Zorro)
+- [x] O-41 Ranges filled in from each parameter's meaning and present value, with a sensible number of steps; one click to widen or narrow (StrategyQuant automatic mode)
+- [x] O-42 Parameters that are not numbers: on or off, a list of choices, and a typed list such as 10, 20, 50, 100, 200 (TradingView extensions, Zorro)
 - [ ] O-43 Rules as parameters: switch a block on or off, swap one indicator or exit for another, and search over the versions (VectorBT PRO, StrategyQuant)
 - [ ] O-44 Run settings as parameters: bar size, rebalance day, number of positions, sizing, stop type, entry delay (StrategyQuant, Freqtrade)
 - [ ] O-45 Parameters that only exist when another is on: the trailing distance is searched only with the trailing stop on (Optuna, VectorBT PRO)
-- [ ] O-46 Several link rules at once, and a parameter worked out from another (slow = fast × 3), with the count each rule removes (Zorro, RealTest)
+- [x] O-46 Several link rules at once, and a parameter worked out from another (slow = fast × 3), with the count each rule removes (Zorro, RealTest)
 - [ ] O-47 Long and short share one value or get their own, per parameter (StrategyQuant)
-- [ ] O-48 Per cent steps, so 10 to 11 and 100 to 110 are the same move; says when steps are so fine that neighbours make the same trades (Zorro)
-- [ ] O-49 Same dates for every setting: the longest look-back in the search is the warm-up for all, so a slow average is not scored on a shorter period (Zorro warns of this trap)
-- [ ] O-50 Too few trades for the number of parameters, said before the run: at least 40 trades per parameter and window (Zorro)
-- [ ] O-51 Ranges copied and pasted as text (5..25:5), and saved sets of ranges per strategy (TradeStation, MetaTrader 5)
+- [x] O-48 Per cent steps, so 10 to 11 and 100 to 110 are the same move; says when steps are so fine that neighbours make the same trades (Zorro)
+- [x] O-49 Same dates for every setting: the longest look-back in the search is the warm-up for all, so a slow average is not scored on a shorter period (Zorro warns of this trap)
+- [x] O-50 Too few trades for the number of parameters, said before the run: at least 40 trades per parameter and window (Zorro)
+- [x] O-51 Ranges copied and pasted as text (5..25:5), and saved sets of ranges per strategy (TradeStation, MetaTrader 5)
 
 ### Search
 
-- [ ] O-52 Automatic method: grid when it fits the budget, else the best learner for the number and kind of parameters; the choice is stated (Optuna AutoSampler)
-- [ ] O-53 Coarse to fine: a wide first pass, then finer steps around the best plateau, in one run (VectorBT PRO)
+- [x] O-52 Automatic method: grid when it fits the budget, else the best learner for the number and kind of parameters; the choice is stated (Optuna AutoSampler)
+- [x] O-53 Coarse to fine: a wide first pass, then finer steps around the best plateau, in one run (VectorBT PRO)
 - [ ] O-54 In stages: entries, then exits, then size, each stage holding the last one's plateau (StrategyQuant sequential, Zorro)
-- [ ] O-55 One parameter at a time, picking the middle of its flat part, for strategies too slow to search together (Zorro ascent)
-- [ ] O-56 Search for the plateau itself: the learner scores a setting by its expected neighbours, so tries go to wide hills and not to spikes
+- [x] O-55 One parameter at a time, picking the middle of its flat part, for strategies too slow to search together (Zorro ascent)
+- [x] O-56 Search for the plateau itself: the learner scores a setting by its expected neighbours, so tries go to wide hills and not to spikes
 - [ ] O-57 Two to four goals searched together (NSGA-II, NSGA-III), giving the best trade-offs line directly instead of one winner (NinjaTrader, Optuna)
 - [ ] O-58 Best setting for each style: a map of holding time against trades per year, with the best setting in every box, for picking settings that differ (quality-diversity search)
-- [ ] O-59 Start from what is known: the present setting, saved settings and an earlier sweep are tried first (Optuna)
+- [ ] O-59 Start from what is known: the present setting, saved settings and an earlier sweep are tried first (Optuna) **Partly.** Left: saved settings and an earlier sweep (the present setting is tried first)
 - [ ] O-60 Drop a setting part way when it can no longer meet the trade or drawdown rule (Optuna pruning, W&B Hyperband)
 - [ ] O-61 Stop when little is left to gain: the search ends when the expected improvement is smaller than the noise (Optuna terminator)
 - [ ] O-62 Same answer twice: repeat the search from five random starts and show whether they land on the same hill
@@ -676,38 +676,38 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ### Goals and limits
 
-- [ ] O-65 More ready goals: SQN, straightness of the equity line, recovery factor, expectancy, pessimistic return ratio, tail loss, time under water, return over exposure (StrategyQuant, Zorro, MetaTrader 5)
-- [ ] O-66 Against a benchmark: excess return, alpha, information ratio, or beating buy and hold at the same risk
-- [ ] O-67 Several goals mixed by rank with sliders, so a large number in one cannot drown the others (Adaptrade, VectorBT PRO)
-- [ ] O-68 Steady goals: the worst year, the middle year, share of profitable months, or the worst of five stretches
-- [ ] O-69 Low end of the Sharpe instead of the Sharpe: the goal is the lower bound given the length and shape of the record, which rewards evidence over luck (bootstrap robust optimisation, arXiv 2510.12725)
-- [ ] O-70 Without the lucky ones: the goal is scored with the best trades or best days removed (Zorro)
-- [ ] O-71 Goal measured after twice the costs (QuantPulse friction test)
-- [ ] O-72 Recent years count more: a half-life on the score, off by default (Zorro)
-- [ ] O-73 Close call rule: when scores are within a few per cent, take the lower turnover, tighter stop or simpler setting (Zorro bias)
-- [ ] O-74 Any number of limits on any statistic, hard or as a penalty: exposure, turnover, losing streak, beta, names held (QuantConnect, NinjaTrader)
-- [ ] O-75 Limits that must hold in every year or stretch, not only on average
-- [ ] O-76 Funded-account rules as a goal: chance of reaching the target before the daily or total loss limit (Roboquant, QuantPulse)
+- [x] O-65 More ready goals: SQN, straightness of the equity line, recovery factor, expectancy, pessimistic return ratio, tail loss, time under water, return over exposure (StrategyQuant, Zorro, MetaTrader 5)
+- [x] O-66 Against a benchmark: excess return, alpha, information ratio, or beating buy and hold at the same risk
+- [x] O-67 Several goals mixed by rank with sliders, so a large number in one cannot drown the others (Adaptrade, VectorBT PRO)
+- [x] O-68 Steady goals: the worst year, the middle year, share of profitable months, or the worst of five stretches
+- [x] O-69 Low end of the Sharpe instead of the Sharpe: the goal is the lower bound given the length and shape of the record, which rewards evidence over luck (bootstrap robust optimisation, arXiv 2510.12725)
+- [x] O-70 Without the lucky ones: the goal is scored with the best trades or best days removed (Zorro)
+- [x] O-71 Goal measured after twice the costs (QuantPulse friction test)
+- [x] O-72 Recent years count more: a half-life on the score, off by default (Zorro)
+- [x] O-73 Close call rule: when scores are within a few per cent, take the lower turnover, tighter stop or simpler setting (Zorro bias)
+- [x] O-74 Any number of limits on any statistic, hard or as a penalty: exposure, turnover, losing streak, beta, names held (QuantConnect, NinjaTrader)
+- [x] O-75 Limits that must hold in every year or stretch, not only on average
+- [x] O-76 Funded-account rules as a goal: chance of reaching the target before the daily or total loss limit (Roboquant, QuantPulse)
 - [ ] O-77 Good for the portfolio: score a setting by what it adds to the strategies already held, not alone
 - [ ] O-78 Try a formula or objective.py on the last run before the sweep starts; names complete as you type; saved goals can be named and reused
 - [ ] O-79 Re-rank a finished sweep by another goal at once, with nothing run again; each new goal looked at is added to the tries (MetaTrader 5 re-ranks, nobody counts it)
 
 ### More than one past
 
-- [ ] O-80 Noise search: every setting is scored on the real prices and on 50 slightly altered copies; the map switches between real, middle and worst (Build Alpha's paid headline feature)
-- [ ] O-81 Other pasts: settings scored on block-bootstrap histories, ranked by a chosen percentile and not the average (arXiv 2510.12725)
+- [ ] O-80 Noise search: every setting is scored on the real prices and on 50 slightly altered copies; the map switches between real, middle and worst (Build Alpha's paid headline feature) **Partly.** Left: the map for altered prices alone (each setting's middle and near-worst are in the table; the map shows the combined kept score)
+- [ ] O-81 Other pasts: settings scored on block-bootstrap histories, ranked by a chosen percentile and not the average (arXiv 2510.12725) **Partly.** Left: choosing the percentile (the middle and the worst tenth are shown)
 - [ ] O-82 Purged time folds: a setting's score is its middle score over folds, with a gap between them (VectorBT PRO)
 - [ ] O-83 Each year on its own: a small map per year, and one map of the worst year for every setting
-- [ ] O-84 Name by name: how many names a setting works on, one shared setting against one per name, and the cost in overfitting of the second (NinjaTrader basket, TradingView extensions)
-- [ ] O-85 Unseen names as well as unseen dates: search on half the names, show the other half beside it
+- [ ] O-84 Name by name: how many names a setting works on, one shared setting against one per name, and the cost in overfitting of the second (NinjaTrader basket, TradingView extensions) **Partly.** Left: one setting per name (share of names in profit is a goal, a limit and a column)
+- [x] O-85 Unseen names as well as unseen dates: search on half the names, show the other half beside it
 - [ ] O-86 Universe and bar size table: the same sweep across universes and bar sizes, each cell opening its map (Roboquant, QuantPulse)
-- [ ] O-87 Rebalance-day luck: each setting averaged over every start day, with the spread shown
-- [ ] O-88 Best setting at one, two and three times the costs on one strip, showing where the choice moves (QuantPulse)
-- [ ] O-89 Larger account: whether the plateau is still there at 10 and 100 times the money
-- [ ] O-90 Missed trades: a tenth of entries dropped at random for every setting; fragile settings fall down the list (RealTest)
-- [ ] O-91 Market drift taken out during the search, so the search cannot win by always being long (Zorro)
-- [ ] O-92 Entry one bar late, and a different fill rule, for the best settings (Build Alpha, StrategyQuant higher precision)
-- [ ] O-93 One robust score per setting built from the tests above, with its parts on hover; the user picks which count
+- [x] O-87 Rebalance-day luck: each setting averaged over every start day, with the spread shown
+- [ ] O-88 Best setting at one, two and three times the costs on one strip, showing where the choice moves (QuantPulse) **Partly.** Left: the strip at one, two and three times (three times is a test, and any multiple can be used for the whole search)
+- [x] O-89 Larger account: whether the plateau is still there at 10 and 100 times the money
+- [x] O-90 Missed trades: a tenth of entries dropped at random for every setting; fragile settings fall down the list (RealTest)
+- [ ] O-91 Market drift taken out during the search, so the search cannot win by always being long (Zorro) **Partly.** Left: taking the drift out during the search (every setting is tested without it afterwards)
+- [ ] O-92 Entry one bar late, and a different fill rule, for the best settings (Build Alpha, StrategyQuant higher precision) **Partly.** Left: a different fill rule
+- [x] O-93 One robust score per setting built from the tests above, with its parts on hover; the user picks which count
 
 ### Is choosing worth it
 
@@ -719,7 +719,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] O-99 Search profile with pass or fail: share profitable, average above zero, best not far from average, even spread, smooth surface; bars can be edited (StrategyQuant)
 - [x] O-100 What to expect live: the winner's Sharpe marked down for tries, length and shape of the record, as a range
 - [x] O-101 Chance this sweep is overfit (PBO), worked out from the returns already in memory, on this page with no extra run
-- [ ] O-102 Same sweep on shuffled prices: the best score chance alone gives with these ranges and this method, and where ours falls (Build Alpha permutation, MCPT)
+- [x] O-102 Same sweep on shuffled prices: the best score chance alone gives with these ranges and this method, and where ours falls (Build Alpha permutation, MCPT)
 - [x] O-103 Is the extra parameter worth it: the sweep with each parameter frozen; one that does not earn its place is named, with a button to freeze it
 
 ### Re-tuning
@@ -790,7 +790,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 ### Open to code, agents and other tools
 
 - [ ] O-154 Whole sweep from Python: start it, follow it, get the results as a data frame (QuantConnect, Wealth-Lab)
-- [ ] O-155 Agents can run a sweep under a cap on tries and time, get the honest answer first, and cannot open the hold-out
+- [x] O-155 Agents can run a sweep under a cap on tries and time, get the honest answer first, and cannot open the hold-out
 - [ ] O-156 Results out as Excel, Parquet and JSON, with the setup and data version inside
 - [ ] O-157 Best setting as a ready-to-paste Pine input block for strategies that came from Pine (QuantPulse)
 - [ ] O-158 Bring in a results file from TradingView, MetaTrader 5, NinjaTrader or Optuna and read it with our maps and luck tests
@@ -798,9 +798,9 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ### Guard rails
 
-- [ ] O-160 The sealed hold-out dates are drawn on the period and the search is refused if it touches them
+- [ ] O-160 The sealed hold-out dates are drawn on the period and the search is refused if it touches them **Partly.** Left: the dates drawn on the period (a search only ever loads bars before the hold-out)
 - [ ] O-161 Searching again after seeing the unseen part marks that part as seen, and says so on every later sweep
-- [ ] O-162 A sweep with no costs, a period with no bear market or a universe of today's survivors is named beside the answer
+- [x] O-162 A sweep with no costs, a period with no bear market or a universe of today's survivors is named beside the answer
 
 ## Validate (`/studio/validate`)
 

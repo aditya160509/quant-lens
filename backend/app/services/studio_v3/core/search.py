@@ -179,11 +179,11 @@ def space_of(spec: Strategy, sheet: dict | None = None, link: str = "") -> Space
     return Space(axes, base, rules, derived, {k for k in derived if float(base[k]).is_integer()})
 
 
-def choose_method(space: Space, n: int) -> str:
-    """Everything when it fits; otherwise the learner that suits the number of parameters and tries."""
+def choose_method(space: Space, n: int, ranked: bool = False) -> str:
+    """Everything when it fits; otherwise the learner that suits the number of parameters and tries. A mix (`ranked`) cannot be learnt as it goes."""
     if space.size() <= n:
         return "grid"
-    if n < 40:
+    if n < 40 or ranked:
         return "sobol"
     return "genetic" if len(space.axes) > 6 or n > 1_500 else "bayesian" if len(space.axes) > 2 else "zoom"
 
