@@ -8,12 +8,13 @@ Tick here. When all are done, tick V-91 in FEATURES.md and move this file to the
 
 - Every card looks as finished as the best cards on Backtest and Optimise, at 1440 and 390 px, light and dark.
 - Every number a test uses can be changed by the reader, with a good value to start from and one click back to it.
+- Every output can be redrawn as any chart its data allows, at least as freely as on ML.
 - A change on a card runs that test alone, not the whole validation.
 - No card is slower, vaguer or emptier than the one beside it.
 
 ## 1. Settings
 
-Today only Scenarios and Compare have controls on the card. Edge has one switch, and so does Stress. History's certificate, Statistical power, Walk-forward matrix, Cross-validation paths and Overfitting have none. The values below are fixed in the code.
+Today only Scenarios and Compare have controls on the card. Edge has one switch, and so does Stress. History's certificate, Statistical power, Walk-forward matrix, Cross-validation paths and Overfitting have none of their own. The values below are fixed in the code.
 
 ### All cards
 
@@ -22,9 +23,9 @@ Today only Scenarios and Compare have controls on the card. Edge has one switch,
 - [ ] VF-3 Choose the number of runs per test, with the time it will take. Today it comes only from Quick, Standard or Full
 - [ ] VF-4 Save a set of settings under a name and use it for the next validation. Today only the bars, shocks, markets, challenge rules and rounds are kept
 - [ ] VF-5 A mark on each value that was changed, and a reset for the card
-- [ ] VF-6 Hide, reorder and resize cards on every tab, kept for next time
-- [ ] VF-7 Pick the columns of each table, sort by any of them, and copy or export that table alone
-- [ ] VF-8 On each line chart: linear or log scale, show or hide lines, choose dates, and add a benchmark
+- [ ] VF-6 Hiding, moving, resizing and copying a card work from its menu. Drag to move and resize as well, and keep named layouts
+- [ ] VF-7 Tables inside designed cards: pick the columns, sort by any of them. Today that works only after View is set to Table
+- [ ] VF-8 On each designed line chart: linear or log scale, show or hide lines, choose dates, add a benchmark. Today log and dates need View first, and there is no log axis
 
 ### Each test
 
@@ -52,7 +53,39 @@ Today only Scenarios and Compare have controls on the card. Edge has one switch,
 | VF-28 | Strategy comparison | Statistic, dates and how sure | Sharpe, whole period, 5% shared over the rivals |
 | VF-29 | Combined portfolio | The limits on Portfolio: most weight, rebalance rule, leverage | Method and typed weights only |
 
-## 2. How it looks
+## 2. Any output, any way (the custom output engine)
+
+ML, Research and Screener share one engine (`frontend/src/modules/research/outputs/explore.tsx`, `OutputCard.tsx`). From View on a card, any output becomes any of 12 charts its columns allow: line, area, step, columns, diverging bars, scatter, histogram, heatmap, ranked list, treemap, pivot or table. The reader picks the columns, colour, size, grouping (mean, median, sum, count), small multiples, transform (cumulative, rebased, z-score, rank, log), dates, order, how many, a marked level, and chart beside table. Another run can be laid over it. Every choice is kept for the card, and can be made the default for that kind of output.
+
+ML goes further in three ways: each output says what its columns mean, so the right chart is picked by itself (`MlAuto`); cards have second designed views (for example By sector or Treemap); and selecting points on a scatter opens them.
+
+### Bring Validate up to it
+
+- [ ] VF-80 15 cards besides the Verdict are wired to the list of tests, so View shows that list and not their own data: Expected live performance, Grade accuracy, Statistical power, Position size and capital, Custom shock, Funded-account challenge, Other markets, Strategy comparison, Elimination rounds, Combined portfolio, Validate other strategies, Hold-out, Certificate, Validation history and Import a trade list. Give each its own rows
+- [ ] VF-81 Scenarios and Compare work out their answers on the page, so the engine never sees them. Hand the live answer to it, so every slider result can be charted, copied, exported and pinned
+- [ ] VF-82 Say what each column means for every Validate output (time, group, value, range, unit), as ML does, so View starts on the right chart with the right format
+- [ ] VF-83 Second designed views on every card that has more than one way to be read. Validate has none. For example: Shuffled prices as a histogram, a running p value or a table; Walk-forward as lines, bars per window or a timeline; Parameter sensitivity as bars, lines or a map
+- [ ] VF-84 Cards with several parts (Trade simulation, Costs and fills, Combined portfolio) let the reader choose which part View works on. Today only the first can be reached
+- [ ] VF-85 View and the menu are hidden until the card is pointed at. Always show them, and make them reachable on a phone
+- [ ] VF-86 Every choice survives a new run, another strategy and another device. Today it is kept in the browser only
+
+### Go beyond it, for every lab
+
+- [ ] VF-87 More charts: box, violin, dots, dumbbell, forest with ranges, waterfall, stacked area, radar, calendar and paths with a range. Most are already drawn in `frontend/src/charts` and cannot be picked
+- [ ] VF-88 Several outputs on one chart: any columns from any card, joined by date or name, with a second axis only when asked for
+- [ ] VF-89 Own columns by formula, for example `skill / fall` or a 20-run average, usable in any chart
+- [ ] VF-90 Filter by any column before drawing, and select on one card to light up the same dates, names or runs on all of them
+- [ ] VF-91 Full styling: title, axis names, limits, log or linear axis, number format, colour for each line, labels at points, notes on dates, height
+- [ ] VF-92 Build an output from nothing: pick data, chart and columns, give it a name, and place it on any tab
+- [ ] VF-93 An output in Python: a cell that reads the run's tables and returns a table or a chart, kept as a card. Uses Build's cells and their limits
+- [ ] VF-94 Own tabs and boards, with cards from Backtest, Optimise and Validate side by side
+- [ ] VF-95 Save a chart as a template, use it on any run, and share it as a file or link
+- [ ] VF-96 Overlay up to eight runs instead of one, and any strategies, not only runs of the same page
+- [ ] VF-97 Ready for print: size, font and light theme for SVG, PNG and PDF, and one report of chosen cards in chosen order
+- [ ] VF-98 Agents can do all of this through the API: list the outputs, make a chart, place it, export it
+- [ ] VF-99 Stays smooth: a change drawn in under 100 ms with 10,000 rows
+
+## 3. How it looks
 
 ### All tabs
 
@@ -108,7 +141,7 @@ Today only Scenarios and Compare have controls on the card. Edge has one switch,
 - [ ] VF-61 A line of grade and skill over versions
 - [ ] VF-62 Pick any two validations and see what changed. Today each is compared only with the one before
 
-## 3. The engine
+## 4. The engine
 
 - [ ] VF-63 Run one test alone. Today any change to a test means running the whole validation
 - [ ] VF-64 Python strategies take about 40 seconds on Quick. Each pass starts a new process (about 0.3 s). Keep one ready and send it many passes
@@ -131,7 +164,9 @@ Today only Scenarios and Compare have controls on the card. Edge has one switch,
 ## Order
 
 1. VF-63, then VF-1 to VF-5: settings on every card need a test that can run alone.
-2. The engine faults that change answers: VF-65 to VF-74.
-3. The look of every tab, one at a time: Edge, Stress, Verdict, Compare, Scenarios, History.
-4. The settings of each test (VF-9 to VF-29), done with its card.
-5. Speed: VF-64 and VF-75.
+2. VF-80 to VF-86: every card on the custom output engine.
+3. The engine faults that change answers: VF-65 to VF-74.
+4. The look of every tab, one at a time: Edge, Stress, Verdict, Compare, Scenarios, History.
+5. The settings of each test (VF-9 to VF-29), done with its card.
+6. Speed: VF-64 and VF-75.
+7. Beyond the engine: VF-87 to VF-99. Built once in the shared engine, so every lab gets it.

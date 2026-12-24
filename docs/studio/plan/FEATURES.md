@@ -929,7 +929,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] V-88 Chance that one strategy is really better than another on the same days, with the range of the difference (AlgoChef)
 - [x] V-89 Python strategies are validated by their own engine in every test, not turned into signals first (most of them failed before)
 - [x] V-90 The verdict says when no name in the test ever stopped trading, so past losers are missing
-- [ ] V-91 Every card at its best look, every test with its own settings, and a stronger engine. 79 points in [VALIDATE_FIXES.md](VALIDATE_FIXES.md)
+- [ ] V-91 Every card at its best look, every test with its own settings, any output drawn any way, and a stronger engine. 99 points in [VALIDATE_FIXES.md](VALIDATE_FIXES.md)
 
 ## Portfolio
 
