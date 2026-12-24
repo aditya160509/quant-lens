@@ -95,7 +95,7 @@ Merged into Factors as a section (2026-11-17). See Step 3.
 ## Step 6: Portfolio
 - [ ] Product review (written 2026-11-09)
 - [ ] One NAV key; no fake sparklines (PLAN 6.2; not in the review)
-- [ ] Build: one Portfolio page (Studio OD-20); ship and tag `portfolio-v1`
+- [ ] Build: see [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md); ship and tag `portfolio-v1`
 
 ## Step 7: Studio and Chart
 - [ ] Product review (written 2026-11-09); decide Paper

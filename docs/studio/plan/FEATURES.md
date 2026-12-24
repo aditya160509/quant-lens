@@ -989,7 +989,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ## Portfolio
 
-Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main Portfolio page takes over. Carry the ticked items across so nothing is lost.
+Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main Portfolio page takes over. Carry the ticked items across so nothing is lost. The main page's tracker is [FEATURES_PORTFOLIO.md](../../plans/FEATURES_PORTFOLIO.md); it names every item below by its old id.
 
 ### The merge (OD-20)
 
