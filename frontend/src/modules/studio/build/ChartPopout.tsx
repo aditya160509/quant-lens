@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DevChart } from "./DevChart";
-import type { DevPreview } from "./DevIDE";
+import type { DevPreview } from "./devTypes";
 
 /** Build's chart in its own window: the editor window posts symbol, preview and paused date on "studio-chart";
  *  replay controls here post back to move the debugger there. */

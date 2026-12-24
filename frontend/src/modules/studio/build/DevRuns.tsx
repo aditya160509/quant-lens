@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
-import type { QuickRun } from "./DevIDE";
+import type { QuickRun } from "./devTypes";
 
 export type RunEntry = { id: string; label: string; at: string; pinned: boolean; run: QuickRun; settings?: Record<string, unknown> };
 

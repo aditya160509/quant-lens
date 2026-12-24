@@ -5,7 +5,7 @@ import { SERIES } from "@/charts/core";
 import { Distribution } from "@/charts/Distribution";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
-import type { QuickRun } from "./DevIDE";
+import type { QuickRun } from "./devTypes";
 
 const pct = (v?: number | null) => (v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
 const sign = (v: number | null | undefined, f: (x: number) => string) => (v == null ? "" : `${v >= 0 ? "+" : "−"}${f(Math.abs(v))}`);

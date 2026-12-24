@@ -7,7 +7,7 @@ import { Distribution } from "@/charts/Distribution";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
-import type { QuickRun } from "./DevIDE";
+import type { QuickRun } from "./devTypes";
 import { drawdown, monthly, returns, rollingSharpe, stats, topDrawdowns } from "./devStats";
 
 const SECTIONS = ["Statistics", "Monthly returns", "Drawdown", "Rolling Sharpe", "Distribution"] as const;

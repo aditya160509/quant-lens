@@ -8,7 +8,7 @@ import toast from "react-hot-toast";
 import { DataTable } from "@/kit/DataTable";
 import type { FeatureSpec } from "@/modules/research/types";
 import { studio, useHome } from "../api";
-import type { QuickRun } from "../build/DevIDE";
+import type { QuickRun } from "../build/devTypes";
 import { DevRobust } from "../build/DevRobust";
 import { DevTearsheet } from "../build/DevTearsheet";
 import { RunSummary } from "../build/RunSummary";

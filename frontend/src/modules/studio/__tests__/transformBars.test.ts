@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { causalBox, csvCell, MAX_BRICKS, toCsv, transformBars } from "../build/DevChart";
+import { causalBox, MAX_BRICKS, transformBars } from "../chart/bars";
+import { csvCell, toCsv } from "../chart/csv";
 
 const bar = (i: number, close: number) => ({ time: i * 864e5, open: close, high: close + 1, low: close - 1, close, volume: 100 });
 

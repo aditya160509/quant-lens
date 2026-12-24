@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { FeatureSpec } from "@/modules/research/types";
 import { studio } from "../api";
-import type { QuickRun } from "../build/DevIDE";
+import type { QuickRun } from "../build/devTypes";
 import { RunSummary } from "../build/RunSummary";
 
 type Snap = { name: string; version: number; files: Record<string, string>; run: QuickRun | null };

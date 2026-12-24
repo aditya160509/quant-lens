@@ -3,7 +3,7 @@
 import { DiffEditor } from "@monaco-editor/react";
 import { Group, Panel, Separator, type GroupImperativeHandle } from "react-resizable-panels";
 import Link from "next/link";
-import { ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, Bug, CircleAlert, Gauge, SquareTerminal, Play, StepBack, StepForward, CornerDownRight, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "lucide-react";
+import { ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
@@ -24,168 +24,26 @@ import { fitWorkspace, LayoutsDialog, targets, useWorkspaces, WorkspaceItems, ty
 import { DevRobust } from "./DevRobust";
 import { DevRuns, type RunEntry } from "./DevRuns";
 import { DevTearsheet } from "./DevTearsheet";
-import { MIN_TRADES, RunSummary, type Stat, StatStrip } from "./RunSummary";
-import { minMax, tradeSummary } from "./devStats";
 import { PaneBoundary } from "./PaneBoundary";
+import { bpExtra, DebugPane, NO_BP_OPT } from "./DebugPane";
+import { ResultsPane } from "./ResultsPane";
 import { NotifyBell } from "./NotifyBell";
+import { CellPlots, CursorDate, finder, KV, pct, show, Spark, tableOf, Tester, VarGrid } from "./DevParts";
+import type { Point, DevPreview, Profile, QuickRun, Sym, Debug, QC, Member, Version, Timeline, Snapshot, Shelved, Snippet, RunSum, Logpoint, Tab, CellPlot, CellRow, View, Rail, TestRow, Spec, Saved } from "./devTypes";
 import { Terminal, type TerminalHost } from "./Terminal";
 
-type Log = { date: string; symbol: string | null; line: number; text: string; level: string; fields?: Record<string, unknown> | null };
-type Point = { date: string; symbol: string | null; value: number | null };
-type Frame = { file: string; line: number; column: number; function: string };
-export type Draw = { styles: Record<string, { color: string | null; width: number; style: string }>; hlines: { value: number; chart: string; color: string | null; name: string }[]; fills: { a: string; b: string; color: string | null }[]; bg: { date: string; color: string }[] };
-export type DevPreview = {
-  status: string; reason?: string; line?: number | null;
-  problem?: { file?: string | null; line?: number | null; column?: number | null; exception_type?: string | null; traceback?: Frame[] | null } | null;
-  trades: Record<string, unknown>[]; bars?: { date: string; close: number }[]; logs?: Log[] | null; plots?: Record<string, Point[]> | null; plot_charts?: Record<string, string> | null; draw?: Draw | null;
-  marks?: { date: string; symbol: string; label: string }[] | null; tables?: Record<string, { date: string; symbol: string | null; cells: Record<string, unknown> }[]> | null;
-  warmup?: { bars: number; first_eligible_date: string | null } | null; settings_overrides?: Record<string, unknown> | null;
-  order_lines?: { file: string; line: number; count: number; dates: string[] }[] | null; locals?: Record<string, unknown> | null;
-  repaint?: { cuts: number; changed: number; dates: string[] } | null;
-  symbol_stats?: { symbol: string; trades: number; pnl: number; wins: number; max_dd: number; win_rate: number }[] | null;
-  regimes?: { regime: string; from: string; to: string }[] | null;
-  regime_pnl?: { regime: string; trades: number; pnl: number; win_rate: number; days: number }[] | null;
-  usage?: { seconds: number; seconds_limit: number; memory_mb: number; memory_limit_mb: number } | null;
-  invariants?: { count: number; rows: { date: string; symbol: string | null; file: string; line: number; text: string }[] } | null;
-  coverage?: Record<string, { hit: number[]; lines: number[] }> | null;
-};
-/** Icicle chart: one row per stack depth, width = inclusive seconds; callees sit inside their caller's span. */
-function Flame({ stacks }: { stacks: { path: string[]; seconds: number }[] }) {
-  type N = { name: string; sec: number; kids: Map<string, N> };
-  const root: N = { name: "", sec: 0, kids: new Map() };
-  for (const { path, seconds } of stacks) {
-    let n = root; // stacks are inclusive per path: a node's width is its own entry
-    for (const f of path) { let k = n.kids.get(f); if (!k) { k = { name: f, sec: 0, kids: new Map() }; n.kids.set(f, k); } n = k; }
-    n.sec = seconds;
-  }
-  const rows: { name: string; left: number; width: number; sec: number }[][] = [];
-  const total = [...root.kids.values()].reduce((a, k) => a + k.sec, 0) || 1;
-  const walk = (n: N, depth: number, left: number) => { let x = left; for (const k of [...n.kids.values()].sort((a, b) => b.sec - a.sec)) { (rows[depth] ??= []).push({ name: k.name, left: x, width: k.sec / total, sec: k.sec }); walk(k, depth + 1, x); x += k.sec / total; } };
-  walk(root, 0, 0);
-  return <div className="dv-flame">{rows.map((row, d) => <div key={d} className="dv-flame-row">{row.map((c, i) => <div key={i} title={`${c.name}  ${c.sec.toFixed(4)} s`} style={{ left: `${c.left * 100}%`, width: `${Math.max(c.width * 100, 0.2)}%` }}>{c.name}</div>)}</div>)}</div>;
-}
-type Profile = { lines?: { file?: string; line: number; seconds: number; hits?: number; source?: string }[]; functions?: { function?: string; name?: string; seconds: number; calls?: number }[]; stacks?: { path: string[]; seconds: number }[] };
-export type QuickRun = { job_id: string; level: "quick" | "full"; status: string; progress?: { percent?: number; message?: string; partial?: { symbols?: number; bars?: number; elapsed_seconds?: number; budget_seconds?: number } } | null;
-  error?: string | null; delta?: { total_return: number | null; sharpe: number | null; trades: number | null } | null;
-  result?: { summary_cards?: { label: string; value: number | null }[]; charts?: { equity_curve?: { date: string; strategy: number; benchmark: number | null }[] }; tables?: { trades?: Record<string, unknown>[] };
-    meta?: { headline?: string; total_return?: number; metrics?: Record<string, number | null>; trade_split?: Record<string, Record<string, number>>; open_trades?: number; benchmark?: string | null;
-      period?: [string, string]; universe?: { requested?: number; held?: number }; holdout_from?: string | null; fill_model?: string; data_version?: string; exposure?: { time_in_market?: number } } } };
-type Sym = { name: string; kind: string; line: number; column: number; children: Sym[] };
-type Debug = { date: string; symbol: string; bar_index: number; state: Record<string, unknown>; context: Record<string, number | null>; orders: Record<string, unknown>[]; fills: Record<string, unknown>[];
-  previous_date: string | null; next_date: string | null; breakpoint?: { file: string; line: number; hit_count: number; locals: Record<string, unknown>; stack?: { file: string; line: number; function: string }[]; exception?: string | null; watch?: { name: string; before: unknown; after: unknown } | null } | null; equity_change?: number | null };
-type QC = { ok: boolean; code: string; symbols: string[]; converted: { line: number; before: string; after: string }[]; unconverted: { line: number; source: string; reason: string }[] };
-type Member = { name: string; kind: string; signature: string | null; documentation: string | null };
-type Version = { version: number; created: number; actor: string };
-type Timeline = Version & { name: string; tags: string[]; locked: boolean; sharpe: number | null; total_return: number | null; spark: number[] };
-type Snapshot = { at: number; files: Record<string, string> };
-type Shelved = { name: string; at: number; files: Record<string, string> };
-type Snippet = { id: string; name: string; prefix: string; body: string; description: string; tags?: string[] };
-type RunSum = { total_return?: number; sharpe?: number | null; trades?: number };
-export type Logpoint = { file: string; line: number; message: string };
-type Tab = "tester" | "problems" | "output" | "plots" | "trades" | "debug" | "console" | "cells" | "preview";
-/** The chart's crosshair date in the status bar (listens to studio:cursor-date, so DevIDE does not re-render on mouse moves). */
-function CursorDate() {
-  const [d, setD] = useState("");
-  useEffect(() => { const on = (e: Event) => setD((e as CustomEvent<string>).detail); window.addEventListener("studio:cursor-date", on); return () => window.removeEventListener("studio:cursor-date", on); }, []);
-  return d ? <span title="Chart cursor date">{d}</span> : null;
-}
 const hasCellsFor = (src?: string) => /^\s*# %%/m.test(src ?? "");
-type CellPlot = { name: string; x: string[]; series: Record<string, (number | null)[]> };
-type CellRow = { index: number | null; line?: number; stdout: string; value: unknown; error: string | null; error_line: number | null; seconds: number; plots?: CellPlot[] };
-/** plot() output from a cell or the Console's Python session. */
-export function CellPlots({ plots }: { plots?: CellPlot[] }) {
-  return <>{(plots ?? []).map((p, i) => {
-    const keys = Object.keys(p.series);
-    return <div key={i} className="dv-plot"><b>{p.name}</b><TimeSeries data={p.x.map((d, j) => ({ date: d, ...Object.fromEntries(keys.map((k) => [k, p.series[k]![j]])) }))} series={keys.map((k, j) => ({ key: k, label: k, color: SERIES[j % SERIES.length]! }))} height={180} legend={keys.length > 1} /></div>;
-  })}</>;
-}
-type View = "code" | "results" | "tearsheet" | "robust" | "runs" | "selection";
 const VIEW_LABEL: Record<Exclude<View, "code">, string> = { results: "Results", tearsheet: "Tearsheet", robust: "Robustness", runs: "Runs", selection: "Selection" };
-type Rail = "files" | "outline" | "search" | "versions" | "tests" | "docs" | "templates";
-type TestRow = { file: string; name: string; line: number; status: "passed" | "failed" | "error"; seconds: number; message?: string; error_line?: number };
 const TEST_FILE = "from studio.testing import bars\n\n\ndef test_closes_are_positive():\n    b = bars(50)\n    assert min(b[\"close\"]) > 0\n";
-type Spec = { code: string; files?: Record<string, string>; params: Record<string, { value: number; min?: number | null; max?: number | null; step?: number | null }>; [k: string]: unknown };
-export type Saved = "saved" | "draft" | "saving" | "conflict" | "new";
 
-const show = (v: unknown) => (v === null || v === undefined ? "—" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : typeof v === "object" ? JSON.stringify(v) : String(v));
-const pct = (v?: number) => (v === undefined ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
 const DOC_SCOPES = ["ctx", "portfolio_ctx", "numpy", "pandas", "math", "statistics"];
 const RAILS: [Rail, ReactNode, string][] = [
   ["files", <FileCode2 key="f" size={18} />, "Explorer"], ["outline", <ListTree key="o" size={18} />, "Outline"], ["search", <Search key="s" size={18} />, "Search"],
   ["versions", <GitBranch key="v" size={18} />, "Versions"], ["tests", <FlaskConical key="x" size={18} />, "Tests"], ["docs", <BookOpen key="d" size={18} />, "Docs"], ["templates", <LayoutTemplate key="t" size={18} />, "Starters"],
 ];
 
-const money = (v: number) => `${v < 0 ? "−" : ""}$${Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
-/** Strategy Tester summary: every headline number on one screen, colour only where it means gain or loss. */
-function Tester({ trades, inputs, scope, hasInputs }: { trades: Record<string, unknown>[]; inputs: ReactNode; scope: string; hasInputs: boolean }) {
-  const s = useMemo(() => tradeSummary(trades), [trades]);
-  // Run feedback in place: after a re-run, tiles that moved show a ±delta that fades out.
-  const last = useRef<typeof s | null>(null);
-  const [diff, setDiff] = useState<Record<string, string>>({});
-  useEffect(() => {
-    const p = last.current; last.current = s;
-    if (!p?.trades || !s.trades) return;
-    const sign = (v: number, f: (x: number) => string) => (v ? `${v > 0 ? "+" : "−"}${f(Math.abs(v))}` : "");
-    const d: Record<string, string> = {
-      "Net P&L": sign(s.net - p.net, money), "Max drawdown": sign(s.maxdd - p.maxdd, money), Trades: sign(s.trades - p.trades, String),
-      "Win rate": s.win !== null && p.win !== null ? sign(Math.round((s.win - p.win) * 100), (x) => `${x}pp`) : "",
-    };
-    setDiff(d);
-    const t = setTimeout(() => setDiff({}), 3000); return () => clearTimeout(t);
-  }, [s]);
-  const few = s.trades < MIN_TRADES, na = { value: "n/a", muted: true, title: `${s.trades} trade${s.trades === 1 ? "" : "s"}: too few for this ratio` };
-  const stats: Stat[] = [
-    { label: "Net P&L", value: money(s.net), tone: s.net >= 0 ? "up" : "down", sub: diff["Net P&L"] }, { label: "Max drawdown", value: money(s.maxdd), tone: s.maxdd < 0 ? "down" : null, sub: diff["Max drawdown"] },
-    few ? { label: "Win rate", ...na } : { label: "Win rate", value: s.win === null ? "–" : `${(s.win * 100).toFixed(0)}%`, sub: diff["Win rate"] },
-    few ? { label: "Profit factor", ...na } : { label: "Profit factor", value: s.pf === null ? "–" : s.pf.toFixed(2), tone: s.pf === null ? null : s.pf >= 1 ? "up" : "down" },
-    { label: "Trades", value: String(s.trades), sub: diff.Trades }, few ? { label: "Avg trade", ...na } : { label: "Avg trade", value: s.avg === null ? "–" : money(s.avg), tone: s.avg === null ? null : s.avg >= 0 ? "up" : "down" },
-  ];
-  return (
-    <div className="dv-tester">
-      <div className="dv-tester-main">
-      <p className="dv-scope">{scope}</p>
-      {s.trades ? <StatStrip stats={stats} /> : <p className="dv-empty">Run the preview to see results</p>}
-      {s.curve.length > 1 ? <TimeSeries data={s.curve} series={[{ key: "net", label: "Cumulative P&L", color: "var(--text-2)" }, { key: "dd", label: "Drawdown", color: "var(--down)" }]} height={140} legend={false} /> : null}
-      </div>
-      {hasInputs ? <aside className="dv-tester-set" aria-label="Inputs"><h4>Inputs</h4>{inputs}</aside> : null}
-    </div>
-  );
-}
 
-/** Variables at a paused bar: name and value, numbers right-aligned. */
-type VarTable = { shape: number[]; columns: string[]; dtypes: string[]; summary: ({ min?: number; max?: number; mean?: number; missing: number } | null)[]; spark: ((number | null)[] | null)[];
-  head: unknown[][]; head_index: (string | number)[]; index: (string | number)[]; rows: unknown[][] };
-const tableOf = (v: unknown) => (v && typeof v === "object" && "__table__" in v ? (v as { __table__: VarTable }).__table__ : null);
-/** Variable explorer: a DataFrame, Series or array local with types, a summary, a sparkline, and its first and last rows. */
-function VarGrid({ t, open }: { t: VarTable; open?: boolean }) {
-  const row = (r: unknown[], i: string | number) => <tr key={`r${i}`}><th>{i}</th>{r.map((x, j) => <td key={j}>{show(x)}</td>)}</tr>;
-  return (
-    <details className="dv-vgrid" open={open}><summary>{t.shape.join(" × ")}</summary>
-      <div><table>
-        <thead><tr><th />{t.columns.map((c, j) => <th key={c} title={t.dtypes[j]}>{c}<small>{t.dtypes[j]}</small></th>)}</tr></thead>
-        {t.shape[0] > 10 ? <tbody className="dv-vsum">
-          <tr><th>min · max</th>{t.summary.map((m, j) => <td key={j}>{m?.min !== undefined ? `${show(m.min)} · ${show(m.max)}` : "—"}</td>)}</tr>
-          <tr><th>mean</th>{t.summary.map((m, j) => <td key={j}>{show(m?.mean)}</td>)}</tr>
-          <tr><th>missing</th>{t.summary.map((m, j) => <td key={j}>{m ? m.missing : "—"}</td>)}</tr>
-          <tr><th />{t.spark.map((v, j) => <td key={j}>{(v?.filter((x) => x !== null).length ?? 0) > 1 ? <Spark values={v!.filter((x): x is number => x !== null)} /> : null}</td>)}</tr>
-        </tbody> : null}
-        <tbody>{t.head.map((r, i) => row(r, t.head_index[i]))}{t.head.length ? <tr className="dv-vgap"><th>…</th>{t.columns.map((c) => <td key={c} />)}</tr> : null}{t.rows.map((r, i) => row(r, t.index[i]))}</tbody>
-      </table></div>
-    </details>
-  );
-}
-function KV({ rows }: { rows: Record<string, unknown> }) {
-  return <dl className="dv-kv">{Object.entries(rows).map(([k, v]) => { const t = tableOf(v); return <div key={k}><dt>{k}</dt><dd data-num={typeof v === "number" || undefined}>{t ? <VarGrid t={t} /> : show(v)}</dd></div>; })}</dl>;
-}
 
-/** Find every match of a query in the project files. */
-function finder(query: string, opt: { regex: boolean; caseSensitive: boolean; word: boolean }): RegExp | null {
-  if (!query) return null;
-  try {
-    const body = opt.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(opt.word ? `\\b(?:${body})\\b` : body, opt.caseSensitive ? "g" : "gi");
-  } catch { return null; }
-}
 
 /** Build › Dev: a project rail, the editor in tabs, Problems / Output / Plots / Trades / Debug below, preview and checks on the right, a status bar. */
 export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, trial, readOnly, onReload, version, stale, onPause, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
@@ -296,13 +154,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const [plotsOn, setPlotsOn] = useState<Record<string, boolean>>({});
   const [dbg, setDbg] = useState<Debug | null>(null);
   const [dbgDate, setDbgDate] = useState("");
-  const [watches, setWatches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("studio:watch") ?? "[]"); } catch { return []; } });
-  const [watchRows, setWatchRows] = useState<{ expression: string; error: string | null; value: unknown; history: { date: string; value: number }[] }[]>([]);
-  const [watchIn, setWatchIn] = useState("");
-  const [cond, setCond] = useState("");
-  const [hitN, setHitN] = useState("");
-  const [trig, setTrig] = useState("");
-  const [dwatch, setDwatch] = useState("");
+  const [bpOpt, setBpOpt] = useState(NO_BP_OPT);
   const lastRun = useRef<{ level: "quick" | "full"; settings: Record<string, unknown> } | null>(null);
   const [bps, setBps] = useState<Record<string, number[]>>({});
   const [q, setQ] = useState(""); const [rep, setRep] = useState("");
@@ -620,10 +472,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const re = finder(q, opt);
   const hits = re ? Object.entries(files).flatMap(([f, text]) => text.split("\n").flatMap((line, i) => { re.lastIndex = 0; return re.test(line) ? [{ file: f, line: i + 1, text: line }] : []; })) : [];
 
-  useEffect(() => {
-    if (!dbg || !watches.length) { setWatchRows([]); return; }
-    void studio<typeof watchRows>("POST", "/build/watch", { spec, symbol: dbg.symbol, date: dbg.date, expressions: watches }).then(setWatchRows, () => undefined);
-  }, [dbg, watches]); // eslint-disable-line react-hooks/exhaustive-deps
   type Cmt = { id: string; thread_id: string; file: string; line: number; text: string; author: string; created: number; date?: string | null; symbol?: string | null; resolved?: boolean };
   const [cmts, setCmts] = useState<Cmt[]>([]);
   const [thread, setThread] = useState<{ file: string; line: number; date?: string; symbol?: string } | null>(null);
@@ -682,10 +530,9 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const openView = (v: Exclude<View, "code">) => { setExtra((x) => (x.includes(v) ? x : [...x, v])); setView(v); };
   const closeView = (v: Exclude<View, "code">) => { setExtra((x) => x.filter((y) => y !== v)); if (view === v) setView("code"); };
   useEffect(() => { if (!open_.chart) setPlaying(false); }, [open_.chart]);
-  const bpExtra = () => { const [tf, tl] = trig.split(":"); return { condition: cond || null, hit: Number(hitN) > 0 ? Number(hitN) : null, trigger: trig ? { file: tf, line: Number(tl) } : null }; };
   const startDebug = () => {
     const bp = Object.entries(bps).flatMap(([file, lines]) => lines.map((line) => ({ file, line })))[0];
-    debug(bp ? { date: dbgDate || (prev?.bars?.[0]?.date ?? ""), breakpoint: { ...bp, ...bpExtra() } } : {});
+    debug(bp ? { date: dbgDate || (prev?.bars?.[0]?.date ?? ""), breakpoint: { ...bp, ...bpExtra(bpOpt) } } : {});
   };
   const [tests, setTests] = useState<TestRow[]>([]);
   const [testing, setTesting] = useState(false);
@@ -982,40 +829,8 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const priceRows = panelOpen && tab === "plots" ? (prev?.bars ?? []).map((b) => ({ date: b.date, close: b.close, ...Object.fromEntries(plots.filter(([n]) => prev?.plot_charts?.[n] === "main" && plotsOn[n] !== false).map(([n, pts]) => [n, pts.find((p) => p.date === b.date)?.value ?? null])) })) : [];
   const mainPlots = plots.filter(([n]) => prev?.plot_charts?.[n] === "main");
 
-  const resultsView = view === "results" ? (() => {
-                const r = version ? runs[version] : undefined;
-                const m = quick?.result?.meta;
-                return (
-                  <div className="dv-results">
-                    <div className="dv-dbar">
-                      <button className="btn sm" disabled={!canRun || starting || running} onClick={() => runCode("full")}>Full backtest<kbd>⌘⇧↵</kbd></button>
-                      <button className="btn sm" onClick={runProfile}>Profile</button>
-                      {running ? <button className="btn sm" onClick={onCancel}>Cancel<kbd>Esc</kbd></button> : null}
-                      {quick ? <span className="dv-count">{rc.cur.name !== "Default" ? `${rc.cur.name}, ` : ""}{quick.level === "quick" ? "not in the ledger" : "recorded in the ledger"}</span> : null}
-                      {m && quick?.job_id ? <span className="dv-dbar-end"><Link className="btn sm" href={`/studio/report/${quick.job_id}`}>Open report</Link><button className="btn sm ghost" title="Open the report in its own window" onClick={() => window.open(`/studio/report/${quick.job_id}`, "atlas-report", "popup,width=1180,height=820")}>Pop out</button>{quick.level === "full" ? <Link className="btn sm" href="/studio/backtest">Open in Backtest</Link> : null}</span> : null}
-                    </div>
-                    {running ? <div className="dv-prog"><i style={{ width: `${quick!.progress?.percent ?? 2}%` }} /><span>{quick!.progress?.message ?? "Queued"}</span></div> : null}
-                    {quick?.status === "failed" ? <p className="bd-find error"><b>Failed</b>{quick.error}</p> : null}
-                    {quick?.status === "cancelled" ? <p className="dv-empty">Cancelled</p> : null}
-                    {!quick && !r && !starting && !profile ? <p className="dv-empty">Run a backtest to see results.</p> : null}
-                    {m ? <>
-                      <RunSummary quick={quick!} />
-                    </> : !quick && r ? (
-                      <div className="kpis">
-                        <div className="kpi"><span>v{version} return</span><b>{pct(r.total_return)}</b></div>
-                        <div className="kpi"><span>Sharpe</span><b>{r.sharpe?.toFixed(2) ?? "—"}</b></div>
-                        <div className="kpi"><span>Trades</span><b>{r.trades ?? "—"}</b></div>
-                      </div>
-                    ) : null}
-                    {stale && (m || r) ? <p className="bd-find warning"><b>Edited</b>the code differs from the run shown</p> : null}
-                    {profile === "loading" ? <p className="dv-empty">Profiling…</p> : profile ? <div className="dv-dgrid">
-                      <div><h4>Slowest lines</h4>{profile.lines?.length ? <DataTable rows={profile.lines.map((l) => ({ line: l.line, file: l.file ?? "main.py", seconds: l.seconds, hits: l.hits ?? null, source: l.source ?? "" }))} /> : <p className="dv-empty">No data</p>}</div>
-                      {profile.stacks?.length ? <div style={{ gridColumn: "1 / -1" }}><h4>Flame graph</h4><Flame stacks={profile.stacks} /></div> : null}
-                      <div><h4>Time per function</h4>{profile.functions?.length ? <DataTable rows={profile.functions.map((f) => ({ function: f.function ?? f.name ?? "", seconds: f.seconds, calls: f.calls ?? null }))} /> : <p className="dv-empty">No data</p>}</div>
-                    </div> : null}
-                  </div>
-                );
-              })() : null;
+  const resultsView = view === "results" ? <ResultsPane quick={quick ?? null} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} running={!!running} starting={starting} stale={!!stale} profile={profile} config={rc.cur.name}
+    onFull={() => runCode("full")} onProfile={runProfile} onCancel={() => onCancel?.()} /> : null;
 
   const focus = !iconsOpen && !railOpen && !panelOpen;
   // Layout, run and appearance pages for the one settings window (gear at the foot of the activity bar).
@@ -1154,50 +969,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                 <Terminal host={{ ...termHost, split: { on: termSplit, toggle: () => setTermSplit((x) => !x) } }} />
                 {termSplit ? <Terminal host={{ ...termHost, storeKey: `${termHost.storeKey}:2`, saved: 0 }} /> : null}
               </div> : null}
-              {tab === "debug" ? (
-                <div className="dv-debug">
-                  <div className="dv-dbar">
-                    <input className="input" type="date" aria-label="Stop at date" value={dbgDate} onChange={(e) => setDbgDate(e.target.value)} />
-                    <button className="btn sm primary" onClick={() => debug({ date: dbgDate })}><Bug size={13} />Stop here<kbd>F5</kbd></button>
-                    <button className="btn sm" disabled={!dbg?.previous_date} onClick={() => debug({ step: -1 })}><StepBack size={13} />Bar</button>
-                    <button className="btn sm" disabled={!dbg?.next_date} onClick={() => debug({ step: 1 })}><StepForward size={13} />Bar<kbd>F10</kbd></button>
-                    <button className="btn sm" disabled={!dbg} onClick={() => stepLine()}><CornerDownRight size={13} />Line<kbd>F11</kbd></button>
-                    <button className="btn sm" disabled={!dbg?.breakpoint} title="Run called functions without stopping in them" onClick={() => stepLine(undefined, "over")}>Over</button>
-                    <button className="btn sm" disabled={(dbg?.breakpoint?.stack?.length ?? 0) < 2} title="Run to the caller (⇧F11)" onClick={() => stepLine(undefined, "out")}>Out</button>
-                    <button className="btn sm" onClick={() => debug({ breakpoint: { file: active, line: 1, exceptions: true } })}>Next exception</button>
-                    <button className="btn sm" disabled={!dbg} onClick={() => debug({ event: "order" })}>Next order</button>
-                    <button className="btn sm" disabled={!dbg} onClick={() => debug({ event: "fill" })}>Next fill</button>
-                    <button className="btn sm" disabled={!dbg} onClick={() => debug({ event: "equity", loss_fraction: 0.05 })}>Next 5% loss day</button>
-                    <span className="dv-sep" />
-                    <input className="input" aria-label="Breakpoint condition" placeholder="condition" value={cond} onChange={(e) => setCond(e.target.value)} />
-                    <input className="input" type="number" min={1} style={{ width: 64 }} aria-label="Stop on hit number" placeholder="hit #" value={hitN} onChange={(e) => setHitN(e.target.value)} />
-                    <select className="input" aria-label="Only after breakpoint" value={trig} onChange={(e) => setTrig(e.target.value)}><option value="">Always on</option>{Object.entries(bps).flatMap(([f, ls]) => ls.map((l) => <option key={`${f}:${l}`} value={`${f}:${l}`}>After {f}:{l}</option>))}</select>
-                    <button className="btn sm" onClick={() => debug({ breakpoint: { file: active, line: cursor.line, ...bpExtra() } })}>Break at {active}:{cursor.line}</button>
-                    <span className="dv-sep" />
-                    <input className="input" style={{ width: 120 }} aria-label="Break when this value changes" placeholder="self.position" value={dwatch} onChange={(e) => setDwatch(e.target.value.trim())} />
-                    <button className="btn sm" disabled={!/^(self\.)?[A-Za-z_]\w*$/.test(dwatch)} onClick={() => debug({ breakpoint: { file: active, line: 1, watch: dwatch, hit: Number(hitN) > 0 ? Number(hitN) : null } })}>Break on change</button>
-                  </div>
-                  {dbg ? (
-                    <div className="dv-dgrid">
-                      <div><h4>{dbg.symbol} · {dbg.date} · bar {dbg.bar_index}{dbg.breakpoint ? ` · hit ${dbg.breakpoint.hit_count}` : ""}{dbg.breakpoint?.watch ? ` · ${dbg.breakpoint.watch.name}: ${JSON.stringify(dbg.breakpoint.watch.before)} → ${JSON.stringify(dbg.breakpoint.watch.after)}` : ""}{dbg.equity_change != null ? ` · ${pct(dbg.equity_change)}` : ""}</h4>
-                        {dbg.breakpoint?.exception ? <p className="bd-find error"><b>{dbg.breakpoint.exception}</b></p> : null}
-                        <KV rows={dbg.context} />
-                        {(dbg.breakpoint?.stack?.length ?? 0) > 1 ? <div className="dv-trace">{dbg.breakpoint!.stack!.map((f, i) => <button key={i} className="dv-item" onClick={() => goto(f.file, f.line)}>{f.function}<span>{f.file}:{f.line}</span></button>)}</div> : null}</div>
-                      <div><h4>{dbg.breakpoint ? "Locals and self" : "self"}</h4>
-                        {Object.entries({ ...dbg.state, ...(dbg.breakpoint?.locals ?? {}) }).filter(([, v]) => Array.isArray(v) && v.length > 0 && typeof v[0] === "object" && v[0] !== null && "entry_date" in v[0]).map(([k]) => <button key={k} className="btn sm ghost" onClick={() => setTab("trades")}>{k}: open in Trades</button>)}
-                        {Object.keys({ ...dbg.state, ...(dbg.breakpoint?.locals ?? {}) }).length ? <KV rows={{ ...dbg.state, ...(dbg.breakpoint?.locals ?? {}) }} /> : <p className="dv-empty">No attributes</p>}</div>
-                      <div><h4>Watch</h4>
-                        <form className="dv-dbar" onSubmit={(e) => { e.preventDefault(); if (!watchIn.trim()) return; const w = [...watches, watchIn.trim()]; setWatches(w); setWatchIn(""); try { localStorage.setItem("studio:watch", JSON.stringify(w)); } catch { /* private window */ } }}>
-                          <input className="input" aria-label="Watch expression" placeholder="rsi(close, 14)" value={watchIn} onChange={(e) => setWatchIn(e.target.value)} />
-                        </form>
-                        {watchRows.map((r, i) => <div key={r.expression} className="dv-watch"><code>{r.expression}</code><b className={r.error && !(r.expression in (dbg.breakpoint?.locals ?? {})) ? "error" : undefined} title={r.error ?? r.history.map((h) => `${h.date}  ${h.value}`).join("\n")}>{r.error ? String((dbg.breakpoint?.locals ?? {})[r.expression] ?? r.error) : (typeof r.value === "number" ? +r.value.toFixed(4) : String(r.value))}</b>
-                          <button className="icon-btn" aria-label="Remove watch" onClick={() => { const w = watches.filter((_, k) => k !== i); setWatches(w); try { localStorage.setItem("studio:watch", JSON.stringify(w)); } catch { /* private window */ } }}>×</button></div>)}</div>
-                      <div><h4>Orders</h4>{dbg.orders.length ? <DataTable rows={dbg.orders} /> : <p className="dv-empty">None this bar</p>}
-                        <h4>Fills</h4>{dbg.fills.length ? <DataTable rows={dbg.fills} /> : <p className="dv-empty">None this bar</p>}</div>
-                    </div>
-                  ) : <p className="dv-empty">Stops at the last preview trade, or the date set</p>}
-                </div>
-              ) : null}
+              {tab === "debug" ? <DebugPane spec={spec} dbg={dbg} date={dbgDate} onDate={setDbgDate} debug={debug} onStepLine={(how) => stepLine(undefined, how)} bps={bps} at={{ file: active, line: cursor.line }} opt={bpOpt} onOpt={setBpOpt} goto={goto} onTrades={() => setTab("trades")} /> : null}
             </>
   );
   const railPanel = (
@@ -1543,8 +1315,3 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   );
 }
 
-function Spark({ values }: { values: number[] }) {
-  const [lo, hi] = minMax(values), w = 120, h = 22;
-  const d = values.map((v, i) => `${i ? "L" : "M"}${(i / (values.length - 1)) * w},${h - ((v - lo) / (hi - lo || 1)) * h}`).join("");
-  return <svg className="dv-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden><path d={d} fill="none" stroke={values.at(-1)! >= values[0] ? "var(--up)" : "var(--down)"} strokeWidth="1.5" /></svg>;
-}

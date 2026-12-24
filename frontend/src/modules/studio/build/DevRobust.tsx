@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Distribution } from "@/charts/Distribution";
-import type { QuickRun } from "./DevIDE";
+import type { QuickRun } from "./devTypes";
 import { bootstrapTrades, percentile, shuffleTrades } from "./devStats";
 
 const SEED = 42;
