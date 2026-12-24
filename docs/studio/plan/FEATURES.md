@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 215 | 1 | 0 | 23 |
 | Chart | 48 | 6 | 41 | 7 |
-| Backtest | 24 | 23 | 10 | 2 |
+| Backtest | 24 | 23 | 11 | 2 |
 | Optimise | 16 | 11 | 8 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 1 | 0 | 21 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 410 | 137 | 166 | 45 |
+| **Total** | 410 | 137 | 167 | 45 |
 
 ## Home (`/studio`)
 
@@ -569,6 +569,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [ ] EX-53 Your own results page in Python (`results.py`): metrics, tables, plots
 - [ ] EX-54 Your own HTML results page in a locked frame
 - [ ] EX-55 Annotate trades and reuse report blocks across strategies
+- [ ] EX-140 Launch several runs together (different universes, dates or settings) and compare them in one table
 
 ## Optimise (`/studio/optimise`)
 
