@@ -8,6 +8,7 @@ import type { FeatureRun } from "@/modules/research/ResearchApp";
 import type { FeatureSpec, InputSpec, Row } from "@/modules/research/types";
 import { studio, useHome, type Freshness, type Ledger } from "./api";
 import { metaOf, type LimitRow } from "./types";
+import { SweepEstimate } from "./views/sweep/SearchSpace";
 import "./studio.css";
 
 const show = (row: LimitRow, v: number | null) => (v === null ? "—" : row.format === "pct" ? pct(v, 0) : row.format === "int" ? String(Math.round(v)) : v.toFixed(1));
@@ -45,11 +46,13 @@ export function TrialChip({ ledger, strategyId }: { ledger: Ledger; strategyId?:
 export function StudioContext({ feature, run }: { feature: FeatureSpec; run: FeatureRun }) {
   const r = run.result;
   const m = r ? metaOf(r) : null;
+  const oneOff = feature.id === "st01" ? (r?.meta as { run?: { payload?: { params?: Record<string, number> } } } | undefined)?.run?.payload?.params : undefined;
   const limits = (r?.tables.my_limits ?? []) as LimitRow[];
   const printed = (r?.tables.limits ?? []) as Row[];
   return (
     <>
       <RunContext feature={feature} run={run} />
+      {feature.id === "st02" ? <SweepEstimate feature={feature} run={run} /> : null}
       {feature.id === "st04" ? <MemberChips run={run} /> : null}
       {m && r ? (
         <div className="st-strip" data-testid="studio-strip">
@@ -61,8 +64,9 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
               </div>
             </details>
           ) : null}
-          {feature.id === "st01" && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
-          {feature.id === "st01" ? <span className="chip num">{m.period[0]} to {m.period[1]}</span> : null}
+          {(feature.id === "st01" || feature.id === "st02") && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
+          {oneOff ? <span className="chip warn num" title="Run with these values; the saved strategy is unchanged">{Object.entries(oneOff).map(([k, v]) => `${k} ${v}`).join(", ")}</span> : null}
+        {(feature.id === "st01" || feature.id === "st02") && m.period ? <span className="chip num">{m.period[0]} to {m.period[1]}</span> : null}
           <span style={{ flex: 1 }} />
           {m.costs_off ? <span className="chip warn" data-testid="costs-off">costs off</span> : null}
           {m.few_trades ? <span className="chip warn" title="Fewer than 30 trades: every statistic here is weak">few trades</span> : null}

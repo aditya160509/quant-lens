@@ -274,8 +274,10 @@ def effective_trials(returns: list[np.ndarray]) -> float:
     m = m[keep]
     if size < 3 or len(m) < 2:
         return float(len(m) + flat)
-    lam = np.clip(np.linalg.eigvalsh(np.corrcoef(m)), 0, None)
-    return float(lam.sum() ** 2 / (lam**2).sum()) + flat
+    z = m - m.mean(axis=1, keepdims=True)
+    z /= np.linalg.norm(z, axis=1, keepdims=True)
+    gram = z.T @ z if size < len(z) else z @ z.T  # both have the correlation matrix's eigenvalues; their squares sum to the squared norm
+    return float(len(z) ** 2 / (gram**2).sum()) + flat
 
 
 def ledger(sid: str, detail: bool = True) -> dict:

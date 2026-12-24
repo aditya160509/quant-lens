@@ -3,6 +3,7 @@
 import time
 
 import numpy as np
+import pytest
 
 from app.services.studio_v3.core import optimise as O
 from app.services.studio_v3.core import store
@@ -41,8 +42,6 @@ def test_thousand_cells_one_symbol_under_ten_seconds_and_every_cell_is_a_trial(t
 
 
 def test_custom_objective_and_link_rule_are_checked_and_applied():
-    import pytest
-
     from app.services.studio_v3.core import optimise as O
     from app.services.studio_v3.core.backtest import Refusal
 
@@ -110,3 +109,90 @@ def test_template_stats_cover_every_starter(tmp_path, monkeypatch):  # B-97
     names = [t["name"] for t in templates.list_templates()] + [t["name"] for t in templates.list_python_templates()]
     assert first["status"] == "ready" and set(stats) == set(names)
     assert all("total_return" in v and v["trades"] >= 0 for v in stats.values())
+
+
+CROSS = Strategy(entry_long="crosses_above(sma(close, fast), sma(close, slow))", exit_long="crosses_below(sma(close, fast), sma(close, slow))",
+                 params={"fast": {"value": 20, "min": 5, "max": 50, "step": 5}, "slow": {"value": 100, "min": 60, "max": 200, "step": 10}})
+
+
+@pytest.mark.parametrize("method", list(O.METHODS))
+def test_every_search_method_gives_the_same_answer_twice(method):
+    runs = []
+    for _ in range(2):
+        O._cache.clear()
+        runs.append(O.run_optimise(CROSS, Settings(symbols=["SPY"]), method, "sharpe", 40, unseen=0.3))
+    a, b = ([(c["fast"], c["slow"], c["score"]) for c in r["tables"]["cells"]] for r in runs)
+    assert a == b and len({c[:2] for c in a}) == len(a) >= 20 and all(5 <= f <= 50 and 60 <= s <= 200 for f, s, _ in a)
+    if method == "halving":
+        assert runs[0]["meta"]["dropped"] > len(a) / 2
+
+
+def test_the_sweep_scores_match_a_full_run_and_never_see_the_unseen_part():
+    from app.services.shared import metrics as M
+    from app.services.studio_v3.core import backtest
+
+    settings = Settings(symbols=["SPY", "AAPL"])
+    out = O.run_optimise(CROSS, settings, "grid", "sharpe", 9, unseen=0.3)
+    prep = backtest.prepare(settings)
+    cut = len(prep.panel.dates) - int(len(prep.panel.dates) * 0.3)
+    assert out["meta"]["unseen_from"] == str(prep.panel.dates[cut].date())
+    for c in out["tables"]["cells"][:4]:
+        eq = backtest.simulate(CROSS, prep, settings, params={"fast": c["fast"], "slow": c["slow"]}).equity
+        full, later = M.return_metrics(eq[:cut]), M.return_metrics(eq[cut - 1:])
+        assert c["score"] == c["sharpe"] == pytest.approx(full["sharpe"]) and c["max_drawdown"] == pytest.approx(full["max_drawdown"]) and c["cagr"] == pytest.approx(full["cagr"])
+        assert c["unseen_sharpe"] == pytest.approx(later["sharpe"]) and c["unseen_return"] == pytest.approx(later["total_return"])
+
+
+def test_a_repeated_sweep_comes_from_the_cache():
+    O._cache.clear()
+    first, again = (O.run_optimise(CROSS, Settings(symbols=["SPY"]), "grid", o, 25) for o in ("sharpe", "cagr"))
+    assert first["meta"]["cached"] == 0 and again["meta"]["cached"] == again["meta"]["cells"]
+
+
+def test_setup_sheet_ranges_patience_and_estimate():
+    space = {"slow": {"on": False}, "fast": {"min": 10, "max": 20, "step": 1}}
+    out = O.run_optimise(CROSS, Settings(symbols=["SPY"]), "grid", "sharpe", 50, space=space)
+    assert out["meta"]["parameters"] == ["fast"] and sorted(c["fast"] for c in out["tables"]["cells"]) == list(range(10, 21))
+    short = O.run_optimise(CROSS, Settings(symbols=["SPY"]), "random", "sharpe", 200, patience=10)
+    assert short["meta"]["cells"] < 200 and "no better setting" in short["meta"]["stopped_early"]
+    est = O.estimate(CROSS, Settings(symbols=["SPY"]), "grid", 100, link="fast < slow", tried=50)
+    assert est["cells"] == 100 and est["seconds"] > 0 and est["hurdle"] > 0 and est["parameters"] == ["fast", "slow"]
+
+
+def test_an_objective_in_python_scores_the_sweep_and_its_errors_name_the_line():
+    from app.services.studio_v3.core.backtest import Refusal
+
+    code = "def objective(result):\n    if len(result.trades) < 5:\n        return None\n    return result.metrics['sharpe'] - 0.01 * result.params['fast'] + 0 * float(result.returns.mean())\n"
+    spec = CROSS.model_copy(update={"files": {"objective.py": code}})
+    out = O.run_optimise(spec, Settings(symbols=["SPY"]), "grid", "python", 9)
+    assert all(c["score"] is None or c["score"] == pytest.approx(c["sharpe"] - 0.01 * c["fast"]) for c in out["tables"]["cells"]) and any(c["score"] is not None for c in out["tables"]["cells"])
+    for bad, says in (("def objective(result):\n    return result.nope\n", "line 2"), ("x = 1\n", "def objective"), ("import os\n", "os")):
+        with pytest.raises(Refusal, match=says):
+            O.run_optimise(CROSS.model_copy(update={"files": {"objective.py": bad}}), Settings(symbols=["SPY"]), "grid", "python", 4)
+    assert spec.hash() == CROSS.hash()  # a way of judging runs, not a change to the strategy
+
+
+def test_warnings_for_an_edge_and_a_sweep_that_did_not_hold():
+    cells = [{"a": float(a), "score": float(a), "sharpe": float(a), "unseen_sharpe": float(-a)} for a in range(11)]
+    names = " ".join(w["warning"] for w in O._warnings({"status": "plateau", "best": {"a": 10.0}}, {"a": (0.0, 10.0, 1.0)}, cells, 0.3))
+    assert "edge: a 10" in names and "did not stay good" in names
+
+
+def test_one_setting_can_be_backtested_without_saving_it():
+    from app.services.studio_v3.features.inputs import parse
+
+    spec, *_ = parse({"spec": CROSS.model_dump(), "params": {"fast": 35}})
+    assert spec.values() == {"fast": 35, "slow": 100} and spec.hash() != CROSS.hash()
+    with pytest.raises(ValueError, match="no parameter nope"):
+        parse({"spec": CROSS.model_dump(), "params": {"nope": 1}})
+
+
+def test_two_different_sweeps_never_share_a_hash():
+    run = lambda **k: O.run_optimise(CROSS, Settings(symbols=["SPY"]), "grid", "sharpe", 9, **k)["meta"]["run_hash"]
+    assert run() == run()
+    assert len({run(), run(unseen=0.3), run(link="fast < slow"), run(space={"slow": {"on": False}})}) == 4
+
+
+def test_the_luck_hurdle_is_never_below_the_sampling_error_of_one_sharpe():
+    alike = np.array([1.0, 1.001, 0.999])
+    assert O._hurdle(20, alike, 252) == pytest.approx(2 * O._hurdle(20, alike, 1008)) and O._hurdle(20, alike, 252) > O._hurdle(5, alike, 252) > 0.5

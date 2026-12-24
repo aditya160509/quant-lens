@@ -6,7 +6,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - **Partly**: some of it works; "Left" says what does not. **Backend only**: works on the server with no screen (counted as Partly). **Blocked**: waits on data. **Later** and **Dropped**: owner decisions.
 - This is the only Studio tracker. Tick items here and nowhere else.
 - Ids match the old files in [archive/](../archive), which hold the longer specs: page specs in [PAGES.md](../archive/PAGES.md), IDE and results in [DEV_IDEAS.md](../archive/DEV_IDEAS.md). Statuses there are out of date. `EX` items had no id before; they come from DEV_IDEAS, CHART_RESEARCH and FEATURES_AND_OUTPUTS.
-- Statuses started from the old checklist and, for `EX` items, from DEV_IDEAS and CHART_RESEARCH. Items whose status looked wrong or conflicted were looked up in the code, and the code won. The other ticks were not re-tested, and nothing was run in a browser.
+- Statuses started from the old checklist and, for `EX` items, from DEV_IDEAS and CHART_RESEARCH. Items whose status looked wrong or conflicted were looked up in the code, and the code won. Build, Backtest, Chart and Optimise have since been used in a browser; ticks on the other pages have not been re-tested.
 
 ## Rules
 
@@ -21,18 +21,31 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
 | Build | 215 | 1 | 0 | 23 |
-| Chart | 79 | 2 | 5 | 18 |
+| Chart | 75 | 6 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
-| Optimise | 16 | 11 | 8 | 0 |
+| Optimise | 33 | 2 | 0 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
 | Library | 0 | 8 | 21 | 4 |
 | Every page | 5 | 30 | 12 | 4 |
 | Engine and data | 12 | 2 | 15 | 0 |
-| Review fixes | 12 | 0 | 10 | 0 |
-| Checks | 30 | 11 | 22 | 0 |
-| **Total** | 482 | 104 | 118 | 57 |
+| Review fixes | 14 | 0 | 13 | 0 |
+| Checks | 32 | 11 | 20 | 0 |
+| **Total** | 499 | 99 | 111 | 57 |
+
+## Next
+
+Build, Backtest, Chart and Optimise work end to end. What is left, in order:
+
+1. Fix RV-23, RV-24 and RV-25.
+2. Validate: the missing tests, saved profiles, stale verdict mark.
+3. Live: deployment, promotion gates, health and kill switches. Needs the daily update job (DR-3) first.
+4. Library: mostly on the server with no screen yet.
+5. Portfolio (OD-20), Home, then every page: phone layouts, keyboard, themes.
+6. LEAN parity (LP-1 to LP-9) and the remaining checks.
+
+Waiting on files from the owner: `backend/data/fundamentals/master_fundamentals.parquet` and the US factor files. Factor and sector cards are only checked on made-up data until then.
 
 ## Home (`/studio`)
 
@@ -368,7 +381,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 - [x] CH-1 Candles and volume on Vela in the Build chart panel
 - [x] CH-7 Chart follows light and dark theme live
-- [x] CH-14 Multi-chart grid (1 to 16 cells) with sync for symbol, interval, crosshair, time and drawings; maximise one cell; one replay for all; kept per strategy
+- [ ] CH-14 Multi-chart grid (1 to 16 cells) with sync for symbol, interval, crosshair, time and drawings; maximise one cell; one replay for all; kept per strategy **Partly.** Left: checking the sync switches and grid replay in a browser
 - [x] CH-15 Object list (drawings, plots, panes: hide, lock, rename, reorder) and data window (crosshair readout of every series)
 - [x] CH-16 Range buttons (1M to All) and go to date
 - [x] CH-17 Compare symbols rebased to 100 or percent
@@ -460,16 +473,16 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-114 Volume candles: candles shaded by relative volume
 - [x] EX-115 Fibonacci arcs, spiral and channel; Gann square
 - [x] EX-116 Search for a drawing tool; wheel and drag zoom
-- [x] EX-117 Named style presets for a drawing
+- [ ] EX-117 Named style presets for a drawing **Partly.** Left: checking it in a browser
 - [x] EX-118 Settings per drawing: levels, text format, exact coordinates, which timeframes show it
-- [x] EX-119 Sync a drawing across cells or every chart
+- [ ] EX-119 Sync a drawing across cells or every chart **Partly.** Left: checking it in a browser
 - [ ] EX-120 Shortcut wheel for favourite tools **Dropped.** every tool has a key and favourites stay on the bar
 - [x] EX-121 Size, order and minimise panes by dragging; heights are remembered
 - [ ] EX-122 Reset and line width per plot in the menu
 - [x] EX-123 Colour the candles from code (`ctx.barcolor`)
 - [x] EX-124 Settings for candle, grid, background, crosshair, margins and scale side
 - [ ] EX-125 Time zone choice and countdown to the close **Dropped.** daily bars have no time of day
-- [x] EX-126 Copy a link to the chart as it looks now
+- [ ] EX-126 Copy a link to the chart as it looks now **Partly.** Left: opening a shared link in a browser
 - [x] EX-127 Save a grid layout with the strategy
 - [x] EX-128 Chart layout for phones
 - [ ] EX-129 More alert types: range, percent change, MA cross, volume spike, candle pattern **Later.** waits for the daily update job (DECISIONS)
@@ -579,16 +592,16 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 ### Setup and search
 
-- [ ] O-6 Setup sheet: parameter checkbox, min, max, step, scale (linear or log), type, "link to" (slow > fast + 5), live count of combinations with runtime and cost estimate **Partly.** Left: checkbox per parameter, runtime and cost estimate
-- [ ] O-7 Objective builder: several objectives from any stat or expression (sharpe - 0.5 × max_dd), direction, weights; penalty rules (fewer than 100 trades is invalid); Pareto for 2 or 3 **Partly.** Left: weights and penalties
-- [ ] O-8 Search methods: grid, random, Sobol, Bayesian (default above 3 parameters), genetic (NSGA-II), CMA-ES, successive halving; plain advice in the picker **Partly.** Left: Sobol, genetic, CMA-ES and halving (grid, random and Bayesian work)
+- [x] O-6 Setup sheet: checkbox per parameter, min, max, step, log scale, link rule between parameters; live count of settings and run time before launch
+- [x] O-7 Objective builder: any stat, a formula with weights and penalties (sharpe - 0.01 * trades), or Python; min trades and max drawdown rule settings out; best trade-offs line for any two stats
+- [x] O-8 Search methods: grid, random, Sobol, Bayesian, genetic (NSGA-II), successive halving; the same seed gives the same search. CMA-ES left out: it needs a new package and Bayesian and genetic cover it
 - [x] O-9 No cap on the number of optimised parameters (checked above 3)
-- [ ] O-10 Budget: max runs, max minutes, early stop after N runs with no improvement; cost and time estimate before launch **Partly.** Left: stop on no improvement; estimate before launch
-- [ ] O-11 Data split in Optimise: in-sample, hold-out or walk-forward; out-of-sample shown beside each row; hold-out hidden from the objective **Partly.** Left: split inside Optimise (walk-forward and sealed hold-out are on Validate)
-- [ ] O-21 Cache: identical code, parameters and data are never rerun
-- [ ] O-22 Custom objective in Python: def objective(result) -> float
-- [ ] O-23 Use all local cores, with an estimated time before the run starts
-- [ ] O-24 Walk-forward optimisation entry point in Optimise: each window re-optimises; out-of-sample periods stitched **Partly.** Left: entry point on Optimise; runs from Validate
+- [x] O-10 Budget: max settings, max seconds, stop after N tries with no better one; time estimate before launch
+- [x] O-11 Data split in Optimise: a share of the period is kept unseen, shown beside every setting and never used by the objective
+- [x] O-21 Cache: a setting already run for the same code, settings and data is not run again (kept in memory, cleared on restart)
+- [x] O-22 Custom objective in Python: objective.py with def objective(result), run in the sandbox; errors name the line
+- [x] O-23 Python strategies use all cores (2.1 times faster on 4); rules share indicators on one core, which measured faster than threads
+- [x] O-24 Walk-forward in Optimise: the best setting so far is re-chosen at each step and traded on the next stretch; the pieces are joined
 - [x] O-25 Custom objective written as a formula over metrics (sharpe - 0.5 × max_dd), available on every page
 - [x] O-26 Constraints: min trades, max drawdown; excluded cells counted
 - [x] O-32 Log-scale parameters
@@ -597,27 +610,27 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 ### Reading the result
 
-- [ ] O-12 Results table: every stat, in-sample and out-of-sample columns, rank, stability score, robust flag; sort, filter, column picker, CSV **Partly.** Left: out-of-sample columns and robust flag
-- [ ] O-13 Heat map for any two parameters with a chosen stat; click a cell to open its run; contour smoothing toggle; overlay flags peaks without plateaus **Partly.** Left: contour smoothing and flags on lone peaks (clicking a cell applies its settings)
-- [ ] O-14 Pick-plateau tool: drag-select a region; returns the median parameter set and spread; runs that set **Partly.** Left: drag-select a region (the plateau centre is found for you)
-- [ ] O-15 Parallel coordinates view for more than 3 parameters
-- [ ] O-16 Scatter of stat A vs stat B coloured by parameter; histogram of outcomes across all trials (what a random pick gives)
-- [ ] O-18 Top sets: click a row to backtest that set **Partly.** Left: click a row to run it (heat map cells do this)
-- [ ] O-20 Warning when the best parameters sit at a range edge; plateau recommended over peak
-- [x] O-27 Stability score from the neighbourhood (gauge and histogram); plateau vs spike call
+- [x] O-12 Results table: every stat, in-sample and unseen columns, neighbourhood score, robust flag; sort, filter, column picker, CSV
+- [x] O-13 Heat map for any two parameters with a chosen stat; smoothing toggle; lone peaks marked, plateau outlined; a cell can be backtested or saved
+- [x] O-14 Drag across the map to take a region: its middle setting and spread, then backtest it, save it or search there
+- [x] O-15 Parallel coordinates view for more than 3 parameters
+- [x] O-16 Scatter of stat A vs stat B coloured by parameter; histogram of outcomes across all trials (what a random pick gives)
+- [x] O-18 Any setting in the table can be backtested in full; the run says which values it used and the saved strategy is unchanged
+- [x] O-20 Warning when the best parameters sit at a range edge; plateau recommended over peak
+- [x] O-27 Stability from the neighbourhood: neighbours' middle score, share of nearby settings within 20%, plateau or spike call
 - [x] O-31 3D surface (Plotly), off by default
 - [x] O-34 Spread of plateau equity curves, best one bold
 - [x] O-35 Parameter map fills in as cells finish (every 5th cell)
-- [x] O-36 Pareto front view
+- [x] O-36 Best trade-offs line on the scatter, for any two stats
 - [x] O-37 Parameter importance bars
-- [x] O-38 Top 20 sets table
+- [x] O-38 Settings table sorted by score, with a robust-only view
 
 ### Honesty and control
 
-- [ ] O-17 Controls: pause, resume, cancel, clone with changed ranges, zoom in on a selection, save sweep as template, pin best **Partly.** Left: pause, resume, clone, zoom and pin (cancel works)
-- [ ] O-19 Budget awareness: deflated-Sharpe hurdle shown before running, rising as the grid grows
+- [ ] O-17 Controls: pause, resume, cancel, clone with changed ranges, zoom in on a selection, save sweep as template, pin best **Partly.** Left: pause and resume. Cancel keeps finished settings and a rerun reuses them; changed ranges, searching a region and saving a setting work
+- [x] O-19 The Sharpe that luck alone would reach is shown before the run and beside the answer; counts independent tries, not raw ones
 - [x] O-28 Send the plateau centre to Build as a new version (adds to the ledger)
-- [ ] O-29 Customise: default method, objective, split, max workers, auto-run Validate on the top 5
+- [ ] O-29 Customise: default method, objective, split, max workers, auto-run Validate on the top 5 **Partly.** Left: max workers; auto-run Validate on the top 5. Default method, objective and split are saved with Defaults
 - [x] O-30 Trial counter feeding deflated Sharpe in Validate, shown on the page
 - [x] O-39 Trial cost under the hero: "this sweep added N raw, M effective trials"
 
@@ -880,7 +893,7 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] X-40 Guard rails: the effective trial count applies to agents; no endpoint sorts strategies by backtest return; freeze and certify need a human click **Partly.** Left: human click on freeze and certify not checked
 - [ ] X-42 AI assistant: inline edit, explain an error, write a test strategy, critic citing lines and numbers; diff approval; logged to the actor log **Later.** AI comes later (OD-11)
 - [ ] X-43 Notebook tab sharing the data layer and engine: load_run, optimise helpers, ipynb import and export **Dropped.** no notebook page (OD-10); cells inside Build cover it, see EX-1
-- [ ] X-44 Engine targets: 10 years of daily data on one symbol under 1 s; parallel optimisation over all cores; cache keyed by data version and indicator parameters **Partly.** Left: parallel sweep and cache
+- [ ] X-44 Engine targets: 10 years of daily data on one symbol under 1 s; parallel optimisation over all cores; cache keyed by data version and indicator parameters **Partly.** Left: cache kept across restarts
 - [ ] X-30 Budgets as Playwright checks under frontend/e2e/perf: compile under 100 ms, preview under 300 ms, one symbol 10 years under 1 s, 500 names under 5 s, 1,000 cells under 10 s, 10k-row trade list median ≤ 16.7 ms, chart first paint under 400 ms, click to paint under 70 ms, Validate quick under 10 s **Partly.** Left: Playwright budgets; only compile and the sweep are measured
 - [ ] X-31 Editor ready under 1.0 s; keystroke to diagnostics under 300 ms; quick run (50 symbols, 5 years) under 8 s; full run (500 symbols, 10 years, portfolio) under 30 s; debugger step under 100 ms; 50k log rows at 60 fps
 - [ ] X-57 Studio route /studio/[[...slug]] and nav (Home · Build · Test · Portfolio · Live · Chart · Library) **Partly.** Left: Library in the nav; not checked in a browser
@@ -965,6 +978,11 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] RV-20 Accessibility pass on Build and Results
 - [ ] RV-21 Empty-data guards on every Results card
 - [ ] RV-22 Versioned `viewKey` per strategy so saved layouts survive changes
+- [ ] RV-23 The landing page `/` fails on a fresh clone: `frontend/src/data/universes/universes.json` is imported but gitignored and was never committed; once opened, the dev server returns 500 on every page until it is restarted
+- [ ] RV-24 The "Inputs used" check says an input is unused when it is declared in an indicator class (Classic: Bollinger Bands)
+- [ ] RV-25 A quick run on 8 names takes about 13 s and waits on "start dates"
+- [x] RV-26 Two sweeps with different ranges, formula or unseen share had the same run hash
+- [x] RV-27 A Bayesian or genetic sweep counted a repeated setting as a new try
 
 ## Checks that prove it works
 
@@ -1005,8 +1023,8 @@ Tests and screenshots, not features. An open box means the check is not recorded
 - [x] O-1 Planted spike strategy reports "spike only"; planted plateau reports a plateau
 - [x] O-2 1,000-cell sweep on one symbol under 10 s
 - [x] O-3 Sweep adds trials equal to cells run; effective count smaller for neighbours
-- [ ] O-4 Cancel stops compute within 2 s and keeps finished cells
-- [ ] O-5 Screenshots of Map, Surface and Top sets
+- [x] O-4 Cancel stops compute within 2 s and keeps finished cells (0.9 s measured on a Python strategy)
+- [x] O-5 Screenshots of Map, Surface and Top sets
 - [x] V-1 Planted overfit strategy gets D or F with luck named; robust trend fixture gets A, B or C
 - [ ] V-2 Verdict computed on the server; a posted modified result changes nothing (API test) **Partly.** Left: API test
 - [x] V-3 Re-running Certificate on the same version reproduces the hash

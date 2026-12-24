@@ -209,7 +209,7 @@ def _execute(S, acct, trades, P, t, px, rng, vol, stop_dist, has_dist):
         S[n, RISK] = sh * dist if dist > 0.0 else np.nan
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _vector(o, h, l, c, v, entries, exits, score, has_score, stop_dist, has_dist, size_vol, has_vol, last_bar, P):
     T, N = c.shape
     S = np.zeros((N, NS))

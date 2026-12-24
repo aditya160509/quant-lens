@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import ast
 import re
+from collections import OrderedDict
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -157,6 +159,11 @@ def parse(expr: str, params: dict[str, float] | None = None) -> ast.Expression:
     return _parse(expr, set(FIELDS) | set(params or {}), OPERATORS, ARITY, max_nodes=1000)
 
 
+@lru_cache(maxsize=512)
+def _parsed(expr: str, names: tuple[str, ...]) -> ast.Expression:
+    return parse(expr, dict.fromkeys(names, 0.0))
+
+
 def readings(expr: str) -> list[str]:
     """The values a rule compares, in reading order: `rsi(close, 14) < 30 and close > sma(close, 50)` reads rsi(close, 14), close and sma(close, 50)."""
     out: list[str] = []
@@ -179,8 +186,8 @@ def _window(v, op: str) -> int:
 
 
 class _Eval:
-    def __init__(self, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, params: dict[str, float]):
-        self.bars, self.dates, self.params, self.cache = bars, dates, params, {}
+    def __init__(self, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, params: dict[str, float], memo: Memo | None = None):
+        self.bars, self.dates, self.params, self.cache, self.memo = bars, dates, params, {}, memo
 
     def field(self, name: str):
         if name in self.params:
@@ -212,9 +219,18 @@ class _Eval:
         if isinstance(n, ast.Call):
             key = ast.dump(n)
             if key not in self.cache:
-                self.cache[key] = self.call(n)
+                self.cache[key] = self.call(n) if self.memo is None else self._remembered(key, n)
             return self.cache[key]
         raise SignalError("Unsupported expression", getattr(n, "col_offset", 0), getattr(n, "end_col_offset", 0))
+
+    def _remembered(self, key: str, n: ast.Call):
+        used = tuple(sorted((x.id, float(self.params[x.id])) for x in ast.walk(n) if isinstance(x, ast.Name) and x.id in self.params))
+        out = self.memo.get((key, used))
+        if out is None:
+            out = self.call(n)
+            if isinstance(out, np.ndarray):
+                self.memo.put((key, used), out)
+        return out
 
     def call(self, n: ast.Call):
         name = n.func.id  # type: ignore[union-attr]
@@ -248,6 +264,26 @@ class _Eval:
         return v.astype(float)
 
 
+class Memo:
+    """Results of formula calls kept across evaluations on the same bars: a sweep of 20 by 20 windows needs 40 averages, not 800."""
+
+    def __init__(self, limit: int = 256 << 20):
+        self._rows: OrderedDict[tuple, np.ndarray] = OrderedDict()
+        self._size, self._limit = 0, limit
+
+    def get(self, key: tuple) -> np.ndarray | None:
+        row = self._rows.get(key)
+        if row is not None:
+            self._rows.move_to_end(key)
+        return row
+
+    def put(self, key: tuple, row: np.ndarray) -> None:
+        self._rows[key] = row
+        self._size += row.nbytes
+        while self._size > self._limit and len(self._rows) > 1:
+            self._size -= self._rows.popitem(last=False)[1].nbytes
+
+
 class History(dict):
     """A run's bars (bars x names per field) that also hold the sessions before its first one, so an indicator is ready on day one.
     Reading a field gives the run's own bars; `evaluate` uses all of them and returns the run's part."""
@@ -257,6 +293,7 @@ class History(dict):
         self.earlier = earlier if earlier and len(earlier_dates) else None
         self.earlier_dates = earlier_dates if self.earlier else pd.DatetimeIndex([])
         self._whole: dict[str, np.ndarray] | None = None
+        self.memo: Memo | None = None  # set by a caller that evaluates the same formulas many times
 
     @property
     def lead(self) -> int:
@@ -285,15 +322,15 @@ class History(dict):
         return History({k: v[:, mask] for k, v in self.items()}, {k: v[:, mask] for k, v in self.earlier.items()} if self.earlier else None, self.earlier_dates)
 
 
-def evaluate(expr: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, params: dict[str, float] | None = None, cache: dict | None = None) -> np.ndarray:
+def evaluate(expr: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, params: dict[str, float] | None = None, cache: dict | None = None, memo: Memo | None = None) -> np.ndarray:
     """Formula -> (bars x symbols) array. Booleans come back as bool arrays; a bare number is broadcast."""
     params = params or {}
     if isinstance(bars, History) and bars.lead:
-        return evaluate(expr, bars.whole(), bars.earlier_dates.append(dates), params, cache)[bars.lead:]
-    ev = _Eval(bars, dates, params)
+        return evaluate(expr, bars.whole(), bars.earlier_dates.append(dates), params, cache, bars.memo)[bars.lead:]
+    ev = _Eval(bars, dates, params, memo or getattr(bars, "memo", None))
     if cache is not None:
         ev.cache = cache
-    out = ev.go(parse(expr, params))
+    out = ev.go(_parsed(expr, tuple(sorted(params))))
     if not isinstance(out, np.ndarray):
         out = np.full(bars["close"].shape, out, dtype=float)
     return out

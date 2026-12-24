@@ -243,7 +243,7 @@ def _is_cells(source: str) -> bool:
 def check_project(code: str, params: dict[str, float], files: dict[str, str]) -> list[dict]:
     modules = {name[:-3] for name in files if name.endswith(".py")}
     # test_*.py files are not part of the strategy; POST /build/test checks and runs them
-    sources = {"main.py": code, **{name: source for name, source in files.items() if name.endswith(".py") and name != "main.py" and name != "results.py" and not name.startswith("test_") and not _is_cells(source)}}
+    sources = {"main.py": code, **{name: source for name, source in files.items() if name.endswith(".py") and name != "main.py" and name not in ("results.py", "objective.py") and not name.startswith("test_") and not _is_cells(source)}}
     return [
         {**finding, "file": name}
         for name, source in sources.items()
@@ -817,7 +817,7 @@ def run_event(code: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, p
 
 
 def _execute(code, bars, dates, params, symbols, cache, output, *, event_settings=None, repaint_bars=None, extras=None, files=None, debug_symbol=None, debug_after=None, debug_event=None, debug_breakpoint=None, debug_loss=None):
-    modules = {name: source for name, source in (files or {}).items() if name.endswith(".py") and name not in ("main.py", "results.py")}
+    modules = {name: source for name, source in (files or {}).items() if name.endswith(".py") and name not in ("main.py", "results.py", "objective.py")}
     findings = check_project(code, params, modules)
     if findings:
         first = findings[0]

@@ -9,6 +9,7 @@ import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec, RunRecord } from "@/modules/research/types";
 import type { StudioMeta } from "./types";
 import { lead } from "./leads";
+import { SearchSpace } from "./views/sweep/SearchSpace";
 
 const CATALOG: Record<string, FeatureMeta> = {
   st01: { name: "Backtest", slug: "backtest", icon: FlaskConical, question: "" },
@@ -66,19 +67,11 @@ function liveHero(r: FeatureResult): HeroSpec | null {
   return { figure: String(n), tone: m.stale ? "warn" : null, versus: `signals on ${m.as_of}`, line: m.headline };
 }
 
-/** Optimise hero: the plateau's score, not the best cell's. */
-function optimiseHero(r: FeatureResult): HeroSpec | null {
-  const m = r.meta as { headline?: string; plateau?: { status: string; centre_score?: number; best_score?: number }; objective_label?: string; cells?: number };
-  if (!m.plateau) return null;
-  const v = m.plateau.status === "plateau" ? m.plateau.centre_score : m.plateau.best_score;
-  return { figure: isNum(v) ? v.toFixed(2) : "—", tone: m.plateau.status === "spike" ? "warn" : null, versus: m.plateau.status === "spike" ? "spike only" : `${m.objective_label} on the plateau`,
-    line: `${m.cells} cells${(r.meta as { trial_cost?: { raw: number; effective: number } }).trial_cost ? ` · this sweep added ${(r.meta as { trial_cost: { raw: number; effective: number } }).trial_cost.raw} raw, ${(r.meta as { trial_cost: { raw: number; effective: number } }).trial_cost.effective.toFixed(1)} effective trials` : ""}` };
-}
-
 const LiveSweep = dynamic(() => import("./views/LiveSweep"), { ssr: false });
 const BV = group(() => import("./views/BacktestViews") as Promise<Record<string, unknown>>);
 const OV = group(() => import("./views/OptimiseViews") as Promise<Record<string, unknown>>);
-registerViews({ stParamMap: OV.ParamMap, stImportance: OV.Importance, stPareto: OV.Pareto, stStabilityOpt: OV.Stability, stSpread: OV.Spread, stHistory: OV.History, stSensitivity: OV.Sensitivity }, ["stParamMap", "stPareto", "stSpread"]);
+registerViews({ stSweepAnswer: OV.SweepAnswer, stParamMap: OV.ParamMap, stImportance: OV.Importance, stSweepScatter: OV.SweepScatter, stParallel: OV.ParallelLines, stSweepForward: OV.SweepForward, stSweepTable: OV.SweepTable, stSpread: OV.Spread, stHistory: OV.History, stSensitivity: OV.Sensitivity },
+  ["stSweepScatter", "stSpread", "stSweepForward", "stHistory"]);
 const PV = group(() => import("./views/PortfolioViews") as Promise<Record<string, unknown>>);
 registerViews({ stTree: PV.Tree, stWeightsTime: PV.WeightsOverTime, stFrontier: PV.FrontierView, stPfRisk: PV.RiskStats, stPfBook: PV.DeployBook }, ["stWeightsTime", "stFrontier"]);
 const VV = group(() => import("./views/ValidateViews") as Promise<Record<string, unknown>>);
@@ -263,22 +256,29 @@ export const STUDIO_LAB: LabConfig = {
       ],
     },
     st02: {
-      hero: optimiseHero,
+      bare: true,
       sections: [
-        { id: "map", label: "Map", items: [
-          { keys: ["heatmap"], span: 12, view: "stParamMap", title: "Parameter map" },
-          { keys: ["importance"], span: 5, view: "stImportance", title: "What matters" },
-          { keys: ["pareto"], span: 7, view: "stPareto", title: "Trade-offs" },
-          { keys: ["stability"], span: 6, view: "stStabilityOpt", title: "Stability" },
-          { keys: ["spread"], span: 6, view: "stSpread", title: "Spread across the plateau" },
-          { keys: ["cells"], span: 6, view: "stHistory", title: "Best so far" },
-          { keys: ["cells"], span: 6, view: "stSensitivity", title: "Around the plateau centre" },
+        { id: "answer", label: "Answer", items: [
+          { keys: ["heatmap"], span: 12, view: "stSweepAnswer", title: "Setting to use" },
+          { keys: ["heatmap"], span: 12, view: "stParamMap", title: "Map" },
+          { keys: ["warnings"], span: 12, view: "stWarnings", title: "Reasons to doubt it" },
+          { keys: ["cells"], span: 12, view: "stSensitivity", title: "Around it" },
         ] },
-        { id: "sets", label: "Top sets", items: [
-          { keys: ["top_sets"], span: 12, view: "dataTable", title: "Top 10 sets" },
-          { keys: ["cells"], span: 12, view: "dataTable", title: "All cells", opts: { max: 100000, maxHeight: 560 } },
+        { id: "unseen", label: "Unseen", items: [
+          { keys: ["cells"], span: 12, view: "stSweepScatter", title: "One statistic against another" },
+          { keys: ["walk"], span: 12, view: "stSweepForward", title: "Re-chosen as it went" },
+          { keys: ["spread"], span: 12, view: "stSpread", title: "Settings on the plateau" },
+        ] },
+        { id: "search", label: "Search", items: [
+          { keys: ["cells"], span: 12, view: "stParallel", title: "Every setting" },
+          { keys: ["importance"], span: 5, view: "stImportance", title: "What matters" },
+          { keys: ["cells"], span: 7, view: "stHistory", title: "Best so far" },
+        ] },
+        { id: "sets", label: "Table", items: [
+          { keys: ["cells"], span: 12, view: "stSweepTable", title: "Settings" },
         ] },
       ],
+      drop: ["top_sets", "pareto", "stability", "forward_windows"],
     },
   },
   manifest: (raw) => (raw as { features: RawFeature[] }).features.filter((f) => f.id in CATALOG).map(toSpec),
@@ -291,7 +291,7 @@ export const STUDIO_LAB: LabConfig = {
   signal: false,
   contextBar: StudioContext,
   liveView: LiveSweep,
-  widgets: { strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
+  widgets: { space: SearchSpace, strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
   takeaway: (_feature, key, view, result) => lead(view ?? key, result),
   runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st04: "Combine", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",

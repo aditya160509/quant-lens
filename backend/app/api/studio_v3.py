@@ -32,6 +32,7 @@ from app.services.studio_v3.core import (
     imports,
     limits,
     live,
+    optimise,
     plain,
     pycode,
     qc_import,
@@ -1578,6 +1579,24 @@ class BuildRunRequest(BaseModel):
     strategy_id: str | None = None
     version: int | None = Field(default=None, ge=1)
     settings: dict[str, Any] = Field(default_factory=dict)  # the same flat keys as /feature/st01/jobs: symbols, fill, cost_profile, start, end ...
+
+
+class EstimateRequest(BaseModel):
+    payload: dict[str, Any] = Field(default_factory=dict)  # the same payload as a sweep
+
+
+@router.post("/optimise/estimate")
+def estimate_sweep(request: EstimateRequest) -> dict[str, Any]:
+    """Settings, time and the luck hurdle of a sweep, measured by running a few of its settings."""
+    p = request.payload
+    try:
+        spec, settings, sid, _ = parse_payload(p)
+        tried = store.ledger(sid, detail=False)["effective"] if sid else 0
+        return backtest._clean(optimise.estimate(spec, settings, str(p.get("method") or "grid"), int(p.get("max_cells") or 200), p.get("space") if isinstance(p.get("space"), dict) else None, str(p.get("link") or ""), tried))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc).strip("'\"")) from exc
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/build/run")

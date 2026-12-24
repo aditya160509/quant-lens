@@ -156,7 +156,7 @@ class Strategy(_Model):
             body["risk"].pop("cooldown_losses"), body["risk"].pop("cooldown_bars")
         if not self.risk.max_new_orders:
             body["risk"].pop("max_new_orders")
-        body["files"] = {k: v for k, v in self.files.items() if k not in ("results.py", "report.html")}  # the results page reads a run, it does not trade
+        body["files"] = {k: v for k, v in self.files.items() if k not in ("results.py", "report.html", "objective.py")}  # these read or judge a run, they do not trade
         if not body["files"]:
             body.pop("files")
         if not self.groups:
