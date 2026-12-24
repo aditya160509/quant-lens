@@ -679,7 +679,10 @@ def preview(spec: Strategy, symbol: str, years: float = 2.0, symbols: list[str] 
     by_symbol = {name: [{"date": str(d.date()), "close": float(c)} for d, c in zip(p.dates[lo:], p.close[lo:, i], strict=True) if np.isfinite(c)]
                  for i, name in enumerate(p.symbols) if name in keep}
     bars = by_symbol[p.symbols[0]]
-    total = float(r.equity[-1] / r.equity[lo - run_from if spec.code.strip() else lo] - 1)  # the account's return over the window
+    account = r.equity[lo - run_from if spec.code.strip() else lo:]
+    account = account / account[0]  # the account over the window, from 1
+    total = float(account[-1] - 1)
+    equity = [{"date": str(d.date()), "strategy": round(float(e), 5)} for d, e in zip(p.dates[lo:], account, strict=True)]
     risk = [{"date": str(p.dates[e["bar"]].date()), "kind": e["kind"], "value": e["value"], "limit": e["limit"]} for e in r.risk_events]
     output.pop("risk_events", None)
     if isinstance(output.get("warmup"), dict):  # B-53: the longest window any rule needs, when the code sets no warmup of its own
@@ -696,7 +699,7 @@ def preview(spec: Strategy, symbol: str, years: float = 2.0, symbols: list[str] 
     regimes = [{"regime": reg[a], "from": str(p.dates[lo + a].date()), "to": str(p.dates[lo + z - 1].date())} for a, z in itertools.pairwise(cut)]
     at = {str(d.date()): i - lo for i, d in enumerate(p.dates[lo:], lo)}
     regime_pnl = paths.by_regime(reg, np.array([at.get(t["entry_date"], 0) for t in trades], dtype=int), np.array([t["pnl"] for t in trades]), np.array([t["return"] for t in trades]))
-    return {"status": "ok", "symbol": p.symbols[0], "symbols": list(p.symbols), "bars_by_symbol": by_symbol, "window": {"start": start, "end": str(p.dates[-1].date())}, "bars": bars, "trades": trades, "symbol_stats": symbol_stats, "total_return": total, **output, "risk_events": risk, "regimes": regimes, "regime_pnl": regime_pnl}
+    return {"status": "ok", "symbol": p.symbols[0], "symbols": list(p.symbols), "bars_by_symbol": by_symbol, "window": {"start": start, "end": str(p.dates[-1].date())}, "bars": bars, "trades": trades, "symbol_stats": symbol_stats, "equity": equity, "total_return": total, **output, "risk_events": risk, "regimes": regimes, "regime_pnl": regime_pnl}
 
 
 def repaint_check(spec: Strategy, prep: Prepared, lo: int = 0, cuts: int = 50, *, full: C.Signals | None = None) -> dict:

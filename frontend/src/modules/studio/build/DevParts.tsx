@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useCursorDate } from "./trace";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { minMax, tradeSummary } from "./devStats";
-import type { CellPlot } from "./devTypes";
+import type { DevPreview, CellPlot } from "./devTypes";
 import { MIN_TRADES, type Stat, StatStrip } from "./RunSummary";
 
 export const show = (v: unknown) => (v === null || v === undefined ? "—" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : typeof v === "object" ? JSON.stringify(v) : String(v));
@@ -27,8 +28,7 @@ export function Flame({ stacks }: { stacks: { path: string[]; seconds: number }[
 }
 /** The chart's crosshair date in the status bar (listens to studio:cursor-date, so DevIDE does not re-render on mouse moves). */
 export function CursorDate() {
-  const [d, setD] = useState("");
-  useEffect(() => { const on = (e: Event) => setD((e as CustomEvent<string>).detail); window.addEventListener("studio:cursor-date", on); return () => window.removeEventListener("studio:cursor-date", on); }, []);
+  const d = useCursorDate();
   return d ? <span title="Chart cursor date">{d}</span> : null;
 }
 /** plot() output from a cell or the Console's Python session. */
@@ -43,33 +43,38 @@ export function Empty({ text, action, onAction }: { text: string; action?: strin
   return <div className="dv-none"><p>{text}</p>{action && onAction ? <button type="button" className="btn sm" onClick={onAction}>{action}</button> : null}</div>;
 }
 
-/** The preview at a glance: figures, then P&L trade by trade. After a re-run the figures that moved show by how much. */
-export function PreviewSummary({ trades, totalReturn }: { trades: Record<string, unknown>[]; totalReturn?: number }) {
-  const s = useMemo(() => tradeSummary(trades), [trades]);
-  const last = useRef<typeof s | null>(null);
+const thin = (n: number, s: Omit<Stat, "label">): Omit<Stat, "label"> => (n < MIN_TRADES ? { value: "n/a", muted: true, title: `${n} trade${n === 1 ? "" : "s"}: too few for this ratio` } : s);
+/** The preview at a glance: the account over the window, against holding the name. After a re-run the figures that moved show by how much. */
+export function PreviewSummary({ prev }: { prev: DevPreview }) {
+  const now = useMemo(() => {
+    const t = tradeSummary(prev.trades), first = prev.bars?.[0]?.close, close = new Map(prev.bars?.map((b) => [b.date, b.close])), one = (prev.symbols?.length ?? 1) === 1 && first;
+    let peak = 1, fall = 0, held = 1;
+    const curve = (prev.equity ?? []).map((e) => { peak = Math.max(peak, e.strategy); fall = Math.min(fall, e.strategy / peak - 1); held = one ? (close.get(e.date) ?? held * first) / first : 1; return { date: e.date, strategy: e.strategy - 1, ...(one ? { hold: held - 1 } : {}) }; });
+    const each = prev.trades.map((x) => Number(x.return)).filter(Number.isFinite);
+    return { t, curve, fall, hold: one ? held - 1 : null, total: prev.total_return ?? 0, avg: each.length ? each.reduce((a, b) => a + b, 0) / each.length : 0 };
+  }, [prev]);
+  const last = useRef<typeof now | null>(null);
   const [diff, setDiff] = useState<Record<string, string>>({});
   useEffect(() => {
-    const p = last.current; last.current = s;
-    if (!p?.trades || !s.trades) return;
-    const sign = (v: number, f: (x: number) => string) => (v ? `${v > 0 ? "+" : "−"}${f(Math.abs(v))}` : "");
-    setDiff({
-      "Net P&L": sign(s.net - p.net, money), "Max drawdown": sign(s.maxdd - p.maxdd, money), Trades: sign(s.trades - p.trades, String),
-      "Win rate": s.win !== null && p.win !== null ? sign(Math.round((s.win - p.win) * 100), (x) => `${x} pts`) : "",
-    });
+    const was = last.current; last.current = now;
+    if (!was) return;
+    const pts = (a: number, b: number) => (Math.abs(a - b) < 5e-4 ? "" : `${a > b ? "+" : "−"}${Math.abs((a - b) * 100).toFixed(1)} pts`), n = now.t.trades - was.t.trades;
+    setDiff({ Return: pts(now.total, was.total), "Max drawdown": pts(now.fall, was.fall), Trades: n ? `${n > 0 ? "+" : "−"}${Math.abs(n)}` : "" });
     const t = setTimeout(() => setDiff({}), 3000); return () => clearTimeout(t);
-  }, [s]);
-  const few = s.trades < MIN_TRADES, thin = (v: Omit<Stat, "label">): Omit<Stat, "label"> => (few ? { value: "n/a", muted: true, title: `${s.trades} trade${s.trades === 1 ? "" : "s"}: too few for this ratio` } : v);
+  }, [now]);
+  const { t, curve } = now, name = prev.symbols?.[0] ?? "the name";
   const stats: Stat[] = [
-    ...(totalReturn == null ? [] : [{ label: "Return", value: pct(totalReturn), tone: totalReturn >= 0 ? "up" as const : "down" as const, title: "On the whole account" }]),
-    { label: "Net P&L", value: money(s.net), tone: s.net >= 0 ? "up" : "down", sub: diff["Net P&L"] }, { label: "Max drawdown", value: money(s.maxdd), tone: s.maxdd < 0 ? "down" : null, sub: diff["Max drawdown"], title: "Of closed P&L" },
-    { label: "Trades", value: String(s.trades), sub: diff.Trades },
-    { label: "Win rate", ...thin({ value: s.win === null ? "–" : `${(s.win * 100).toFixed(0)}%`, sub: diff["Win rate"] }) },
-    { label: "Profit factor", ...thin({ value: s.pf === null ? "–" : s.pf.toFixed(2), tone: s.pf === null ? null : s.pf >= 1 ? "up" : "down" }) },
-    { label: "Average trade", ...thin({ value: s.avg === null ? "–" : money(s.avg), tone: s.avg === null ? null : s.avg >= 0 ? "up" : "down" }) },
+    { label: "Return", value: pct(now.total), tone: now.total >= 0 ? "up" : "down", sub: diff.Return, title: "The account over this window" },
+    ...(now.hold === null ? [] : [{ label: `Holding ${name}`, value: pct(now.hold) }]),
+    { label: "Max drawdown", value: pct(now.fall), tone: now.fall < 0 ? "down" : null, sub: diff["Max drawdown"] },
+    { label: "Trades", value: String(t.trades), sub: diff.Trades },
+    { label: "Win rate", ...thin(t.trades, { value: `${((t.win ?? 0) * 100).toFixed(0)}%` }) },
+    { label: "Profit factor", ...thin(t.trades, { value: t.pf === null ? "–" : t.pf.toFixed(2) }) },
+    { label: "Average trade", ...thin(t.trades, { value: pct(now.avg), tone: now.avg >= 0 ? "up" : "down" }) },
   ];
   return <>
     <StatStrip stats={stats} />
-    {s.curve.length > 1 ? <div className="dv-plot"><TimeSeries data={s.curve} series={[{ key: "net", label: "Closed P&L", color: "var(--s1)" }, { key: "dd", label: "Drawdown", color: "var(--down)" }]} height={170} /></div> : null}
+    {curve.length > 1 ? <div className="dv-plot"><TimeSeries data={curve} series={[{ key: "strategy", label: "Strategy", color: SERIES[0] }, ...(now.hold === null ? [] : [{ key: "hold", label: `Holding ${name}`, color: "var(--text-3)" }])]} height={190} format={(v) => `${(v * 100).toFixed(0)}%`.replace("-", "−")} /></div> : null}
   </>;
 }
 type VarTable = { shape: number[]; columns: string[]; dtypes: string[]; summary: ({ min?: number; max?: number; mean?: number; missing: number } | null)[]; spark: ((number | null)[] | null)[];

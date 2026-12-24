@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { studio } from "../api";
+import { Row } from "./fields";
 
 type Weight = "equal" | "fixed" | "inverse_vol";
 export type TreeNode =
@@ -43,6 +44,7 @@ const Int = ({ value, label, min, max, onChange, suffix }: { value: number; labe
 /** A list of items with one menu to add the next, used by groups and both sides of a branch. */
 function Items({ items, onChange, shares, onShares, lists }: { items: TreeNode[]; onChange: (next: TreeNode[], shares: number[]) => void; shares?: number[]; onShares?: (s: number[]) => void; lists: string }) {
   const [at, setAt] = useState<MenuAt | null>(null);
+  const [menu, setMenu] = useState<{ i: number; x: number; y: number } | null>(null), m = menu?.i ?? 0;
   const sh = shares ?? [];
   const swap = <T,>(xs: T[], i: number, j: number) => { const next = [...xs]; [next[i], next[j]] = [next[j]!, next[i]!]; return next; };
   return (
@@ -51,15 +53,16 @@ function Items({ items, onChange, shares, onShares, lists }: { items: TreeNode[]
         <div key={i} className="tx-item">
           {shares ? <Int label={`Share of item ${i + 1}`} min={0} max={100} value={+((sh[i] ?? 0) * 100).toFixed(2)} suffix="%" onChange={(v) => onShares?.(sh.map((s, k) => (k === i ? v / 100 : s)))} /> : null}
           <NodeEditor node={node} lists={lists} onChange={(n) => onChange(items.map((x, k) => (k === i ? n : x)), sh)} />
-          <span className="tx-tools">
-            <button type="button" className="icon-btn" aria-label="Move up" disabled={!i} onClick={() => onChange(swap(items, i, i - 1), swap(sh, i, i - 1))}><ArrowUp size={12} /></button>
-            <button type="button" className="icon-btn" aria-label="Move down" disabled={i === items.length - 1} onClick={() => onChange(swap(items, i, i + 1), swap(sh, i, i + 1))}><ArrowDown size={12} /></button>
-            <button type="button" className="icon-btn" aria-label="Remove" onClick={() => onChange(items.filter((_, k) => k !== i), sh.filter((_, k) => k !== i))}><X size={13} /></button>
-          </span>
+          <button type="button" className="icon-btn tx-more" aria-label={`Item ${i + 1} actions`} title="Move or remove" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ i, x: r.right - 150, y: r.bottom + 4 }); }}><MoreHorizontal size={14} /></button>
         </div>
       ))}
       {items.length ? null : <span className="tx-cash">Cash</span>}
-      <button type="button" className="btn sm ghost" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ x: r.left, y: r.bottom + 4 }); }}><Plus size={13} />Add</button>
+      <button type="button" className="rb-add" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ x: r.left, y: r.bottom + 4 }); }}><Plus size={13} />Add</button>
+      <PopMenu at={menu} onClose={() => setMenu(null)} width={150}>
+        <MenuItem icon={<ArrowUp size={14} />} disabled={!m} onClick={() => onChange(swap(items, m, m - 1), swap(sh, m, m - 1))}>Move up</MenuItem>
+        <MenuItem icon={<ArrowDown size={14} />} disabled={m >= items.length - 1} onClick={() => onChange(swap(items, m, m + 1), swap(sh, m, m + 1))}>Move down</MenuItem>
+        <MenuItem icon={<X size={14} />} onClick={() => onChange(items.filter((_, k) => k !== m), sh.filter((_, k) => k !== m))}>Remove</MenuItem>
+      </PopMenu>
       <PopMenu at={at} onClose={() => setAt(null)} width={170}>{NEW.map(([label, make]) => <MenuItem key={label} onClick={() => { setAt(null); onChange([...items, make()], [...sh, 0]); }}>{label}</MenuItem>)}</PopMenu>
     </div>
   );
@@ -69,16 +72,16 @@ function NodeEditor({ node, onChange, lists }: { node: TreeNode; onChange: (n: T
   if (node.type === "asset") return <Text className="tx-sym" label="Symbol" value={node.symbol} onCommit={(v) => onChange({ ...node, symbol: v.toUpperCase() })} />;
   if (node.type === "group") return <GroupEditor node={node} onChange={onChange} lists={lists} />;
   if (node.type === "if") return (
-    <div className="gx tx-node">
+    <div className="tx-node">
       <div className="tx-row"><b>If</b><Text className="tx-sym" label="Symbol the rule reads" value={node.symbol} onCommit={(v) => onChange({ ...node, symbol: v.toUpperCase() })} />
         <Text className="tx-rule" label="Rule" list={lists} value={node.rule} onCommit={(rule) => onChange({ ...node, rule })} /></div>
       <Items items={node.then} lists={lists} onChange={(then) => onChange({ ...node, then })} />
-      <b>Else</b>
+      <div className="tx-row"><b>Else</b></div>
       <Items items={node.otherwise} lists={lists} onChange={(otherwise) => onChange({ ...node, otherwise })} />
     </div>
   );
   return (
-    <div className="gx tx-node">
+    <div className="tx-node">
       <div className="tx-row">
         <select className="input" aria-label="Best or worst" value={node.pick} onChange={(e) => onChange({ ...node, pick: e.target.value as "top" | "bottom" })}><option value="top">Top</option><option value="bottom">Bottom</option></select>
         <Int label="How many" min={1} max={100} value={node.count} onChange={(count) => onChange({ ...node, count })} />
@@ -94,7 +97,7 @@ function NodeEditor({ node, onChange, lists }: { node: TreeNode; onChange: (n: T
 function GroupEditor({ node, onChange, lists, root }: { node: GroupNode; onChange: (n: GroupNode) => void; lists: string; root?: boolean }) {
   const total = node.shares.reduce((a, b) => a + b, 0);
   return (
-    <div className={root ? "tx-root" : "gx tx-node"}>
+    <div className={root ? "tx-root" : "tx-node"}>
       <div className="tx-row">
         {root ? null : <input className="input tx-name" aria-label="Group name" placeholder="Group" value={node.name} onChange={(e) => onChange({ ...node, name: e.target.value })} />}
         <select className="input" aria-label="Weight" value={node.weight} onChange={(e) => { const weight = e.target.value as Weight; onChange({ ...node, weight, shares: weight === "fixed" ? even(node.children.length) : [] }); }}>
@@ -123,11 +126,9 @@ export function TreeEditor({ tree, suggestions, onChange }: { tree: Tree; sugges
     <div className="tx">
       <datalist id="tx-formulas">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
       <GroupEditor root node={draft.root} lists="tx-formulas" onChange={(root) => set({ ...draft, root })} />
-      <div className="bd-fields">
-        <label className="bd-num"><span>Rebalance</span><select className="input" value={draft.schedule} onChange={(e) => set({ ...draft, schedule: e.target.value })}>{SCHEDULES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        <label className="bd-num"><span>Leave alone within</span><Int label="Drift allowed before trading" min={0} max={50} value={+(draft.corridor * 100).toFixed(2)} suffix="%" onChange={(v) => set({ ...draft, corridor: v / 100 })} /></label>
-        <label className="bd-num"><span>Invested</span><Int label="Share of equity invested" min={1} max={100} value={+(draft.invested * 100).toFixed(2)} suffix="%" onChange={(v) => set({ ...draft, invested: v / 100 })} /></label>
-      </div>
+      <Row label="Rebalance"><select className="input" aria-label="Rebalance" value={draft.schedule} onChange={(e) => set({ ...draft, schedule: e.target.value })}>{SCHEDULES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
+      <Row label="Leave alone within"><Int label="Drift allowed before trading" min={0} max={50} value={+(draft.corridor * 100).toFixed(2)} suffix="%" onChange={(v) => set({ ...draft, corridor: v / 100 })} /></Row>
+      <Row label="Invested"><Int label="Share of equity invested" min={1} max={100} value={+(draft.invested * 100).toFixed(2)} suffix="%" onChange={(v) => set({ ...draft, invested: v / 100 })} /></Row>
       {error ? <p className="bd-find error" role="alert"><b>Not applied</b>{error}</p> : null}
     </div>
   );

@@ -10,9 +10,9 @@ import { RunSummary, StatStrip } from "./RunSummary";
 
 export type Source = "run" | "preview" | "saved";
 /** Overview tab: the finished run or the live preview, one at a time, with the strategy's inputs beside it. */
-export function ResultsPane({ quick, prev, symbol, saved, version, canRun, starting, stale, pick, onPick, profile, onProfile, onPreview, onRun, inputs }: {
+export function ResultsPane({ quick, prev, symbol, saved, version, canRun, starting, stale, pick, onPick, profile, onProfile, onPreview, onRun, inputs, span }: {
   quick: QuickRun | null; prev: DevPreview | null; symbol: string; saved?: RunSum; version?: number; canRun: boolean; starting: boolean; stale: boolean; pick: Source | null; onPick: (s: Source) => void; profile: Profile | "loading" | null; onProfile: (p: null) => void;
-  onPreview: () => void; onRun: () => void; inputs: ReactNode;
+  onPreview: () => void; onRun: () => void; inputs: ReactNode; span?: ReactNode;
 }) {
   const m = quick?.result?.meta, busy = starting || quick?.status === "queued" || quick?.status === "running", failed = quick?.status === "failed";
   const has: Source[] = [...(quick || busy ? ["run" as const] : []), ...(prev ? ["preview" as const] : []), ...(!quick && saved ? ["saved" as const] : [])];
@@ -30,8 +30,8 @@ export function ResultsPane({ quick, prev, symbol, saved, version, canRun, start
   return (
     <div className="dv-over-pane" data-inputs={inputs ? "" : undefined}>
       <div className="dv-over-main">
-        {has.length ? <div className="dv-srcbar">
-          <span className="ch-seg" role="group" aria-label="Results from">{has.map((s) => <button key={s} type="button" aria-pressed={src === s} onClick={() => onPick(s)}>{label[s]}</button>)}</span>
+        {has.length > 1 || (src === "run" && m) ? <div className="dv-srcbar">
+          {has.length > 1 ? <span className="ch-seg" role="group" aria-label="Results from">{has.map((s) => <button key={s} type="button" aria-pressed={src === s} onClick={() => onPick(s)}>{label[s]}</button>)}</span> : null}
           {stale && src !== "preview" ? <span className="dv-stale" title="The code differs from the run shown">Edited since</span> : null}
           <span style={{ flex: 1 }} />
           {src === "run" && m && quick ? <><Link className="btn sm ghost" href={`/studio/report/${quick.job_id}`}>Report</Link>
@@ -45,7 +45,7 @@ export function ResultsPane({ quick, prev, symbol, saved, version, canRun, start
           {m && quick ? <RunSummary quick={quick} compact /> : null}
         </> : null}
         {src === "preview" && prev ? prev.status !== "ok" ? <div className="dv-fail" role="alert"><b>The preview failed</b><p>{prev.reason}</p></div>
-          : prev.trades.length ? <><p className="dv-scope">{symbol}{prev.bars?.length ? `, ${prev.bars[0]!.date} to ${prev.bars.at(-1)!.date}` : ""}</p><PreviewSummary trades={prev.trades} totalReturn={(prev as { total_return?: number }).total_return} /></>
+          : prev.trades.length ? <><p className="dv-scope">{symbol}{prev.bars?.length ? `, ${prev.bars[0]!.date} to ${prev.bars.at(-1)!.date}` : ""}{span}</p><PreviewSummary prev={prev} /></>
           : <Empty text={`No closed trades on ${symbol}${prev.bars?.length ? ` from ${prev.bars[0]!.date} to ${prev.bars.at(-1)!.date}` : ""}`} action="Preview again" onAction={onPreview} /> : null}
         {src === "saved" && saved ? <StatStrip stats={[{ label: "Return", value: pct(saved.total_return), tone: (saved.total_return ?? 0) >= 0 ? "up" : "down" }, { label: "Sharpe", value: saved.sharpe?.toFixed(2) ?? "–" }, { label: "Trades", value: String(saved.trades ?? "–") }]} /> : null}
       </div>

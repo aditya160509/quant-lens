@@ -110,11 +110,24 @@ export function PopMenu({ at, onClose, children, width = 220, sticky = false }: 
     window.addEventListener("resize", onClose);
     return () => { window.removeEventListener("mousedown", down); window.removeEventListener("keydown", key); window.removeEventListener("resize", onClose); };
   }, [at, onClose]);
+  // Opens on its first item and gives focus back when it closes, so a menu is usable without a mouse.
+  const shown = !!at;
+  useEffect(() => {
+    if (!shown) return;
+    const from = document.activeElement as HTMLElement | null, menu = ref.current;
+    menu?.querySelector<HTMLElement>("[role^=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
+    return () => { if (!document.activeElement || document.activeElement === document.body || menu?.contains(document.activeElement)) from?.focus({ preventScroll: true }); };
+  }, [shown]);
+  const arrows = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [...ref.current!.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")], i = items.indexOf(document.activeElement as HTMLElement); if (!items.length) return;
+    e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]!.focus();
+  };
   if (!at) return null;
   const x = Math.max(8, Math.min(at.x, window.innerWidth - width - 8));
   // Long menus stay inside the window: shift up as far as needed, then scroll. Rendered at the shell root so sticky bars never cover it.
   const top = Math.max(8, Math.min(at.y, window.innerHeight - h - 8));
-  const menu = <div ref={ref} className="pop" role="menu" style={{ position: "fixed", left: x, top, width, maxHeight: window.innerHeight - 16, overflowY: "auto", zIndex: 95 }} onClick={sticky ? undefined : onClose}>{children}</div>;
+  const menu = <div ref={ref} className="pop" role="menu" onKeyDown={arrows} style={{ position: "fixed", left: x, top, width, maxHeight: window.innerHeight - 16, overflowY: "auto", zIndex: 95 }} onClick={sticky ? undefined : onClose}>{children}</div>;
   return createPortal(menu, document.querySelector(".ws") ?? document.body);
 }
 

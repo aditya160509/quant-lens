@@ -1,6 +1,5 @@
 /* Build, Dev: code, chart and results in one window. Panels are a background step above the page, so none needs a border. */
 .dv { display: grid; grid-template: auto minmax(0, 1fr) 24px / 40px minmax(0, 1fr); gap: 0 6px; min-height: 0; padding: 0 6px 0 4px; overflow: hidden; container-type: inline-size; --line: color-mix(in oklab, var(--text) 7%, transparent); --workspace-edge: color-mix(in oklab, var(--text) 15%, transparent); }
-.dv[data-head] { grid-template-rows: 0 minmax(0, 1fr) 24px; }
 .dv[data-activity="false"] { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
 .dv-icons { grid-area: 2 / 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 6px; }
 .dv-icons .icon-btn { position: relative; width: 32px; height: 32px; border-radius: 8px; color: var(--text-3); }

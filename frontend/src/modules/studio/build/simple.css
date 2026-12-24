@@ -1,0 +1,95 @@
+/* Build, Simple: the rule board, then the chart over the results. Panels are a step above the page and share Dev's panel styles. */
+.sv { --line: color-mix(in oklab, var(--text) 7%, transparent); flex: 1 1 0; min-height: 0; padding: 0 6px 6px; box-sizing: border-box; }
+.sv[data-max] :is(#rules, #results), .sv[data-max] .dv-gutter { display: none; }
+.dv-bar { flex: none; } .sv-stack { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } .sv-stack > .dv-side { height: 64dvh; min-height: 380px; } .sv-stack > .dv-panel { height: auto; min-height: 320px; } .sv-stack .rb { height: auto; }
+.dv-ptabs [data-bad] .num { color: var(--down); }
+
+/* Document controls in the header: name, version, trials. */
+.ws-slot:has(.bd-name) { flex: 1; margin-left: 0; min-width: 0; } .dv-bar.in-head:has(.bd-name) { flex: 1; }
+.bd-name { min-width: 60px; max-width: 320px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--text); font: 600 13px var(--font); field-sizing: content; text-overflow: ellipsis; }
+.bd-name:hover { background: color-mix(in oklab, var(--text) 5%, transparent); } .bd-name:focus { outline: 0; background: color-mix(in oklab, var(--text) 8%, transparent); }
+.bd-draft { width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--warn); }
+.bd-ver { display: flex; align-items: center; } .bd-ver > button:first-child { flex: 1; font-variant-numeric: tabular-nums; } .bd-ver span { margin-left: auto; padding-left: 24px; color: var(--text-3); }
+
+/* The board: one row a setting, sections split by a hairline. */
+.rb { height: 100%; display: grid; grid-template-rows: 36px minmax(0, 1fr); border-radius: 8px; background: var(--island); overflow: hidden; container: board / inline-size; font-size: 12.5px; }
+.rb-head { display: flex; align-items: center; gap: 2px; padding: 0 6px 0 5px; border-bottom: 1px solid var(--line); }
+.rb-body { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
+.rb-body .input { height: 28px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; background-color: color-mix(in oklab, var(--text) 5%, transparent); box-shadow: none; }
+.rb-body .input:hover { background-color: color-mix(in oklab, var(--text) 8%, transparent); } .rb-body .input:focus { background-color: color-mix(in oklab, var(--text) 8%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rb-body .icon-btn { flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--text-3); } .rb-body .icon-btn:is(:hover, :focus-visible, [aria-pressed="true"]) { color: var(--text); }
+.rb-rules, .rb-sec { padding: 8px 8px 10px 14px; } .rb-rules { display: grid; gap: 14px; padding-top: 10px; } .rb-rules[data-unused] { opacity: .45; }
+.rb-sec { border-top: 1px solid var(--line); } .rb-body > .rb-sec:first-child { border-top: 0; }
+.rb-sec > header, .rb-rule > header { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.rb-sec h3 { flex: 1; margin: 0; font: 500 12.5px var(--font); color: var(--text); } .rb-sec:has(> :nth-child(2)) > header { margin-bottom: 2px; }
+.rb-rule { display: grid; gap: 4px; } .rb-rule > header label { font-weight: 500; color: var(--text); }
+.rb-rule > header:has(> .tr-dot) .tr-dot { margin: 0 2px 0 5px; }
+.rb-rate { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; } .rb-rule .rb-rate { margin-left: auto; } .rb-rate[data-warn] { color: var(--warn); }
+.rb-add { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--text-3); font: inherit; cursor: pointer; } .rb-add:hover { color: var(--text); background: color-mix(in oklab, var(--text) 6%, transparent); }
+.rb-more { display: flex; flex-wrap: wrap; gap: 4px; } .rb-more .rb-add { background: color-mix(in oklab, var(--text) 4%, transparent); } .rb-more .rb-add:hover { background: color-mix(in oklab, var(--text) 9%, transparent); }
+.rb-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 168px) 24px; align-items: center; gap: 4px; min-height: 32px; } .rb-row > span:first-child { color: var(--text-2); } .rb-row > .icon-btn { grid-column: 3; } .rb-row > output { text-align: right; padding-right: 8px; font-variant-numeric: tabular-nums; }
+.rb-row > .icon-btn { opacity: 0; } .rb-row:is(:hover, :focus-within) > .icon-btn { opacity: 1; }
+.rb-num { position: relative; display: block; } .rb-num .input { text-align: right; font-variant-numeric: tabular-nums; } .rb-num:has(i) .input { padding-right: 22px; } .rb-num i { position: absolute; right: 8px; top: 50%; translate: 0 -50%; font-style: normal; color: var(--text-3); pointer-events: none; } .rb-num [aria-invalid] { box-shadow: inset 0 0 0 1px var(--down); }
+.rb-inputs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .rb-inputs th { padding: 0 8px 0 0; text-align: right; font-weight: 400; font-size: 12px; color: var(--text-3); } .rb-inputs :is(thead, tbody) th:first-child { text-align: left; }
+.rb-inputs td { padding: 2px; text-align: right; } .rb-inputs :is(td, th):nth-child(6) { width: 28px; text-align: center; padding: 0; } .rb-inputs :is(td, th):nth-child(7) { width: 24px; padding: 0; } .rb-inputs code { font: 12.5px var(--code, var(--mono)); color: var(--text); } .rb-inputs input[type="checkbox"] { vertical-align: middle; } .rb-inputs [data-code] td { padding: 4px 8px; color: var(--text-3); }
+.rb-note { display: grid; grid-template-columns: 1fr; gap: 3px; padding: 4px 24px 4px 0; } .rb-note span { color: var(--text-2); } .rb-note b { margin-left: 8px; font-weight: 400; color: var(--warn); }
+.rb-body textarea.input { height: auto; min-height: 30px; padding: 6px 8px; resize: none; field-sizing: content; line-height: 1.45; } .rb-rules textarea.input { font-family: var(--code, var(--mono)); font-size: 12px; } .rb-rules .rb-say { min-height: 76px; font-family: inherit; font-size: 13px; }
+.rb-acts { display: flex; gap: 6px; margin-top: -8px; }
+.rb-code { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); } .rb-code p { flex: 1 1 200px; margin: 0; color: var(--text-2); }
+.rb-guide { display: grid; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); background: color-mix(in oklab, var(--text) 3%, transparent); } .rb-guide > div { display: grid; max-height: 260px; overflow: auto; }
+.rb-guide button { display: grid; grid-template-columns: minmax(130px, 42%) minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text-3); font: inherit; text-align: left; cursor: pointer; } .rb-guide button:is(:hover, :focus-visible) { background: color-mix(in oklab, var(--text) 7%, transparent); } .rb-guide span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rb-guide code { font: 12px var(--code, var(--mono)); color: var(--text); }
+
+/* Conditions. The dot says whether each held on the bar under the crosshair; the number in each field is its value there. */
+.gx { display: grid; gap: 4px; min-width: 0; } .gx:focus { outline: 0; }
+.gx .gx { padding-left: 10px; margin-left: 11px; border-left: 1px solid color-mix(in oklab, var(--text) 14%, transparent); }
+.gx-head { display: flex; align-items: center; gap: 4px; min-height: 26px; } .gx-head .ch-seg button { height: 24px; font-size: 12px; } .gx-head > .icon-btn:last-child:not(:first-child) { margin-left: auto; }
+.gx-body { display: grid; gap: 4px; justify-items: start; } .gx-body > :is(.gx, .gx-row) { justify-self: stretch; }
+.gx-row { display: grid; grid-template-columns: 24px minmax(90px, var(--l, 1fr)) 114px minmax(64px, var(--r, 1fr)) 24px; gap: 4px; align-items: start; }
+.gx-side { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; } .gx-side .input { min-width: 0; padding-inline: 7px; font: 12px var(--code, var(--mono)); } .gx-formula { grid-column: 2 / 5; }
+.gx-tools { opacity: 0; } .gx-row:is(:hover, :focus-within) .gx-tools { opacity: 1; }
+.gx-row[data-off] .input { opacity: .4; text-decoration: line-through; } .gx-row[data-empty] .input { opacity: 1; text-decoration: none; }
+.gx-folded { min-width: 0; font: 12px var(--code, var(--mono)); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-body > .rb-add { margin-left: 20px; } .gx-saved { display: flex; align-items: center; } .gx-saved .icon-btn { flex: none; width: 24px; height: 24px; color: var(--text-3); }
+.tr-val { padding: 0 7px; font-size: 11.5px; line-height: 15px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.tr-dot { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; } i.tr-dot { width: 9px; height: 24px; cursor: default; }
+.tr-dot::before { content: ""; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-4); } .tr-dot[data-state="true"]::before { border-color: var(--up); background: var(--up); } .tr-dot[data-state="off"]::before { height: 2px; border: 0; border-radius: 1px; background: var(--text-4); }
+button.tr-dot:hover { background: color-mix(in oklab, var(--text) 8%, transparent); }
+@container board (max-width: 440px) { .gx-row { grid-template-columns: 24px 114px minmax(0, 1fr) 24px; margin-bottom: 6px; } .gx-row > .gx-side:nth-child(2) { grid-column: 2 / 4; } .gx-row > select { grid-column: 2; } .gx-row > .gx-tools { grid-area: 1 / 4; } }
+@media (hover: none) { .gx-tools, .tx-more, .rb-row > .icon-btn { opacity: 1; } }
+
+.ck { display: grid; gap: 14px; } .ck ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.ck li { display: grid; grid-template-columns: 16px minmax(120px, 170px) minmax(0, 1fr); gap: 8px; align-items: center; min-height: 28px; font-size: 12.5px; color: var(--text-3); } .ck b { font-weight: 500; color: var(--text); } .ck li[data-ok="true"] svg { color: var(--up); } .ck li[data-ok="false"] svg { color: var(--down); }
+
+/* Allocation: a tree with guide lines, so depth reads without boxes. */
+.tx { padding: 10px 8px 10px 14px; } .tx-root, .tx-items, .tx-node { display: grid; gap: 6px; min-width: 0; justify-items: start; } .tx-items > .tx-item, .tx-node > *, .tx-root > * { justify-self: stretch; } .tx-node { flex: 1; } .tx-root { margin-bottom: 10px; }
+.tx-node > .tx-items, .tx-root > .tx-items { padding-left: 12px; margin-left: 7px; border-left: 1px solid color-mix(in oklab, var(--text) 14%, transparent); }
+.tx-item { display: flex; align-items: flex-start; gap: 6px; min-width: 0; } .tx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; color: var(--text-2); } .tx-row b { min-width: 24px; font-weight: 500; color: var(--text); } .tx-row select.input { width: auto; }
+.tx .tx-sym { width: 84px; } .tx .tx-rule { flex: 1 1 170px; width: auto; font-family: var(--code, var(--mono)); } .tx .tx-name { width: 150px; }
+.tx-num { position: relative; display: inline-flex; align-items: center; } .tx-num .input { width: 72px; font-variant-numeric: tabular-nums; appearance: textfield; } .tx-num span { position: absolute; right: 8px; color: var(--text-3); pointer-events: none; } .tx-num:has(span) .input { padding-right: 40px; width: 88px; } .rb-row .tx-num, .rb-row .tx-num .input { width: 100%; text-align: right; } .rb-row .tx-num:has(span) .input { padding-right: 22px; }
+.tx-num input::-webkit-inner-spin-button { display: none; }
+.tx-more { opacity: 0; } .tx-item:is(:hover, :focus-within) > .tx-more { opacity: 1; } .tx-cash { padding: 4px 0; color: var(--text-3); }
+
+.fx { width: min(1080px, 94vw); max-height: 88vh; grid-template-rows: auto auto auto auto minmax(0, 1fr); align-content: start; gap: 12px; } .fx header, .vd header { display: flex; align-items: center; justify-content: space-between; } :is(.fx, .vd) h3 { margin: 0; font: 600 15px var(--font); }
+.fx form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; } .fx-names { flex: 1 1 240px; } .fx .input, .fx form .btn { height: 32px; }
+.fx-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 4px 0 0; } .fx-facts dt { font-size: 12px; color: var(--text-3); } .fx-facts dd { margin: 0; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fx-table { overflow: auto; min-height: 0; } .fx-table th { position: sticky; top: 0; background: var(--island); } .fx-table code { font: 12px var(--code, var(--mono)); } .fx-table tr[data-few] { opacity: .5; }
+
+.bd-ro { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 6px 6px; padding: 5px 6px 5px 12px; border-radius: 8px; background: color-mix(in oklab, var(--warn) 12%, var(--island)); font-size: 12.5px; } .bd-ro b { font-weight: 500; color: var(--warn); } .bd-ro span { flex: 1; color: var(--text-2); }
+
+/* Starters: each one's equity curve is the picture. */
+.tp { height: 100%; box-sizing: border-box; overflow: auto; padding: 14px 16px 16px; border-radius: 8px; background: var(--island); }
+.tp header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; } .tp h2 { margin: 0; font: 600 15px var(--font); } .tp header .dv-chips { margin: 0; }
+.tp ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; } .tp li { position: relative; }
+.tp li > button:first-child { width: 100%; height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; padding: 12px; border: 0; border-radius: 8px; background: color-mix(in oklab, var(--text) 3.5%, transparent); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background .12s; } .tp li > button:first-child:hover { background: color-mix(in oklab, var(--text) 8%, transparent); }
+.tp b { font-size: 13px; font-weight: 500; } .tp li span { font-size: 12px; line-height: 1.45; color: var(--text-3); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.tp svg { align-self: end; width: 100%; height: 44px; margin: 6px 0 4px; color: var(--down); } .tp svg[data-up] { color: var(--up); } .tp svg path { fill: currentColor; opacity: .12; } .tp svg polyline { fill: none; stroke: currentColor; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.tp dl { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-variant-numeric: tabular-nums; } .tp dt { font-size: 11.5px; color: var(--text-3); } .tp dd { margin: 0; font-size: 12.5px; font-weight: 500; } .tp dl > div:first-child dd { color: var(--down); } .tp dl > div:first-child dd[data-up] { color: var(--up); }
+.tp li > .icon-btn { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; color: var(--text-3); }
+
+.vd table { width: 100%; border-collapse: collapse; font-size: 12.5px; } .vd :is(th, td) { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; border-top: 1px solid color-mix(in oklab, var(--text) 7%, transparent); font-weight: 400; } .vd thead th { border: 0; color: var(--text-3); } .vd tbody th { color: var(--text-2); } .vd tbody th::first-letter { text-transform: uppercase; } .vd td { font-family: var(--code, var(--mono)); overflow-wrap: anywhere; } .vd :is(del, ins) { text-decoration: none; } .vd del { color: var(--down); } .vd ins { color: var(--up); }
+
+/* Choices that can be on or off are neutral; colour is for data. */
+:is(.bd, .fx) .pill[aria-pressed="true"] { background: color-mix(in oklab, var(--text) 11%, transparent); color: var(--text); box-shadow: none; } :is(.bd, .fx) .pill { background: none; } :is(.bd, .fx) .dv-chips .pill[aria-pressed="false"] { opacity: 1; color: var(--text-3); }
+
+@media (max-width: 760px) { .rb-body .input { height: 36px; font-size: 16px; } .rb-body .icon-btn, .tr-dot { width: 36px; height: 36px; } .gx-row { grid-template-columns: 36px 1fr 36px !important; } .gx-row > :is(select, .gx-side) { grid-column: 2 !important; } .gx-row > .gx-tools { grid-area: 1 / 3; } .bd-name { flex: 1 0 100%; max-width: none; font-size: 16px; } .dv-bar:has(.bd-name) .ch-gap { display: none; } }
+.bd-set .rb-sec h3 { margin: 0; padding: 0; font: 500 13px var(--font); } .fx-table th { white-space: nowrap; }

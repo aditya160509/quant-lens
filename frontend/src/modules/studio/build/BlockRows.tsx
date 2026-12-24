@@ -1,10 +1,12 @@
 "use client";
 
-import { BookmarkPlus, ChevronDown, ChevronRight, Copy, Eye, EyeOff, FolderPlus, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { BookmarkPlus, ChevronDown, ChevronRight, Code2, Copy, FolderPlus, MoreHorizontal, Plus, X } from "lucide-react";
+import { useRef, useState, type CSSProperties } from "react";
 import toast from "react-hot-toast";
+import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { copyText, studio } from "../api";
-import { fromFormula, OPS, toFormula, type Group, type Item, type Leaf } from "./blocks";
+import { Truth, Value } from "./trace";
+import { fromFormula, OPS, toFormula, type Group, type Item, type Leaf, type Row } from "./blocks";
 
 export const KINDS: [string, string][] = [
   ["close > sma(close, 200)", "Compare"], ["crosses_above(sma(close, 50), sma(close, 200))", "Crosses"], ["between(rsi(close, 14), 30, 70)", "Between"],
@@ -42,46 +44,46 @@ export function GroupEditor({ id, group, onChange, suggestions, depth = 0, onRem
   id: string; group: Group; onChange: (g: Group) => void; suggestions: string[]; depth?: number; onRemove?: () => void;
 }) {
   const [open, setOpen] = useState(true);
-  const addRef = useRef<HTMLSelectElement>(null);
+  const [at, setAt] = useState<MenuAt | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
   const set = (i: number, next: Item | null) => { if (next) keep(group.items[i]!, next, i); onChange({ ...group, items: next === null ? group.items.filter((_, k) => k !== i) : group.items.map((x, k) => (k === i ? next : x)) }); };
-  const add = (item: Item) => onChange({ ...group, items: [...group.items, item] });
+  const add = (item: Item) => { setAt(null); onChange({ ...group, items: [...group.items, item] }); };
+  const showAdd = () => { const r = addRef.current!.getBoundingClientRect(); setAt({ x: r.left, y: r.bottom + 4 }); };
+  // One condition needs no All or Any; the header appears with the second.
+  const headed = depth > 0 || group.items.length > 1;
   return (
     <div className="gx" data-depth={depth} tabIndex={depth === 0 ? -1 : undefined} onKeyDown={(e) => {
       if (e.key !== "/" || (e.target as HTMLElement).closest("input,select,textarea")) return;
-      e.preventDefault(); e.stopPropagation(); setOpen(true); requestAnimationFrame(() => addRef.current?.focus());
+      e.preventDefault(); e.stopPropagation(); setOpen(true); requestAnimationFrame(showAdd);
     }}>
       {depth === 0 ? <datalist id={`${id}-dl`}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist> : null}
-      <div className="gx-head">
-        <button className="icon-btn" aria-label={open ? "Collapse" : "Expand"} onClick={() => setOpen(!open)}>{open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</button>
-        <div className="seg" role="group" aria-label="Group logic">
-          <button type="button" aria-pressed={group.op === "all"} onClick={() => onChange({ ...group, op: "all" })}>All</button>
-          <button type="button" aria-pressed={group.op === "any"} onClick={() => onChange({ ...group, op: "any" })}>Any</button>
-        </div>
-        <span className="gx-sum">{group.items.length} condition{group.items.length === 1 ? "" : "s"}</span>
-        <span style={{ flex: 1 }} />
-        <button className="icon-btn" title="Copy as code" aria-label="Copy as code" onClick={() => void copyText(groupFormula(group))}><Copy size={12} /></button>
-        <button className="icon-btn" title="Save as a block" aria-label="Save as a block" disabled={!groupFormula(group)} onClick={() => saveGroup(group)}><BookmarkPlus size={12} /></button>
-        {onRemove ? <button className="icon-btn" aria-label="Remove group" onClick={onRemove}><X size={12} /></button> : null}
-      </div>
-      {open ? (
+      {headed ? <div className="gx-head">
+        <button type="button" className="icon-btn" aria-label={open ? "Collapse" : "Expand"} title={open ? "Collapse" : "Expand"} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</button>
+        <span className="ch-seg" role="group" aria-label="Group logic">
+          <button type="button" aria-pressed={group.op === "all"} onClick={() => onChange({ ...group, op: "all" })}>All of</button>
+          <button type="button" aria-pressed={group.op === "any"} onClick={() => onChange({ ...group, op: "any" })}>Any of</button>
+        </span>
+        {open ? null : <code className="gx-folded">{groupFormula(group) || "empty"}</code>}
+        {onRemove ? <button type="button" className="icon-btn" aria-label="Remove group" title="Remove group" onClick={onRemove}><X size={13} /></button> : null}
+      </div> : null}
+      {open || !headed ? (
         <div className="gx-body">
           {group.items.map((item, i) => isGroup(item)
             ? <GroupEditor key={rowKey(item, i)} id={id} group={item} depth={depth + 1} suggestions={suggestions} onChange={(g) => set(i, g)} onRemove={() => set(i, null)} />
             : <Condition key={rowKey(item, i)} id={id} item={leaf(item)} onChange={(l) => set(i, l)} onRemove={() => set(i, null)} onDuplicate={() => onChange({ ...group, items: [...group.items.slice(0, i + 1), { ...leaf(item) }, ...group.items.slice(i + 1)] })} />)}
-          <div className="gx-add">
-            <select ref={addRef} className="input" aria-label="Add condition" aria-keyshortcuts="/" value="" onChange={(e) => {
-              const v = e.target.value, mine = v.startsWith("saved:") ? savedGroups().find((g) => g.name === v.slice(6)) : null;
-              if (mine) add(structuredClone(mine.group)); else if (v.startsWith("forget:")) storeGroups(savedGroups().filter((g) => g.name !== v.slice(7))); else add({ rule: v, enabled: true });
-            }}>
-              <option value="" disabled hidden>Condition</option>
-              {paletteOrder().map(([v, l]) => <option key={l} value={v}>{l}</option>)}
-              {savedGroups().length ? <><optgroup label="Saved">{savedGroups().map((g) => <option key={g.name} value={`saved:${g.name}`}>{g.name}</option>)}</optgroup>
-                <optgroup label="Delete saved">{savedGroups().map((g) => <option key={g.name} value={`forget:${g.name}`}>{g.name}</option>)}</optgroup></> : null}
-            </select>
-            <button className="btn sm ghost" disabled={depth >= 6} title={depth >= 6 ? "Groups nest at most 6 deep" : undefined} onClick={() => add({ op: group.op === "all" ? "any" : "all", items: [{ rule: "", enabled: true }] })}><FolderPlus size={12} />Group</button>
-          </div>
+          <button type="button" ref={addRef} className="rb-add" aria-haspopup="menu" aria-keyshortcuts="/" onClick={showAdd}><Plus size={13} />Condition</button>
+          <PopMenu at={at} onClose={() => setAt(null)} width={210}>
+            {paletteOrder().map(([rule, l]) => <MenuItem key={l} onClick={() => add({ rule, enabled: !!rule })}>{l}</MenuItem>)}
+            <div className="sep" role="separator" />
+            <MenuItem icon={<FolderPlus size={14} />} disabled={depth >= 6} onClick={() => add({ op: group.op === "all" ? "any" : "all", items: [{ rule: "", enabled: false }] })}>Group</MenuItem>
+            {savedGroups().map((g) => <div key={g.name} className="gx-saved"><MenuItem icon={<BookmarkPlus size={14} />} onClick={() => add(structuredClone(g.group))}>{g.name}</MenuItem>
+              <button type="button" className="icon-btn" aria-label={`Delete saved ${g.name}`} title="Delete" onClick={() => { storeGroups(savedGroups().filter((x) => x.name !== g.name)); setAt(null); }}><X size={12} /></button></div>)}
+            <div className="sep" role="separator" />
+            <MenuItem icon={<BookmarkPlus size={14} />} disabled={!groupFormula(group)} onClick={() => { setAt(null); saveGroup(group); }}>Save these conditions</MenuItem>
+            <MenuItem icon={<Code2 size={14} />} disabled={!groupFormula(group)} onClick={() => { setAt(null); void copyText(groupFormula(group)); }}>Copy as formula</MenuItem>
+          </PopMenu>
         </div>
-      ) : <code className="gx-folded">{groupFormula(group) || "empty"}</code>}
+      ) : null}
     </div>
   );
 }
@@ -89,23 +91,34 @@ export function GroupEditor({ id, group, onChange, suggestions, depth = 0, onRem
 function Condition({ id, item, onChange, onRemove, onDuplicate }: { id: string; item: Leaf; onChange: (l: Leaf) => void; onRemove: () => void; onDuplicate: () => void }) {
   const rows = fromFormula(item.rule);
   const row = rows && rows.length === 1 ? rows[0] : null;
-  const on = item.enabled !== false;
+  // An empty condition is stored switched off, so the rest of the rule keeps running while it is typed.
+  const empty = !item.rule.trim(), on = empty || item.enabled !== false;
+  const write = (rule: string) => onChange({ ...item, rule, enabled: rule.trim() ? on : false });
+  const [at, setAt] = useState<MenuAt | null>(null);
+  const side = (label: "Left" | "Right", key: "left" | "right", r: Row) => <span className="gx-side"><input className="input" list={`${id}-dl`} spellCheck={false} aria-label={label} value={r[key]} onChange={(e) => write(toFormula([{ ...r, [key]: e.target.value }]) || e.target.value)} /><Value of={r[key]} /></span>;
   return (
-    <div className="gx-row" data-off={!on || undefined} data-empty={!item.rule.trim() || undefined}>
+    <div className="gx-row" data-off={!on || undefined} data-empty={empty || undefined} style={row ? { "--l": `${row.left.length + 7}fr`, "--r": `${row.right.length + 7}fr` } as CSSProperties : undefined}>
+      <Truth of={item.rule} on={on} onToggle={() => onChange({ ...item, enabled: !on })} />
       {row ? (
         <>
-          <input className="input" list={`${id}-dl`} aria-label="Left" value={row.left} onChange={(e) => onChange({ ...item, rule: toFormula([{ ...row, left: e.target.value }]) || e.target.value })} />
-          <select className="input" aria-label="Operator" value={row.op} onChange={(e) => onChange({ ...item, rule: toFormula([{ ...row, op: e.target.value }]) })}>
+          {side("Left", "left", row)}
+          <select className="input" aria-label="Operator" value={row.op} onChange={(e) => write(toFormula([{ ...row, op: e.target.value }]))}>
             {OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <input className="input" list={`${id}-dl`} aria-label="Right" value={row.right} onChange={(e) => onChange({ ...item, rule: toFormula([{ ...row, right: e.target.value }]) || e.target.value })} />
+          {side("Right", "right", row)}
         </>
-      ) : <input className="input gx-formula" list={`${id}-dl`} aria-label="Condition" placeholder="formula" value={item.rule} onChange={(e) => onChange({ ...item, rule: e.target.value })} />}
-      <button className="icon-btn" title={on ? "Switch off" : "Switch on"} aria-label={on ? "Switch off" : "Switch on"} onClick={() => onChange({ ...item, enabled: !on })}>{on ? <Eye size={12} /> : <EyeOff size={12} />}</button>
-      <button className="icon-btn" title="Duplicate" aria-label="Duplicate" onClick={onDuplicate}><Plus size={12} /></button>
-      <button className="icon-btn" aria-label="Remove" onClick={onRemove}><X size={12} /></button>
+      ) : <span className="gx-side gx-formula"><input className="input" list={`${id}-dl`} spellCheck={false} aria-label="Condition" placeholder="close > sma(close, 200)" value={item.rule} onChange={(e) => write(e.target.value)} /></span>}
+      <button type="button" className="icon-btn gx-tools" title="Duplicate or remove" aria-label="Condition actions" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ x: r.right - 150, y: r.bottom + 4 }); }}><MoreHorizontal size={14} /></button>
+      <PopMenu at={at} onClose={() => setAt(null)} width={150}><MenuItem icon={<Copy size={13} />} onClick={onDuplicate}>Duplicate</MenuItem><MenuItem icon={<X size={14} />} onClick={onRemove}>Remove</MenuItem></PopMenu>
     </div>
   );
+}
+
+/** Every expression a rule shows a value for: its conditions and both sides of each comparison. */
+export function traced(node: Item): string[] {
+  if (isGroup(node)) return node.items.flatMap(traced);
+  const { rule } = leaf(node), rows = fromFormula(rule);
+  return [rule, ...(rows?.length === 1 ? [rows[0]!.left, rows[0]!.right] : [])].map((x) => x.trim()).filter((x) => x && !Number.isFinite(Number(x)));
 }
 
 /** Same as the server's group_formula: switched-off conditions and empty groups drop out. */

@@ -3,9 +3,8 @@
 import { DiffEditor } from "@monaco-editor/react";
 import { Group, Panel, Separator, type GroupImperativeHandle } from "react-resizable-panels";
 import Link from "next/link";
-import { Bug, CircleX, Square, TriangleAlert, ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "lucide-react";
+import { Bug, CircleX, TriangleAlert, ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import { type IndicatorInfo, insertUse } from "./IndicatorPicker";
 import { SERIES } from "@/charts/core";
@@ -19,7 +18,6 @@ import { useServerPref } from "./serverPref";
 import { useStyleFilter } from "./StyleFilter";
 import "./dev.css";
 import { DevChart } from "./DevChart";
-import { Pop } from "../chart/Pop";
 import { chartChannel } from "./ChartPopout";
 import { RunConfigsEditor, useRunConfigs } from "./RunConfigs";
 import { AppearanceSettings } from "@/workspace/WorkspaceShell";
@@ -29,6 +27,8 @@ import { DevRuns, type RunEntry } from "./DevRuns";
 import { DevTearsheet } from "./DevTearsheet";
 import { PaneBoundary } from "./PaneBoundary";
 import { bpExtra, DebugPane, NO_BP_OPT } from "./DebugPane";
+import { HeadBar } from "./HeadBar";
+import { RunButton } from "./RunButton";
 import { ResultsPane, type Source } from "./ResultsPane";
 import { YourPage } from "./YourPage";
 import { toCsv } from "@/charts/export";
@@ -51,10 +51,10 @@ const RAILS: [Rail, ReactNode, string][] = [
 
 
 /** Build › Dev: a project rail, the editor in tabs, Problems / Output / Plots / Trades / Debug below, preview and checks on the right, a status bar. */
-export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, trial, readOnly, onReload, version, stale, onPause, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
-  tools?: ReactNode; settings?: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; spec: Spec; edit: (next: Partial<Spec>) => void; symbol: string; prev: DevPreview | null; side: ReactNode; canRun: boolean; starting: boolean; onPreview: () => void;
+export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, failing = 0, onSymbol, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, readOnly, onReload, version, stale, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
+  tools?: ReactNode; settings?: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; spec: Spec; edit: (next: Partial<Spec>) => void; symbol: string; prev: DevPreview | null; checks: ReactNode; failing?: number; onSymbol?: (s: string) => void; canRun: boolean; starting: boolean; onPreview: () => void;
   onSave: () => void; compileProblems: Problem[];
-  strategyId?: string; versions: Version[]; runs: Record<string, RunSum>; saved: Saved; trial?: ReactNode; readOnly?: boolean; onReload?: () => void; version?: number; stale?: boolean; onPause?: (date: string | null, label?: string) => void; font?: number; savedFiles?: Record<string, string>;
+  strategyId?: string; versions: Version[]; runs: Record<string, RunSum>; saved: Saved; readOnly?: boolean; onReload?: () => void; version?: number; stale?: boolean; font?: number; savedFiles?: Record<string, string>;
   quick?: QuickRun | null; onQuickRun: (level: "quick" | "full", settings?: Record<string, unknown>) => void; onCancel?: () => void; onOpenFeature?: (fid: string, slug: string) => void; logpoints?: Logpoint[]; onLogpoints?: (l: Logpoint[]) => void; coverage?: boolean; onCoverage?: (on: boolean) => void;
 }) {
   // Scratch files live in this browser only: they sit in `files` for the editor but never reach the spec, runs or saves.
@@ -83,9 +83,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     const esc = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (Date.now() - last < 600) setZen(false); last = Date.now(); };
     window.addEventListener("keydown", esc, true); return () => window.removeEventListener("keydown", esc, true);
   }, [zen]);
-  // The workspace header has a slot for page controls; on phones the controls stay in their own bar.
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => { if (!matchMedia("(max-width: 760px)").matches) setSlot(document.getElementById("ws-slot")); }, []);
   const setRailOpen = (v: boolean | ((o: boolean) => boolean)) => setOpenP("rail", v);
   const setPanelOpen = (v: boolean | ((o: boolean) => boolean)) => setOpenP("tester", v);
   const hRef = useRef<GroupImperativeHandle>(null), vRef = useRef<GroupImperativeHandle>(null);
@@ -502,7 +499,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     const date = String(body.date || dbg?.date || dbgDate || (prev?.trades.at(-1)?.entry_date ?? prev?.bars?.[0]?.date ?? ""));
     if (!date) return void toast.error("Pick a date to stop at");
     if (!quiet) { setTab("debug"); setPanelOpen(true); }
-    return studio<Debug>("POST", "/build/debug", { spec, symbol, date, ...body }).then((d) => { setDbg(d); setDbgDate(d.date); onPause?.(d.date, `❚❚ ${Math.round(Number(d.context.quantity ?? 0))} held${d.orders.length ? ` · ${d.orders.length} pending` : ""}`); if (d.breakpoint) goto(d.breakpoint.file, d.breakpoint.line); if (!d.next_date) setPlaying(false); }, (e: Error) => { setPlaying(false); toast.error(e.message); });
+    return studio<Debug>("POST", "/build/debug", { spec, symbol, date, ...body }).then((d) => { setDbg(d); setDbgDate(d.date); if (d.breakpoint) goto(d.breakpoint.file, d.breakpoint.line); if (!d.next_date) setPlaying(false); }, (e: Error) => { setPlaying(false); toast.error(e.message); });
   };
   /** Replay moves the debugger one bar or to a date; chart, Debug locals, watches and Console follow dbg. Overlapping requests are dropped. */
   // Pop-out chart: send it the chart's state; it sends replay moves back.
@@ -824,7 +821,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const runOrders = quick?.result?.tables?.orders ?? [];
   const RESULTS: Tab[] = ["tester", "trades", "orders", "plots", "tearsheet", "robust", "page", "runs"];
   const TABS: [Tab, string, number | null][] = [["tester", "Overview", null], ["trades", "Trades", tradeRows.length || null], ...(runOrders.length ? [["orders", "Orders", runOrders.length] as [Tab, string, number]] : []), ["plots", "Plots", plots.length + Object.keys(prev?.tables ?? {}).length || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ["page", "Your page", null], ["runs", "Runs", runLog.length || null],
-    ["problems", "Problems", problems.length || null], ["output", "Output", prev?.logs?.length || null], ["debug", "Debug", null], ["console", "Console", null], ...(hasCells || cellOut ? [["cells", "Cells", null] as [Tab, string, null]] : []), ["preview", "Preview", null]];
+    ["problems", "Problems", problems.length || null], ["output", "Output", prev?.logs?.length || null], ["debug", "Debug", null], ["console", "Console", null], ...(hasCells || cellOut ? [["cells", "Cells", null] as [Tab, string, null]] : []), ["preview", "Checks", failing || null]];
   // Tabs that do not fit the panel width move into a More menu (measured, so it follows panel resizes).
   const shownTabs = TABS.filter(([k]) => !moved.includes(k) && RESULTS.includes(k) === RESULTS.includes(tab));
   const ptabs = useRef<HTMLDivElement>(null), tabW = useRef<Record<string, number>>({});
@@ -863,7 +860,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
       <button role="menuitem" onClick={() => openTab("robust")}>Robustness</button>
       <button role="menuitem" onClick={() => openTab("page")}>Your page</button>
       <button role="menuitem" onClick={() => openTab("runs")}>Compare runs</button>
-      <button role="menuitem" onClick={openPreview}>Preview</button>
+      <button role="menuitem" onClick={openPreview}>Checks</button>
       <hr />
       <div className="hd">Show</div>
       <button role="menuitemcheckbox" aria-checked={chartOpen} onClick={() => { if (!chartOpen && open_.chart) setRailOpen(false); else setOpenP("chart", !chartOpen); }}>Chart</button>
@@ -896,25 +893,13 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     <LayoutsDialog ws={ws} open={layoutsOpen} onClose={() => setLayoutsOpen(false)} />
     {settingsAt !== null ? settings?.([["Appearance", <div key="a" className="pop bd-appear"><AppearanceSettings /></div>], ["Layout", layoutPage], ["Run", runPage]], settingsAt || undefined, () => setSettingsAt(null)) : null}
     {tools}
-    <span className="dv-run-split">
-      {running ? <button className="btn dv-execute" title="Cancel the run (Esc)" onClick={onCancel}><Square size={12} fill="currentColor" />Cancel</button>
-        : <button className="btn dv-execute" disabled={!canRun || starting} title={!canRun ? "Add strategy code or rules to run" : "Quick run (⌘↵)"} onClick={() => runCode()}><Play size={14} />{starting ? "Running…" : "Run"}</button>}
-      <Pop label="Run options" end>
-        <button type="button" role="menuitem" disabled={!canRun || running} onClick={() => runCode()}>Quick run<kbd>⌘↵</kbd></button>
-        <button type="button" role="menuitem" disabled={!canRun || running} onClick={() => runCode("full")}>Full run<kbd>⇧⌘↵</kbd></button>
-        <button type="button" role="menuitem" onClick={onPreview}>Preview on {symbol}</button>
-        <button type="button" role="menuitem" onClick={runProfile}>Profile the preview</button>
-        <hr />
-        {rc.list.map((c) => <button key={c.name} type="button" role="menuitemradio" aria-checked={c.name === rc.cur.name} onClick={() => rc.select(c.name)}>{c.name}</button>)}
-        <button type="button" role="menuitem" onClick={() => setSettingsAt("Run")}>Edit configurations…</button>
-      </Pop>
-    </span>
+    <RunButton rc={rc} canRun={canRun} starting={starting} running={running} symbol={symbol} onRun={(l) => runCode(l)} onCancel={() => onCancel?.()} onPreview={onPreview} onConfigs={() => setSettingsAt("Run")}><button type="button" role="menuitem" onClick={runProfile}>Profile the preview</button></RunButton>
   </>;
 
   // One renderer for a bottom-panel view, so a view dragged to the side bar draws the same content there.
   const panelBody = (tab: Tab, inSide: boolean) => (
             <>
-              {panelOpen && tab === "preview" ? side : null}
+              {panelOpen && tab === "preview" ? checks : null}
               {tab === "problems" ? <label className="dv-strict"><input type="checkbox" checked={strict} onChange={(e) => { setStrict(e.target.checked); try { localStorage.setItem("studio:dev:strict", e.target.checked ? "1" : "0"); } catch { /* blocked */ } }} />Strict</label> : null}
               {tab === "problems" ? <div className="seg dv-strict" role="group" aria-label="Scope">{(["file", "project"] as const).map((k) => <button key={k} type="button" aria-pressed={scope === k} onClick={() => (k === "project" && !report.length ? void inspectProject() : setScope(k))}>{k === "file" ? "Current file" : "Project"}</button>)}</div> : null}
               {tab === "problems" && scope === "project" ? (report.length ? Object.entries(Object.groupBy(report, (p) => p.file)).map(([f, list]) => (
@@ -951,12 +936,12 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
                     // Virtual list: only the rows in view (plus a margin) are in the page, so 5,000 lines scroll smoothly (B-79).
                     // Soft wrap gives rows their own height, so it renders the last 2,000 lines without the virtual list.
                     if (logWrap) return <div className="dv-logs-wrap">{logs.slice(-2000).map((l, i) => (
-                      <button key={i} className="dv-log" data-level={l.level} onClick={() => { goto("main.py", l.line); onPause?.(l.date); }}><time>{l.date}</time><span>{l.symbol ?? ""}</span>
+                      <button key={i} className="dv-log" data-level={l.level} onClick={() => { goto("main.py", l.line); }}><time>{l.date}</time><span>{l.symbol ?? ""}</span>
                         <code>{l.text}{l.fields ? <em>{Object.entries(l.fields).map(([k, v]) => ` ${k}=${show(v)}`).join("")}</em> : null}</code><i>:{l.line}</i></button>))}</div>;
                     const ROW = 24, first = Math.max(0, Math.floor(logTop / ROW) - 20), rows = logs.slice(first, first + 80);
                     return <div className="dv-logs" style={{ height: logs.length * ROW }}>
                       {rows.map((l, i) => (
-                        <button key={first + i} className="dv-log" data-level={l.level} style={{ top: (first + i) * ROW }} onClick={() => { goto("main.py", l.line); onPause?.(l.date); }}><time>{l.date}</time><span>{l.symbol ?? ""}</span>
+                        <button key={first + i} className="dv-log" data-level={l.level} style={{ top: (first + i) * ROW }} onClick={() => { goto("main.py", l.line); }}><time>{l.date}</time><span>{l.symbol ?? ""}</span>
                           <code>{l.text}{l.fields ? <em>{Object.entries(l.fields).map(([k, v]) => ` ${k}=${show(v)}`).join("")}</em> : null}</code><i>:{l.line}</i></button>
                       ))}</div>;
                   })() : <p className="dv-empty">{srcLogs?.length ? "Nothing matches" : "No output"}</p>}
@@ -1264,7 +1249,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   );
   const chartPane = (
       <aside className="dv-side" inert={!chartOpen}>
-        {chartSeen.current ? <div className="dv-chartpane" hidden={!chartOpen}><PaneBoundary name="Chart"><DevChart onMark={markToCode} onNote={openBarThread} notes={[...new Set(cmts.filter((c) => c.date && !c.resolved && (!c.symbol || c.symbol === (dbg?.symbol ?? symbol).toUpperCase())).map((c) => c.date!))]} symbol={dbg?.symbol ?? symbol} drawKey={strategyId ?? "new"} prev={prev} pausedAt={dbg?.date ?? null} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={replayGo} max={maxChart} onMax={() => setMaxChart((x) => !x)} onAddIndicator={addIndicator} onExit={() => { setPlaying(false); setDbg(null); onPause?.(null); }} /></PaneBoundary></div> : null}
+        {chartSeen.current ? <div className="dv-chartpane" hidden={!chartOpen}><PaneBoundary name="Chart"><DevChart onSymbol={dbg ? undefined : onSymbol} onMark={markToCode} onNote={openBarThread} notes={[...new Set(cmts.filter((c) => c.date && !c.resolved && (!c.symbol || c.symbol === (dbg?.symbol ?? symbol).toUpperCase())).map((c) => c.date!))]} symbol={dbg?.symbol ?? symbol} drawKey={strategyId ?? "new"} prev={prev} pausedAt={dbg?.date ?? null} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={replayGo} max={maxChart} onMax={() => setMaxChart((x) => !x)} onAddIndicator={addIndicator} onExit={() => { setPlaying(false); setDbg(null); }} /></PaneBoundary></div> : null}
       </aside>
   );
   const rightPanel = (
@@ -1294,8 +1279,8 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   );
 
   return (
-    <div className="dv" data-activity={iconsOpen} data-head={slot ? "" : undefined} data-zen={zen || undefined} data-max={maxChart && chartOpen ? "chart" : undefined}>
-      {slot ? createPortal(<div className="dv-bar in-head">{bar}</div>, slot) : <div className="dv-bar">{bar}</div>}
+    <div className="dv" data-activity={iconsOpen} data-zen={zen || undefined} data-max={maxChart && chartOpen ? "chart" : undefined}>
+      <HeadBar>{bar}</HeadBar>
       <nav className="dv-icons" aria-label="Activity bar" hidden={!iconsOpen || zen}>
         {/* Four entry points; Outline sits beside Files in the side bar header, Starters opens from ⌘⇧S and the empty editor. */}
         {RAILS.filter(([k]) => k !== "outline" && k !== "templates").map(([k, icon, l]) => {
@@ -1326,7 +1311,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
         {prev?.settings_overrides && Object.keys(prev.settings_overrides).length ? <span className="dv-over" title={Object.entries(prev.settings_overrides).map(([k, v]) => `${k} = ${String(v)}`).join("\n")}>Code sets {Object.keys(prev.settings_overrides).join(", ")}</span> : null}
         <span style={{ flex: 1 }} />
         {quick && ["queued", "running"].includes(quick.status) ? <span className="dv-runchip">{quick.progress?.partial ? `${quick.progress.partial.bars?.toLocaleString() ?? "…"} bars, ${quick.progress.partial.symbols ?? "…"} symbols, ${quick.progress.partial.elapsed_seconds?.toFixed(0) ?? "0"} s` : `${quick.progress?.percent ?? 0}%`}</span> : null}
-        {trial}
         <span>Ln {cursor.line}, Col {cursor.column}</span>
         {strategyId ? <span className="dv-paper"><button className="dv-sbtn" aria-expanded={paperOpen} onClick={() => setPaperOpen((o) => !o)} data-on={paperRun ? "" : undefined}>
           {paperRun ? `Paper v${paperRun.version}${paper?.last?.total_return != null ? ` ${(paper.last.total_return * 100).toFixed(1)}%` : ""}` : "Paper off"}</button>

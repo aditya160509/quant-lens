@@ -488,6 +488,15 @@ def test_build_condition_explains_when_a_rule_fired(studio):
     error = studio.post(endpoint, json=request | {"expression": "future(close)"})
     assert error.status_code == 422 and "Look-ahead" in error.json()["detail"]["message"]
 
+    # The same rule bar by bar, with the operands that decided it.
+    trace = studio.post("/api/studio-v3/build/trace", json=request | {"expressions": ["close > open", "close", "sma(close, 20)", "future(close)"]}).json()
+    assert [d for d, v in zip(trace["dates"], trace["values"]["close > open"]) if v] == mixed["fired_dates"]
+    assert trace["values"]["sma(close, 20)"][0] is not None and len(trace["values"]["close"]) == len(trace["dates"])
+    assert list(trace["errors"]) == ["future(close)"]
+    # A chart the strategy is tuned on ends where the hold-out starts.
+    ends = [studio.get("/api/studio-v3/bars", params={"symbols": "SPY", "sealed": sealed}).json()["bars"]["SPY"][-1]["time"] for sealed in (True, False)]
+    assert ends[0] == trace["dates"][-1] < ends[1]
+
 
 def test_compile_counts_rules_and_independent_tunable_parameters(studio):
     spec = {
@@ -1013,6 +1022,8 @@ def test_python_engine_settings_from_code_beat_the_card(studio):
     preview = studio.post("/api/studio-v3/preview", json={"spec": spec.model_dump(), "symbol": "AAA"}).json()
     assert preview["settings_overrides"]["fill"] == "same_close"
     assert all(t["signal_date"] == t["entry_date"] for t in preview["trades"])
+    assert [e["date"] for e in preview["equity"]] == [b["date"] for b in preview["bars"]] and preview["equity"][0]["strategy"] == 1
+    assert preview["equity"][-1]["strategy"] - 1 == pytest.approx(preview["total_return"], abs=1e-5)
 
 
 def test_profit_target_ladder_takes_two_rungs_then_the_rest():

@@ -9,6 +9,8 @@ export const paint = {
   light: false, up: "#26a69a", down: "#ef5350", text: "#eeeeee", muted: "#888888", panel: "#1a1a1a", font: "system-ui",
   /** Bar time to colour, from code or from relative volume. */
   bars: new Map<number, string>(),
+  /** Bar times where the picked rule was true. */
+  lit: new Set<number>(),
   trades: [] as TradeMark[], hover: null as TradeMark | null,
 };
 
@@ -148,6 +150,16 @@ const barColors: Paint = (ctx, a, from, to) => {
   }
 };
 
+/** Where a rule was true: a band per bar with a solid foot, above the heatmap so it never hides. */
+const lit: Paint = (ctx, a, from, to) => {
+  if (!paint.lit.size) return;
+  const w = Math.max(1, a.coords.pxPerBar()); ctx.fillStyle = paint.text;
+  for (let i = from; i <= to; i++) {
+    if (!paint.lit.has(a.bars[i]!.time)) continue;
+    const x = a.coords.logicalToX(i) - w / 2; ctx.globalAlpha = 0.16; ctx.fillRect(x, a.bounds.top, w, a.bounds.height); ctx.globalAlpha = 1; ctx.fillRect(x, a.bounds.top + a.bounds.height - 4, w, 4);
+  }
+};
+
 const trades: Paint = (ctx, a, from, to) => {
   const list = (a.data as TradeMark[] | undefined) ?? []; if (!a.data) return; paint.hover = null; if (!list.length) return;
   const { coords, scale, bounds, cursor } = a, bars = a.bars as readonly Ohlcv[], t0 = bars[from]!.time, t1 = bars[to]!.time;
@@ -181,5 +193,5 @@ const trades: Paint = (ctx, a, from, to) => {
 
 export const LAYERS: RendererLayerDefinition[] = [
   layer("atlas.heat", "below-data", heat), layer("atlas.volume", "below-data", () => volume), layer("atlas.higher", "below-data", () => higher), layer("atlas.barcolor", "above-data", () => barColors),
-  layer("atlas.bubbles", "above-data", bubble), layer("atlas.profile", "above-data", () => profile), layer("atlas.trades", "above-data", () => trades, true),
+  layer("atlas.bubbles", "above-data", bubble), layer("atlas.profile", "above-data", () => profile), layer("atlas.rule", "above-data", () => lit), layer("atlas.trades", "above-data", () => trades, true),
 ];

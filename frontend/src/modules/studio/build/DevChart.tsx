@@ -43,9 +43,10 @@ type Snap = { view: View; compare: string[]; spread: Spread | null };
 type Panel = "stats" | "objects" | null;
 
 /** Build's chart: price with the strategy's trades, plots and drawings, volume at price, and replay controls that drive the debugger. */
-export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing, speed, onPlay, onSpeed, onGo, onExit, onMark, onNote, notes = NO_NOTES, drawKey, max, onMax, onAddIndicator }: {
+export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing, speed, onPlay, onSpeed, onGo, onExit, onMark, onNote, notes = NO_NOTES, drawKey, max, onMax, onAddIndicator, onSymbol, highlight }: {
   symbol: string; prev: DevPreview | null; drawKey: string; pausedAt: string | null; playing: boolean; speed: number;
   onPlay: (on: boolean) => void; onSpeed: (s: number) => void; onGo: (date: string | null, step?: 1 | -1) => void; onExit?: () => void; onMark?: (date: string) => void; onNote?: (date: string) => void; notes?: string[]; max?: boolean; onMax?: () => void; onAddIndicator?: (ind: IndicatorInfo) => void;
+  /** Asked for a name the preview does not hold; the page previews it. */ onSymbol?: (s: string) => void; /** Dates to shade: where a rule was true. */ highlight?: string[];
 }) {
   const root = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<VelaChart | null>(null);
@@ -81,6 +82,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     for (const r of prev?.symbol_stats ?? []) { const x = m.get(r.symbol) ?? { n: 0, pnl: 0, wins: 0, dd: 0, peak: 0, curve: [0] }; m.set(r.symbol, { ...x, n: r.trades, pnl: r.pnl, wins: r.wins, dd: r.max_dd }); }
     return [...m].sort((a, b) => b[1].n - a[1].n);
   }, [prev?.trades, prev?.symbol_stats, symbol]);
+  const show = (s: string) => { if (!onSymbol || perSym.some(([k]) => k === s)) return setPick(s); setPick(null); onSymbol(s); };
 
   const [grid, setGrid] = useState(false), [panel, setPanel] = useState<Panel>(null), [settings, setSettings] = useState<SettingsPage | null>(null), [picker, setPicker] = useState(false);
   // A run's trades pinned as a baseline layer: the next preview's entries diff against it.
@@ -112,7 +114,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
   useEffect(() => {
     if (!sym) return;
     const request = new AbortController();
-    void studio<{ bars: Record<string, Bar[]> }>("GET", `/bars?symbols=${encodeURIComponent(sym)}&tf=${view.tf}`, undefined, request.signal).then(
+    void studio<{ bars: Record<string, Bar[]> }>("GET", `/bars?symbols=${encodeURIComponent(sym)}&tf=${view.tf}&sealed=true`, undefined, request.signal).then(
       (d) => { if (!request.signal.aborted) setGot(d.bars[sym]?.length ? { key: want, bars: d.bars[sym] } : { key: want, bars: [], error: `No bars for ${sym}` }); },
       (e: Error) => { if (!request.signal.aborted) setGot({ key: want, bars: [], error: e.message }); });
     return () => request.abort();
@@ -273,10 +275,11 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     if (!chart) return;
     const el = box.current ?? undefined, up = cv("--up", el), down = cv("--down", el);
     Object.assign(paint, { volume: !!view.vol, heat: !!view.heat, bubbles: !!view.bubbles, profile: !!view.profile, htf: view.htf ?? "", half: view.half ?? 40, light: !!light, up, down, text: cv("--text", el), muted: cv("--text-3", el), panel: cv("--panel", el), font: getComputedStyle(el ?? document.body).fontFamily });
+    paint.lit = new Set(highlight?.map(snapTo));
     paint.bars = new Map((prev?.draw?.bars ?? []).filter((b) => !b.symbol || b.symbol === sym).map((b) => [snapTo(b.date), b.color]));
     if (view.tint) { const rel = relativeVolume(data); data.forEach((b, i) => { if (!paint.bars.has(b.time)) paint.bars.set(b.time, `color-mix(in oklab, ${b.close >= b.open ? up : down} ${Math.round(Math.min(100, 18 + 40 * rel[i]!))}%, ${cv("--island", el)})`); }); }
     push();
-  }, [chart, view.vol, view.heat, view.bubbles, view.profile, view.htf, view.half, view.tint, light, data, prev?.draw, sym, snapTo]);
+  }, [chart, view.vol, view.heat, view.bubbles, view.profile, view.htf, view.half, view.tint, light, data, prev?.draw, sym, snapTo, highlight]);
   // Trades on price, held spans and the paused bar as shading; the view follows the paused bar.
   useEffect(() => {
     if (!chart || !data.length) return;
@@ -308,6 +311,11 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     push();
     if (pausedAt) { const r = chart.getVisibleRange(); if (r && (at < r.from || at > r.to)) { const w = r.to - r.from; chart.setVisibleRange({ from: at - w / 2, to: at + w / 2 }); } }
   }, [chart, data, shown, prev?.marks, sym, pausedAt, notes, baseline, view.blind, view.heat, light]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Shading a rule that is true on no visible bar goes to the last one.
+  useEffect(() => {
+    const r = chart?.getVisibleRange(), last = highlight?.at(-1); if (!chart || !r || !last) return;
+    if (!highlight!.some((d) => { const t = ms(d); return t >= r.from && t <= r.to; })) { const w = (r.to - r.from) / 2, t = ms(last); chart.setVisibleRange({ from: t - w, to: t + w }); }
+  }, [chart, highlight]);
   // The crosshair's date is broadcast; the editor lights the lines that placed orders that day.
   useEffect(() => {
     if (!chart) return;
@@ -412,7 +420,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
   const check = (label: string, on: boolean, run: () => void) => <button type="button" role="menuitemcheckbox" aria-checked={on} onClick={run}>{label}</button>;
   return (
     <div className="ch" ref={root} data-max={max || undefined}>
-      {max ? <Watchlist watch={watch} quotes={quotes} perSym={perSym} current={sym} onPick={setPick} onChange={saveWatch} /> : null}
+      {max ? <Watchlist watch={watch} quotes={quotes} perSym={perSym} current={sym} onPick={show} onChange={saveWatch} /> : null}
       <div className="ch-bar" role="toolbar" aria-label="Chart" onDoubleClick={(e) => { if (e.target === e.currentTarget) onMax?.(); }}>
 {grid ? null : <>
         <button type="button" className="ch-btn ch-sym" title="Change symbol (type anywhere on the chart)" onClick={() => setSeed("")}><Search size={13} aria-hidden /><b>{sym}</b></button>
@@ -446,7 +454,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
         {onMax ? <button type="button" className="ch-btn" aria-label={max ? "Restore chart" : "Maximise chart"} title={max ? "Restore (Esc)" : "Maximise (⇧⌘E)"} onClick={onMax}>{max ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button> : null}
       </div>
       <div className="ch-main">
-        {grid ? <ChartGrid symbols={gridSyms} tf={view.tf} until={to} saveKey={drawKey} light={!!light} /> : null}
+        {grid ? <ChartGrid symbols={gridSyms} tf={view.tf} until={to ?? bars.at(-1)?.time} saveKey={drawKey} light={!!light} /> : null}
         <div className="ch-plot" hidden={grid}>
           <div className="ch-canvas" ref={box} data-rail={view.rail || undefined} />
           {chart && data.length ? <Legend chart={chart} bars={data} heat={!!view.heat} light={!!light} /> : null}
@@ -480,7 +488,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
         </span> : null}
         <a className="ch-vela" href="https://velacharts.dev" target="_blank" rel="noreferrer" title="Chart by Vela">Vela</a>
       </div>
-      {seed !== null ? <SymbolSearch seed={seed} current={sym} held={perSym.map(([k]) => k)} watch={watch} compare={compare} onPick={(s) => setPick(s)} onCompare={(s) => setCompare(compare.includes(s) ? compare.filter((c) => c !== s) : [...compare, s])} onWatch={(s) => saveWatch(watch.includes(s) ? watch.filter((w) => w !== s) : [...watch, s])} onClose={() => { setSeed(null); chart?.renderer.focus(); }} /> : null}
+      {seed !== null ? <SymbolSearch seed={seed} current={sym} held={perSym.map(([k]) => k)} watch={watch} compare={compare} onPick={show} onCompare={(s) => setCompare(compare.includes(s) ? compare.filter((c) => c !== s) : [...compare, s])} onWatch={(s) => saveWatch(watch.includes(s) ? watch.filter((w) => w !== s) : [...watch, s])} onClose={() => { setSeed(null); chart?.renderer.focus(); }} /> : null}
       {settings ? <ChartSettings page={settings} onPage={setSettings} onClose={() => setSettings(null)} sym={sym} view={view} setV={setV} onLooks={() => { looking.current = true; chart?.renderer.openSettings(); }}
         compare={compare} onCompare={setCompare} spread={spread} onSpread={(s) => { if (JSON.stringify(s) !== JSON.stringify(spread)) change({ spread: s }); }}
         baseline={{ pinned: !!baseline, text: !baseline ? "Pin this run's entries and mark what the next run changes" : same ? `Against the pinned run: ${same.added} new, ${same.gone} gone, ${same.kept} same` : `Pinned ${baseline.dates.length} entries on ${baseline.sym}`, toggle: () => setBaseline(baseline ? null : { sym, dates: rows.map((t) => String(t.entry_date)) }) }}

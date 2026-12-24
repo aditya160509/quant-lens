@@ -11,7 +11,7 @@ import json
 import re
 import time
 import zipfile
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -107,12 +107,18 @@ _RULE = {"1w": "W-FRI", "1mo": "ME"}
 
 
 @router.get("/bars")
-def bars(symbols: str, tf: str = "1d", start: str | None = Query(None, alias="from"), end: str | None = Query(None, alias="to")) -> dict[str, Any]:
-    """The one price source for every page: daily bars, 1h where held, weekly and monthly resampled."""
+def bars(symbols: str, tf: str = "1d", start: str | None = Query(None, alias="from"), end: str | None = Query(None, alias="to"), sealed: bool = False) -> dict[str, Any]:
+    """The one price source for every page: daily bars, 1h where held, weekly and monthly resampled. `sealed` stops at the hold-out, for charts a strategy is tuned on."""
     names = [normalize_symbol(s) for s in symbols.replace(",", " ").split() if s][:8]
     if tf not in {"1d", "1w", "1mo"} or not names:
         raise HTTPException(422, "tf must be 1d, 1w or 1mo, with at least one symbol")
     out: dict[str, Any] = {}
+    if sealed:
+        try:
+            last = str(backtest.prepare(Settings(symbols=names[:1], benchmark="")).panel.dates[-1].date())
+        except backtest.Refusal:
+            return {"tf": tf, "bars": {}, "missing": names}
+        end = min(end or last, last)
     p = data.panel(names, start, end)
     for i, s in enumerate(p.symbols):
         df = pd.DataFrame({f: getattr(p, f)[:, i] for f in data.FIELDS}, index=p.dates).dropna(subset=["close"])
@@ -498,6 +504,42 @@ def inspect_condition(request: ConditionRequest) -> ConditionResult:
     return _condition_stats(request.expression, _spec(request.spec).values(), request.symbol, request.years)
 
 
+class TraceRequest(BaseModel):
+    spec: dict
+    symbol: str = "SPY"
+    years: float = Field(default=2.0, ge=0.5, le=10)
+    expressions: list[Annotated[str, Field(min_length=1, max_length=8192)]] = Field(min_length=1, max_length=60)
+
+
+class TraceResult(BaseModel):
+    symbol: str
+    dates: list[str]
+    values: dict[str, list[float | None]]  # expression -> one value a bar, None before its window is full
+    errors: dict[str, str]
+
+
+@router.post("/build/trace", response_model=TraceResult)
+def trace_expressions(request: TraceRequest) -> TraceResult:
+    """Every operand and condition of a rule, bar by bar on one name, so the page can show why the rule was true or false."""
+    params = _spec(request.spec).values()
+    try:
+        prepared = backtest.prepare(Settings(symbols=[request.symbol], benchmark=""))
+    except backtest.Refusal as exc:
+        raise HTTPException(422, str(exc)) from exc
+    panel = prepared.panel
+    seen = (panel.dates >= panel.dates[-1] - pd.DateOffset(days=round(365.25 * request.years))) & np.isfinite(panel.close[:, 0])
+    values, errors = {}, {}
+    for text in dict.fromkeys(request.expressions):
+        try:
+            formula.parse(text, params)
+            column = formula.evaluate(text, prepared.sig_bars, panel.dates, params)[:, 0][seen].astype(float)
+        except SignalError as exc:
+            errors[text] = exc.message
+            continue
+        values[text] = [float(f"{v:.6g}") if np.isfinite(v) else None for v in column]
+    return TraceResult(symbol=panel.symbols[0], dates=panel.dates[seen].strftime("%Y-%m-%d").tolist(), values=values, errors=errors)
+
+
 class EditorPosition(BaseModel):
     code: str = Field(max_length=200_000)
     line: int = Field(ge=1)
@@ -669,6 +711,7 @@ class PreviewResult(BaseModel):
     bars: list[dict[str, Any]]
     trades: list[dict[str, Any]]
     total_return: float | None = None
+    equity: list[dict[str, Any]] | None = None  # the account over the window, starting at 1
     repaint: dict[str, Any] | None = None
     logs: list[PreviewLog] | None = None
     plots: dict[str, list[PreviewPlotPoint]] | None = None

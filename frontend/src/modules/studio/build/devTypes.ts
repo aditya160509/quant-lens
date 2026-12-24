@@ -10,6 +10,7 @@ export type DrawShape = { kind: "line" | "box" | "label"; key: string | null; sy
 export type DevPreview = {
   status: string; reason?: string; line?: number | null;
   problem?: { file?: string | null; line?: number | null; column?: number | null; exception_type?: string | null; traceback?: Frame[] | null } | null;
+  symbols?: string[]; total_return?: number; equity?: { date: string; strategy: number }[] | null;
   trades: Record<string, unknown>[]; bars?: { date: string; close: number }[]; logs?: Log[] | null; plots?: Record<string, Point[]> | null; plot_charts?: Record<string, string> | null; draw?: Draw | null;
   marks?: { date: string; symbol: string; label: string }[] | null; tables?: Record<string, { date: string; symbol: string | null; cells: Record<string, unknown> }[]> | null;
   warmup?: { bars: number; first_eligible_date: string | null } | null; settings_overrides?: Record<string, unknown> | null;
