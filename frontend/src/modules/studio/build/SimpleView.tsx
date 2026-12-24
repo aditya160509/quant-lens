@@ -40,8 +40,8 @@ function Generated({ spec }: { spec: Spec }) {
 }
 
 /** Build without code: the rule board on the left, the chart with its trades and the results on the right. The same chart, results and run menu as Dev. */
-export function SimpleView({ spec, tools, settings, start, board, checks, compiled, symbol, onSymbol, years, onYears, prev, stale, strategyId, saved, version, quick, starting, canRun, onRun, onCancel, onPreview, onBacktest, highlight, paused, onPause }: {
-  spec: Spec; tools: ReactNode; settings: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; start: ReactNode; board: (hidden: boolean) => ReactNode; checks: Check[]; compiled: Compiled | null;
+export function SimpleView({ spec, previewing, tools, settings, start, board, checks, compiled, symbol, onSymbol, years, onYears, prev, stale, strategyId, saved, version, quick, starting, canRun, onRun, onCancel, onPreview, onBacktest, highlight, paused, onPause }: {
+  spec: Spec; previewing: boolean; tools: ReactNode; settings: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; start: ReactNode; board: (hidden: boolean) => ReactNode; checks: Check[]; compiled: Compiled | null;
   symbol: string; onSymbol: (s: string) => void; years: number; onYears: (y: number) => void; prev: DevPreview | null; stale: boolean; strategyId?: string; saved?: RunSum; version?: number; quick: QuickRun | null; starting: boolean; canRun: boolean;
   onRun: (level: "quick" | "full", settings: Record<string, unknown>) => void; onCancel: () => void; onPreview: () => void; onBacktest: () => void; highlight: Highlight | null; paused: string | null; onPause: (d: string | null) => void;
 }) {
@@ -76,7 +76,7 @@ export function SimpleView({ spec, tools, settings, start, board, checks, compil
     <div className="dv-panel">
       <div className="dv-phead"><div className="dv-ptabs" role="tablist" aria-label="Results">{tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-bad={k === "checks" && n ? "" : undefined} onClick={() => setTab(k)}>{l}{n ? <span className="num">{n}</span> : null}</button>)}</div></div>
       <div className="dv-pbody" role="tabpanel">
-        {tab === "overview" ? <ResultsPane quick={quick} prev={prev} symbol={name} saved={saved} version={version} canRun={canRun} starting={starting} stale={stale} pick={from} onPick={setFrom} profile={null} onProfile={() => undefined} onPreview={onPreview} onRun={() => run()} inputs={null} span={window_} /> : null}
+        {tab === "overview" ? <ResultsPane quick={quick} prev={prev} symbol={name} saved={saved} version={version} canRun={canRun} starting={starting} stale={stale} pick={from} onPick={setFrom} profile={null} onProfile={() => undefined} onPreview={onPreview} onRun={() => run()} inputs={null} previewing={previewing} span={window_} /> : null}
         {tab === "trades" ? rows.length ? <DataTable rows={rows} opts={{ viewKey: "studio:dev:trades" }} /> : <Empty text="No closed trades" /> : null}
         {tab === "orders" ? <DataTable rows={orders} opts={{ viewKey: "studio:dev:orders" }} /> : null}
         {tab === "page" && quick?.result?.report ? <ReportView report={quick.result.report} onOpen={(s, d) => { onSymbol(s); onPause(d); }} /> : null}

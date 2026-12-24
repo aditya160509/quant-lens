@@ -362,6 +362,8 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
     ...(templates.data ?? []).map((t) => ({ id: `t-${t.name}`, group: "Template", label: `${t.name}: ${t.rule}`, run: () => applyTemplate(t) })),
   ];
   const name = symbol.trim().toUpperCase();
+  const canRun = !!spec.code.trim() || ROLES.some(([role]) => !!String(spec[role] ?? "").trim());
+  const previewing = !prev && !!compiled?.ok && auto && canRun;
   const checks = checksFor(compiled, prev, name, years);
   const savedState: Saved = saving === "saving" ? "saving" : saving === "conflict" ? "conflict" : !loaded ? "new" : dirty ? "draft" : "saved";
   const compileProblems: Problem[] = (compiled?.findings ?? []).filter((f) => f.role === "code").map((f) => ({ severity: f.severity, file: "main.py", line: Math.max(1, f.line), column: f.start + 1, end_column: Math.max(f.end, f.start + 1) + 1, code: "compile", message: f.message }));
@@ -404,7 +406,6 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
     </>
   );
   const settings = (pages: [string, ReactNode][], start: string | undefined, close: () => void) => <SettingsDialog spec={spec} onClose={() => { setAuto(readDefaults().auto !== false); close(); }} start={start} sections={pages} font={font} onFont={(v) => { setFont(v); try { localStorage.setItem("studio:dev:font", String(v)); } catch { /* blocked */ } }} />;
-  const canRun = !!spec.code.trim() || ROLES.some(([role]) => !!String(spec[role] ?? "").trim());
 
   return (
     <div className="bd" data-ui={ui}>
@@ -423,9 +424,9 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
         </div>
       ) : null}
       {diff ? <VersionDiff diff={diff} loaded={loaded} onClose={() => setDiff(null)} /> : null}
-      {ui === "dev" ? <DevIDE tools={tools} settings={settings} canRun={canRun} starting={starting} onPreview={() => setNudge((n) => n + 1)} spec={spec} edit={edit} symbol={symbol} onSymbol={setSymbol} prev={prev} checks={<Checks checks={checks} compiled={compiled} />} failing={checks.filter((c) => c.ok === false).length} onSave={formatSave} compileProblems={compileProblems}
+      {ui === "dev" ? <DevIDE previewing={previewing} tools={tools} settings={settings} canRun={canRun} starting={starting} onPreview={() => setNudge((n) => n + 1)} spec={spec} edit={edit} symbol={symbol} onSymbol={setSymbol} prev={prev} checks={<Checks checks={checks} compiled={compiled} />} failing={checks.filter((c) => c.ok === false).length} onSave={formatSave} compileProblems={compileProblems}
         strategyId={loaded?.id} versions={loaded?.versions ?? []} runs={loaded?.runs_by_version ?? {}} saved={savedState} readOnly={!!readOnly} version={loaded?.version} stale={stale} font={font} savedFiles={loaded ? { "main.py": (loaded.spec as Spec).code ?? "", ...(((loaded.spec as Spec).files as Record<string, string>) ?? {}) } : undefined} quick={quick} onQuickRun={(l, st) => void quickRun(l, st)} logpoints={logpoints} onLogpoints={setLogpoints} coverage={coverage} onCoverage={setCoverage} onCancel={cancelRun} onOpenFeature={(fid, slug) => void openFeature(fid, slug)} onReload={() => loaded && void load(loaded.id)} />
-        : <SimpleView spec={spec} tools={tools} settings={settings} checks={checks} compiled={compiled} symbol={symbol} onSymbol={setSymbol} years={years} onYears={setYears} prev={prev} stale={stale} strategyId={loaded?.id} saved={loaded?.runs_by_version[loaded.version]} version={loaded?.version} quick={quick} starting={starting} canRun={canRun && compiled?.ok !== false}
+        : <SimpleView previewing={previewing} spec={spec} tools={tools} settings={settings} checks={checks} compiled={compiled} symbol={symbol} onSymbol={setSymbol} years={years} onYears={setYears} prev={prev} stale={stale} strategyId={loaded?.id} saved={loaded?.runs_by_version[loaded.version]} version={loaded?.version} quick={quick} starting={starting} canRun={canRun && compiled?.ok !== false}
             onRun={(l, st) => void quickRun(l, st)} onCancel={cancelRun} onPreview={() => setNudge((n) => n + 1)} onBacktest={() => void run()} highlight={highlight} paused={pausedAt} onPause={setPausedAt}
             start={blank && templates.data ? <Starters list={templates.data} mine={mine} onPick={applyTemplate} onDelete={(t) => saveMine(mine.filter((x) => x.name !== t.name))} /> : null}
             board={(hidden) => <RuleBoard hidden={hidden} spec={spec} edit={edit} mode={mode} setMode={setMode} compiled={compiled} symbol={symbol} years={years} paused={pausedAt} catalogue={catalogue} reference={reference} highlight={highlight} onHighlight={setHighlight} focus={focus} loaded={loaded} onLift={() => { setSeed({ q: "parameter" }); setPalette(true); }} onFind={() => setDialog("find")} onDev={() => switchUi("dev")} />} />}

@@ -24,7 +24,7 @@ export function FreshnessPill({ f }: { f: Freshness }) {
 
 export function TrialChip({ ledger, strategyId }: { ledger: Ledger; strategyId?: string | null }) {
   const by = Object.entries(ledger.by_actor).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(", ");
-  const text = `${ledger.raw.toLocaleString()} raw / ${ledger.effective.toLocaleString(undefined, { maximumFractionDigits: 1 })} effective trials`;
+  const text = `${ledger.raw.toLocaleString()} trials, ${ledger.effective.toLocaleString(undefined, { maximumFractionDigits: 1 })} effective`;
   const [rows, setRows] = useState<{ run_hash: string; actor: string; kind: string; sharpe: number | null; at: number }[] | null>(null);
   if (!strategyId) return <span className="chip" data-testid="trials">{text}</span>;
   return (

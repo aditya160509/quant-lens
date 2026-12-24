@@ -81,3 +81,4 @@
 }
 .dv-verdict { margin: 0; max-width: 72ch; font-size: 13px; line-height: 1.5; color: var(--text); }
 .dv-tear { position: relative; display: grid; gap: 16px; }
+.dv-first { position: absolute; inset: 0; z-index: 4; border-radius: 8px; overflow: hidden; }

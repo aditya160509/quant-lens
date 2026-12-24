@@ -30,6 +30,7 @@ import { bpExtra, DebugPane, NO_BP_OPT } from "./DebugPane";
 import { HeadBar } from "./HeadBar";
 import { RunButton } from "./RunButton";
 import { ResultsPane, type Source } from "./ResultsPane";
+import { Starters, type Starter } from "./Starters";
 import { YourPage } from "./YourPage";
 import { toCsv } from "@/charts/export";
 import { NotifyBell } from "./NotifyBell";
@@ -47,12 +48,11 @@ const RAILS: [Rail, ReactNode, string][] = [
   ["versions", <GitBranch key="v" size={18} />, "Versions"], ["tests", <FlaskConical key="x" size={18} />, "Tests"], ["docs", <BookOpen key="d" size={18} />, "Docs"], ["templates", <LayoutTemplate key="t" size={18} />, "Starters"],
 ];
 
-
-
+const EMPTY_CODE: Starter = { name: "Empty strategy", rule: "A class with on_bar, nothing else", spec: { code: "class Strategy:\n    def on_bar(self, ctx):\n        pass\n" } };
 
 /** Build › Dev: a project rail, the editor in tabs, Problems / Output / Plots / Trades / Debug below, preview and checks on the right, a status bar. */
-export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, failing = 0, onSymbol, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, readOnly, onReload, version, stale, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
-  tools?: ReactNode; settings?: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; spec: Spec; edit: (next: Partial<Spec>) => void; symbol: string; prev: DevPreview | null; checks: ReactNode; failing?: number; onSymbol?: (s: string) => void; canRun: boolean; starting: boolean; onPreview: () => void;
+export function DevIDE({ tools, settings, spec, edit, symbol, prev, previewing, checks, failing = 0, onSymbol, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, readOnly, onReload, version, stale, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
+  tools?: ReactNode; settings?: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; spec: Spec; edit: (next: Partial<Spec>) => void; symbol: string; prev: DevPreview | null; previewing?: boolean; checks: ReactNode; failing?: number; onSymbol?: (s: string) => void; canRun: boolean; starting: boolean; onPreview: () => void;
   onSave: () => void; compileProblems: Problem[];
   strategyId?: string; versions: Version[]; runs: Record<string, RunSum>; saved: Saved; readOnly?: boolean; onReload?: () => void; version?: number; stale?: boolean; font?: number; savedFiles?: Record<string, string>;
   quick?: QuickRun | null; onQuickRun: (level: "quick" | "full", settings?: Record<string, unknown>) => void; onCancel?: () => void; onOpenFeature?: (fid: string, slug: string) => void; logpoints?: Logpoint[]; onLogpoints?: (l: Logpoint[]) => void; coverage?: boolean; onCoverage?: (on: boolean) => void;
@@ -949,7 +949,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
                   {!plots.length && !Object.keys(prev?.tables ?? {}).length ? <p className="dv-empty">No plots</p> : null}
                 </div>
               ) : null}
-              {tab === "tester" ? <ResultsPane quick={quick ?? null} prev={prev} symbol={dbg?.symbol ?? symbol} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} starting={starting} stale={!!stale} pick={from} onPick={setFrom} profile={profile} onProfile={setProfile} onPreview={onPreview} onRun={() => runCode()} inputs={Object.keys(inputs).length ? inputList : null} /> : null}
+              {tab === "tester" ? <ResultsPane previewing={previewing} quick={quick ?? null} prev={prev} symbol={dbg?.symbol ?? symbol} saved={version ? runs[version] : undefined} version={version} canRun={canRun && !starting} starting={starting} stale={!!stale} pick={from} onPick={setFrom} profile={profile} onProfile={setProfile} onPreview={onPreview} onRun={() => runCode()} inputs={Object.keys(inputs).length ? inputList : null} /> : null}
               {tab === "tearsheet" ? <DevTearsheet quick={quick ?? null} /> : null}
               {tab === "robust" ? <DevRobust quick={quick ?? null} /> : null}
               {tab === "orders" ? <DataTable rows={runOrders} opts={{ viewKey: "studio:dev:orders" }} /> : null}
@@ -1169,11 +1169,11 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
             }}>
           <Panel id="primary" minSize="20%" className="dv-primary-editor">
           {!spec.code.trim() && active === "main.py" && !diff ? (
-            <div className="dv-blank">
+            ["entry_long", "exit_long", "entry_short", "exit_short", "score"].some((r) => String(spec[r] ?? "").trim()) ? <div className="dv-blank">
               <b>This strategy runs on its rules</b>
               <div><button className="btn primary" onClick={() => void studio<{ code: string }>("POST", "/to-python", { spec }).then((r) => edit({ code: r.code }), (e: Error) => toast.error(e.message))}>Convert rules to Python</button>
                 <button className="btn" onClick={() => revealRail("templates")}>Start from a starter</button></div>
-            </div>
+            </div> : <div className="dv-first"><Starters list={[EMPTY_CODE, ...(pyTemplates.data ?? [])]} mine={[]} onPick={(t) => edit({ ...(t.spec as Partial<Spec>) })} onDelete={() => undefined} /></div>
           ) : null}
           {diff ? (
             <DiffEditor language="python" original={diff.files[active] ?? ""} modified={diff.to ? diff.to.files[active] ?? "" : source} theme="studio" height="100%"

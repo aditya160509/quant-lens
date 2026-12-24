@@ -10,9 +10,9 @@ import { RunSummary, StatStrip } from "./RunSummary";
 
 export type Source = "run" | "preview" | "saved";
 /** Overview tab: the finished run or the live preview, one at a time, with the strategy's inputs beside it. */
-export function ResultsPane({ quick, prev, symbol, saved, version, canRun, starting, stale, pick, onPick, profile, onProfile, onPreview, onRun, inputs, span }: {
+export function ResultsPane({ quick, prev, symbol, saved, version, canRun, starting, stale, pick, onPick, profile, onProfile, onPreview, onRun, inputs, span, previewing }: {
   quick: QuickRun | null; prev: DevPreview | null; symbol: string; saved?: RunSum; version?: number; canRun: boolean; starting: boolean; stale: boolean; pick: Source | null; onPick: (s: Source) => void; profile: Profile | "loading" | null; onProfile: (p: null) => void;
-  onPreview: () => void; onRun: () => void; inputs: ReactNode; span?: ReactNode;
+  onPreview: () => void; onRun: () => void; inputs: ReactNode; span?: ReactNode; previewing?: boolean;
 }) {
   const m = quick?.result?.meta, busy = starting || quick?.status === "queued" || quick?.status === "running", failed = quick?.status === "failed";
   const has: Source[] = [...(quick || busy ? ["run" as const] : []), ...(prev ? ["preview" as const] : []), ...(!quick && saved ? ["saved" as const] : [])];
@@ -37,7 +37,7 @@ export function ResultsPane({ quick, prev, symbol, saved, version, canRun, start
           {src === "run" && m && quick ? <><Link className="btn sm ghost" href={`/studio/report/${quick.job_id}`}>Report</Link>
             <button type="button" className="icon-btn" aria-label="Open the report in its own window" title="Open the report in its own window" onClick={() => window.open(`/studio/report/${quick.job_id}`, "atlas-report", "popup,width=1180,height=820")}><ExternalLink size={13} /></button></> : null}
         </div> : null}
-        {!src ? <Empty text="No results yet" action={canRun ? "Run" : undefined} onAction={onRun} /> : null}
+        {!src && previewing ? <Empty text={`Previewing ${symbol}…`} /> : !src ? <Empty text="No results yet" action={canRun ? "Run" : undefined} onAction={onRun} /> : null}
         {src === "run" ? <>
           {busy && !m ? <div className="dv-prog" role="status"><i style={{ width: `${quick?.progress?.percent ?? 2}%` }} /><span>{quick?.progress?.message ?? "Queued"}</span></div> : null}
           {failed ? <div className="dv-fail" role="alert"><b>The run failed</b><p>{quick.error}</p></div> : null}
