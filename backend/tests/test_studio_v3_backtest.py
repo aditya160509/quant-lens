@@ -572,9 +572,9 @@ def test_build_completion_and_signature_use_portfolio_and_local_members(studio):
 """
     base = "/api/studio-v3/build"
     result = studio.post(f"{base}/complete", json={"scope": "ctx", "code": code, "prefix": "market"}).json()
-    assert {item["name"] for item in result} == {"market", "market_order"}
+    assert {item["name"] for item in result} == {"market", "market_order", "market_on_open", "market_on_close"}
     signature = studio.post(f"{base}/signature", json={"scope": "ctx", "code": code, "name": "market_order"}).json()
-    assert signature["signature"] == "market_order(symbol, quantity)"
+    assert signature["signature"].startswith("market_order(symbol, quantity, *, tag=")
     local = studio.post(f"{base}/complete", json={"scope": "self", "code": code}).json()
     members = {item["name"]: item["signature"] for item in local}
     assert {"counter": None, "on_data": "on_data(ctx)", "threshold": "threshold(level=5)"}.items() <= members.items()
@@ -917,8 +917,7 @@ def test_opposite_signal_and_end_of_week_exits():  # B-120
     weekly = Strategy(entry_long="close > sma(close, 5)", exits={"end_of_week": True})
     weekly_sig = C.signals(weekly, bars, p.dates)
     periods = p.dates.to_period("W-FRI")
-    last = np.ones(len(periods), dtype=bool)
-    last[:-1] = periods[:-1] != periods[1:]
+    last = np.append(periods[:-1] != periods[1:], (p.dates[-1] + pd.offsets.BDay(1)).to_period("W-FRI") != periods[-1])
     assert (weekly_sig.exits[last, 0] == 3).all()
     assert (weekly_sig.exits[~last, 0] == 0).all()
 

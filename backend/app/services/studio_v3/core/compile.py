@@ -107,7 +107,7 @@ def _bool(expr: str, bars, dates, params, cache) -> np.ndarray:
 
 
 def signals(spec: Strategy, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, params: dict[str, float] | None = None, *,
-            symbols: list[str] | None = None, output: dict | None = None) -> Signals:
+            symbols: list[str] | None = None, output: dict | None = None, next_session: pd.Timestamp | None = None) -> Signals:
     params = {**spec.values(), **(params or {})}
     cache: dict = {}
     shape = bars["close"].shape
@@ -133,7 +133,7 @@ def signals(spec: Strategy, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex
         if longs is not None:
             exits[longs] |= 2
     if spec.exits.end_of_week:
-        exits[_last_week_bars(dates)] |= 3
+        exits[_last_week_bars(dates, next_session)] |= 3
     if spec.frequency != "daily":
         entries[~_period_starts(dates, "W-FRI" if spec.frequency == "week_start" else "M")] = 0
     _gate(spec, entries, exits, bars, dates, params, cache)
@@ -171,14 +171,11 @@ def _period_starts(dates: pd.DatetimeIndex, frequency: str) -> np.ndarray:
     return starts
 
 
-def _last_week_bars(dates: pd.DatetimeIndex) -> np.ndarray:
-    """True on the last observed session of each week, which is where an end-of-week exit fires."""
-    periods = dates.to_period("W-FRI")
-    last = np.ones(len(periods), dtype=bool)
-    if len(periods):
-        last[:-1] = periods[:-1] != periods[1:]
-    return last
-
+def _last_week_bars(dates: pd.DatetimeIndex, next_session: pd.Timestamp | None = None) -> np.ndarray:
+    """Last session of each week. The final bar has no next one in the data: `next_session` says when it is, else the next weekday stands in."""
+    week = dates.to_period("W-FRI")
+    following = next_session if next_session is not None else dates[-1] + pd.offsets.BDay(1)
+    return np.append(week[1:] != week[:-1], pd.Timestamp(following).to_period("W-FRI") != week[-1])
 
 _EXTRA_BARS = {"crosses_above": 1, "crosses_below": 1, "weekly": 5, "monthly": 21}
 
@@ -275,7 +272,9 @@ def describe(spec: Strategy) -> str:
     guard = [t for t in (f"stop everything at {_pct(risk.max_drawdown)} drawdown" if risk.max_drawdown else "",
                          f"stop everything at {_pct(risk.max_daily_loss)} in one session" if risk.max_daily_loss else "",
                          f"at most {_pct(risk.max_position)} of equity per name" if risk.max_position else "",
-                         f"at most {_pct(risk.max_gross)} of equity invested" if risk.max_gross else "") if t]
+                         f"at most {_pct(risk.max_gross)} of equity invested" if risk.max_gross else "",
+                         f"no new trades for {risk.cooldown_bars} bars after {risk.cooldown_losses} losses in a row" if risk.cooldown_losses else "",
+                         f"at most {risk.max_new_orders} new orders a session" if risk.max_new_orders else "") if t]
     size = {"shares": f"{s.value:g} shares", "cash": f"${s.value:,.0f}", "pct_equity": f"{_pct(s.value)} of equity", "risk": f"{_pct(s.value)} of equity at risk to the stop",
             "equal": "an equal share of equity", "vol_target": f"an equal share scaled to {_pct(s.value)} annual volatility",
             "score": "an equal share weighted by score", "kelly": f"the Kelly fraction of closed trades, at most {_pct(s.value)}",

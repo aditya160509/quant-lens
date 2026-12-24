@@ -17,7 +17,9 @@ from . import formula, pycode
 _RULE_CALLS = {"value", "rule"}
 _FORMULA_CALLS = _RULE_CALLS | {"rank", "zscore"}
 _ORDER_SIGNATURES = {"market_order": ("symbol", "quantity"), "limit_order": ("symbol", "quantity", "price"), "stop_order": ("symbol", "quantity", "price"),
-                     "stop_limit_order": ("symbol", "quantity", "stop_price", "limit_price"), "set_holdings": ("symbol", "weight"), "order_value": ("symbol", "value")}
+                     "stop_limit_order": ("symbol", "quantity", "stop_price", "limit_price"), "set_holdings": ("symbol", "weight"), "order_value": ("symbol", "value"),
+                     "market_on_open": ("symbol", "quantity"), "market_on_close": ("symbol", "quantity"), "trailing_stop_order": ("symbol", "quantity", "trail"),
+                     "bracket": ("symbol", "quantity", "stop", "target", "trail"), "preview_order": ("symbol", "quantity")}
 
 
 def _tree(code: str) -> ast.Module | None:

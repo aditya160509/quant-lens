@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import astuple, dataclass, field, fields
+from typing import NamedTuple
 
 import numpy as np
 
@@ -60,19 +61,24 @@ class Params:
     max_gross: float = 0.0  # share of equity across all names; 0 = off
     scale_at2: float = 0.0  # second profit rung, above `scale_at`
     scale_frac2: float = 0.0
+    cooldown_losses: float = 0  # after this many losing trades in a row, open nothing for `cooldown_bars`; 0 = off
+    cooldown_bars: float = 0
+    max_new_orders: float = 0  # orders that open or add to a position, a session; 0 = off
 
+
+EVENT_ONLY = ("cooldown_losses", "max_new_orders")  # limits only the event engine applies
 
 (P_FILL, P_STOP, P_TGT, P_TRAIL, P_TIME, P_BE, P_SCALE_AT, P_SCALE_FRAC, P_SIZE_MODE, P_SIZE, P_MAXPOS, P_COMM_BPS, P_COMM_SHARE,
  P_COMM_MIN, P_SLIP_BPS, P_SLIP_RANGE, P_BORROW, P_VOLCAP, P_HAIRCUT, P_LEV, P_CAPITAL, P_MAXDD, P_MAXDAY, P_MAXPOSW, P_MAXGROSS,
- P_SCALE_AT2, P_SCALE_FRAC2) = range(len(fields(Params)))
+ P_SCALE_AT2, P_SCALE_FRAC2, P_COOL_LOSSES, P_COOL_BARS, P_MAX_NEW) = range(len(fields(Params)))
 
 # exit reasons
 R_SIGNAL, R_STOP, R_TARGET, R_TRAIL, R_TIME, R_DELISTED, R_OPEN, R_BREAKEVEN, R_SCALE, R_RISK = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 REASONS = {R_SIGNAL: "signal", R_STOP: "stop", R_TARGET: "target", R_TRAIL: "trailing stop", R_TIME: "time stop", R_DELISTED: "delisted",
            R_OPEN: "open at end", R_BREAKEVEN: "breakeven stop", R_SCALE: "scale out", R_RISK: "risk stop"}
 
-ENGINE_VERSION = "3.1"
-MAX_ORDER_LOG = 20_000  # bump when a change can move a run's numbers
+ENGINE_VERSION = "3.2"  # bump when a change can move a run's numbers
+MAX_ORDER_LOG = 20_000
 
 # trade columns
 (T_SYM, T_DIR, T_ENTRY_BAR, T_EXIT_BAR, T_ENTRY_PX, T_EXIT_PX, T_SHARES, T_PNL, T_RET, T_MAE, T_MFE, T_REASON, T_COSTS, T_SIGNAL_BAR,
@@ -366,6 +372,31 @@ class Position:
     entries: int = 1  # fills that built this position, for max_entries
     last: float = 0.0
     exit_reason: int = 0  # pending exit at the next fill
+    exit_tag: str = ""
+    scale_frac: float = 0.0  # shares sold at `scale` and `scale2`, as a part of what is held then
+    scale_frac2: float = 0.0
+
+
+class Order(NamedTuple):
+    """One working order per symbol; it stays until it fills, is replaced or cancelled, or passes `last_bar`."""
+
+    quantity: float  # signed shares
+    limit: float  # NaN when unset
+    stop: float
+    bar: int  # the signal bar
+    at: str = ""  # "open": only at an open, "close": only at a close, "": any price
+    trail: float = math.nan  # the stop follows the best price since the order at this fraction
+    last_bar: float = math.inf
+    partial: str = "cancel"  # what the volume cap left unfilled: "cancel", "keep" working, or "none" (all or nothing)
+
+
+class Bracket(NamedTuple):
+    """Exit levels as fractions of the entry price, applied when the order opens a position."""
+
+    stop: float
+    target: float
+    trail: float
+    scales: tuple[tuple[float, float], ...] = ()  # up to two (level, part of what is held then)
 
 
 @dataclass(frozen=True, slots=True)
@@ -395,10 +426,20 @@ class Context:
     def enter(self, symbol: int, direction: int = 1) -> None:
         self._e.wants[symbol] = direction
 
-    def exit(self, symbol: int) -> None:
+    def submit(self, symbol: int, order: tuple, bracket: tuple | None = None) -> None:
+        """Replace whatever this symbol had working with one order (`Order` fields), and its exits (`Bracket` fields)."""
+        e = self._e
+        e.pending.pop(symbol, None)
+        e.wants.pop(symbol, None)
+        e.brackets.pop(symbol, None)
+        if bracket is not None:
+            e.brackets[symbol] = Bracket(*bracket)
+        e.orders[symbol] = Order(*order)
+
+    def exit(self, symbol: int, tag: str = "") -> None:
         p = self._e.positions.get(symbol)
         if p and not p.exit_reason:
-            p.exit_reason = R_SIGNAL
+            p.exit_reason, p.exit_tag = R_SIGNAL, tag
             self._e._log(self.t, symbol, "submitted", -p.shares, self.t, note="exit")
 
 
@@ -432,7 +473,7 @@ class ScaleInStrategy(SignalStrategy):
         for n in np.flatnonzero(self.adds[ctx.t]):
             pos = e.positions.get(int(n))
             if pos and pos.shares > 0 and not pos.exit_reason and int(n) not in e.orders:
-                e.orders[int(n)] = (pos.shares / pos.entries, math.nan, math.nan, ctx.t)
+                e.orders[int(n)] = Order(pos.shares / pos.entries, math.nan, math.nan, ctx.t)
 
 
 class EventEngine:
@@ -441,8 +482,11 @@ class EventEngine:
         self.positions: dict[int, Position] = {}
         self.pending: dict[int, tuple[int, float, int]] = {}  # symbol -> (direction, shares, signal bar)
         self.wants: dict[int, int] = {}
-        self.orders: dict[int, tuple[float, float, float, int]] = {}
-        self.brackets: dict[int, tuple[float, float, float]] = {}  # symbol -> (stop, target, trail) fractions applied when its order opens a position
+        self.orders: dict[int, Order] = {}
+        self.brackets: dict[int, Bracket] = {}
+        self.tags: dict[tuple[int, int], str] = {}  # (symbol, signal bar) -> the label given to the order
+        self.equity: list[float] = []  # marked at each finished close
+        self.losing_run, self.cool_until = 0, 0  # signals before bar `cool_until` open nothing
         self.max_entries = 0  # 0: add to a position without limit
         self.cash, self.costs, self.unfilled, self.traded = params.capital, 0.0, 0, 0.0
         self.trades: list[tuple] = []
@@ -452,13 +496,14 @@ class EventEngine:
         self.risk_events: list[dict] = []
         self.order_log: list[dict] = []  # submitted, filled, partial, rejected, cancelled; capped at MAX_ORDER_LOG
 
-    def _log(self, t: int, n: int, state: str, quantity: float, signal_bar: int, price: float = math.nan, note: str = "", side: int = 0) -> None:
+    def _log(self, t: int, n: int, state: str, quantity: float, signal_bar: int, price: float = math.nan, note: str = "", side: int = 0, tag: str | None = None) -> None:
         """quantity is signed shares; NaN with `side` (+1/-1) when the order never got a size."""
         if len(self.order_log) < MAX_ORDER_LOG:
             known = math.isfinite(quantity)
             self.order_log.append({"bar": int(t), "sym": int(n), "state": state, "side": "buy" if (quantity if known else side) > 0 else "sell",
                                    "quantity": abs(float(quantity)) if known else None, "signal_bar": int(signal_bar),
-                                   "price": float(price) if math.isfinite(price) else None, "note": note})
+                                   "price": float(price) if math.isfinite(price) else None, "note": note,
+                                   "tag": self.tags.get((int(n), int(signal_bar)), "") if tag is None else tag})
 
     def _close(self, n: int, t: int, raw: float, reason: int, frac: float, bar_range: float, *, limit: float = math.nan) -> None:
         p, pos = self.p, self.positions[n]
@@ -481,6 +526,9 @@ class EventEngine:
                             comm + slip + ecost + eslip, pos.signal_bar, risk, pos.stop, pos.target, slip + eslip))
         if frac >= 1.0:
             del self.positions[n]
+            self.losing_run = self.losing_run + 1 if pnl < 0 else 0
+            if 0 < p.cooldown_losses <= self.losing_run:
+                self.losing_run, self.cool_until = 0, t + int(p.cooldown_bars)
         else:
             pos.shares -= d * sh
             pos.cost -= ecost
@@ -499,7 +547,7 @@ class EventEngine:
     def _take(self, n: int, t: int, o: float, h: float, low: float, px: float, rng: float) -> None:
         pos = self.positions[n]
         d = 1.0 if pos.shares > 0 else -1.0
-        for attribute, frac in (("scale", self.p.scale_frac), ("scale2", self.p.scale_frac2)):
+        for attribute, frac in (("scale", pos.scale_frac), ("scale2", pos.scale_frac2)):
             if n not in self.positions:
                 return
             level = getattr(pos, attribute)
@@ -518,9 +566,9 @@ class EventEngine:
         for n in sorted(self.positions):
             pos = self.positions[n]
             if pos.exit_reason and math.isfinite(px[n]):
-                shares, reason = pos.shares, pos.exit_reason
+                shares, reason, tag = pos.shares, pos.exit_reason, pos.exit_tag
                 self._close(n, t, px[n], reason, 1.0, rng[n])
-                self._log(t, n, "filled", -shares, pos.signal_bar, px[n], REASONS[reason])
+                self._log(t, n, "filled", -shares, pos.signal_bar, px[n], REASONS[reason], tag=tag)
         eq, gross, _, _ = self._mark()
         for n in sorted(self.pending):
             if not math.isfinite(px[n]):
@@ -559,9 +607,12 @@ class EventEngine:
             stop_level = price - direction * dist if dist > 0 else math.nan
             target_level = price * (1 + direction * p.target) if p.target > 0 else math.nan
             trail = -1.0
+            scales = [(p.scale_at, p.scale_frac), (p.scale_at2, p.scale_frac2)]
             bracket = self.brackets.pop(n, None)
             if bracket is not None:
-                stop_fraction, target_fraction, trail_fraction = bracket
+                stop_fraction, target_fraction, trail_fraction, own_scales = bracket
+                if own_scales:
+                    scales = [*own_scales, (0.0, 0.0)][:2]
                 stop_level = price * (1 - direction * stop_fraction) if math.isfinite(stop_fraction) else stop_level
                 target_level = price * (1 + direction * target_fraction) if math.isfinite(target_fraction) else target_level
                 trail = trail_fraction if math.isfinite(trail_fraction) else -1.0
@@ -569,8 +620,9 @@ class EventEngine:
                 shares=direction * shares, entry_px=price, entry_bar=t, signal_bar=sigbar,
                 stop=stop_level, trail=trail,
                 target=target_level,
-                scale=price * (1 + direction * p.scale_at) if p.scale_at > 0 and p.scale_frac > 0 else math.nan,
-                scale2=price * (1 + direction * p.scale_at2) if p.scale_at2 > 0 and p.scale_frac2 > 0 else math.nan,
+                scale=price * (1 + direction * scales[0][0]) if min(scales[0]) > 0 else math.nan,
+                scale2=price * (1 + direction * scales[1][0]) if min(scales[1]) > 0 else math.nan,
+                scale_frac=scales[0][1], scale_frac2=scales[1][1],
                 high_water=price, lo=price, hi=price, cost=comm, slip=slip, risk=shares * dist if dist > 0 else math.nan, last=price)
         else:
             pos.entry_px = (abs(pos.shares) * pos.entry_px + shares * price) / (abs(pos.shares) + shares)
@@ -582,26 +634,51 @@ class EventEngine:
         if self._fills is not None:
             self._fills.append(Fill(n, t, "buy" if direction > 0 else "sell", shares, price, comm))
 
-    def _execute_orders(self, t, prices, high, low, rng, *, closing=False):
+    def _screen_new_orders(self, t: int, before: dict[int, Order]) -> None:
+        """Refuse this bar's new exposure while cooling down or past the session's order limit; orders that reduce a position always stand."""
+        p, room = self.p, self.p.max_new_orders or math.inf
+        for n, order in list(self.orders.items()):
+            pos = self.positions.get(n)
+            if before.get(n) == order or (pos is not None and pos.shares * order.quantity < 0):
+                continue
+            room -= 1
+            if t < self.cool_until or room < 0:
+                del self.orders[n]
+                self.brackets.pop(n, None)
+                self._log(t, n, "rejected", order.quantity, t, note="cool-down after losses" if t < self.cool_until else f"over {p.max_new_orders:g} new orders a session")
+        self.new_orders_left = max(room, 0)
+
+    def _end_of_bar_orders(self, t, high, low, close):
+        """After the session trades and before the strategy sees it: drop expired orders and move trailing stops with the bar's best price."""
+        for n, order in list(self.orders.items()):
+            if t >= order.last_bar:
+                del self.orders[n]
+                self._log(t, n, "cancelled", order.quantity, order.bar, note="expired")
+            elif math.isfinite(order.trail) and math.isfinite(close[n]):
+                stop = max(order.stop, high[n] * (1 - order.trail)) if order.quantity < 0 else min(order.stop, low[n] * (1 + order.trail))
+                self.orders[n] = order._replace(stop=stop)
+
+    def _execute_orders(self, t, prices, high, low, rng, *, phase="", closing=False):
         p = self.p
         if self.halted:  # a risk stop cancels every working order; exits still go through _execute
             return
 
         def increases_exposure(n):
             pos = self.positions.get(n)
-            return pos is None or pos.shares * self.orders[n][0] >= 0
+            return pos is None or pos.shares * self.orders[n].quantity >= 0
 
         for n in sorted(self.orders, key=lambda n: (increases_exposure(n), n)):
-            quantity, limit, stop, sigbar = self.orders[n]
+            order = self.orders[n]
+            quantity, limit, stop, sigbar = order[:4]
             raw = prices[n]
-            if not math.isfinite(raw) or (closing and sigbar != t):
+            if not math.isfinite(raw) or (closing and sigbar != t) or (order.at and order.at != phase) or (phase == "close" and not order.at and not closing):
                 continue
             direction = 1 if quantity > 0 else -1
             if math.isfinite(limit) and math.isfinite(stop):
                 triggered, trigger_price = fills.exit_check(-direction, raw, high[n], low[n], stop, math.nan)
                 if not triggered:
                     continue
-                self.orders[n] = (quantity, limit, math.nan, sigbar)
+                order = self.orders[n] = order._replace(stop=math.nan)
                 # OHLC cannot establish whether an intrabar stop preceded the limit.
                 if trigger_price != raw:
                     continue
@@ -610,11 +687,14 @@ class EventEngine:
                 reason, raw = fills.exit_check(-direction, raw, high[n], low[n], stop, limit)
                 if not reason:
                     continue
-            del self.orders[n]
             pos = self.positions.get(n)
             remaining = abs(quantity)
             volume = self.bars["volume"][t, n]
             allowance = p.volume_cap * volume if p.volume_cap > 0 and math.isfinite(volume) else math.inf
+            if order.partial == "none" and allowance < remaining:
+                continue
+            capped = allowance < remaining
+            del self.orders[n]
             if pos is not None and pos.shares * direction < 0:
                 reduction = min(abs(pos.shares), remaining, allowance)
                 if reduction > 1e-9:
@@ -637,6 +717,8 @@ class EventEngine:
                     self.unfilled += 1
                 remaining -= max(size, 0.0)
             done = abs(quantity) - remaining
+            if capped and done > 1e-9 and remaining > 1e-9 and order.partial == "keep":
+                self.orders[n] = order._replace(quantity=direction * remaining)
             self._log(t, n, "filled" if remaining <= 1e-9 else "partial" if done > 1e-9 else "rejected", direction * done if done > 1e-9 else quantity, sigbar,
                       raw if done > 1e-9 else math.nan, "" if remaining <= 1e-9 else "no buying power or position cap")
 
@@ -655,7 +737,7 @@ class EventEngine:
             if p.fill == 0:
                 self._execute(t, o[t], rng)
             if self.orders:
-                self._execute_orders(t, o[t], o[t], o[t], rng)
+                self._execute_orders(t, o[t], o[t], o[t], rng, phase="open")
             for n in sorted(self.positions):
                 pos = self.positions[n]
                 if not math.isfinite(c[t, n]):
@@ -684,6 +766,8 @@ class EventEngine:
                         pos.stop, pos.stop_kind = ts, R_TRAIL
             if self.orders:
                 self._execute_orders(t, o[t], h[t], l[t], rng)
+                self._execute_orders(t, c[t], c[t], c[t], rng, phase="close")
+                self._end_of_bar_orders(t, h[t], l[t], c[t])
                 for n, pos in self.positions.items():
                     if math.isfinite(c[t, n]):
                         pos.last = c[t, n]
@@ -696,12 +780,16 @@ class EventEngine:
                 self._fills.clear()
             before = dict(self.orders)
             strategy.on_bar(ctx)
+            self.new_orders_left = p.max_new_orders or math.inf
+            if self.orders and (p.max_new_orders or t < self.cool_until):
+                self._screen_new_orders(t, before)
             for n, order in self.orders.items():
                 if before.get(n) != order:
-                    self._log(t, n, "submitted", order[0], order[3], note="limit" if math.isfinite(order[1]) else "stop" if math.isfinite(order[2]) else "market")
+                    self._log(t, n, "submitted", order.quantity, order.bar, note="trailing stop" if math.isfinite(order.trail) else "limit" if math.isfinite(order.limit)
+                              else "stop" if math.isfinite(order.stop) else f"market on {order.at}" if order.at else "market")
             for n, order in before.items():
                 if n not in self.orders:
-                    self._log(t, n, "cancelled", order[0], order[3])
+                    self._log(t, n, "cancelled", order.quantity, order.bar)
             for n in sorted(self.positions):
                 if t == last_bar[n]:
                     self._close(n, t, c[t, n] * (1.0 - p.delist_haircut), R_DELISTED, 1.0, 0.0)
@@ -718,6 +806,9 @@ class EventEngine:
             if cands and not self.halted:
                 held = sum(1 for q in self.positions.values() if not q.exit_reason) + len(self.pending)
                 slots = len(cands) if p.max_positions <= 0 else min(len(cands), max(int(p.max_positions) - held, 0))
+                refusal = "no free position slot"
+                if t < self.cool_until or slots > self.new_orders_left:
+                    slots, refusal = (0, "cool-down after losses") if t < self.cool_until else (int(self.new_orders_left), f"over {p.max_new_orders:g} new orders a session")
                 if self.score is not None and slots < len(cands):
                     cands.sort(key=lambda n: (-self.score[t, n] if math.isfinite(self.score[t, n]) else math.inf, n))
                 per = min(p.max_positions, float(N)) if p.max_positions > 0 else float(N)
@@ -741,11 +832,11 @@ class EventEngine:
                         self.pending[n] = (self.wants[n], sh, t)
                         self._log(t, n, "submitted", self.wants[n] * sh, t, note="market")
                 for n in cands[slots:]:
-                    self._log(t, n, "rejected", math.nan, t, note="no free position slot", side=self.wants[n])
+                    self._log(t, n, "rejected", math.nan, t, note=refusal, side=self.wants[n])
             if p.fill != 0:
                 self._execute(t, c[t], rng)
                 if self.orders:
-                    self._execute_orders(t, c[t], c[t], c[t], rng, closing=True)
+                    self._execute_orders(t, c[t], c[t], c[t], rng, phase="close", closing=True)
                 eq, gx, nx, npos = self._mark()
             if self._fills:
                 for fill in self._fills:
@@ -763,7 +854,7 @@ class EventEngine:
                     event = {"bar": t, "kind": kind, "value": float(value), "limit": float(bound)}
                     self.risk_events.append(event)
                     for n, order in self.orders.items():
-                        self._log(t, n, "cancelled", order[0], order[3], note="risk stop")
+                        self._log(t, n, "cancelled", order.quantity, order.bar, note="risk stop")
                     for n, (d, sh, sigbar) in self.pending.items():
                         self._log(t, n, "cancelled", d * sh, sigbar, note="risk stop")
                     self.orders.clear()
@@ -775,6 +866,7 @@ class EventEngine:
                     if hook is not None:
                         hook(ctx, event)
             self.prev_eq = eq
+            self.equity.append(eq)
             out[:, t] = eq, eq + self.costs, gx / eq, nx / eq, npos, self.traded
             if stop_after is not None and stop_after(t, eq):
                 T = t + 1
@@ -827,7 +919,7 @@ def run(bars: dict[str, np.ndarray], entries: np.ndarray, exits: np.ndarray, par
     """
     o, h, l, c, v = (np.ascontiguousarray(bars[k], dtype=np.float64) for k in ("open", "high", "low", "close", "volume"))
     entries, exits = np.ascontiguousarray(entries, dtype=np.int8), np.ascontiguousarray(exits, dtype=np.int8)
-    if engine == "event" or strategy is not None:
+    if engine == "event" or strategy is not None or any(getattr(params, name) for name in EVENT_ONLY):
         eng = EventEngine({"open": o, "high": h, "low": l, "close": c, "volume": v}, params, score, stop_dist, size_vol)
         out = eng.run(strategy or SignalStrategy(entries, exits))
         return Result(*out[:7], unfilled=int(out[7]), risk_events=eng.risk_events, orders=eng.order_log)

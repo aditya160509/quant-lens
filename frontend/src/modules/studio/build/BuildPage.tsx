@@ -1,6 +1,6 @@
 "use client";
 
-import { Command as CommandIcon, BookmarkPlus, CircleCheck, CircleDashed, CircleX, Download, GitBranch, GitMerge, Settings2, Link2, ArrowLeft, ArrowUp, Bookmark, Code2, FilePlus2, FolderGit2, Keyboard, LayoutPanelLeft, Palette as PaletteIcon, RotateCcw, Search, SlidersHorizontal, PlayCircle, MoreHorizontal, Play, Plus, Save, Trash2, Upload } from "lucide-react";
+import { Command as CommandIcon, BookmarkPlus, CircleCheck, CircleDashed, CircleX, Download, GitBranch, GitMerge, Settings2, Link2, ArrowLeft, ArrowUp, Bookmark, Code2, FilePlus2, FolderGit2, Keyboard, LayoutPanelLeft, Palette as PaletteIcon, RotateCcw, Search, SlidersHorizontal, PlayCircle, MoreHorizontal, Play, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { minMax } from "./devStats";
@@ -25,11 +25,12 @@ import { Palette, type Command } from "./Palette";
 import { specDiff, type Group } from "./blocks";
 import "../studio.css";
 
+type Values = Record<string, number | boolean>;
 type Param = { value: number; min?: number | null; max?: number | null; step?: number | null; log?: boolean };
 type Spec = {
   name: string; entry_long: string; exit_long: string; entry_short: string; exit_short: string; score: string; market_filter: string; scale_in: string; max_entries?: number; defensive?: string;
   params: Record<string, Param>;
-  exits: Record<string, number>; sizing: { mode: string; value: number; max_positions: number };
+  exits: Values; risk?: Values; frequency?: string; sizing: { mode: string; value: number; max_positions: number };
   limits: Record<string, number | null>; code: string; hypothesis: string; regime_claim: string; notes: string; [k: string]: unknown;
 };
 type Version = { version: number; hash: string; actor: string; created: number };
@@ -43,18 +44,63 @@ const BLANK: Spec = {
   limits: { max_drawdown: 0.25, max_drawdown_months: null, min_trades: 30, min_years: null, max_beta: null, max_cost_share: null, min_start_pass: null },
   code: "", hypothesis: "", regime_claim: "", notes: "",
 };
-const ROLES: [string, string][] = [["entry_long", "Enter long"], ["exit_long", "Exit long"], ["entry_short", "Enter short"], ["exit_short", "Exit short"], ["score", "Rank by"], ["market_filter", "Trade only when"], ["scale_in", "Add when"]];
-const EXITS: [string, string, boolean][] = [["stop", "Stop", true], ["stop_atr", "Stop × ATR", false], ["target", "Target", true], ["trail", "Trailing stop", true], ["time_stop", "Time stop (bars)", false],
-  ["breakeven", "Breakeven at", true], ["scale_at", "Scale out at", true], ["scale_frac", "Scale out share", true]];
-const LIMITS: [string, string, boolean][] = [["max_drawdown", "Max drawdown", true], ["max_drawdown_months", "Max drawdown months", false], ["min_trades", "Min trades", false],
-  ["min_years", "Min years", false], ["max_beta", "Max beta", false], ["max_cost_share", "Max cost share", true], ["min_start_pass", "Min start dates passing", true]];
-type Defaults = { ui: "simple" | "dev"; mode: "blocks" | "formula" | "english"; exits: Record<string, number>; sizing: Spec["sizing"]; compact: boolean; plain: boolean; palette: string[]; keys: Record<string, string>; wrap: boolean; hints?: boolean; rulers: number; ligatures: boolean; minimap: boolean; lens: boolean };
+const ROLES: [string, string][] = [["entry_long", "Enter long"], ["exit_long", "Exit long"], ["entry_short", "Enter short"], ["exit_short", "Exit short"], ["score", "Rank by"], ["market_filter", "Trade only when"], ["scale_in", "Add to it when"]];
+const OPTIONAL_ROLES = ROLES.filter(([r]) => r !== "entry_long" && r !== "exit_long");
+type FieldSpec = { key: string; label: string; pct?: boolean; flag?: boolean; start: number | boolean };
+const EXITS: FieldSpec[] = [
+  { key: "stop", label: "Stop loss", pct: true, start: 0.08 }, { key: "stop_atr", label: "Stop × ATR", start: 3 }, { key: "trail", label: "Trailing stop", pct: true, start: 0.1 },
+  { key: "target", label: "Target", pct: true, start: 0.2 }, { key: "breakeven", label: "Breakeven at", pct: true, start: 0.05 }, { key: "time_stop", label: "Time stop, bars", start: 20 },
+  { key: "scale_at", label: "Scale out at", pct: true, start: 0.1 }, { key: "scale_frac", label: "Scale out share", pct: true, start: 0.5 },
+  { key: "scale_at2", label: "Second scale at", pct: true, start: 0.2 }, { key: "scale_frac2", label: "Second share", pct: true, start: 0.5 },
+  { key: "opposite_signal", label: "Opposite signal closes", flag: true, start: true }, { key: "end_of_week", label: "Flat at week end", flag: true, start: true },
+];
+/** Account rules the engine enforces while the strategy trades; the walk-away limits below only grade the result. */
+const RISK: FieldSpec[] = [
+  { key: "max_position", label: "Max per name", pct: true, start: 0.2 }, { key: "max_gross", label: "Max gross", pct: true, start: 1 },
+  { key: "max_daily_loss", label: "Stop at day loss", pct: true, start: 0.03 }, { key: "max_drawdown", label: "Stop at drawdown", pct: true, start: 0.2 },
+  { key: "cooldown_losses", label: "Pause after losses", start: 3 }, { key: "cooldown_bars", label: "Pause, bars", start: 5 }, { key: "max_new_orders", label: "New orders a day", start: 10 },
+];
+/** Fields that only make sense together are added and removed as one. */
+const PAIRS: Record<string, string> = { scale_at: "scale_frac", scale_at2: "scale_frac2", cooldown_losses: "cooldown_bars" };
+const PAIRED = new Set(Object.values(PAIRS));
+const LIMITS: FieldSpec[] = [
+  { key: "max_drawdown", label: "Max drawdown", pct: true, start: 0.25 }, { key: "max_drawdown_months", label: "Drawdown months", start: 12 }, { key: "min_trades", label: "Min trades", start: 30 },
+  { key: "min_years", label: "Min years", start: 5 }, { key: "max_beta", label: "Max beta", start: 0.5 }, { key: "max_cost_share", label: "Max cost share", pct: true, start: 0.3 },
+  { key: "min_start_pass", label: "Start dates passing", pct: true, start: 0.7 }];
+type Defaults = { ui: "simple" | "dev"; mode: "blocks" | "formula" | "english"; exits: Values; sizing: Spec["sizing"]; compact: boolean; palette: string[]; keys: Record<string, string>; wrap: boolean; hints?: boolean; rulers: number; ligatures: boolean; minimap: boolean; lens: boolean };
 type Profile = { name: string; defaults: Partial<Defaults>; layouts?: unknown; keys?: Record<string, string> };
 /** What a profile captures besides the Build defaults: theme, appearance, run configurations, layouts, editor font. */
 const PROFILE_KEYS = ["ws-theme", "ws-prefs", "studio:runconfigs", "studio:dev:workspaces", "studio:dev:font", "studio:dev:chartafterrun", "studio:chart:watch", "studio:chart:view"];
 const writeDefaults = (d: Partial<Defaults>) => { try { localStorage.setItem("studio:build:defaults", JSON.stringify(d)); localStorage.removeItem("studio:build:ui"); } catch { /* blocked */ } void studio("PUT", "/build/prefs/settings", d).catch(() => undefined); };
 const readDefaults = (): Partial<Defaults> => { try { return JSON.parse(localStorage.getItem("studio:build:defaults") ?? "{}") as Partial<Defaults>; } catch { return {}; } };
 const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed");
+
+/** Only the settings in use, each with a remove button, and one menu to add the rest: an empty strategy shows no wall of zeros. */
+function Fields({ add, fields, values, off, onChange }: { add: string; fields: FieldSpec[]; values: Record<string, number | boolean | null | undefined>; off: 0 | null; onChange: (next: Record<string, number | boolean | null>) => void }) {
+  const [at, setAt] = useState<MenuAt>(null);
+  const isOn = (f: FieldSpec) => values[f.key] !== undefined && values[f.key] !== null && values[f.key] !== 0 && values[f.key] !== false;
+  const [kept, setKept] = useState<string[]>([]); // cleared while typing: stays until removed
+  const shown = fields.filter((f) => (PAIRED.has(f.key) ? fields.some((o) => PAIRS[o.key] === f.key && (isOn(o) || kept.includes(o.key))) : isOn(f) || kept.includes(f.key)));
+  const rest = fields.filter((f) => !shown.includes(f) && !PAIRED.has(f.key));
+  const set = (key: string, v: number | boolean | null) => onChange({ ...values, [key]: v } as Record<string, number | boolean | null>);
+  const withPair = (f: FieldSpec, on: boolean) => {
+    const mate = fields.find((o) => o.key === PAIRS[f.key]);
+    setKept((k) => (on ? [...k, f.key] : k.filter((x) => x !== f.key)));
+    onChange({ ...values, [f.key]: on ? f.start : f.flag ? false : off, ...(mate ? { [mate.key]: on ? mate.start : mate.key === "cooldown_bars" ? mate.start : off } : {}) } as Record<string, number | boolean | null>);
+  };
+  return (
+    <div className="bd-fields">
+      {shown.map((f) => (
+        <div key={f.key} className="bd-field" data-flag={f.flag || undefined}>
+          {f.flag ? <span>{f.label}</span> : <Num label={f.label} pct={f.pct} empty={off === null} value={values[f.key] as number} onChange={(v) => { setKept((k) => (k.includes(f.key) ? k : [...k, f.key])); set(f.key, v); }} />}
+          {PAIRED.has(f.key) ? null : <button type="button" className="icon-btn" aria-label={`Remove ${f.label}`} onClick={() => withPair(f, false)}><X size={13} /></button>}
+        </div>
+      ))}
+      {rest.length ? <button type="button" className="btn sm ghost" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ x: r.left, y: r.bottom + 4 }); }}><Plus size={13} />{add}</button> : null}
+      <PopMenu at={at} onClose={() => setAt(null)} width={200}>{rest.map((f) => <MenuItem key={f.key} onClick={() => { setAt(null); withPair(f, true); }}>{f.label}</MenuItem>)}</PopMenu>
+    </div>
+  );
+}
 
 /** Percent fields are typed as percent and stored as fractions. */
 function Num({ label, value, pct, onChange, empty }: { label: string; value: number | null | undefined; pct?: boolean; empty?: boolean; onChange: (v: number | null) => void }) {
@@ -108,7 +154,8 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
   const [english, setEnglish] = useState("");
   // ?symbol= opens the preview on a name (Backtest → "on the chart" links here).
   const [symbol, setSymbol] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("symbol")?.toUpperCase()) || "SPY");
-  const [years, setYears] = useState(2);
+  const [years, setYears] = useState(5);
+  const [roles, setRoles] = useState<string[]>([]); // optional rules opened but still empty
   const [auto, setAuto] = useState(() => { try { return localStorage.getItem("studio:build:auto") !== "off"; } catch { return true; } });
   const [previewed, setPreviewed] = useState<string | null>(null);
   const [nudge, setNudge] = useState(0);
@@ -337,12 +384,12 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
       for (const [role] of ROLES) {
         const expr = (spec[role] as string).trim();
         if (!expr || role === "score") continue;
-        void studio<Cond>("POST", "/build/condition", { spec, symbol: symbol.trim().toUpperCase(), expression: expr }, ac.signal)
+        void studio<Cond>("POST", "/build/condition", { spec, symbol: symbol.trim().toUpperCase(), years, expression: expr }, ac.signal)
           .then((c) => { if (!ac.signal.aborted) setConds((o) => ({ ...o, [role]: c })); }, (e: Error) => { if (!ac.signal.aborted) setConds((o) => ({ ...o, [role]: { error: e.message } })); });
       }
     }, 600);
     return () => { clearTimeout(t); ac.abort(); };
-  }, [spec, symbol, compiled?.ok, ui]);
+  }, [spec, symbol, years, compiled?.ok, ui]);
   useEffect(() => {
     if (pyView === null) return;
     const t = setTimeout(() => void studio<{ code: string }>("POST", "/to-python", { spec: { ...spec, code: "" } }).then((r) => setPyView(r.code), () => undefined), 400);
@@ -448,7 +495,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
     { ok: prev?.status === "ok" ? prev.trades.length > 0 : null, label: "Signals fire", detail: prev?.status === "ok" ? `${prev.trades.length} trades on ${symbol.toUpperCase()}, ${years} years` : prev?.reason ?? "needs a preview" },
     { ok: prev?.status === "ok" && prev.trades.length >= 5 ? true : null, label: "Trades on one name", detail: prev?.status === "ok" ? (prev.trades.length >= 5 ? `${prev.trades.length}, enough to judge the rule here` : `${prev.trades.length}: judge it on the full universe`) : "—" },
     { ok: !(compiled?.findings.some((f) => f.role.startsWith("exit_")) ?? false), label: "Every entry has an exit", detail: compiled?.findings.find((f) => f.role.startsWith("exit_"))?.message ?? "stop, target or rule set", go: "exits" },
-    { ok: !(compiled?.findings.some((f) => f.role === "params") ?? false), label: "Parameters used", detail: compiled?.findings.filter((f) => f.role === "params").map((f) => f.token).join(", ") || "all used", go: "params" },
+    { ok: !(compiled?.findings.some((f) => f.role === "params") ?? false), label: "Parameters used", detail: compiled?.findings.filter((f) => f.role === "params").map((f) => f.token).join(", ") || (compiled?.complexity ? `all used, ${compiled.complexity.degrees_of_freedom} to tune` : "all used"), go: "params" },
   ];
 
   const checkList = (
@@ -559,11 +606,10 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
     <>
         {ui === "dev" ? null : versionControls}
         <span className="bd-ui"><Segmented<"simple" | "dev"> label="Interface" value={ui} onChange={switchUi} options={[{ value: "simple", label: "Simple" }, { value: "dev", label: "Dev" }]} /></span>
-        {/* Dev keeps ⌘⇧P and the header search; the button would be a third way in. */}
-        {ui === "dev" ? null : <button className="btn" title="Commands (⌘⇧P)" aria-label="Commands" onClick={() => setPalette(true)}><CommandIcon size={14} />Commands<kbd>⌘⇧P</kbd></button>}
         {ui === "dev" ? null : <button className="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMore({ x: r.right - 220, y: r.bottom + 4 }); }}><MoreHorizontal size={15} /></button>}
         <PopMenu at={more} onClose={() => setMore(null)} width={220}>
           {projectActions.map(([icon, label, off, go]) => <MenuItem key={label} icon={icon} disabled={off} onClick={() => { setMore(null); go(); }}>{label}</MenuItem>)}
+          <MenuItem icon={<CommandIcon size={13} />} onClick={() => { setMore(null); setPalette(true); }}>Commands</MenuItem>
           <MenuItem icon={<Settings2 size={13} />} onClick={() => { setMore(null); setDialog("customise"); }}>Settings…</MenuItem>
         </PopMenu>
         <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={(e) => {
@@ -581,8 +627,8 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
       {ui === "dev" ? null : (
       <header className="bd-head">
         {nameInput}
-        <span className="bd-meta">{loaded ? `v${loaded.latest}${dirty ? " · draft" : " · saved"}` : "new"}{compiled?.ms !== undefined ? ` · compiled in ${compiled.ms} ms` : ""}</span>
-        {loaded ? <TrialChip ledger={loaded.trials} strategyId={loaded.id} /> : null}
+        <span className="bd-meta">{loaded ? `v${loaded.latest} ${dirty ? "draft" : "saved"}` : "New"}</span>
+        {loaded?.trials.raw ? <TrialChip ledger={loaded.trials} strategyId={loaded.id} /> : null}
         <span style={{ flex: 1 }} />
         {headRight}
       </header>)}
@@ -627,12 +673,12 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
         </section>
       ) : null}
       {ui === "dev" ? <DevIDE tools={headRight} settings={(extra, start, close) => <CustomiseDialog spec={spec} onClose={close} start={start} sections={[...extra, ["Project", projectPage]]} font={font} onFont={(v) => { setFont(v); try { localStorage.setItem("studio:dev:font", String(v)); } catch { /* blocked */ } }} />} canRun={!!spec.code.trim() || ROLES.some(([role]) => !!String(spec[role] ?? "").trim())} starting={starting} onPreview={() => setNudge((n) => n + 1)} spec={spec} edit={edit} symbol={symbol} prev={prev} side={<>{side}{paramsCard}</>} onSave={formatSave} compileProblems={compileProblems}
-        strategyId={loaded?.id} versions={loaded?.versions ?? []} runs={loaded?.runs_by_version ?? {}} saved={savedState} readOnly={!!readOnly} version={loaded?.version} stale={stale} onPause={(d, l) => { setPausedAt(d); setPausedLabel(l ?? "❚❚"); }} font={font} savedFiles={loaded ? { "main.py": (loaded.spec as Spec).code ?? "", ...(((loaded.spec as Spec).files as Record<string, string>) ?? {}) } : undefined} quick={quick} onQuickRun={(l, st) => void quickRun(l, st)} logpoints={logpoints} onLogpoints={setLogpoints} coverage={coverage} onCoverage={setCoverage} onCancel={cancelRun} onOpenFeature={(fid, slug) => void openFeature(fid, slug)} trial={loaded ? <TrialChip ledger={loaded.trials} strategyId={loaded.id} /> : null} onReload={() => loaded && void load(loaded.id)} /> : <div className="bd-grid" data-compact={readDefaults().compact || undefined} data-plain={readDefaults().plain || undefined}>
+        strategyId={loaded?.id} versions={loaded?.versions ?? []} runs={loaded?.runs_by_version ?? {}} saved={savedState} readOnly={!!readOnly} version={loaded?.version} stale={stale} onPause={(d, l) => { setPausedAt(d); setPausedLabel(l ?? "❚❚"); }} font={font} savedFiles={loaded ? { "main.py": (loaded.spec as Spec).code ?? "", ...(((loaded.spec as Spec).files as Record<string, string>) ?? {}) } : undefined} quick={quick} onQuickRun={(l, st) => void quickRun(l, st)} logpoints={logpoints} onLogpoints={setLogpoints} coverage={coverage} onCoverage={setCoverage} onCancel={cancelRun} onOpenFeature={(fid, slug) => void openFeature(fid, slug)} trial={loaded?.trials.raw ? <TrialChip ledger={loaded.trials} strategyId={loaded.id} /> : null} onReload={() => loaded && void load(loaded.id)} /> : <div className="bd-grid" data-compact={readDefaults().compact || undefined}>
+        <div className="bd-main">
         <section className="bd-card bd-rules">
-          <div className="bd-modes" role="tablist">
-            {(["blocks", "formula", "english"] as const).map((m) => <button key={m} role="tab" aria-selected={mode === m && !spec.code.trim()} className={`btn sm${mode === m && !spec.code.trim() ? " on" : ""}`} onClick={() => switchMode(m)}>{{ blocks: "Blocks", formula: "Formula", english: "Plain English" }[m]}</button>)}
-            <button role="tab" aria-selected={!!spec.code.trim()} className={`btn sm${spec.code.trim() ? " on" : ""}`} onClick={() => switchUi("dev")}>Python</button>
-            {compiled?.complexity ? <span className="bd-cx" title="Parameters, rules and the parameters a sweep can tune">{compiled.complexity.parameter_count} params · {compiled.complexity.formula_rule_count} rules · <b data-high={compiled.complexity.degrees_of_freedom > 8 || undefined}>{compiled.complexity.degrees_of_freedom} degrees of freedom</b></span> : null}
+          <div className="bd-modes">
+            <Segmented<"blocks" | "formula" | "english" | "python"> label="Rule editor" value={spec.code.trim() ? "python" : mode} onChange={(m) => (m === "python" ? switchUi("dev") : switchMode(m))}
+              options={[{ value: "blocks", label: "Blocks" }, { value: "formula", label: "Formula" }, { value: "english", label: "Plain English" }, { value: "python", label: "Python" }]} />
             {spec.code.trim() ? <span className="bd-find warning" style={{ marginLeft: "auto" }}><b>Python runs</b>rules below are kept, not used<button className="btn sm" onClick={() => switchUi("dev")}>Open in Dev</button><button className="btn sm" onClick={() => edit({ code: "", files: {} })}>Use rules</button></span> : null}
           </div>
           {mode === "english" ? (
@@ -656,22 +702,24 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
                   {Object.entries(proposal.fields).map(([k, v]) => <div key={k} className="bd-rule"><span>{ROLES.find((r) => r[0] === k)?.[1]}</span>
                     <GroupEditor id={`p-${k}`} group={toGroup(v) ?? { op: "all", items: [{ rule: v, enabled: true }] }} suggestions={catalogue} onChange={(g) => setProposal({ ...proposal, fields: { ...proposal.fields, [k]: groupFormula(g) } })} /></div>)}
                   {proposal.restated ? <p className="bd-desc">{proposal.restated}</p> : null}
-                  {Object.entries(proposal.exits).map(([k, v]) => <p key={k}><span>{EXITS.find((r) => r[0] === k)?.[1]}</span><code>{k === "time_stop" ? `${v} bars` : `${+(v * 100).toFixed(2)}%`}</code></p>)}
+                  {Object.entries(proposal.exits).map(([k, v]) => <p key={k}><span>{EXITS.find((f) => f.key === k)?.label}</span><code>{k === "time_stop" ? `${v} bars` : `${+(v * 100).toFixed(2)}%`}</code></p>)}
                   {proposal.unmatched.length ? <p className="bd-find warning"><b>Ignored</b>{proposal.unmatched.join(", ")}</p> : null}
                 </div>
               ) : null}
             </div>
           ) : null}
           {ROLES.map(([role, label]) => {
-            if (mode === "english") return null;
+            const optional = OPTIONAL_ROLES.some(([r]) => r === role);
+            if (mode === "english" || (optional && !(spec[role] as string).trim() && !roles.includes(role))) return null;
             const groups = (spec.groups ?? {}) as Record<string, Group>;
             const tree: Group | null = mode === "blocks" && role !== "score" && role !== "scale_in" ? groups[role] ?? toGroup(spec[role] as string) ?? { op: "all", items: [{ rule: spec[role] as string, enabled: true }] } : null;
             const dropGroup = () => { const { [role]: _, ...rest } = groups; return rest; };
             return (
             <div key={role} className="bd-rule" data-role={role}>
-              <label htmlFor={`r-${role}`}>{label}</label>
+              <div className="bd-role"><label htmlFor={`r-${role}`}>{label}</label>
+                {optional ? <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => { setRoles((x) => x.filter((r) => r !== role)); edit({ [role]: "", groups: dropGroup() }); }}><X size={13} /></button> : null}</div>
               {tree ? <GroupEditor id={`b-${role}`} group={tree} suggestions={catalogue} onChange={(g) => edit({ [role]: groupFormula(g), groups: { ...groups, [role]: g } })} /> : null}
-              {tree ? null : <textarea id={`r-${role}`} className="input" spellCheck={false} rows={role === "score" || role === "market_filter" || role === "scale_in" ? 1 : 2} placeholder={role === "market_filter" ? "market > sma(market, 200)" : undefined} value={spec[role] as string} onSelect={track(role)} onFocus={track(role)} onChange={(e) => edit({ [role]: e.target.value, ...(role in groups ? { groups: dropGroup() } : {}) })} />}
+              {tree ? null : <textarea id={`r-${role}`} className="input" spellCheck={false} rows={1} placeholder={role === "market_filter" ? "market > sma(market, 200)" : undefined} value={spec[role] as string} onSelect={track(role)} onFocus={track(role)} onChange={(e) => edit({ [role]: e.target.value, ...(role in groups ? { groups: dropGroup() } : {}) })} />}
               {role === "scale_in" && spec.scale_in.trim() ? (
                 <label className="bd-num"><span>Max fills</span><input className="input" type="number" min={1} max={20} aria-label="Most fills that build one position" style={{ width: 80 }} value={spec.max_entries ?? 3} onChange={(e) => edit({ max_entries: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} /></label>
               ) : null}
@@ -694,6 +742,8 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
               })()}
             </div>
           ); })}
+          {mode === "english" ? null : <div className="bd-addroles">{OPTIONAL_ROLES.filter(([r]) => !(spec[r] as string).trim() && !roles.includes(r)).map(([r, l]) => (
+            <button key={r} type="button" className="btn sm ghost" onClick={() => setRoles((x) => [...x, r])}><Plus size={13} />{l}</button>))}</div>}
           {[...findings("spec"), ...findings("blocks")].map((f, i) => <p key={i} className={`bd-find ${f.severity}`}><b>{f.severity === "error" ? "Error" : "Warning"}</b>{f.message}</p>)}
           <details className="bd-more bd-py" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && pyView === null) setPyView(""); }}>
             <summary>Python</summary>
@@ -716,11 +766,9 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
           </details>
         </section>
 
-        <aside className="bd-side">{side}{paramsCard}</aside>
-
         <section className="bd-card" id="bd-exits">
           <h3>Exits</h3>
-          <div className="bd-nums">{EXITS.map(([k, l, p]) => <Num key={k} label={l} pct={p} value={spec.exits[k]} onChange={(v) => edit({ exits: { ...spec.exits, [k]: v ?? 0 } })} />)}</div>
+          <Fields add="Exit" fields={EXITS} values={spec.exits} off={0} onChange={(v) => edit({ exits: v as Values })} />
         </section>
         <section className="bd-card">
           <h3>Sizing</h3>
@@ -733,11 +781,18 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
             {spec.sizing.mode !== "equal" && spec.sizing.mode !== "score" ? <Num label={spec.sizing.mode === "shares" ? "Shares" : spec.sizing.mode === "cash" ? "Dollars" : spec.sizing.mode === "vol_target" ? "Annual vol" : spec.sizing.mode === "kelly" ? "Cap" : "Percent"} pct={["pct_equity", "risk", "vol_target", "kelly"].includes(spec.sizing.mode)}
               value={spec.sizing.value} onChange={(v) => edit({ sizing: { ...spec.sizing, value: v ?? 0 } })} /> : null}
             <Num label="Max positions" value={spec.sizing.max_positions} onChange={(v) => edit({ sizing: { ...spec.sizing, max_positions: v ?? 0 } })} />
+            <label className="bd-num"><span>Enter on</span>
+              <select className="input" value={spec.frequency ?? "daily"} onChange={(e) => edit({ frequency: e.target.value })}><option value="daily">Every session</option><option value="week_start">First of the week</option><option value="month_start">First of the month</option></select>
+            </label>
           </div>
         </section>
+        <section className="bd-card" id="bd-risk">
+          <h3>Risk</h3>
+          <Fields add="Risk rule" fields={RISK} values={spec.risk ?? {}} off={0} onChange={(v) => edit({ risk: v as Values })} />
+        </section>
         <section className="bd-card">
-          <h3>My limits</h3>
-          <div className="bd-nums">{LIMITS.map(([k, l, p]) => <Num key={k} label={l} pct={p} empty value={spec.limits[k]} onChange={(v) => edit({ limits: { ...spec.limits, [k]: v } })} />)}</div>
+          <h3>Walk away if</h3>
+          <Fields add="Limit" fields={LIMITS} values={spec.limits} off={null} onChange={(v) => edit({ limits: v as Record<string, number | null> })} />
         </section>
         <section className="bd-card">
           <h3>Notes</h3>
@@ -745,6 +800,8 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
           <label className="bd-rule"><span>Regime it should work in{loaded?.regime_written_after ? <b className="chip warn" style={{ marginLeft: 8 }}>written after a backtest</b> : null}</span><input className="input" value={spec.regime_claim} onChange={(e) => edit({ regime_claim: e.target.value })} /></label>
           <label className="bd-rule"><span>Decisions</span><textarea className="input" rows={3} value={spec.notes} onChange={(e) => edit({ notes: e.target.value })} /></label>
         </section>
+        </div>
+        <aside className="bd-side">{side}{paramsCard}</aside>
       </div>}
     </div>
   );
@@ -802,7 +859,6 @@ function CustomiseDialog({ spec, onClose, sections = [], start, font, onFont }: 
         <label className="bd-num"><span>Open in</span><Segmented<"simple" | "dev"> label="Default interface" value={d.ui ?? "simple"} onChange={(ui) => setD({ ...d, ui })} options={[{ value: "simple", label: "Simple" }, { value: "dev", label: "Dev" }]} /></label>
         <label className="bd-num"><span>Simple starts in</span><select className="input" value={d.mode ?? "formula"} onChange={(e) => setD({ ...d, mode: e.target.value as Defaults["mode"] })}><option value="blocks">Blocks</option><option value="formula">Formula</option><option value="english">Plain English</option></select></label>
         <label className="bd-num"><span>Blocks</span><Segmented<"full" | "compact"> label="Block density" value={d.compact ? "compact" : "full"} onChange={(v) => setD({ ...d, compact: v === "compact" })} options={[{ value: "full", label: "Expanded" }, { value: "compact", label: "Compact" }]} /></label>
-        <label className="bd-num"><span>Colour by role</span><input type="checkbox" checked={!d.plain} onChange={(e) => setD({ ...d, plain: !e.target.checked })} /></label>
         <div className="bd-num"><span>Condition order</span><ol className="bd-palette">{(d.palette?.length ? paletteOrder().sort((a, b) => d.palette!.indexOf(a[1]) - d.palette!.indexOf(b[1])) : paletteOrder()).map(([, l], i, all) => (
           <li key={l}>{l}<button type="button" className="icon-btn" aria-label={`Move ${l} up`} disabled={!i} onClick={() => { const n = all.map(([, x]) => x); [n[i - 1], n[i]] = [n[i], n[i - 1]]; setD({ ...d, palette: n }); }}><ArrowUp size={14} /></button></li>))}</ol></div>
       </div> : null}
@@ -824,7 +880,7 @@ function CustomiseDialog({ spec, onClose, sections = [], start, font, onFont }: 
       </div> : null}
       {show("New strategy") ? <>
       <h3 style={{ margin: 0, fontSize: 13 }}>New strategy exits</h3>
-      <div className="bd-nums">{EXITS.map(([k, l, p]) => <Num key={k} label={l} pct={p} value={exits[k]} onChange={(v) => setD({ ...d, exits: { ...exits, [k]: v ?? 0 } })} />)}</div>
+      <Fields add="Exit" fields={EXITS} values={exits} off={0} onChange={(v) => setD({ ...d, exits: v as Values })} />
       <h3 style={{ margin: 0, fontSize: 13 }}>New strategy sizing</h3>
       <div className="bd-nums">
         <label className="bd-num"><span>Mode</span><select className="input" value={sizing.mode} onChange={(e) => setD({ ...d, sizing: { ...sizing, mode: e.target.value } })}>

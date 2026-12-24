@@ -455,7 +455,7 @@ class ConditionResult(BaseModel):
     constant: bool | None
 
 
-def _condition_stats(expression: str, params: dict[str, float], symbol: str) -> ConditionResult:
+def _condition_stats(expression: str, params: dict[str, float], symbol: str, years: float = 2.0) -> ConditionResult:
     try:
         formula.parse(expression, params)
         prepared = backtest.prepare(Settings(symbols=[symbol], benchmark=""))
@@ -468,7 +468,7 @@ def _condition_stats(expression: str, params: dict[str, float], symbol: str) -> 
     except backtest.Refusal as exc:
         raise HTTPException(422, str(exc)) from exc
 
-    visible = dates >= dates[-1] - pd.DateOffset(days=730)
+    visible = dates >= dates[-1] - pd.DateOffset(days=round(365.25 * years))
     observed = visible & np.isfinite(panel.close[:, 0]) & np.isfinite(values)
     fired = observed & (values > 0)
     fired_dates = dates[fired].strftime("%Y-%m-%d").tolist()
@@ -483,7 +483,7 @@ def _condition_stats(expression: str, params: dict[str, float], symbol: str) -> 
 
 @router.post("/build/condition", response_model=ConditionResult)
 def inspect_condition(request: ConditionRequest) -> ConditionResult:
-    return _condition_stats(request.expression, _spec(request.spec).values(), request.symbol)
+    return _condition_stats(request.expression, _spec(request.spec).values(), request.symbol, request.years)
 
 
 class EditorPosition(BaseModel):

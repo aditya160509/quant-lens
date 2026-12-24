@@ -70,7 +70,7 @@ TEMPLATE = '''class Strategy:
 '''
 
 
-ORDER_CALLS = {"buy", "sell", "short", "cover", "market_order", "limit_order", "stop_order", "stop_limit_order", "bracket", "order_value", "target_weights"}
+ORDER_CALLS = {"buy", "sell", "short", "cover", "market_order", "market_on_open", "market_on_close", "trailing_stop_order", "limit_order", "stop_order", "stop_limit_order", "bracket", "order_value", "target_weights"}
 
 def _finding(line: int, col: int, end: int, msg: str, token: str = "", severity: str = "error") -> dict:
     return {"severity": severity, "role": "code", "line": line, "start": col, "end": end, "token": token, "message": msg}
@@ -217,8 +217,8 @@ def check(code: str, params: dict[str, float], *, modules: set[str] | None = Non
             found.append(_finding(*at, "global and nonlocal are not allowed", "global"))
         elif any(not _literal_formula(arg) for arg in _formula_args(n)):
             found.append(_finding(*at, f"ctx.{n.func.attr}() needs a literal formula string", n.func.attr))
-    if entry and not any(isinstance(n, ast.ClassDef) and n.name in ("Strategy", "Indicator") for n in tree.body):
-        found.append(_finding(1, 0, 0, "Define class Strategy (or class Indicator, plots only) with on_bar(self, ctx)"))
+    if entry and not any((isinstance(n, ast.ClassDef) and n.name in ("Strategy", "Indicator")) or (isinstance(n, ast.FunctionDef) and n.name == "signals") for n in tree.body):
+        found.append(_finding(1, 0, 0, "Define class Strategy (or class Indicator, plots only) with on_bar(self, ctx), or def signals(df)"))
     # An Indicator only plots: no orders.
     for cls in (n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Indicator"):
         for n in ast.walk(cls):
@@ -503,7 +503,7 @@ def _local_definition(code: str, line: int, column: int) -> list[dict]:
              "column": node.col_offset + (7 if isinstance(node, ast.ClassDef) else 5)}]
 
 
-_ORDER_CALLS = {"buy", "sell", "short", "cover", "market_order", "limit_order", "stop_order", "stop_limit_order",
+_ORDER_CALLS = {"buy", "sell", "short", "cover", "market_order", "market_on_open", "market_on_close", "trailing_stop_order", "limit_order", "stop_order", "stop_limit_order",
                 "order", "order_value", "limit", "stop", "stop_limit", "target_weights", "set_holdings", "set_weight", "liquidate"}
 _SYMBOL_CALLS = _ORDER_CALLS | {"bar", "pos", "quote"}
 
@@ -643,8 +643,8 @@ def _ignored(code: str) -> dict[int, set[str] | None]:
     return found
 
 
-_ENTRY_CALLS = {"market_order", "limit_order", "buy", "order_value", "bracket"}
-_EXIT_CALLS = {"stop_order", "stop_limit_order", "sell", "exit"}
+_ENTRY_CALLS = {"market_order", "market_on_open", "market_on_close", "limit_order", "buy", "order_value", "bracket"}
+_EXIT_CALLS = {"stop_order", "trailing_stop_order", "stop_limit_order", "sell", "exit"}
 
 
 def _strategy_problems(tree: ast.AST, params: dict[str, float], skip: set[int]) -> list[dict]:

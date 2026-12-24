@@ -32,7 +32,7 @@ function scopeAt(before: string): string | null {
   if (/ctx\.(value|rule)\("[^"]*$/.test(before)) return "formula";
   if (/ctx\.param\("[^"]*$/.test(before)) return "param";
   if (/ctx\.history\("[^"]*$/.test(before)) return "history_field";
-  if (/(set_holdings|market_order|liquidate|limit_order|stop_order|indicator)\([^)]*"[^"]*$/.test(before)) return "symbol";
+  if (/(set_holdings|market_order|market_on_open|market_on_close|liquidate|limit_order|stop_order|trailing_stop_order|bracket|preview_order|indicator)\([^)]*"[^"]*$/.test(before)) return "symbol";
   const m = /\b(ctx|self|np|numpy|pd|pandas|math|statistics)\.\w*$/.exec(before);
   if (!m) return null;
   return ({ np: "numpy", pd: "pandas" } as Record<string, string>)[m[1]] ?? m[1];

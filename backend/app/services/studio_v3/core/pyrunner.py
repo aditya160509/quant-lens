@@ -15,7 +15,7 @@ import sys
 import time
 import traceback
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from types import MappingProxyType, MethodType, ModuleType
 
@@ -418,8 +418,8 @@ class Ctx:
     _default_chart = "own"  # an Indicator with overlay = True draws on price by default
 
     def plot(self, name, value, chart=None, color=None, width=None, style=None):
-        chart = chart or self._default_chart
         """Record a value in a named plot on the main chart or in a separate pane."""
+        chart = chart or self._default_chart
         if chart not in ("main", "own"):
             raise ValueError("Plot chart must be main or own")
         value = float(value)
@@ -503,21 +503,53 @@ class Ctx:
             if len(row["dates"]) < 5 and self.date not in row["dates"]:
                 row["dates"].append(self.date)
 
-    def _order(self, action):
+    def equity_curve(self, n):
+        """Account equity at the last n closes, newest first; `.to_numpy()` is oldest first. Trade your own curve: pause below its average."""
+        if type(n) is not int or n < 1:
+            raise ValueError("equity_curve requires a positive integer window")
+        account = getattr(self, "_account", None)
+        if account is None:
+            raise RuntimeError("ctx.equity_curve is available while a strategy trades")
+        return HistoryWindow(np.array([*account.equity[-(n - 1):], account._mark()[0]] if n > 1 else [account._mark()[0]]))
+
+    def _order(self, action, tag):
         self._note_order()
-        self.orders.append((self.t, action))
+        self.orders.append((self.t, action, _tag(tag)))
 
-    def buy(self):
-        self._order(1)
+    def buy(self, tag=""):
+        """Open a long at the next fill, sized by the Sizing card. `tag` labels the trade."""
+        self._order(1, tag)
 
-    def sell(self):
-        self._order(2)
+    def sell(self, tag=""):
+        """Close the long."""
+        self._order(2, tag)
 
-    def short(self):
-        self._order(-1)
+    def short(self, tag=""):
+        """Open a short at the next fill."""
+        self._order(-1, tag)
 
-    def cover(self):
-        self._order(3)
+    def cover(self, tag=""):
+        """Close the short."""
+        self._order(3, tag)
+
+
+def _tag(value):
+    return "" if value is None else str(value)[:64]
+
+
+@dataclass(frozen=True, slots=True)
+class OrderPreview:
+    """What a market order would do at this bar's close, before anything is sent."""
+
+    quantity: float  # after the volume cap and buying power
+    price: float  # with slippage
+    value: float
+    commission: float
+    slippage: float
+    weight: float  # share of equity the position would have
+    cash: float  # after the order
+    leverage: float  # gross exposure over equity after the order
+    limited_by: str | None  # "volume", "buying power" or None
 
 
 @dataclass(frozen=True, slots=True)
@@ -575,6 +607,26 @@ class Portfolio:
         return any(position.quantity for position in self.positions.values())
 
 
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday")
+SCHEDULES = ("daily", "week_start", "week_end", "month_start", "month_end", "quarter_start", "quarter_end", "year_start", *WEEKDAYS)
+
+
+def _scale_targets(targets):
+    """((level, part of what is held then), ...) and the last target, from [(gain, share of the position), ...]."""
+    rows = sorted((float(gain), float(share)) for gain, share in targets)
+    total = sum(share for _, share in rows)
+    if not rows or any(gain <= 0 or share <= 0 for gain, share in rows) or total > 1 + 1e-9:
+        raise ValueError("bracket targets are (gain, share) pairs like (0.05, 0.5); shares add up to 1 or less")
+    final = rows.pop()[0] if total > 1 - 1e-9 else None
+    if len(rows) > 2:
+        raise ValueError("bracket takes at most three targets (two when the shares leave part of the position open)")
+    scales, left = [], 1.0
+    for gain, share in rows:
+        scales.append((gain, share / left))
+        left -= share
+    return tuple(scales), final
+
+
 class PortfolioContext(Ctx):
     def __init__(self, contexts, bars, values):
         first = contexts[0]
@@ -591,6 +643,7 @@ class PortfolioContext(Ctx):
         self._columns = {symbol: i for i, symbol in enumerate(self._contexts)}
         self._bars = bars
         self._matrix_values = values
+        self._calendar = first._calendar
         self._weeks = [date.fromisoformat(d).isocalendar()[:2] for d in self._dates]
         self.symbols = tuple(self._contexts)
 
@@ -616,6 +669,40 @@ class PortfolioContext(Ctx):
     @property
     def is_year_start(self):
         return self.t == 0 or self._dates[self.t][:4] != self._dates[self.t - 1][:4]
+
+    def _next_session(self):
+        """The next session's date from the exchange calendar; past the last known one, the next weekday."""
+        if self.t + 1 < len(self._calendar):
+            return date.fromisoformat(self._calendar[self.t + 1])
+        day = date.fromisoformat(self._calendar[self.t]) + timedelta(days=1)
+        while day.weekday() > 4:
+            day += timedelta(days=1)
+        return day
+
+    @property
+    def is_week_end(self):
+        """The last session of the week."""
+        return self._next_session().isocalendar()[:2] != self._weeks[self.t]
+
+    @property
+    def is_month_end(self):
+        """The last session of the month."""
+        return self._next_session().isoformat()[:7] != self._dates[self.t][:7]
+
+    @property
+    def is_quarter_end(self):
+        """The last session of the quarter."""
+        return self.is_month_end and self._dates[self.t][5:7] in ("03", "06", "09", "12")
+
+    def is_weekday(self, name):
+        """True once a week on "monday" to "friday". When that day is a holiday: the session before it, or Monday's next one."""
+        want, today = WEEKDAYS.index(name), date.fromisoformat(self._dates[self.t]).weekday()
+        if today == want:
+            return True
+        if today < want:
+            following = self._next_session()
+            return self.is_week_end or following.weekday() > want
+        return self.is_week_start
 
     @property
     def rebalancing(self):
@@ -701,53 +788,105 @@ class PortfolioContext(Ctx):
         scores = (samples - samples.mean()) / spread
         return MappingProxyType({self.symbols[i]: float(score) for i, score in zip(np.flatnonzero(present), scores, strict=True)})
 
-    def buy(self, symbol):
+    def _signal(self, symbol, action, tag):
+        self._columns[symbol]
         self._note_order()
-        self.orders.append((symbol, 1))
+        self.orders.append((symbol, action, _tag(tag)))
 
-    def sell(self, symbol):
-        self._note_order()
-        self.orders.append((symbol, 2))
+    def buy(self, symbol, tag=""):
+        """Open a long sized by the Sizing card. `tag` labels the trade in the trade list, chart and logs."""
+        self._signal(symbol, 1, tag)
 
-    def short(self, symbol):
-        self._note_order()
-        self.orders.append((symbol, -1))
+    def sell(self, symbol, tag=""):
+        """Close the long."""
+        self._signal(symbol, 2, tag)
 
-    def cover(self, symbol):
-        self._note_order()
-        self.orders.append((symbol, 3))
+    def short(self, symbol, tag=""):
+        """Open a short sized by the Sizing card."""
+        self._signal(symbol, -1, tag)
 
-    def market_order(self, symbol, quantity):
-        """Submit a signed share quantity. Positive buys and negative sells."""
-        self._submit(symbol, quantity)
+    def cover(self, symbol, tag=""):
+        """Close the short."""
+        self._signal(symbol, 3, tag)
 
-    def limit_order(self, symbol, quantity, price):
-        self._submit(symbol, quantity, limit=float(price))
+    def market_order(self, symbol, quantity, *, tag="", lot=None, partial="cancel"):
+        """Submit a signed share quantity. Positive buys and negative sells.
+        `lot` rounds the quantity down to whole lots. `partial` says what happens to shares over the volume cap: "cancel", "keep" working, or "none" to fill all or nothing."""
+        self._submit(symbol, quantity, tag=tag, lot=lot, partial=partial)
 
-    def stop_order(self, symbol, quantity, price):
-        self._submit(symbol, quantity, stop=float(price))
+    def market_on_open(self, symbol, quantity, *, tag="", lot=None, partial="cancel"):
+        """Fill at the next open, even when the run fills signals at the same close."""
+        self._submit(symbol, quantity, at="open", tag=tag, lot=lot, partial=partial)
 
-    def stop_limit_order(self, symbol, quantity, stop_price, limit_price):
-        self._submit(symbol, quantity, limit=float(limit_price), stop=float(stop_price))
+    def market_on_close(self, symbol, quantity, *, tag="", lot=None, partial="cancel"):
+        """Fill at the next session's close (at this close when the run fills at the same close)."""
+        self._submit(symbol, quantity, at="close", tag=tag, lot=lot, partial=partial)
 
-    def bracket(self, symbol, quantity, stop=None, target=None, trail=None):
-        """Enter with a market order and attach exits as fractions of the fill price: stop (loss), target (gain) and trail. Whichever hits first closes the
-        position and the other is gone (one-cancels-other); a bar that touches both takes the stop first."""
-        levels = []
-        for name, value in (("stop", stop), ("target", target), ("trail", trail)):
-            if value is not None and (not math.isfinite(float(value)) or not 0 < float(value) < 1):
-                raise ValueError(f"bracket {name} is a fraction of the entry price between 0 and 1, like 0.05")
-            levels.append(math.nan if value is None else float(value))
-        if all(math.isnan(level) for level in levels):
-            raise ValueError("bracket needs at least one of stop, target or trail")
-        self._submit(symbol, quantity, bracket=tuple(levels))
+    def limit_order(self, symbol, quantity, price, *, days=None, tag="", lot=None, tick=None, partial="cancel"):
+        """Good till cancelled; `days=1` is a day order, `days=5` lasts five sessions. `tick` rounds the price to the tick, never past your limit."""
+        self._submit(symbol, quantity, limit=float(price), days=days, tag=tag, lot=lot, tick=tick, partial=partial)
 
-    def order_value(self, symbol, value):
+    def stop_order(self, symbol, quantity, price, *, days=None, tag="", lot=None, tick=None, partial="cancel"):
+        """Becomes a market order when the price touches the stop. Takes the options of `limit_order`."""
+        self._submit(symbol, quantity, stop=float(price), days=days, tag=tag, lot=lot, tick=tick, partial=partial)
+
+    def stop_limit_order(self, symbol, quantity, stop_price, limit_price, *, days=None, tag="", lot=None, tick=None, partial="cancel"):
+        """Becomes a limit order when the price touches the stop."""
+        self._submit(symbol, quantity, limit=float(limit_price), stop=float(stop_price), days=days, tag=tag, lot=lot, tick=tick, partial=partial)
+
+    def trailing_stop_order(self, symbol, quantity, trail, *, days=None, tag="", lot=None, partial="cancel"):
+        """A stop that follows the best price since the order at a fraction (0.05 is 5%). It moves after each session, so a bar's own high never sets the stop it hits."""
+        trail = float(trail)
+        if not 0 < trail < 1:
+            raise ValueError("trail is a fraction of the price between 0 and 1, like 0.05")
         current = self.bar(symbol)
         if current is not None:
-            self.market_order(symbol, float(value) / current.close)
+            self._submit(symbol, quantity, stop=current.close * (1 - trail if quantity < 0 else 1 + trail), trail=trail, days=days, tag=tag, lot=lot, partial=partial)
 
-    def target_weights(self, weights, corridor=0.0):
+    def bracket(self, symbol, quantity, stop=None, target=None, trail=None, *, tag="", lot=None):
+        """Enter with a market order and attach exits as fractions of the fill price: stop (loss), target (gain) and trail. Whichever hits first closes the
+        position and the other is gone (one-cancels-other); a bar that touches both takes the stop first.
+        Scale out with a list of (gain, share) targets: `target=[(0.05, 0.5), (0.10, 0.5)]` sells half at +5% and the rest at +10%."""
+        levels, scales = [], ()
+        if isinstance(target, (list, tuple)):
+            scales, target = _scale_targets(target)
+        for name, value in (("stop", stop), ("target", target), ("trail", trail)):
+            if value is not None and (not math.isfinite(float(value)) or not 0 < float(value) < (1 if name != "target" else math.inf)):
+                raise ValueError(f"bracket {name} is a fraction of the entry price between 0 and 1, like 0.05")
+            levels.append(math.nan if value is None else float(value))
+        if all(math.isnan(level) for level in levels) and not scales:
+            raise ValueError("bracket needs at least one of stop, target or trail")
+        self._submit(symbol, quantity, bracket=(*levels, scales), tag=tag, lot=lot)
+
+    def preview_order(self, symbol, quantity):
+        """What a market order would do now: size after the volume cap and buying power, price, costs, weight and leverage. Sends nothing."""
+        account, current = self._account, self.bar(symbol)
+        if current is None:
+            raise ValueError(f"{symbol} has no bar on {self.date}")
+        p, held, quantity = account.p, self.pos(symbol).quantity, float(quantity)
+        equity, gross, _, _ = account._mark()
+        side = 1.0 if quantity > 0 else -1.0
+        price = current.close * (1 + side * p.slippage_bps / 1e4) + side * p.slippage_range * (current.high - current.low)
+        size, limited = abs(quantity), None
+        if p.volume_cap > 0 and size > p.volume_cap * current.volume:
+            size, limited = p.volume_cap * current.volume, "volume"
+        closing = min(size, abs(held)) if held * side < 0 else 0.0
+        room = max(equity * p.leverage - gross + closing * current.close, 0.0) / price
+        if size - closing > room:
+            size, limited = closing + room, "buying power"
+        after = held + side * size
+        value = size * price
+        fee = max(p.commission_min, value * p.commission_bps / 1e4 + size * p.commission_share) if size else 0.0
+        return OrderPreview(side * size, price, value, fee, size * abs(price - current.close), after * current.close / equity, account.cash - side * value - fee,
+                            (gross + (abs(after) - abs(held)) * current.close) / equity, limited)
+
+    def order_value(self, symbol, value, *, tag=""):
+        """Buy or sell (negative) this many dollars at the current close."""
+        current = self.bar(symbol)
+        if current is not None:
+            self.market_order(symbol, float(value) / current.close, tag=tag)
+
+    def target_weights(self, weights, corridor=0.0, *, tag=""):
         """Set each name to its target share of equity. With `corridor`, a name whose current weight is within that distance of its target is left alone (threshold rebalancing)."""
         if corridor < 0 or not math.isfinite(corridor):
             raise ValueError("corridor must be a nonnegative number")
@@ -758,43 +897,59 @@ class PortfolioContext(Ctx):
                 held = self.pos(symbol).quantity * (current.close if current else 0.0) / total
                 if abs(held - float(weight)) <= corridor and not (float(weight) == 0 and held):
                     continue
-            self.set_holdings(symbol, weight)
+            self.set_holdings(symbol, weight, tag=tag)
 
     order = market_order
     limit = limit_order
     stop = stop_order
     stop_limit = stop_limit_order
 
-    def _submit(self, symbol, quantity, *, limit=None, stop=None, bracket=None):
+    def _submit(self, symbol, quantity, *, limit=None, stop=None, bracket=None, at="", trail=math.nan, days=None, tag="", lot=None, tick=None, partial="cancel"):
         self._columns[symbol]
         quantity = float(quantity)
         if not math.isfinite(quantity):
             raise ValueError("Order quantity must be finite")
         if any(price is not None and (not math.isfinite(price) or price <= 0) for price in (limit, stop)):
             raise ValueError("Order price must be positive and finite")
+        if partial not in ("cancel", "keep", "none"):
+            raise ValueError('partial is "cancel", "keep" or "none"')
+        if days is not None and (type(days) is not int or days < 1):
+            raise ValueError("days is a positive whole number of sessions; leave it out for good till cancelled")
+        for name, value in (("lot", lot), ("tick", tick)):
+            if value is not None and not (math.isfinite(float(value)) and float(value) > 0):
+                raise ValueError(f"{name} must be positive")
+        if lot:
+            quantity = math.copysign(math.floor(abs(quantity) / lot + 1e-9) * lot, quantity)
+        if tick:  # a limit rounds away from the market, so it never pays more or takes less than asked
+            limit = None if limit is None else (math.floor(limit / tick + 1e-9) if quantity > 0 else math.ceil(limit / tick - 1e-9)) * tick
+            stop = None if stop is None else round(stop / tick) * tick
         if quantity:
             self._note_order()
-            self.orders.append((symbol, (quantity, limit, stop, bracket)))
+            order = (quantity, math.nan if limit is None else limit, math.nan if stop is None else stop, self.t, at, trail,
+                     math.inf if days is None else self.t + days, partial)
+            self.orders.append((symbol, (order, bracket), _tag(tag)))
 
-    def set_holdings(self, symbol, weight):
+    def set_holdings(self, symbol, weight, *, tag=""):
+        """Trade to a share of equity: 0.25 is a quarter long, 0 closes, negative is short."""
         weight = float(weight)
         if not math.isfinite(weight):
             raise ValueError("Target weight must be finite")
         current = self.bar(symbol)
         if current is not None:
             total, _, _, _ = self._account._mark()
-            self.market_order(symbol, weight * total / current.close - self.pos(symbol).quantity)
+            self.market_order(symbol, weight * total / current.close - self.pos(symbol).quantity, tag=tag)
 
     set_weight = set_holdings
 
-    def liquidate(self, symbol=None):
+    def liquidate(self, symbol=None, *, tag=""):
+        """Cancel the working order and close the position; every position when no symbol is given."""
         for name in (self.symbols if symbol is None else (symbol,)):
             self.cancel(name)
-            self.market_order(name, -self.pos(name).quantity)
+            self.market_order(name, -self.pos(name).quantity, tag=tag)
 
     def cancel(self, symbol):
         self._columns[symbol]
-        self.orders.append((symbol, None))
+        self.orders.append((symbol, None, ""))
 
     def cancel_all(self):
         for symbol in self.symbols:
@@ -833,12 +988,16 @@ class PortfolioStrategy:
             raise ValueError("Strategy.max_entries must be a nonnegative integer")
         self.rebalance = getattr(self.strategy, "rebalance", None)
         self.schedule = getattr(self.strategy, "rebalance_schedule", "daily")
-        if self.schedule not in (None, "daily", "week_start", "month_start", "quarter_start", "year_start") and (
+        if self.schedule is not None and self.schedule not in SCHEDULES and (
             type(self.schedule) is not int or self.schedule < 1
         ):
-            raise ValueError("rebalance_schedule needs a calendar interval, a positive bar count, or None")
+            raise ValueError(f"rebalance_schedule is one of {', '.join(SCHEDULES)}, a number of bars, or None")
         self.end_of_day = getattr(self.strategy, "on_end_of_day", None)
         self.warmup_done = getattr(self.strategy, "on_warmup_done", None)
+        self.universe_changed = getattr(self.strategy, "on_universe_changed", None)
+        priced = np.isfinite(ctx._bars["close"])
+        self._listed = np.where(priced.any(0), priced.argmax(0), len(priced)), np.where(priced[-1], len(priced), len(priced) - 1 - priced[::-1].argmax(0))
+        self._members = set()
         self.stop = getattr(self.strategy, "on_stop", None)
         self.callback = getattr(self.strategy, "on_fill", None)
         self.legacy_fill = self.callback is not None and len(inspect.signature(self.callback).parameters) == 1
@@ -859,13 +1018,20 @@ class PortfolioStrategy:
             ctx.orders.clear()
         if ctx.t == self.warmup and self.warmup_done is not None:
             self.warmup_done(ctx)
+        if self.universe_changed is not None:
+            live = self._listed[0] <= ctx.t, self._listed[1] >= ctx.t
+            members = {s for s, on in zip(ctx.symbols, live[0] & live[1], strict=True) if on}
+            if members != self._members:
+                added, removed = sorted(members - self._members), sorted(self._members - members)
+                self._members = members
+                self.universe_changed(ctx, added, removed)
         if self.rebalance is not None and ctx.rebalancing:
             self.rebalance(ctx)
         self.strategy.on_data(ctx)
         if self.end_of_day is not None:
             self.end_of_day(ctx)
         if ctx.t >= self.warmup:
-            for symbol, action in ctx.orders:
+            for symbol, action, tag in ctx.orders:
                 n = ctx._columns[symbol]
                 qty = engine_ctx.position(n)
                 if action is None:
@@ -874,16 +1040,12 @@ class PortfolioStrategy:
                     continue
                 if self.market_filter is not None and not self.market_filter[ctx.t, n]:
                     continue
+                if tag:
+                    engine_ctx._e.tags[(n, ctx.t)] = tag
                 if isinstance(action, tuple):
-                    quantity, limit, stop, bracket = action
-                    engine_ctx._e.pending.pop(n, None)
-                    if bracket is None:
-                        engine_ctx._e.brackets.pop(n, None)
-                    else:
-                        engine_ctx._e.brackets[n] = bracket
-                    engine_ctx._e.wants.pop(n, None)
-                    engine_ctx._e.orders[n] = (quantity, math.nan if limit is None else limit, math.nan if stop is None else stop, ctx.t)
-                    self.submitted[ctx.t, n, [0, 2, 3]] = quantity, limit or 0, stop or 0
+                    order, bracket = action
+                    engine_ctx.submit(n, order, bracket)
+                    self.submitted[ctx.t, n, [0, 2, 3]] = np.nan_to_num(order[:3])
                 elif n in engine_ctx._e.orders:
                     continue
                 elif action == 1 and qty <= 0:
@@ -893,7 +1055,7 @@ class PortfolioStrategy:
                     engine_ctx.enter(n, -1)
                     self.submitted[ctx.t, n, 0] = -1
                 elif (action == 2 and qty > 0) or (action == 3 and qty < 0):
-                    engine_ctx.exit(n)
+                    engine_ctx.exit(n, tag)
                     self.submitted[ctx.t, n, 1] = 1 if qty > 0 else 2
         if self.market_filter is not None:
             for n in tuple(engine_ctx._e.orders):
@@ -914,15 +1076,9 @@ class PortfolioStrategy:
             return False
         if self.schedule == "daily":
             return True
-        if self.schedule == "month_start":
-            return ctx.is_month_start
-        if self.schedule == "week_start":
-            return ctx.is_week_start
-        if self.schedule == "quarter_start":
-            return ctx.is_quarter_start
-        if self.schedule == "year_start":
-            return ctx.is_year_start
-        return ctx.every(self.schedule)
+        if self.schedule in WEEKDAYS:
+            return ctx.is_weekday(self.schedule)
+        return getattr(ctx, f"is_{self.schedule}") if isinstance(self.schedule, str) else ctx.every(self.schedule)
 
     def on_fill(self, engine_ctx, fill):
         if self.callback is not None:
@@ -960,6 +1116,7 @@ class EventStrategy:
     def _context(self, engine_ctx, symbol):
         ctx = self.contexts[symbol]
         ctx._t = engine_ctx.t
+        ctx._account = engine_ctx._e
         self.strategies[symbol]._studio_ctx = ctx
         qty = engine_ctx.position(symbol)
         ctx.position = int(qty > 0) - int(qty < 0)
@@ -1001,7 +1158,9 @@ class EventStrategy:
                 engine_ctx.exit(n)
                 self.submitted[t, n, 1] = 3
             elif can_order:
-                for _, action in ctx.orders:
+                for _, action, tag in ctx.orders:
+                    if tag:
+                        engine_ctx._e.tags[(n, t)] = tag
                     if action == 1 and ctx.position <= 0:
                         engine_ctx.enter(n, 1)
                         self.submitted[t, n, 0] = 1
@@ -1009,7 +1168,7 @@ class EventStrategy:
                         engine_ctx.enter(n, -1)
                         self.submitted[t, n, 0] = -1
                     elif (action == 2 and ctx.position > 0) or (action == 3 and ctx.position < 0):
-                        engine_ctx.exit(n)
+                        engine_ctx.exit(n, tag)
                         self.submitted[t, n, 1] = 1 if action == 2 else 2
             ctx.orders.clear()
 
@@ -1144,6 +1303,40 @@ def bind_indicators(strategy):
     return strategy
 
 
+def _signal_strategy(function):
+    """Vector mode: `def signals(df)` or `def signals(df, params)` reads one symbol's whole history and returns the position to hold on each bar
+    (above 0 long, below 0 short, 0 or NaN flat). The look-ahead check reruns it on cut histories, like any other strategy."""
+    wants_params = len(inspect.signature(function).parameters) > 1
+
+    class Strategy:
+        def init(self, ctx):
+            self.target = None
+
+        def on_bar(self, ctx):
+            if self.target is None:
+                import pandas as pd
+
+                frame = pd.DataFrame({f: ctx._cols[f] for f in ("open", "high", "low", "close", "volume")}, index=pd.to_datetime(ctx._dates))
+                frame.attrs["symbol"] = ctx.symbol
+                listed = np.isfinite(ctx._cols["close"])
+                got = np.asarray(function(frame[listed], ctx.params) if wants_params else function(frame[listed]), dtype=float)
+                if got.shape != (int(listed.sum()),):
+                    raise ValueError(f"signals(df) must return one number per row of df; got shape {got.shape} for {int(listed.sum())} rows")
+                self.target = np.full(len(listed), np.nan)
+                self.target[listed] = got
+            want = np.sign(np.nan_to_num(self.target[ctx.t]))
+            if ctx.position > 0 and want <= 0:
+                ctx.sell()
+            elif ctx.position < 0 and want >= 0:
+                ctx.cover()
+            if want > 0 >= ctx.position:
+                ctx.buy()
+            elif want < 0 <= ctx.position:
+                ctx.short()
+
+    return Strategy
+
+
 def _debug_table(value):
     """A DataFrame, Series or array for the debugger's variable explorer: first 5 and last 50 rows of up to 20 columns,
     column types, a min/max/mean/missing summary, and a 60-point sparkline of each numeric column."""
@@ -1253,7 +1446,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
         use_context(None)
         cls, warmup = load_strategy()
         submitted = np.zeros((end, shape[1], 5))
-        contexts = make_contexts(collect)
+        contexts = make_contexts(collect, end)
         if hasattr(cls, "on_data"):
             adapter = PortfolioStrategy(cls, PortfolioContext(contexts, bars, values), warmup, use_context, submitted, gate)
         else:
@@ -1461,9 +1654,9 @@ def main():
         builtins["__import__"] = project_import
         g = {"__builtins__": builtins, "__name__": "strategy", "math": math}
         exec(compiled, g)  # noqa: S102 source was checked by pycode.check
-        cls = g.get("Strategy") or g.get("Indicator")
+        cls = g.get("Strategy") or g.get("Indicator") or (_signal_strategy(g["signals"]) if callable(g.get("signals")) else None)
         if cls is None:
-            raise NameError("define class Strategy (or class Indicator) with on_bar(self, ctx)")
+            raise NameError("define class Strategy or class Indicator with on_bar(self, ctx), or def signals(df)")
         if cls is g.get("Indicator") and "Strategy" not in g:
             Ctx._default_chart = "main" if getattr(cls, "overlay", False) is True else "own"
         warmup = getattr(cls, "warmup", 0)
@@ -1471,15 +1664,17 @@ def main():
             raise ValueError("Strategy.warmup must be a nonnegative integer")
         return cls, warmup
 
-    def make_contexts(collect):
+    def make_contexts(collect, end=None):
+        # Bars stop at `end`, so the look-ahead check gives whole-history code (`compute`, `signals`) a history that really is cut.
         contexts = [
-            Ctx({f: a[:, j] for f, a in fields.items()}, {e: a[:, j] for e, a in values.items()},
-                meta["params"].copy(), symbol, meta["dates"])
+            Ctx({f: a[:end, j] for f, a in fields.items()}, {e: a[:, j] for e, a in values.items()},
+                meta["params"].copy(), symbol, meta["dates"][:end])
             for j, symbol in enumerate(meta["symbols"])
         ]
         plot_count, table_count = [0], [0]
         for item in contexts:
-            item._benchmark = benchmark
+            item._benchmark = None if benchmark is None else benchmark[:end]
+            item._calendar = meta["dates"]
             item._logs = logs if collect else None
             item._plots = plots if collect else None
             item._plot_count = plot_count
@@ -1522,7 +1717,7 @@ def main():
                     s.on_bar(ctx)
                     if index < warmup:
                         continue
-                    for _, a in ctx.orders:
+                    for _, a, _ in ctx.orders:
                         if a == 1 and ctx.position <= 0:
                             entries[t, j], ctx.position = 1, 1
                         elif a == -1 and ctx.position >= 0:

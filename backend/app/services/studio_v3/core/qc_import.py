@@ -14,7 +14,7 @@ from . import pycode
 INDICATORS = {"SMA": "sma", "EMA": "ema", "RSI": "rsi", "ATR": "atr", "STD": "std", "ROC": "roc",
               "MAX": "highest", "MIN": "lowest", "MOM": "roc"}
 ORDERS = {"MarketOrder": "market_order", "LimitOrder": "limit_order", "StopMarketOrder": "stop_order",
-          "StopLimitOrder": "stop_limit_order"}
+          "StopLimitOrder": "stop_limit_order", "MarketOnOpenOrder": "market_on_open", "MarketOnCloseOrder": "market_on_close"}
 POSITION_FIELDS = {"Quantity": "quantity", "Invested": "invested", "UnrealizedProfit": "unrealized_profit",
                    "AveragePrice": "average_price", "Price": "price"}
 FIELDS = {"Open": "open", "High": "high", "Low": "low", "Close": "close", "Volume": "volume"}

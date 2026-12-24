@@ -111,13 +111,15 @@ class RateLimiter:
         Check if request is allowed.
         Returns (allowed, rate_limit_info)
         """
+        if request.method == "OPTIONS":  # a browser's own CORS preflight: never counted, or an allowed call fails as "Failed to fetch"
+            return True, {}
         self._cleanup()
         now = time.time()
         key = self.get_client_key(request)
         # Build's editor calls (lint, types, hover, lenses, outline) fire on every pause in typing; give them their own,
         # larger bucket so editing never locks the rest of the app out. Runs stay in the normal bucket.
         path = request.url.path
-        editor = path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run")
+        editor = path == "/api/studio-v3/compile" or (path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run"))
         scale = 5 if editor else 1
         if editor:
             key += ":editor"

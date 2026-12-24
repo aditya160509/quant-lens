@@ -1,0 +1,133 @@
+"""Order types, tags, limits and the look-ahead check, on hand-made bars whose fills can be read off."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app.services.studio_v3.core import compile as C
+from app.services.studio_v3.core import engine, pycode
+
+
+def bars(close, open_=None, high=None, low=None, volume=1e6):
+    c = np.asarray(close, float).reshape(len(close), -1)
+    o = c if open_ is None else np.asarray(open_, float).reshape(c.shape)
+    return {"open": o, "high": np.maximum(o, c) if high is None else np.asarray(high, float).reshape(c.shape),
+            "low": np.minimum(o, c) if low is None else np.asarray(low, float).reshape(c.shape), "close": c, "volume": np.full(c.shape, float(volume))}
+
+
+def go(body, data, *, start="2024-01-01", dates=None, output=None, repaint_bars=None, **settings):
+    n, names = data["close"].shape
+    code = body if body.lstrip().startswith(("class", "def", "import")) else "class Strategy:\n    def on_data(self, ctx):\n" + "\n".join("        " + line for line in body.strip().splitlines())
+    params = engine.Params(**({"commission_bps": 0.0, "slippage_bps": 0.0, "borrow_bps": 0.0, "leverage": 10.0} | settings))
+    return pycode.run_event(code, data, pd.bdate_range(start, periods=n) if dates is None else dates, {}, list("ABCD"[:names]), params, output=output, repaint_bars=repaint_bars)
+
+
+def events(result, *keys):
+    return [tuple(o[k] for k in keys) for o in result.orders]
+
+
+def test_trailing_stop_follows_the_high_but_never_uses_the_same_bars_high():
+    # bought at 100 on bar 1; the order is placed on bar 1's close, the high of bar 2 (120) moves the stop to 108 for bar 3
+    data = bars([100, 100, 118, 109, 109], high=[100, 100, 120, 118, 110], low=[100, 100, 100, 107, 108], open_=[100, 100, 101, 117, 109])
+    r = go("if ctx.t == 0: ctx.market_order('A', 10, tag='in')\nif ctx.t == 1: ctx.trailing_stop_order('A', -10, 0.10, tag='trail')", data)
+    assert r.trades[0, engine.T_EXIT_BAR] == 3 and r.trades[0, engine.T_EXIT_PX] == pytest.approx(108)
+    assert ("filled", "trail") in events(r, "state", "tag") and ("submitted", "trailing stop") in events(r, "state", "note")
+
+
+@pytest.mark.parametrize(("call", "bar", "price"), [("market_on_open", 1, 101), ("market_on_close", 1, 105)])
+def test_open_and_close_orders_fill_only_there(call, bar, price):
+    data = bars([100, 105, 110], open_=[100, 101, 106])
+    r = go(f"if ctx.t == 0: ctx.{call}('A', 1)", data)
+    assert (r.trades[0, engine.T_ENTRY_BAR], r.trades[0, engine.T_ENTRY_PX]) == (bar, price)
+
+
+def test_market_on_open_waits_for_the_next_open_in_a_same_close_run():
+    r = go("if ctx.t == 0: ctx.market_on_open('A', 1)", bars([100, 105], open_=[100, 101]), fill=1)
+    assert (r.trades[0, engine.T_ENTRY_BAR], r.trades[0, engine.T_ENTRY_PX]) == (1, 101)
+
+
+def test_a_day_order_expires_and_a_gtc_order_does_not():
+    data = bars([100, 100, 100, 90])
+    assert not len(go("if ctx.t == 0: ctx.limit_order('A', 1, 95, days=2)", data).trades)
+    assert ("cancelled", "expired") in events(go("if ctx.t == 0: ctx.limit_order('A', 1, 95, days=2)", data), "state", "note")
+    assert go("if ctx.t == 0: ctx.limit_order('A', 1, 95)", data).trades[0, engine.T_ENTRY_PX] == 90
+
+
+@pytest.mark.parametrize(("partial", "filled"), [("cancel", [100]), ("keep", [100, 100, 50]), ("none", [])])
+def test_partial_fill_rules_under_the_volume_cap(partial, filled):
+    r = go(f"if ctx.t == 0: ctx.market_order('A', 250, partial='{partial}')", bars([10] * 6, volume=1000), volume_cap=0.1)
+    assert [q for state, q in events(r, "state", "quantity") if state in ("filled", "partial")] == filled
+
+
+def test_lot_and_tick_round_in_the_order_s_favour():
+    r = go("if ctx.t == 0: ctx.limit_order('A', 157, 95.07, lot=50, tick=0.05)", bars([100, 90], open_=[100, 96], low=[100, 90]))
+    assert r.trades[0, engine.T_SHARES] == 150 and r.trades[0, engine.T_ENTRY_PX] == pytest.approx(95.05)
+
+
+def test_bracket_scales_out_by_share_of_the_position():
+    data = bars([100, 100, 106, 111, 111], high=[100, 100, 106, 111, 111])
+    r = go("if ctx.t == 0: ctx.bracket('A', 100, stop=0.05, target=[(0.05, 0.5), (0.10, 0.5)])", data)
+    assert [(x[engine.T_SHARES], round(x[engine.T_EXIT_PX], 6)) for x in r.trades] == [(50, 106), (50, 111)]
+
+
+def test_cool_down_and_new_order_cap_refuse_entries_and_never_exits():
+    body = "if ctx.t % 2 == 0: ctx.market_order('A', 1)\nelse: ctx.liquidate('A')"
+    data = bars(np.linspace(100, 80, 14))
+    free, cooled = go(body, data), go(body, data, cooldown_losses=2, cooldown_bars=6)
+    assert len(cooled.trades) < len(free.trades) and "cool-down after losses" in {n for (n,) in events(cooled, "note")}
+    two = go("if ctx.t == 0:\n    for s in ctx.symbols: ctx.market_order(s, 1)", bars(np.full((3, 3), 10.0)), max_new_orders=2)
+    assert len(two.trades) == 2
+
+
+def test_order_preview_matches_the_order_that_follows():
+    out = {}
+    body = "if ctx.t == 0:\n    p = ctx.preview_order('A', 5000)\n    ctx.table('p', {'q': p.quantity, 'cash': p.cash, 'lev': p.leverage, 'by': p.limited_by})\n    ctx.market_order('A', 5000)"
+    r = go(body, bars([10, 10, 10]), output=out, leverage=0.2, capital=100_000)
+    cells = out["tables"]["p"][0]["cells"]
+    assert cells == {"q": 2000, "cash": 80_000, "lev": 0.2, "by": "buying power"} and r.trades[0, engine.T_SHARES] == 2000
+
+
+def test_schedules_at_period_ends_and_weekdays_step_around_holidays():
+    # 2024-03-29 (Good Friday) is closed: the month and the week both end on Thursday the 28th
+    dates = pd.DatetimeIndex([d for d in pd.bdate_range("2024-03-18", "2024-04-05") if d != pd.Timestamp("2024-03-29")])
+    for schedule, expected in (("month_end", ["2024-03-28"]), ("friday", ["2024-03-22", "2024-03-28", "2024-04-05"]), ("week_end", ["2024-03-22", "2024-03-28", "2024-04-05"])):
+        out = {}
+        go(f"class Strategy:\n    rebalance_schedule = '{schedule}'\n    def rebalance(self, ctx): ctx.log('x')\n    def on_data(self, ctx): pass", bars([10] * len(dates)), dates=dates, output=out)
+        assert [row["date"] for row in out["logs"]] == expected
+
+
+def test_universe_hook_reports_listings_and_delistings():
+    c = np.full((5, 2), 10.0)
+    c[:2, 1], c[3:, 0] = np.nan, np.nan
+    out = {}
+    go("class Strategy:\n    def on_universe_changed(self, ctx, added, removed): ctx.log(f'{added} {removed}')\n    def on_data(self, ctx): pass", bars(c), output=out)
+    assert [row["text"] for row in out["logs"]] == ["['A'] []", "['B'] []", "[] ['A']"]
+
+
+def test_equity_curve_ends_at_this_close():
+    out = {}
+    go("if ctx.t == 0: ctx.market_order('A', 100)\nctx.plot('e', ctx.equity_curve(2)[0])", bars([10, 10, 12]), output=out)
+    assert [p["value"] for p in out["plots"]["e"]] == [100_000, 100_000, 100_200]
+
+
+def test_signals_function_trades_the_position_it_returns():
+    r = go("def signals(df):\n    return (df['close'] > df['close'].rolling(2).mean()).astype(int)", bars([10, 11, 12, 11, 10, 10]))
+    assert [tuple(r.trades[0, [engine.T_ENTRY_BAR, engine.T_EXIT_BAR]])] == [(2, 4)]
+
+
+@pytest.mark.parametrize("code", [
+    "def signals(df):\n    return (df['close'].shift(-1) > df['close']).astype(int)",
+    ("import numpy as np\nclass Leak:\n    def compute(self, bars): return {'x': np.append(np.diff(bars['close']), 0.0)}\n"
+    "class Strategy:\n    def init(self, ctx): self.x = self.use(Leak)\n    def on_bar(self, ctx):\n        if self.x['x'] > 0: ctx.buy()\n        else: ctx.sell()"),
+])
+def test_look_ahead_check_catches_whole_history_code_that_reads_tomorrow(code):
+    out = {}
+    go(code, bars(100 + np.sin(np.arange(40.0)) * 5), output=out, repaint_bars=list(range(5, 39)))
+    assert out["repaint"]["changed"] > 0
+
+
+def test_flat_at_week_end_uses_the_calendar_not_the_last_bar():
+    dates = pd.bdate_range("2024-01-01", "2024-01-10")  # a Wednesday: the week is not over
+    assert [str(d.date()) for d in dates[C._last_week_bars(dates)]] == ["2024-01-05"]
+    thursday = pd.bdate_range("2024-03-25", "2024-03-28")  # Good Friday is closed
+    assert C._last_week_bars(thursday, pd.Timestamp("2024-04-01"))[-1] and not C._last_week_bars(thursday)[-1]

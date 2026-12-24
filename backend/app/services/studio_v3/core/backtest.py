@@ -201,6 +201,9 @@ def _clean(v: Any) -> Any:
 
 def trades_table(r: engine.Result, p: data.Panel) -> list[dict]:
     t, d = r.trades, [str(x.date()) for x in p.dates]
+    opened = {(o["sym"], o["signal_bar"]): o["tag"] for o in r.orders if o["tag"] and o["state"] in ("filled", "partial")}
+    closed = {(o["sym"], o["bar"]): o["tag"] for o in r.orders if o["tag"] and o["state"] in ("filled", "partial")}
+    tag = lambda x: " / ".join(dict.fromkeys(v for v in (opened.get((int(x[cols.T_SYM]), int(x[cols.T_SIGNAL_BAR]))), closed.get((int(x[cols.T_SYM]), int(x[cols.T_EXIT_BAR])))) if v))
     cols = engine
     return [{
         "symbol": p.symbols[int(x[cols.T_SYM])], "side": "long" if x[cols.T_DIR] > 0 else "short", "entry_date": d[int(x[cols.T_ENTRY_BAR])], "exit_date": d[int(x[cols.T_EXIT_BAR])],
@@ -208,6 +211,7 @@ def trades_table(r: engine.Result, p: data.Panel) -> list[dict]:
         "bars": int(x[cols.T_EXIT_BAR] - x[cols.T_ENTRY_BAR]), "mae": x[cols.T_MAE], "mfe": x[cols.T_MFE], "exit_reason": engine.REASONS[int(x[cols.T_REASON])],
         "costs": x[cols.T_COSTS], "signal_date": d[int(x[cols.T_SIGNAL_BAR])], "risk": x[cols.T_RISK],
         "stop": None if np.isnan(x[cols.T_STOP]) else x[cols.T_STOP], "target": None if np.isnan(x[cols.T_TGT]) else x[cols.T_TGT],
+        **({"tag": tag(x)} if opened or closed else {}),
     } for x in t]
 
 
@@ -258,7 +262,7 @@ def order_rows(orders: list[dict], trades: np.ndarray, dates, symbols) -> list[d
     """Each order event with its signal date, and for fills the P&L of the trade that signal opened (the signal log)."""
     pnl = {(int(s), int(b)): float(v) for s, b, v in trades[:, [engine.T_SYM, engine.T_SIGNAL_BAR, engine.T_PNL]]} if len(trades) else {}
     return [{"date": str(dates[o["bar"]].date()), "symbol": symbols[o["sym"]], "state": o["state"], "side": o["side"], "quantity": o["quantity"], "price": o["price"],
-             "signal_date": str(dates[o["signal_bar"]].date()), "note": o["note"],
+             "signal_date": str(dates[o["signal_bar"]].date()), "note": o["note"], "tag": o["tag"],
              "trade_pnl": pnl.get((o["sym"], o["signal_bar"])) if o["state"] in ("filled", "partial") else None} for o in orders]
 
 
@@ -697,7 +701,7 @@ def repaint_check(spec: Strategy, prep: Prepared, lo: int = 0, cuts: int = 50, *
     at = np.unique(np.linspace(max(lo, 1), len(dates) - 1, cuts).astype(int))
     bad = []
     for t in at:
-        cut = C.signals(spec, {k: v[:t + 1] for k, v in prep.sig_bars.items()}, dates[:t + 1], symbols=symbols)
+        cut = C.signals(spec, {k: v[:t + 1] for k, v in prep.sig_bars.items()}, dates[:t + 1], symbols=symbols, next_session=dates[t + 1] if t + 1 < len(dates) else None)
         same = np.array_equal(cut.entries[t], full.entries[t]) and np.array_equal(cut.exits[t], full.exits[t])
         if not same:
             bad.append(str(dates[t].date()))

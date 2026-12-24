@@ -58,20 +58,6 @@ ALLOWED_ORIGINS = [
 if os.environ.get("CORS_ALLOW_ALL", "true").lower() == "true":
     ALLOWED_ORIGINS = ["*"]
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_credentials="*" not in ALLOWED_ORIGINS,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
-    expose_headers=[
-        "X-RateLimit-Limit",
-        "X-RateLimit-Remaining",
-        "Retry-After",
-        "X-Request-ID",
-    ],
-)
-
 # Security Middleware (OWASP Top 10 Compliant)
 # Rate limiting, input validation, security headers, audit logging
 try:
@@ -94,6 +80,21 @@ class _LabGZip(GZipMiddleware):
             await self.app(scope, receive, send)
 
 app.add_middleware(_LabGZip, minimum_size=1024)
+
+# Added last so it wraps the others: a refusal from the rate limiter still carries CORS headers and the page can read it.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials="*" not in ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+    expose_headers=[
+        "X-RateLimit-Limit",
+        "X-RateLimit-Remaining",
+        "Retry-After",
+        "X-Request-ID",
+    ],
+)
 
 app.include_router(options.router, prefix="/api/options", tags=["options"])
 app.include_router(markets.router, prefix="/api/markets", tags=["markets"])

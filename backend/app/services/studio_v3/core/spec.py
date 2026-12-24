@@ -55,6 +55,9 @@ class Risk(_Model):
     max_daily_loss: float = Field(0.0, ge=0, le=1)  # same, at this fall from the previous session's close
     max_position: float = Field(0.0, ge=0, le=10)  # share of equity per name; 0 = off
     max_gross: float = Field(0.0, ge=0, le=10)  # share of equity across all names; 0 = off
+    cooldown_losses: int = Field(0, ge=0, le=100)  # after this many losing trades in a row, open nothing for `cooldown_bars`
+    cooldown_bars: int = Field(5, ge=1, le=1000)
+    max_new_orders: int = Field(0, ge=0, le=10_000)  # orders a session that open or add to a position; 0 = off
 
 
 class Limits(_Model):
@@ -243,4 +246,5 @@ def engine_params(spec: Strategy, settings: Settings, cost_multiple: float = 1.0
         commission_bps=c.commission_bps * cost_multiple, commission_share=c.commission_share * cost_multiple, commission_min=c.commission_min * cost_multiple,
         slippage_bps=c.slippage_bps * cost_multiple, slippage_range=c.slippage_range * cost_multiple, borrow_bps=c.borrow_bps * cost_multiple,
         volume_cap=c.volume_cap, delist_haircut=settings.delist_haircut, leverage=settings.leverage, capital=settings.capital,
-        max_dd=r.max_drawdown, max_daily_loss=r.max_daily_loss, max_position=r.max_position, max_gross=r.max_gross)
+        max_dd=r.max_drawdown, max_daily_loss=r.max_daily_loss, max_position=r.max_position, max_gross=r.max_gross,
+        cooldown_losses=r.cooldown_losses, cooldown_bars=r.cooldown_bars, max_new_orders=r.max_new_orders)

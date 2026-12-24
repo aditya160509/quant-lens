@@ -20,7 +20,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 190 | 16 | 29 | 4 |
+| Build | 200 | 15 | 20 | 4 |
 | Chart | 48 | 6 | 41 | 7 |
 | Backtest | 24 | 23 | 10 | 2 |
 | Optimise | 16 | 11 | 8 | 0 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 0 | 0 | 22 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 384 | 152 | 196 | 26 |
+| **Total** | 394 | 151 | 187 | 26 |
 
 ## Home (`/studio`)
 
@@ -121,7 +121,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 - [x] B-43 Portfolio mode: on_data(ctx) sees every symbol in the bar; universe set by a class attribute (list, index, or screen id); per-symbol on_bar kept as the simple mode
 - [x] B-44 Orders: target_weights, set_weight, order (qty), order_value, limit, stop, stop_limit, liquidate, cancel, cancel_all; all fill through fills.py
-- [ ] B-45 Brackets: bracket(sym, qty, stop, target, trail) with OCA cancel; partial exits by qty per level; stop fills first when both hit one bar **Partly.** Left: partial exits by quantity per level
+- [x] B-45 Brackets: bracket(sym, qty, stop, target, trail) with OCA cancel; partial exits by qty per level; stop fills first when both hit one bar
 - [x] B-46 Pyramiding: max_entries class attribute per symbol; scale in added to the Build exits card
 - [x] B-47 Read-only portfolio state: ctx.portfolio cash, value, leverage, exposure; ctx.pos(sym) qty, avg price, unrealised, bars held, entry date
 - [x] B-48 ctx.history(field, n, sym=None) returns numpy (pandas=True for a DataFrame); negative indexes only
@@ -294,7 +294,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [ ] EX-22 One output stream where a block can be a log, table, plot or metric
 - [ ] EX-23 Tags, sharing and a test run for each snippet
 - [ ] EX-24 Live share with cursors, once teams exist
-- [ ] EX-25 More risk rules: orders per day and a cool-down after losses
+- [x] EX-25 More risk rules: orders per day and a cool-down after losses
 - [ ] EX-26 List of the next 10 rebalance dates before a run
 - [ ] EX-27 ML lab models and Research signals as inputs to a rule
 - [ ] EX-28 Git sync for a strategy project
@@ -332,17 +332,17 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ### Build: ideas from the research passes, not built
 
-- [ ] EX-83 Order types: trailing stop, market on open, market on close, good-til-cancelled
-- [ ] EX-84 Order tags that show in the trade list, chart and logs
-- [ ] EX-85 Partial fill, minimum lot and tick size rules per order
-- [ ] EX-86 Vector mode: `signals(df)` for fast research
-- [ ] EX-87 Hook when names enter or leave the universe
-- [ ] EX-88 Rebalance on the last trading day, or on named weekdays
+- [x] EX-83 Order types: trailing stop, market on open, market on close, good-til-cancelled
+- [x] EX-84 Order tags that show in the trade list, chart and logs
+- [x] EX-85 Partial fill, minimum lot and tick size rules per order
+- [x] EX-86 Vector mode: `signals(df)` for fast research
+- [x] EX-87 Hook when names enter or leave the universe
+- [x] EX-88 Rebalance on the last trading day, or on named weekdays
 - [ ] EX-89 Split a large strategy into universe, signal, sizing, risk and execution files
-- [ ] EX-90 Indicators on the strategy's own equity curve
+- [x] EX-90 Indicators on the strategy's own equity curve
 - [ ] EX-91 Badge that shows an indicator gives the same result bar by bar and all at once
 - [ ] EX-92 Show the order of events inside one bar
-- [ ] EX-93 Preview of what an order would do now: size, cost, margin
+- [x] EX-93 Preview of what an order would do now: size, cost, margin
 - [ ] EX-94 Debugger: pause on any exception; step into and out of a function
 - [ ] EX-95 Call hierarchy for a function
 - [ ] EX-96 Diff any two files
