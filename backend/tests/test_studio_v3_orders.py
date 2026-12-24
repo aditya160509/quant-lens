@@ -131,3 +131,37 @@ def test_flat_at_week_end_uses_the_calendar_not_the_last_bar():
     assert [str(d.date()) for d in dates[C._last_week_bars(dates)]] == ["2024-01-05"]
     thursday = pd.bdate_range("2024-03-25", "2024-03-28")  # Good Friday is closed
     assert C._last_week_bars(thursday, pd.Timestamp("2024-04-01"))[-1] and not C._last_week_bars(thursday)[-1]
+
+
+TREE = {"corridor": 0.03, "root": {"weight": "fixed", "shares": [0.6, 0.4], "children": [
+    {"type": "if", "rule": "close > sma(close, 3)", "symbol": "a", "then": [{"type": "filter", "by": "roc(close, 2)", "count": 1, "symbols": ["A", "B"]}], "otherwise": [{"type": "asset", "symbol": "C"}]},
+    {"type": "group", "name": "Defence", "children": [{"type": "asset", "symbol": "C"}]}]}, "schedule": "daily", "invested": 1.0}
+
+
+def test_allocation_tree_generates_the_code_that_trades_it():  # B-115
+    from app.services.studio_v3.core.spec import Strategy
+    spec = Strategy(tree=TREE, code="stale")
+    assert 'universe = ["A", "B", "C"]' in spec.code and Strategy(code=spec.code).hash() == spec.hash()
+    c = np.array([[10, 10, 10]] * 5 + [[11, 14, 10], [12, 15, 10], [12, 15, 10], [5, 15, 10], [5, 15, 10], [5, 15, 10]], float)
+    out = {}
+    go(spec.code + "        ctx.log(sorted((s, round(ctx.pos(s).quantity * ctx.bar(s).close / ctx.portfolio.total_value, 2)) for s in ctx.symbols if ctx.pos(s).invested))\n", bars(c), output=out)
+    held = [row["text"] for row in out["logs"]]
+    assert held[7] == "[('B', 0.6), ('C', 0.4)]" and held[-1] == "[('C', 1.0)]"  # the branch and the filter, then the other branch
+    assert C.compile_spec(spec)["description"].splitlines()[1:4] == ["60% If A: close > sma(close, 3)", "  Best 1 of A, B by roc(close, 2), equal weight", "Else"]
+    with pytest.raises(ValueError, match="one share per item"):
+        Strategy(tree={"root": {"weight": "fixed", "shares": [1], "children": []}})
+
+
+def test_old_versions_keep_their_hash_when_new_settings_are_off():
+    from app.services.studio_v3.core.spec import Strategy
+    base = Strategy(entry_long="close > 0")
+    assert base.hash() == Strategy(entry_long="close > 0", risk={"cooldown_bars": 9}).hash() != Strategy(entry_long="close > 0", risk={"cooldown_losses": 2}).hash()
+
+
+def test_finder_splits_the_period_and_keeps_an_entry(monkeypatch):  # B-118
+    from app.services.studio_v3.core import finder
+    from app.services.studio_v3.core.spec import Settings, Strategy
+    out = finder.find(Strategy(entry_long="close > sma(close, 30)"), Settings(symbols=["SPY", "QQQ"]), 12, keep="entry", min_trades=1)
+    assert out["tried"] == 12 == len(out["_trials"]) == len({t["hash"] for t in out["_trials"]}) and out["period"][0] < out["split_date"] < out["period"][1]
+    assert all("sma(close, 30)" in row["entry"] for row in out["rows"]) and out["luck_sharpe"] > 0
+    assert [r["family"] for r in finder.candidates(Strategy(), 4, 1, ["Dip", "Trend"])] == ["Trend", "Dip", "Trend", "Dip"]

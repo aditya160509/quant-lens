@@ -20,7 +20,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 200 | 15 | 20 | 4 |
+| Build | 206 | 14 | 15 | 4 |
 | Chart | 48 | 6 | 41 | 7 |
 | Backtest | 24 | 23 | 10 | 2 |
 | Optimise | 16 | 11 | 8 | 0 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 0 | 0 | 22 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 394 | 151 | 187 | 26 |
+| **Total** | 400 | 150 | 182 | 26 |
 
 ## Home (`/studio`)
 
@@ -98,13 +98,13 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [ ] B-113 Named variables (fast = ema(close, 12)), user functions, comments; separate entry and exit formulas **Partly.** Left: user functions; separate entry and exit editors
 - [x] B-114 Causal weekly(x) and monthly(x); hourly has no data
 - [x] B-116 Live true-rate on every condition block ("true on 31% of bars, last true 2026-01-28")
-- [ ] B-115 Composer-style tree blocks: if/else branches, filter by rank, weight by method, group; nest to any depth
+- [x] B-115 Composer-style tree blocks: if/else branches, filter by rank, weight by method, group; nest to any depth
 - [ ] B-134 Saved rule groups reusable as blocks; custom indicators by formula shared with Chart and Screener **Partly.** Left: saved rule groups as blocks (Python indicators can be saved as artefacts)
 - [ ] B-136 Keyboard-first block insertion (type "/") and snap grid **Partly.** Left: snap grid
 - [ ] B-137 Shared undo across views; Explain on any selection; convert to library block; one parameter table across all views
 - [x] B-158 Drag to reorder block rows
 - [x] B-99 Warn above 200 blocks, hard stop at 1,000; warn above 8 optimisable parameters
-- [ ] B-118 Find rules: grammar search of entries and exits with an out-of-sample split; every candidate counts in the trial ledger; results go to the Home databank grid
+- [x] B-118 Find rules: grammar search of entries and exits with an out-of-sample split; every candidate counts in the trial ledger; results go to the Home databank grid
 
 ### Exits, sizing and allocation
 
@@ -114,7 +114,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] B-149 Sizing: shares, cash, % equity, risk per trade, vol target (both engines), Kelly (capped), score weighting (both engines, parity tested)
 - [x] B-122 Allocate: if/else on a condition (regime, trend); hold bonds or cash when off
 - [x] B-148 Allocate: "Trade only when" market rule (market = SPY close; everything closed on the bar it turns false); rotate = Rank by + max positions; Portfolio switch rule
-- [ ] B-110 Trading frequency: calendar (daily, weekly, monthly, on bar close) or threshold corridor (X% drift) **Partly.** Left: drift corridor for blocks and formulas (Python has it)
+- [x] B-110 Trading frequency: calendar (daily, weekly, monthly, on bar close) or threshold corridor (X% drift)
 - [ ] B-123 Entry filters: fundamentals, calendar, cross-sectional, earnings-date filter **Blocked.** fundamentals from 2021, earnings dates missing
 
 ### Python API
@@ -340,16 +340,16 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] EX-88 Rebalance on the last trading day, or on named weekdays
 - [ ] EX-89 Split a large strategy into universe, signal, sizing, risk and execution files
 - [x] EX-90 Indicators on the strategy's own equity curve
-- [ ] EX-91 Badge that shows an indicator gives the same result bar by bar and all at once
+- [x] EX-91 Badge that shows an indicator gives the same result bar by bar and all at once
 - [ ] EX-92 Show the order of events inside one bar
 - [x] EX-93 Preview of what an order would do now: size, cost, margin
-- [ ] EX-94 Debugger: pause on any exception; step into and out of a function
+- [x] EX-94 Debugger: pause on any exception; step into and out of a function
 - [ ] EX-95 Call hierarchy for a function
 - [ ] EX-96 Diff any two files
 - [ ] EX-97 Blocks that loop over symbols, tag a trade or send a notice
 - [ ] EX-98 Filter templates by style, complexity and mode
 - [ ] EX-99 More editor choices: font family, cursor, whitespace, line numbers, tab size, themes
-- [ ] EX-100 Report how much of a run's time and memory limit was used
+- [x] EX-100 Report how much of a run's time and memory limit was used
 
 ## Chart (inside Build)
 

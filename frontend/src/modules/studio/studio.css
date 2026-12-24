@@ -92,7 +92,7 @@
 .bd-find { margin: 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; row-gap: 6px; font-size: 12.5px; color: var(--text-2); }
 .bd-find.error b { color: var(--down); } .bd-find.warning b { color: var(--warn); }
 .bd-find code { font: 12px var(--mono); color: var(--text); }
-.bd-desc { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text); }
+.bd-desc { margin: 0; white-space: pre-wrap; font-size: 13px; line-height: 1.55; color: var(--text); }
 .bd-param { display: grid; grid-template-columns: 1fr 60px 60px 60px 52px 28px auto; gap: 6px; align-items: end; }
 .bd-param code { font: 12.5px var(--mono); align-self: center; }
 .bd-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
@@ -938,3 +938,25 @@
 .dv-scope { margin: 0; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .dv-dbar-end { margin-inline-start: auto; display: inline-flex; gap: 6px; }
 .dv-pmore { flex: none; width: auto; height: 26px; margin-inline-end: 4px; }
+/* Allocation tree and rule finder */
+.tx, .tx-root, .tx-items { display: grid; gap: 8px; min-width: 0; }
+.tx { gap: 16px; }
+.tx-node { flex: 1; min-width: 0; gap: 8px; padding: 10px; }
+.tx-node b { font-size: 12.5px; font-weight: 500; }
+.tx-item { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.tx-items > .btn { justify-self: start; }
+.tx-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+.tx-row select.input { width: auto; }
+.tx .tx-sym { width: 88px; }
+.tx-rule { flex: 1 1 180px; font-family: var(--code, var(--mono)); font-size: 12.5px; }
+.tx .tx-name { width: 160px; }
+.tx-num { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+.tx-num .input { width: 68px; font-variant-numeric: tabular-nums; }
+.tx-tools { display: flex; margin-left: auto; padding-top: 4px; }
+.tx-tools .icon-btn { color: var(--text-4); } .tx-tools .icon-btn:hover, .tx-tools .icon-btn:focus-visible { color: var(--text); }
+.fx { width: min(1080px, 94vw); max-height: 88vh; grid-template-rows: auto auto auto auto minmax(0, 1fr); align-content: start; }
+.fx header { display: flex; align-items: center; justify-content: space-between; } .fx header h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.fx form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .fx-names { flex: 1 1 240px; }
+.fx-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 6px 0 0; } .fx-facts dt { font-size: 11.5px; color: var(--text-3); } .fx-facts dd { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.fx-table { overflow: auto; min-height: 0; } .fx-table th { position: sticky; top: 0; background: var(--island); } .fx-table code { font: 12px var(--code, var(--mono)); } .fx-table tr[data-few] { opacity: .5; }
+.tx-cash { font-size: 12.5px; color: var(--text-3); }

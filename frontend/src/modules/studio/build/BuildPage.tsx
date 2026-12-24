@@ -24,6 +24,8 @@ import { DevIDE } from "./DevIDE";
 import type { DevPreview, Logpoint, QuickRun, Saved } from "./devTypes";
 import { Palette, type Command } from "./Palette";
 import { specDiff, type Group } from "./blocks";
+import { Finder } from "./Finder";
+import { BLANK_TREE, TreeEditor, type Tree } from "./TreeEditor";
 import "../studio.css";
 
 type Values = Record<string, number | boolean>;
@@ -31,7 +33,7 @@ type Param = { value: number; min?: number | null; max?: number | null; step?: n
 type Spec = {
   name: string; entry_long: string; exit_long: string; entry_short: string; exit_short: string; score: string; market_filter: string; scale_in: string; max_entries?: number; defensive?: string;
   params: Record<string, Param>;
-  exits: Values; risk?: Values; frequency?: string; sizing: { mode: string; value: number; max_positions: number };
+  tree?: Tree | null; exits: Values; risk?: Values; frequency?: string; sizing: { mode: string; value: number; max_positions: number };
   limits: Record<string, number | null>; code: string; hypothesis: string; regime_claim: string; notes: string; [k: string]: unknown;
 };
 type Version = { version: number; hash: string; actor: string; created: number };
@@ -145,7 +147,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
   const session = useRef(typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()));
   const zipInput = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"blocks" | "formula" | "english">(() => (typeof window === "undefined" ? "formula" : readDefaults().mode ?? "formula"));
-  const [dialog, setDialog] = useState<"branches" | "customise" | null>(null);
+  const [dialog, setDialog] = useState<"branches" | "customise" | "find" | null>(null);
   const [ui, setUiState] = useState<"simple" | "dev">(() => {
     if (typeof window === "undefined") return "simple";
     const q = new URLSearchParams(window.location.search).get("ui");
@@ -313,6 +315,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
     const h = history.current, now = Date.now(), cur = specRef.current!;
     if (now - h.at > 500) h.past = [...h.past.slice(-49), cur];
     h.at = now; h.future = []; editRev.current++;
+    if (cur.tree && "code" in next && !("tree" in next)) next = { ...next, tree: null }; // code edited by hand no longer comes from the tree
     specRef.current = { ...cur, ...next };
     setDirty(true); setSpec((c) => ({ ...c, ...next }));
   };
@@ -475,6 +478,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
     { id: "lift", group: "Edit", label: "Lift number to parameter", ask: "Parameter name for the number at the cursor", run: (n) => lift(n) },
     { id: "param", group: "Edit", label: "Add parameter", ask: "Parameter name", run: (n) => { if (n && /^[a-z_][a-z0-9_]*$/i.test(n)) edit({ params: { ...spec.params, [n]: { value: 0 } } }); } },
     ...(["blocks", "formula", "english"] as const).map((m) => ({ id: `mode-${m}`, group: "Mode", label: { blocks: "Blocks", formula: "Formula", english: "Plain English" }[m], run: () => { switchUi("simple"); switchMode(m); } })),
+    { id: "find", group: "Edit", label: "Find rules", run: () => setDialog("find") },
     { id: "ui-dev", group: "Mode", label: "Dev: Python IDE", run: () => switchUi("dev") },
     ...(ui === "dev" ? [{ id: "goto", group: "Debug", label: "Replay: go to date", ask: "Date (YYYY-MM-DD)", run: (d: string) => { if (/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) window.dispatchEvent(new CustomEvent("studio:dev", { detail: `goto:${d.trim()}` })); } }] : []),
     ...(ui === "dev" ? ([["studio.quickrun", "Run", "Quick run (top 50, 5 years)", "⌘↵"], ["studio.fullrun", "Run", "Full run (recorded)", "⌘⇧↵"], ["studio.profile", "Run", "Profile the preview", ""], ["studio.tearsheet", "View", "Tearsheet", ""], ["studio.runs", "View", "Compare runs", ""], ["studio.robust", "Run", "Robustness: Monte Carlo on trades", ""], ["studio.chart", "View", "Chart with replay", ""], ["studio.cancel", "Run", "Cancel run", "Esc"],
@@ -610,6 +614,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
         {ui === "dev" ? null : <button className="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMore({ x: r.right - 220, y: r.bottom + 4 }); }}><MoreHorizontal size={15} /></button>}
         <PopMenu at={more} onClose={() => setMore(null)} width={220}>
           {projectActions.map(([icon, label, off, go]) => <MenuItem key={label} icon={icon} disabled={off} onClick={() => { setMore(null); go(); }}>{label}</MenuItem>)}
+          <MenuItem icon={<Search size={13} />} disabled={!!readOnly} onClick={() => { setMore(null); setDialog("find"); }}>Find rules…</MenuItem>
           <MenuItem icon={<CommandIcon size={13} />} onClick={() => { setMore(null); setPalette(true); }}>Commands</MenuItem>
           <MenuItem icon={<Settings2 size={13} />} onClick={() => { setMore(null); setDialog("customise"); }}>Settings…</MenuItem>
         </PopMenu>
@@ -636,6 +641,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
 
       <Palette open={palette} onClose={() => setPalette(false)} commands={commands} seed={seed} />
       {dialog === "branches" && loaded ? <BranchDialog id={loaded.id} name={spec.name} spec={spec} onClose={() => setDialog(null)} onMerged={(t) => router.push(`/studio/build/${t}`)} /> : null}
+      {dialog === "find" ? <Finder spec={spec} strategyId={loaded?.id} symbols="" onClose={() => setDialog(null)} onUse={(r) => { edit({ entry_long: r.entry, exit_long: r.exit, exits: { ...BLANK.exits, ...r.exits }, entry_short: "", exit_short: "", groups: {}, code: "", tree: null }); switchUi("simple"); setMode("formula"); }} /> : null}
       {dialog === "customise" ? <CustomiseDialog spec={spec} onClose={() => setDialog(null)} /> : null}
       {recover ? (
         <div className="bd-ro" role="status"><b>Unsaved edits</b><span>from this browser, {new Date(recover.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
@@ -678,11 +684,16 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
         <div className="bd-main">
         <section className="bd-card bd-rules">
           <div className="bd-modes">
-            <Segmented<"blocks" | "formula" | "english" | "python"> label="Rule editor" value={spec.code.trim() ? "python" : mode} onChange={(m) => (m === "python" ? switchUi("dev") : switchMode(m))}
-              options={[{ value: "blocks", label: "Blocks" }, { value: "formula", label: "Formula" }, { value: "english", label: "Plain English" }, { value: "python", label: "Python" }]} />
-            {spec.code.trim() ? <span className="bd-find warning" style={{ marginLeft: "auto" }}><b>Python runs</b>rules below are kept, not used<button className="btn sm" onClick={() => switchUi("dev")}>Open in Dev</button><button className="btn sm" onClick={() => edit({ code: "", files: {} })}>Use rules</button></span> : null}
+            <Segmented<"blocks" | "formula" | "english" | "tree" | "python"> label="Rule editor" value={spec.tree ? "tree" : spec.code.trim() ? "python" : mode} onChange={(m) => {
+              if (m === "python") return switchUi("dev");
+              if (m === "tree") { if (!spec.tree && (!spec.code.trim() || window.confirm("Replace the Python with an allocation tree? Undo brings it back."))) void studio<{ code: string }>("POST", "/build/tree", BLANK_TREE).then((r) => edit({ tree: BLANK_TREE, code: r.code }), fail); return; }
+              if (spec.tree) edit({ tree: null, code: "" });
+              switchMode(m);
+            }} options={[{ value: "blocks", label: "Blocks" }, { value: "formula", label: "Formula" }, { value: "english", label: "Plain English" }, { value: "tree", label: "Allocation" }, { value: "python", label: "Python" }]} />
+            {spec.code.trim() && !spec.tree ? <span className="bd-find warning" style={{ marginLeft: "auto" }}><b>Python runs</b>rules below are kept, not used<button className="btn sm" onClick={() => switchUi("dev")}>Open in Dev</button><button className="btn sm" onClick={() => edit({ code: "", files: {} })}>Use rules</button></span> : null}
           </div>
-          {mode === "english" ? (
+          {spec.tree ? <TreeEditor tree={spec.tree} suggestions={catalogue} onChange={(tree, code) => edit({ tree, code })} /> : null}
+          {mode === "english" && !spec.tree ? (
             <div className="bd-rule">
               <textarea className="input" rows={3} aria-label="Describe the strategy" placeholder="buy when the 50 day sma crosses above the 200 day sma; sell when rsi(2) above 70; stop 8%" value={english}
                 onChange={(e) => setEnglish(e.target.value)} />
@@ -711,7 +722,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
           ) : null}
           {ROLES.map(([role, label]) => {
             const optional = OPTIONAL_ROLES.some(([r]) => r === role);
-            if (mode === "english" || (optional && !(spec[role] as string).trim() && !roles.includes(role))) return null;
+            if (mode === "english" || spec.tree || (optional && !(spec[role] as string).trim() && !roles.includes(role))) return null;
             const groups = (spec.groups ?? {}) as Record<string, Group>;
             const tree: Group | null = mode === "blocks" && role !== "score" && role !== "scale_in" ? groups[role] ?? toGroup(spec[role] as string) ?? { op: "all", items: [{ rule: spec[role] as string, enabled: true }] } : null;
             const dropGroup = () => { const { [role]: _, ...rest } = groups; return rest; };
@@ -743,7 +754,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
               })()}
             </div>
           ); })}
-          {mode === "english" ? null : <div className="bd-addroles">{OPTIONAL_ROLES.filter(([r]) => !(spec[r] as string).trim() && !roles.includes(r)).map(([r, l]) => (
+          {mode === "english" || spec.tree ? null : <div className="bd-addroles">{OPTIONAL_ROLES.filter(([r]) => !(spec[r] as string).trim() && !roles.includes(r)).map(([r, l]) => (
             <button key={r} type="button" className="btn sm ghost" onClick={() => setRoles((x) => [...x, r])}><Plus size={13} />{l}</button>))}</div>}
           {[...findings("spec"), ...findings("blocks")].map((f, i) => <p key={i} className={`bd-find ${f.severity}`}><b>{f.severity === "error" ? "Error" : "Warning"}</b>{f.message}</p>)}
           <details className="bd-more bd-py" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && pyView === null) setPyView(""); }}>

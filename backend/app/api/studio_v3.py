@@ -26,6 +26,7 @@ from app.services.studio_v3.core import (
     book,
     data,
     editor,
+    finder,
     formula,
     imports,
     limits,
@@ -46,6 +47,8 @@ from app.services.studio_v3.core import (
 )
 from app.services.studio_v3.core import library as lib
 from app.services.studio_v3.core.spec import Settings, Strategy
+from app.services.studio_v3.core.tree import Tree
+from app.services.studio_v3.core.tree import to_python as tree_code
 from app.services.studio_v3.features.inputs import COST_PROFILES
 from app.services.studio_v3.features.inputs import parse as parse_payload
 from app.services.studio_v3.registry import feature_manifest, get_feature, run_feature
@@ -146,6 +149,12 @@ def to_python(request: SpecRequest) -> dict[str, str]:
     """Formula -> Python, one way (the formulas stay); a blank spec gets the starter."""
     spec = _spec(request.spec)
     return {"code": pycode.from_formulas(spec) if spec.entry_long.strip() or spec.entry_short.strip() else pycode.TEMPLATE}
+
+
+@router.post("/build/tree")
+def tree_python(tree: Tree) -> dict[str, str]:
+    """The Python an allocation tree runs as."""
+    return {"code": tree_code(tree)}
 
 
 class CodeRequest(BaseModel):
@@ -1481,6 +1490,36 @@ def create_job(feature_id: str, request: FeatureRequest, x_studio_actor: str | N
     if job["status"] == "queued":
         JOBS.submit(job["job_id"], _execute, job["job_id"], feature.FEATURE_ID, {**request.payload, "_actor": _actor(x_studio_actor)}, _actor(x_studio_actor))
     return {"job_id": job["job_id"], "status": job["status"], "feature_id": feature.FEATURE_ID}
+
+
+class FindRequest(BaseModel):
+    spec: dict[str, Any] = Field(default_factory=dict)
+    strategy_id: str | None = None  # its trial ledger counts every rule tried
+    settings: dict[str, Any] = Field(default_factory=dict)  # Settings fields: symbols, top_n, start, end, seed ...
+    n: int = Field(default=200, ge=10, le=1000)
+    families: list[str] | None = None
+    keep: Literal["entry", "exit"] | None = None
+    min_trades: int = Field(default=20, ge=1, le=10_000)
+
+
+@router.get("/build/find")
+def find_options() -> dict[str, list[str]]:
+    return {"families": list(finder.ENTRIES)}
+
+
+@router.post("/build/find")
+def find_rules(request: FindRequest, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    """Try entry, filter and exit combinations; rank on the first 70% of the period and show the rest as unseen. Stops after 25 seconds with what it has."""
+    try:
+        out = finder.find(_spec(request.spec), Settings(**request.settings), request.n, families=request.families, keep=request.keep, min_trades=request.min_trades)
+    except backtest.Refusal as exc:
+        raise HTTPException(422, str(exc)) from exc
+    trials = out.pop("_trials")
+    if request.strategy_id:
+        for trial in trials:
+            store.record_trial(request.strategy_id, trial["hash"], _actor(x_studio_actor), "find", trial["sharpe"], trial["returns"])
+        out["ledger"] = store.ledger(request.strategy_id, detail=False)
+    return backtest._clean(out)
 
 
 class BuildRunRequest(BaseModel):

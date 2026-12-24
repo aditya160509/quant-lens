@@ -11,7 +11,7 @@ import pandas as pd
 
 from app.services.shared.formula import SignalError
 
-from . import formula, pycode
+from . import formula, pycode, tree
 from .spec import Strategy
 
 ROLES = ("entry_long", "exit_long", "entry_short", "exit_short", "score", "market_filter", "scale_in")
@@ -255,7 +255,9 @@ def _pct(v: float) -> str:
 
 def describe(spec: Strategy) -> str:
     """"What it does": three plain lines built from the spec alone (B-9)."""
-    if spec.code.strip() and not spec.entry_long.strip() and not spec.entry_short.strip():
+    if spec.tree is not None:
+        return tree.describe(spec.tree)
+    if spec.code.strip():  # rules kept beside the code do not run, so they are not described
         hook = "on_data" if re.search(r"def\s+on_data\s*\(", spec.code) else "on_bar"
         return f"Python strategy: orders come from {hook}."
     e, s = spec.exits, spec.sizing

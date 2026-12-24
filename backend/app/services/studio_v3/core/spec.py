@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from . import fills
 from .engine import Params
+from .tree import Tree, to_python
 
 
 class _Model(BaseModel):
@@ -118,6 +119,7 @@ class Strategy(_Model):
     code: str = ""  # Python source when the strategy was written as code
     files: dict[str, str] = Field(default_factory=dict, max_length=49)
     groups: dict[str, dict | str] = Field(default_factory=dict)  # role -> Any/All tree; the role's formula is generated from it
+    tree: Tree | None = None  # an allocation tree; `code` is generated from it while it is set
     blocks: list[dict] = Field(default_factory=list)  # the editor's block rows, kept so Blocks reopens as written
     hypothesis: str = ""
     regime_claim: str = ""
@@ -129,6 +131,8 @@ class Strategy(_Model):
             if role not in GROUP_ROLES:
                 raise ValueError(f"Groups apply to {', '.join(GROUP_ROLES)}, not {role}")
             setattr(self, role, group_formula(node))
+        if self.tree is not None:
+            self.code = to_python(self.tree)
         return self
 
     @field_validator("files")
@@ -146,7 +150,12 @@ class Strategy(_Model):
 
     def hash(self) -> str:
         """Identity of the trading rule: text fields that do not trade are left out."""
-        body = self.model_dump(exclude={"name", "hypothesis", "regime_claim", "notes", "blocks", "limits"})
+        body = self.model_dump(exclude={"name", "hypothesis", "regime_claim", "notes", "blocks", "limits", "tree"})
+        # Settings added after versions were saved stay out while they are off, so an old version keeps its hash and its trials.
+        if not self.risk.cooldown_losses:
+            body["risk"].pop("cooldown_losses"), body["risk"].pop("cooldown_bars")
+        if not self.risk.max_new_orders:
+            body["risk"].pop("max_new_orders")
         if not self.files:
             body.pop("files")
         if not self.groups:
