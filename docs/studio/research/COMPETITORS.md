@@ -729,3 +729,40 @@ Read today on the pages named. These replace the **[unverified]** praise and com
 - Read the fine print, drawdown, monthly table without the best months, skew, rolling Sharpe and beta before the equity curve; write walk-away conditions before opening the report (datapigtechnologies.com 2026-08).
 - Telling decay from bad luck: Sharpe standard error ≈ 1/√years, so three months of live P&L catches a dead edge 18% of the time; check costs (gross vs net) and the signal's IC first; keep a shadow book of retired strategies (halleytech.substack.com 2026-09).
 - "Can you open individual trades on a chart? Can you save and rerun the exact setup? Can you watch paper signals before real capital?" (backtest.click 2026-07 checklist).
+
+## Fifth pass (2026-12-24): what people pay for
+
+Prices in US dollars, read on 2026-12-24 with TinyFish and Exa. **O** = the vendor's own page, **T** = a third-party page. Many vendors had holiday sales on; list prices are given where shown.
+
+| Product | Price | What sits behind the payment | Read | Studio |
+|---|---|---|---|---|
+| TradingView | Essential $12.95, Plus $29.95 a month, yearly | More charts, indicators, alerts and history; screeners; AI scans | O | Charts done; no limits. Alerts: Live |
+| TrendSpider | $82 to $321 a month list | Bots, alerts, names per test, bar size | O | No limits on names; intraday out |
+| StrategyQuant X | $1,290, $1,790, $4,900 once, list | Robustness tests, walk-forward and custom workflows from Professional; Portfolio Master and data in Ultimate | O | Tests done; workflow V-85; mix P-29 |
+| Build Alpha | $1,497 once | Search, 16 tests, sequence workflows, portfolio mode, challenge simulator, health scores, daily position report, MCP, code export | O | Search and tests done; V-85, V-87, P-29, L-47, L-48, X-39 |
+| VectorBT PRO | $25 a month, $240 a year, $500 once | Speed, walk-forward, portfolio weights, Python | O | Done; speed is O-140 |
+| WealthLab | $49.95 a month | Index history with dead companies, portfolio tests, broker links, MCP | T | Data: DR-1; brokers out |
+| MultiCharts | from $99 a month | Walk-forward and Portfolio Trader only in Advanced | O | Done |
+| AmiBroker | $299 to $499 once | Threads, 64-bit, best and worst point of a trade | O | Done |
+| RealTest | $389 once | Many strategies in one account, orders for the next day | T | Portfolio done; L-47 |
+| TradeStation Portfolio Maestro | $59.95 a month | Portfolio backtests | O | Done |
+| QuantConnect | $84 a month for a working setup | Live nodes, second and tick data, seats | T | Paper only; daily only |
+| Portfolio123 | $35, $116, $174, $278 a month | Years of clean history, rankings, live strategies, rolling tests, position sizing | T | Rolling tests done; EX-130, L-47; data DR-1 |
+| Composer | $40 a month, $384 a year | Automatic trading; building and testing are free | T | Brokers out |
+| Portfolio Visualizer | $30 and $55 a month, yearly | Exports, saved models, own data series, fees, tax, branded report | O | K-59, K-60, Y-19; the rest done |
+| testfolio | $15, $30, $100 a month (yearly $12.50, $25, $80) | Optimisers, withdrawals, strategy as a ticker, email alerts; MCP and PDF at the top | O | K-58, B-165, L-31; the rest done |
+| Option Alpha | $149 a month | Options bots | T | Options out |
+| Tradetron | $15 to $300 a month | Number of live strategies, selling on the marketplace | T | Brokers and marketplace out |
+| TraderSync | $29.95, $49.95, $79.95 a month | Rules kept or broken, exit quality, replay, AI | O | Exit quality done; L-49; replay out |
+| Edgewonk, TradeZella | $197 a year; $35 and $59 a month | Discipline tracking, replay, AI notes | T | Journal out (OD-7) |
+| TextToQuant | $47, $99, $499 a month | Deflated Sharpe, PBO and walk-forward only from $99 | O | Done |
+| AuditZK, Darwinex Zero, Collective2 | $19 a month; 45 euros a month; $49 a month to follow trades | A record others can trust | T | L-50; selling signals out |
+| Norgate Data | $630 a year (Platinum) | Dead companies and index membership over time | T | **Missing.** DR-1 |
+
+### What this says
+
+- **Clean data is the largest gap.** Users on forums say the step to delisted names changed their results. No feature makes up for it.
+- **Overfitting tests are the upsell almost everywhere.** We have them all, with an error rate measured on markets that have no edge, which no rival shows.
+- **The new paid features of 2026** are the challenge simulator, health scores and MCP.
+- **Live is where the monthly money is.** Without brokers, the parts worth having are the order sheet, health and a record others can trust.
+- **Not worth copying:** marketplaces, AI robots, copy trading, options bots, tick replay, limits on use.

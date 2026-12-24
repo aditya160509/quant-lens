@@ -42,6 +42,7 @@ What the data can and cannot support, and what Studio does about it. Source: `li
 
 ## Decisions already taken
 
+- 2026-12-24: the list was compared with what people pay for elsewhere ([COMPETITORS](../research/COMPETITORS.md), fifth pass). 17 items added, duplicates and team or broker items taken out. No public gallery, options, tick data or signal selling. Tax becomes an estimate (K-59).
 - 2026-12-24 (owner): Studio has seven pages: Home, Build with Chart, Backtest, Optimise, Validate, Live, and Library. Report and Shared left the sidebar; their addresses still work. Data moves into Library and Portfolio moves to the main Portfolio page (OD-20) when those are built.
 - 2026-11-17 (owner):
   - Live in v3 is paper trading plus an order CSV. Broker execution comes after launch (OD-6).
@@ -49,7 +50,7 @@ What the data can and cannot support, and what Studio does about it. Source: `li
   - The AI assistant and experiment agent come later, off by default (OD-11).
   - No notebook inside Studio; the Research lab covers it (OD-10).
   - Work goes one page at a time.
-  - Still open: OD-8, whether Live refuses to run or disables only Today and Forward while the data is stale.
+  - OD-8 closed 2026-12-24: Live refuses to run while the data is stale and says why.
 
 - 2026-11-16: hourly bars removed from Studio (bar magnifier, fill check, 1h chart bars, hourly audit). Yahoo keeps only 730 days of hourly bars: too short for walk-forward or luck tests, and held for 23 indices, no stocks. A stop and a target inside one bar now always fill the stop first (worst case). Saved runs that still carry `magnifier` load fine; the field is dropped on read. `data_version` no longer changes when the hourly file changes.
 - 2026-11-15: old Studio removed; Studio Chart embeds the full `chart_engine` chart (owner ask).
