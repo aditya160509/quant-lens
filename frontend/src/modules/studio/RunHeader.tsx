@@ -46,7 +46,6 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
   const r = run.result;
   const m = r ? metaOf(r) : null;
   const limits = (r?.tables.my_limits ?? []) as LimitRow[];
-  const ladder = (r?.charts.cost_ladder ?? []) as { multiple: number; cagr: number | null }[];
   const printed = (r?.tables.limits ?? []) as Row[];
   return (
     <>
@@ -62,7 +61,8 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
               </div>
             </details>
           ) : null}
-          {ladder.length ? <span className="st-ladder num" data-testid="cost-ladder">Net CAGR {ladder.map((x) => `${pct(x.cagr)} at ${x.multiple}×`).join(", ")} costs</span> : null}
+          {feature.id === "st01" && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
+          {feature.id === "st01" ? <span className="chip num">{m.period[0]} to {m.period[1]}</span> : null}
           <span style={{ flex: 1 }} />
           {m.costs_off ? <span className="chip warn" data-testid="costs-off">costs off</span> : null}
           {m.few_trades ? <span className="chip warn" title="Fewer than 30 trades: every statistic here is weak">few trades</span> : null}

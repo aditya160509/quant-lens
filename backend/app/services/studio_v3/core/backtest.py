@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import math
+import re
 import time
 from dataclasses import asdict, dataclass, replace
 from typing import Any
@@ -15,8 +16,8 @@ import pandas as pd
 from app.services.screener_v2.core import data_loader
 from app.services.shared import metrics as M
 
+from . import analyse, data, engine, formula, limits, paths, pycode, report
 from . import compile as C
-from . import data, engine, formula, limits, paths, pycode, report
 from .spec import Settings, Strategy, engine_params
 
 FEW_TRADES = 30
@@ -266,13 +267,13 @@ def order_rows(orders: list[dict], trades: np.ndarray, dates, symbols) -> list[d
              "trade_pnl": pnl.get((o["sym"], o["signal_bar"])) if o["state"] in ("filled", "partial") else None} for o in orders]
 
 
-def attribution(trades: np.ndarray) -> list[dict]:
-    """Closed trades, like the side split: gross gains and losses before any cost, then commissions (with borrow) and slippage; the steps add up to net P&L."""
+def attribution(trades: np.ndarray, borrow: float = 0.0) -> list[dict]:
+    """Closed trades, like the side split: gross gains and losses before any cost, then commissions, borrow and slippage; the steps add up to net P&L."""
     slip = float(trades[:, engine.T_SLIP].sum())
     comm = float(trades[:, engine.T_COSTS].sum()) - slip
     gross = trades[:, engine.T_PNL] + trades[:, engine.T_COSTS]
     gains, losses = float(gross[gross > 0].sum()), float(gross[gross < 0].sum())
-    return [{"step": k, "value": v} for k, v in (("Gross gains", gains), ("Gross losses", losses), ("Commissions and borrow", -comm), ("Slippage", -slip), ("Net P&L", gains + losses - comm - slip))]
+    return [{"step": k, "value": v} for k, v in (("Gross gains", gains), ("Gross losses", losses), ("Commissions", borrow - comm), ("Borrow", -borrow), ("Slippage", -slip), ("Net P&L", gains + losses - comm - slip))]
 
 
 def event_study(trades: np.ndarray, close: np.ndarray, span: int = 20) -> list[dict]:
@@ -297,6 +298,40 @@ def benchmark_curve(mode: str, close: np.ndarray, cap: float) -> np.ndarray | No
         r = np.nan_to_num(np.nanmean(np.where(np.isfinite(close[1:] / close[:-1]), close[1:] / close[:-1] - 1, np.nan), axis=1))
         return cap * np.concatenate(([1.0], np.cumprod(1 + r)))
     return None
+
+
+def mix_curve(text: str, dates: pd.DatetimeIndex, cap: float) -> tuple[np.ndarray, str]:
+    """A fixed mix such as `SPY 60, AGG 40`, put back to its weights at each month end."""
+    parts = re.findall(r"([A-Za-z][A-Za-z0-9.\-]*)\s*[: ]\s*(\d+(?:\.\d+)?)", text)
+    if not parts:
+        raise Refusal("The benchmark mix is empty.", ["write it as SPY 60, AGG 40"])
+    names, w = [data_loader.normalize_symbol(s) for s, _ in parts], np.array([float(x) for _, x in parts])
+    w /= w.sum()
+    p = data.panel(names, None, None)
+    missing = sorted(set(names) - set(p.symbols))
+    if missing:
+        raise Refusal(f"No prices for {', '.join(missing)} in the benchmark mix.", ["the symbol is not in the data file"])
+    close = pd.DataFrame(p.close, index=p.dates, columns=p.symbols)[names].reindex(dates, method="ffill").bfill()
+    if close.isna().any().any():
+        raise Refusal("The benchmark mix has no prices in this period.", ["the period starts before its names do"])
+    value, prices, months = np.empty(len(dates)), close.to_numpy(), dates.month
+    units, value[0] = cap * w / prices[0], cap
+    for i in range(1, len(dates)):
+        value[i] = units @ prices[i]
+        if i + 1 < len(dates) and months[i + 1] != months[i]:
+            units = value[i] * w / prices[i]
+    return value, " / ".join(f"{n} {x:.0%}" for n, x in zip(names, w, strict=True))
+
+
+def strategy_curve(sid: str, prep: Prepared, settings: Settings) -> tuple[np.ndarray, str]:
+    """Another saved strategy, run on the same names, dates, capital and costs."""
+    from . import store
+
+    try:
+        other = Strategy(**store.get(sid)["spec"])
+    except KeyError as exc:
+        raise Refusal("The strategy to beat was not found.", ["pick a saved strategy"]) from exc
+    return simulate(other, prep, settings).equity, other.name
 
 
 def run_settings(spec: Strategy, settings: Settings, effective: engine.Params, dates: pd.DatetimeIndex, universe: int) -> list[dict]:
@@ -353,7 +388,7 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
     sig = None if spec.code.strip() else C.signals(spec, prep.sig_bars, p.dates)
     stage("simulate", 50)
     output: dict = {}
-    effective = _effective(spec, settings)
+    costs_used = _effective(spec, settings)
     if sig is None:
         try:
             r = _simulate_python(spec, prep, settings, output=output)
@@ -371,11 +406,6 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
     if len(r.trades) == 0:
         raise Refusal(f"{n_entries} entry signals but 0 fills.", ["the position size rounds to nothing", "the volume cap leaves no room", "signals fall on a name's last bar"])
     dates = p.dates
-    ret = M.return_metrics(r.equity, dates)
-    years = ret.get("years") or len(dates) / M.ANN
-    # Trade statistics count closed trades only, the same basis as the side split; open positions are reported as open_trades.
-    tr = M.trade_metrics(closed[:, engine.T_PNL], closed[:, engine.T_RET], closed[:, engine.T_EXIT_BAR] - closed[:, engine.T_ENTRY_BAR], closed[:, engine.T_MAE],
-                         closed[:, engine.T_MFE], closed[:, engine.T_RISK], years)
     bench_eq = None
     if prep.benchmark is not None:
         b = pd.Series(prep.benchmark).bfill().to_numpy()
@@ -384,14 +414,19 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
     mode_eq = benchmark_curve(settings.benchmark_mode, p.close, cap)
     if mode_eq is not None:
         bench_eq, bench_label = mode_eq, "Equal weight" if settings.benchmark_mode == "equal_weight" else "Cash"
-    bm = M.benchmark_metrics(r.equity, bench_eq) if bench_eq is not None else {}
-    ext = M.extra_metrics(r.equity, bench_eq, dates)
-    ext["psr_benchmark_sharpe"] = 1.0
+    elif settings.benchmark_mode == "mix":
+        bench_eq, bench_label = mix_curve(settings.benchmark_mix, dates, cap)
+    elif settings.benchmark_mode == "strategy":
+        bench_eq, bench_label = strategy_curve(settings.benchmark_strategy, prep, settings)
+    # Trade statistics count closed trades only, the same basis as the side split; open positions are reported as open_trades.
+    columns = {"pnl": engine.T_PNL, "return": engine.T_RET, "mae": engine.T_MAE, "mfe": engine.T_MFE, "risk": engine.T_RISK}
+    groups = analyse.metrics_of(r.equity, r.gross_equity, bench_eq, dates, float(r.traded.sum()), {**{k: closed[:, c] for k, c in columns.items()}, "bars": closed[:, engine.T_EXIT_BAR] - closed[:, engine.T_ENTRY_BAR]}, cap)
+    ret, tr, bm, ext = groups.values()
+    years = ret.get("years") or len(dates) / M.ANN
     costs_total = float(r.gross_equity[-1] - r.equity[-1])
     base = cap + np.concatenate(([0.0], np.cumsum(closed[:, engine.T_PNL])[:-1]))
     side = closed[:, engine.T_DIR]
     trade_split = {k: M.lean_trade_stats(closed[m, engine.T_PNL], base[m]) for k, m in (("all", side != 0), ("long", side > 0), ("short", side < 0))}
-    ext.update(profit_loss_ratio=trade_split["all"].get("profit_loss_ratio"), lean_expectancy=trade_split["all"].get("expectancy"), fees_total=costs_total, volume_traded=float(r.traded.sum()))
     gross_profit = float(r.gross_equity[-1] - cap)
     cost_share = costs_total / gross_profit if gross_profit > 0 else None
     turnover = float(r.traded.sum() / r.equity.mean() / years)
@@ -436,7 +471,7 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
             i, j = dates.searchsorted(a), dates.searchsorted(z, side="right") - 1
             crises.append({"period": name, "from": str(dates[i].date()), "to": str(dates[j].date()), "strategy": float(r.equity[j] / r.equity[i] - 1),
                            "benchmark": float(bench_eq[j] / bench_eq[i] - 1) if bench_eq is not None else None})
-    episodes = sorted(M.drawdowns(r.equity), key=lambda d: d["depth"])[:5]
+    episodes = sorted(M.drawdowns(r.equity), key=lambda d: d["depth"])[:10]
     dd_rows = [{"depth": d["depth"], "peak": str(dates[max(d["peak"], 0)].date()), "trough": str(dates[d["trough"]].date()),
                 "recovered": str(dates[d["recovery"]].date()) if d["recovery"] is not None else None, "months": d["bars"] / 21} for d in episodes]
     steps = np.diff(r.equity) / r.equity[:-1]
@@ -462,7 +497,7 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
     judged = [x for x in lim_rows if x["pass"] is not None]
     closest = min((x for x in judged if x["room"] is not None), key=lambda x: x["room"], default=None)
 
-    step = max(1, len(dates) // 2000)
+    step = max(1, len(dates) // 5000)  # every session for 20 years or more, so statistics can be recomputed on any range
     idx = sorted(set(range(0, len(dates), step)) | {len(dates) - 1})
     curve = [{"date": str(dates[i].date()), "strategy": r.equity[i], "gross": r.gross_equity[i], "benchmark": bench_eq[i] if bench_eq is not None else None,
               "survivors_only": surv["equity"][i] if surv else None,
@@ -472,8 +507,13 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
         surv.pop("equity")
     curves = side_curves(closed, len(dates), cap)
     side_equity = [{"date": str(dates[i].date()), **{k: float(v[i]) for k, v in curves.items()}} for i in idx]
-    exposure = [{"date": str(dates[i].date()), "gross": r.gross_exposure[i], "net": r.net_exposure[i], "positions": r.positions[i]} for i in idx]
+    weights, largest, effective = analyse.weights(r.trades, p.close, r.equity, p.symbols, dates)
+    exposure = [{"date": str(dates[i].date()), "gross": r.gross_exposure[i], "net": r.net_exposure[i], "positions": r.positions[i], "traded": r.traded[i], "largest": largest[i], "effective_names": effective[i]} for i in idx]
 
+    costs_off = not (costs_used.commission_bps or costs_used.commission_share or costs_used.commission_min or costs_used.slippage_bps or costs_used.slippage_range)
+    alerts = analyse.warnings(closed=len(closed), few=FEW_TRADES, carried=carried, costs_off=costs_off, cost_share=cost_share, same_close=bool(costs_used.fill), dead=int(dead.sum()), picked=bool(settings.symbols),
+                              gaps=int((np.isfinite(prep.sig_bars["close"]) & ~np.isfinite(p.close)).sum()), params=spec.params, thirds=thirds, unfilled=r.unfilled, holdout_from=prep.holdout_from,
+                              avg_gross=float(r.gross_exposure.mean()), findings=found["findings"])
     sign = lambda v: f"{'+' if v > 0 else ''}{v * 100:.0f}%"
     total = float(r.equity[-1] / cap - 1)
     headline = ", ".join(x for x in [
@@ -487,11 +527,11 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
     out = {
         "feature_id": "st01", "status": "ok",
         "summary_cards": [{"label": k, "value": v, **({"unit": u} if u else {})} for k, v, u in cards],
-        "charts": {"side_equity": side_equity, "event_study": event_study(r.trades, p.close), "trade_mc": mc["fan"] if mc else [], "equity_curve": curve, "cost_ladder": ladder, "start_dates": sd, "exposure": exposure, "rolling": _rolling(r.equity, bench_eq, dates)},
+        "charts": {"side_equity": side_equity, "event_study": event_study(r.trades, p.close), "trade_mc": mc["fan"] if mc else [], "equity_curve": curve, "cost_ladder": ladder, "start_dates": sd, "exposure": exposure, "weights": weights, "rolling": _rolling(r.equity, bench_eq, dates)},
         "tables": {"side_stats": [{"side": k, **v, "net_pnl": float(closed[m, engine.T_PNL].sum())} for (k, v), m in zip(trade_split.items(), (side != 0, side > 0, side < 0), strict=True)],
-                   "attribution": attribution(closed), "orders": order_rows(r.orders, r.trades, dates, p.symbols), "run_settings": run_settings(spec, settings, effective, dates, len(p.symbols)), "by_regime": regime_rows, "conditions": paths.conditions(r.equity, market, dates) if market is not None and np.isfinite(market).any() else [],
+                   "attribution": attribution(closed, analyse.borrow_cost(closed, p.close, costs_used.borrow_bps)), "orders": order_rows(r.orders, r.trades, dates, p.symbols), "run_settings": run_settings(spec, settings, costs_used, dates, len(p.symbols)), "by_regime": regime_rows, "conditions": paths.conditions(r.equity, market, dates) if market is not None and np.isfinite(market).any() else [],
                    "rule_check": rules.pop("rows"), "holdings": [{"date": x["date"], "names": x["positions"]} for x in exposure], "seasonality": paths.seasonality(r.equity, dates), "ruin": mc["ruin"] if mc else [], "streaks": mc["streaks"] if mc else [],
-                   "trades": trades, "carried_by": carried, "crises": crises, "drawdowns": dd_rows, "per_name": per_name, "my_limits": lim_rows,
+                   "trades": trades, "carried_by": carried, "crises": crises, "drawdowns": dd_rows, "run_ups": analyse.run_ups(r.equity, dates), "warnings": alerts, "per_name": per_name, "my_limits": lim_rows,
                    "limits": limits.run_limits(start=str(dates[0].date()), end=str(dates[-1].date()), requested=prep.requested, held=held, delisted=int(dead.sum()), fill=settings.fill,
                                                costs=settings.costs.model_dump(), haircut=settings.delist_haircut,
                                                holdout_from=prep.holdout_from, top_n=None if settings.symbols else settings.top_n),
@@ -500,7 +540,7 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
             **output,
             "headline": headline, "verdict_chip": "not validated", "metrics": {**ret, **tr, **bm, **ext}, "total_return": total, "years": years, "benchmark": bench_label if bm or mode_eq is not None else None, "benchmark_mode": settings.benchmark_mode,
             "rule_check": {**rules, "target": settings.rule_target, "daily_loss": settings.rule_daily_loss, "max_dd": settings.rule_max_dd, "min_days": settings.rule_min_days},
-            "costs_off": not (effective.commission_bps or effective.commission_share or effective.commission_min or effective.slippage_bps or effective.slippage_range),
+            "costs_off": costs_off, "seconds": round(time.perf_counter() - started, 2), "engine_version": engine.ENGINE_VERSION,
             "few_trades": few, "open_trades": len(r.trades) - len(closed), "unfilled": r.unfilled, "entry_signals": n_entries,
             "trade_split": trade_split, "distribution": M.return_distribution(r.equity, dates),
             "costs": {"total": costs_total, "share_of_gross": cost_share, "gross_return": float(r.gross_equity[-1] / cap - 1), "net_return": total, "turnover_per_year": turnover},
@@ -511,7 +551,7 @@ def run_backtest(spec: Strategy, settings: Settings, progress=None) -> dict:
             "without_best_months": without_best, "thirds_sharpe": thirds, "capacity": capacity,
             "my_limits": {"passed": sum(x["pass"] for x in judged), "of": len(judged), "closest": closest},
             "holdout_from": prep.holdout_from, "period": [str(dates[0].date()), str(dates[-1].date())], "universe": {"requested": prep.requested, "held": held, "delisted": int(dead.sum())},
-            "fill_model": "same_close" if effective.fill else "next_open", "data_version": data.data_version(), "freshness": limits.freshness(), "run_hash": run_hash, "result_hash": result_hash,
+            "fill_model": "same_close" if costs_used.fill else "next_open", "data_version": data.data_version(), "freshness": limits.freshness(), "run_hash": run_hash, "result_hash": result_hash,
             "risk_events": [{"bar": e["bar"], "date": str(dates[e["bar"]].date()), "kind": e["kind"], "value": e["value"], "limit": e["limit"]} for e in r.risk_events],
             "spec": spec.model_dump(), "settings": settings.model_dump(), "description": found["description"], "findings": found["findings"],
             "limitations": [x["detail"] for x in []],

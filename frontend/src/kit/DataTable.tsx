@@ -505,8 +505,8 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
       {sel !== null && rows[sel] ? (
         <aside className="dt-drawer" aria-label="Row details">
           <h4><span>Row {sel + 1}</span><button className="btn sm ghost" aria-label="Close" onClick={() => setSel(null)}><X size={13} /></button></h4>
-          <dl className="kv">{base.map((c) => <div key={c}><dt>{label(c)}</dt><dd className={isNum(rows[sel][c]) ? "num" : undefined}>{fmtKey(c, rows[sel][c])}</dd></div>)}</dl>
           {typeof opts?.detail === "function" ? (opts.detail as (row: Row) => ReactNode)(rows[sel]) : null}
+          <dl className="kv">{base.map((c) => <div key={c}><dt>{label(c)}</dt><dd className={isNum(rows[sel][c]) ? "num" : undefined}>{fmtKey(c, rows[sel][c])}</dd></div>)}</dl>
         </aside>
       ) : null}
     </div>

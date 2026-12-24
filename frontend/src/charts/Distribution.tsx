@@ -9,6 +9,8 @@ type Props = {
   values: number[]; observed?: number | null; tail?: "right" | "left" | "two";
   xLabel?: string; observedLabel?: string; height?: number; format?: (v: number) => string;
   initialView?: View; yLabel?: string;
+  /** Draw the normal curve with the same mean and spread over the histogram. */
+  normal?: boolean;
 };
 
 /** Clip the bins at the 1st/99th percentile when a few outliers stretch the range; values beyond pile into the end bins. */
@@ -21,7 +23,7 @@ export function winsorise(sorted: number[]): { vals: number[]; lo: number; hi: n
 const tick = (s: string) => s.replace(/\.0+(?=\D|$)/, "");
 
 /** Empirical distributions: no density is reconstructed from summary percentiles. */
-function DistributionImpl({ values, observed = null, tail = "right", xLabel = "Statistic", observedLabel = "Observed", height = 220, format = (v) => v.toFixed(2), initialView = "histogram", yLabel }: Props) {
+function DistributionImpl({ values, observed = null, tail = "right", xLabel = "Statistic", observedLabel = "Observed", height = 220, format = (v) => v.toFixed(2), initialView = "histogram", yLabel, normal = false }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<View>(initialView);
@@ -37,12 +39,17 @@ function DistributionImpl({ values, observed = null, tail = "right", xLabel = "S
   }, [clean, win, mark]);
   const left = view === "histogram" ? 38 : 12, right = Math.max(24, width - 12), bottom = height - 32, top = 28;
   const x = scaleLinear().domain(domain).range([left, right]);
-  const maxCount = Math.max(1, ...bins.map((b) => b.length));
-  const y = scaleLinear().domain([0, maxCount]).range([bottom, top]);
   const inTail = (v: number) => mark === null ? false : tail === "right" ? v >= mark : tail === "left" ? v <= mark : Math.abs(v) >= Math.abs(mark);
   const extreme = mark === null ? null : clean.filter(inTail).length;
   const hb = hover === null ? null : bins[hover];
   const midY = (top + bottom) / 2;
+  const bell = useMemo(() => {
+    if (!normal || clean.length < 2) return [];
+    const mean = clean.reduce((a, b) => a + b, 0) / clean.length, sd = Math.sqrt(clean.reduce((a, b) => a + (b - mean) ** 2, 0) / (clean.length - 1)), wide = (bins[1]?.x1 ?? 0) - (bins[1]?.x0 ?? 0);
+    return sd > 0 ? Array.from({ length: 81 }, (_, i) => { const v = domain[0] + ((domain[1] - domain[0]) * i) / 80; return [v, (clean.length * wide * Math.exp(-0.5 * ((v - mean) / sd) ** 2)) / (sd * Math.sqrt(2 * Math.PI))] as const; }) : [];
+  }, [normal, clean, bins, domain]);
+  const maxCount = Math.max(1, ...bins.map((b) => b.length), ...bell.map(([, n]) => n));
+  const y = scaleLinear().domain([0, maxCount]).range([bottom, top]);
   const ridge = area<(typeof bins)[number]>().x((b) => x(((b.x0 ?? 0) + (b.x1 ?? 0)) / 2)).y0(bottom).y1((b) => y(b.length))(bins);
   const summary = `${xLabel}: ${clean.length} observations; median ${format(q[2])}; central 90% ${format(q[0])} to ${format(q[4])}.`;
   return <div ref={ref} style={{ position: "relative" }}>
@@ -55,6 +62,7 @@ function DistributionImpl({ values, observed = null, tail = "right", xLabel = "S
         onPointerMove={(e) => { const v = x.invert(e.clientX - e.currentTarget.getBoundingClientRect().left); const i = bins.findIndex((b, i) => (b.x0 ?? 0) <= v && (v < (b.x1 ?? 0) || i === bins.length - 1 && v <= (b.x1 ?? 0))); setHover(i < 0 ? null : i); }} onPointerLeave={() => setHover(null)}>
         {view !== "histogram" || mark !== null ? <rect x={x(q[0])} y={top} width={Math.max(1, x(q[4]) - x(q[0]))} height={bottom - top} fill="var(--text)" fillOpacity={0.04} /> : null}
         {view === "histogram" ? bins.map((b, i) => { const count = b.filter(inTail).length; const w = Math.max(1, x(b.x1 ?? 0) - x(b.x0 ?? 0) - 1); return <g key={i}><rect x={x(b.x0 ?? 0)} y={y(b.length)} width={w} height={bottom - y(b.length)} fill="var(--c1)" fillOpacity={hover === i ? 0.95 : 0.6} rx={1.5} />{count ? <rect x={x(b.x0 ?? 0)} y={y(count)} width={w} height={bottom - y(count)} fill="var(--down)" rx={1.5} /> : null}</g>; }) : null}
+        {view === "histogram" && bell.length ? <path d={bell.map(([v, n], i) => `${i ? "L" : "M"}${x(v)},${y(n)}`).join("")} fill="none" stroke="var(--text-2)" strokeWidth={1.5} strokeDasharray="4 3" /> : null}
         {view === "ridge" ? <path d={ridge ?? ""} fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth={1.5} /> : null}
         {view === "strip" ? clean.map((v, i) => <circle key={i} cx={x(v)} cy={midY + ((i * 37) % 11 - 5) * 4} r={clean.length > 1000 ? 1 : 2.5} fill={inTail(v) ? "var(--down)" : "var(--c1)"} fillOpacity={clean.length > 1000 ? 0.3 : 0.7} />) : null}
         {view === "box" ? <g><line x1={x(q[0])} x2={x(q[4])} y1={midY} y2={midY} stroke="var(--text-2)" />{[q[0], q[4]].map((v, i) => <line key={i} x1={x(v)} x2={x(v)} y1={midY - 14} y2={midY + 14} stroke="var(--text-2)" />)}<rect x={x(q[1])} y={midY - 24} width={Math.max(1, x(q[3]) - x(q[1]))} height={48} fill="var(--accent-soft)" stroke="var(--accent)" />{clean.filter((v) => v < q[0] || v > q[4]).map((v, i) => <circle key={i} cx={x(v)} cy={midY} r={2} fill="var(--text-2)" />)}</g> : null}

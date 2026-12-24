@@ -74,7 +74,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
     wasRunning.current = running;
   }, [running, run.status]);
   const result = run.result;
-  const visible = (s: Section) => (result ? s.items.filter((i) => i.keys.some((k) => out(result, k).length > 0) && !repeatsKpis(result, i)) : s.items);
+  const visible = (s: Section) => (result ? s.items.filter((i) => (i.when?.(result) ?? true) && i.keys.some((k) => out(result, k).length > 0) && !repeatsKpis(result, i)) : s.items);
   const shown = (s: Section) => arrange(visible(s), prefs);
   const hiddenIn = (s: Section) => visible(s).filter((i) => prefs[cardId(i)]?.hidden);
   const sections = result ? layout.sections.filter((s) => visible(s).length) : layout.sections;
@@ -208,7 +208,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
           {result ? (
             <motion.div key={run.jobId ?? "r"} initial={false}>
               {layout.hero?.(result) ? <HeroResult spec={layout.hero(result)!} /> : null}
-              <VerdictStrip feature={feature} result={result} jobId={run.jobId} />
+              {layout.bare ? null : <VerdictStrip feature={feature} result={result} jobId={run.jobId} />}
               {result.meta.research_caveats?.length ? <Limits items={result.meta.research_caveats} /> : null}
             </motion.div>
           ) : null}
@@ -221,8 +221,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
         <span className="sticky-title"><Icon size={14} strokeWidth={1.7} style={{ color: "var(--accent)" }} />{meta.name}<span style={{ color: "var(--line-3)" }}>/</span></span>
         <Tabs value={active?.id ?? ""} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
           tabs={sections.map((s) => ({ id: s.id, label: s.label, count: result ? visible(s).length : undefined }))} />
-        {result ? <span style={{ marginLeft: "auto" }}>{result ? <ExportMenu feature={feature} result={result} jobId={run.jobId} form={run.form} onReport={(one) => setPrinting(one ? "one" : "all")} /> : null}</span> : null}
-        <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: result ? 0 : "auto" }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
+        <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: "auto" }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
       </div>
 
       <div style={{ padding: "6px 18px 22px" }}>

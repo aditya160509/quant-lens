@@ -20,20 +20,35 @@ export function Skipped({ reason }: { reason: string }) {
   return <div className="st-skip" role="status">skipped: {reason}</div>;
 }
 
+const REGIME_COLORS: Record<string, string> = { "trend up, low vol": "var(--up)", "trend up, high vol": "var(--s3)", "trend down, low vol": "var(--warn)", "trend down, high vol": "var(--down)", "warm-up": "var(--line-2)" };
+/** The equity curve with each day's fall from the peak before it. */
+const underwater = (rows: ViewProps["rows"]) => { let peak = 0; return rows.map((r) => { peak = Math.max(peak, Number(r.strategy)); return { ...r, drawdown: peak > 0 ? Number(r.strategy) / peak - 1 : 0 }; }); };
 const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`;
 
-/** Net against gross and the benchmark, with the underwater strip beneath. */
+/** Net against gross and the benchmark, in money or per cent, with regimes and trades on demand and the drawdown beneath. */
 export function Equity({ rows, result, scope, keys }: ViewProps) {
   const m = metaOf(result);
-  const [log, setLog] = useState(false);
-  const data = useMemo(() => (log ? rows.map((r) => ({ ...r, strategy: isNum(r.strategy) ? Math.log10(r.strategy) : null, gross: isNum(r.gross) ? Math.log10(r.gross) : null, benchmark: isNum(r.benchmark) ? Math.log10(r.benchmark) : null })) : rows), [rows, log]);
+  const [on, setOn] = useState<Record<string, boolean>>({});
+  const { log, share, regimes, trades } = on, base = isNum(rows[0]?.strategy) ? rows[0].strategy : 1;
+  const data = useMemo(() => {
+    const f = (v: unknown) => { if (!isNum(v)) return null; const x = share ? v / base : v; return log ? Math.log10(x) : share ? x - 1 : x; };
+    return log || share ? rows.map((r) => ({ ...r, strategy: f(r.strategy), gross: f(r.gross), benchmark: f(r.benchmark) })) : rows;
+  }, [rows, log, share, base]);
+  const fallen = useMemo(() => underwater(rows), [rows]);
+  const marks = useMemo(() => {
+    if (!trades) return undefined;
+    const best = [...((result.tables.trades ?? []) as ViewProps["rows"])].sort((a, b) => Math.abs(b.pnl as number) - Math.abs(a.pnl as number)).slice(0, 25);
+    return best.map((t) => ({ date: String(t.exit_date), label: `${String(t.symbol)} ${usd(t.pnl as number)}`, color: (t.pnl as number) > 0 ? "var(--up)" : "var(--down)" }));
+  }, [trades, result]);
   const series = [{ key: "strategy", label: "Net", color: "var(--accent)", width: 2 }, ...(m.costs_off ? [] : [{ key: "gross", label: "Gross", color: "var(--s3)", dash: true }]),
     ...(m.benchmark ? [{ key: "benchmark", label: m.benchmark, color: "var(--text-3)" }] : [])];
+  const show = (v: number) => (log ? (share ? pct(10 ** v - 1, 0) : usd(10 ** v)) : share ? pct(v, 0) : usd(v));
+  const toggle = (key: string, label: string, title?: string) => <label className="st-toggle" title={title}><input type="checkbox" checked={!!on[key]} onChange={(e) => setOn({ ...on, [key]: e.target.checked })} />{label}</label>;
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      <label className="st-toggle"><input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} />Log scale</label>
-      <TimeSeries data={data} series={series} height={280} format={log ? (v) => usd(10 ** v) : usd} notesKey={`${scope}:${keys[0]}`} />
-      <DrawdownStrip rows={rows} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>{toggle("log", "Log scale")}{toggle("share", "Per cent")}{rows.some((r) => r.regime) ? toggle("regimes", "Regimes") : null}{toggle("trades", "Largest trades", "The 25 trades that moved the account most")}</div>
+      <TimeSeries data={data} series={series} height={300} format={show} notesKey={`${scope}:${keys[0]}`} markers={marks} ribbon={regimes ? { key: "regime", label: "Regime", colors: REGIME_COLORS } : undefined} />
+      <DrawdownStrip rows={fallen} />
     </div>
   );
 }
@@ -41,7 +56,7 @@ export function Equity({ rows, result, scope, keys }: ViewProps) {
 /** CAGR by start date; dates that break the drawdown limit are marked. */
 export function StartDates({ rows }: ViewProps) {
   if (rows.length < 2) return <Skipped reason="the period is too short to move the start date" />;
-  return <Bars bars={rows.map((r) => ({ label: String(r.start).slice(0, 7), value: isNum(r.cagr) ? r.cagr : 0, color: r.passes === false ? "var(--down)" : r.passes ? "var(--up)" : undefined,
+  return <Bars bars={rows.map((r) => ({ label: new Date(`${r.start}T00:00Z`).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }), value: isNum(r.cagr) ? r.cagr : 0, color: r.passes === false ? "var(--down)" : r.passes ? "var(--up)" : undefined,
     detail: [["Total return", pct(r.total_return)], ["Worst drawdown", pct(r.max_drawdown)], ["Trades", String(r.trades)], ["My limits", r.passes === null ? "—" : r.passes ? "pass" : "fail"]] }))}
     format={(v) => pct(v, 0)} signed={false} yLabel="CAGR" height={220} />;
 }
@@ -111,34 +126,7 @@ export function Crises({ rows, result }: ViewProps) {
 
 export function Drawdowns({ rows, result }: ViewProps) {
   const curve = (result.charts.equity_curve ?? []) as ViewProps["rows"];
-  return <div style={{ display: "grid", gap: 10 }}><DrawdownStrip rows={curve} /><DataTable rows={rows} opts={{ maxHeight: 220 }} /></div>;
-}
-
-export function Stability({ rows, result }: ViewProps) {
-  if (rows.length < 2) return <Skipped reason="needs at least six months of bars" />;
-  const beta = rows.some((r) => isNum(r.beta_12m));
-  return <TimeSeries data={rows} series={[{ key: "sharpe_6m", label: "Sharpe 6M", color: "var(--s2)" }, { key: "sharpe_12m", label: "Sharpe 12M", color: "var(--accent)", width: 2 },
-    ...(beta ? [{ key: "beta_12m", label: `Beta to ${metaOf(result).benchmark ?? "benchmark"}`, color: "var(--text-3)", dash: true }] : [])]} refLines={[{ y: 0 }]} height={240} format={(v) => v.toFixed(1)} />;
-}
-
-export function Costs({ result }: ViewProps) {
-  const c = metaOf(result).costs;
-  const max = Math.max(Math.abs(c.gross_return), Math.abs(c.net_return), 1e-9);
-  return (
-    <div className="st-pairs">
-      {[["Gross", c.gross_return], ["Net", c.net_return]].map(([l, v]) => <div key={l as string} className="st-pair"><span>{l}</span><div className="bar"><i className={(v as number) < 0 ? "neg" : ""} style={{ width: `${(Math.abs(v as number) / max) * 100}%` }} /></div><b className="num">{pct(v, 0)}</b></div>)}
-      <div className="st-fig"><b>{usd(c.total)}</b><span>paid · turnover {c.turnover_per_year.toFixed(1)}× a year</span></div>
-    </div>
-  );
-}
-
-export function Capacity({ result }: ViewProps) {
-  const cap = metaOf(result).capacity;
-  return isNum(cap) ? <div className="st-fig"><b>{money(cap)}</b><span>starting capital</span></div> : <Skipped reason="no volume on the entry bars" />;
-}
-
-export function Exposure({ rows }: ViewProps) {
-  return rows.length < 2 ? <Skipped reason="no bars" /> : <TimeSeries data={rows} series={[{ key: "gross", label: "Gross", kind: "area", color: "var(--accent)" }, { key: "net", label: "Net", color: "var(--text-2)" }]} height={200} format={(v) => pct(v, 0)} />;
+  return <div style={{ display: "grid", gap: 10 }}><DrawdownStrip rows={underwater(curve)} /><DataTable rows={rows} opts={{ maxHeight: 220 }} /></div>;
 }
 
 /** Return and trade count per market regime at entry. */
@@ -155,53 +143,6 @@ export function Seasonality({ rows }: ViewProps) {
 
 export function PerName({ rows }: ViewProps) {
   return <DataTable rows={rows} opts={{ maxHeight: 520, max: 100000, viewKey: "studio-names" }} />;
-}
-
-export function Contributors({ rows }: ViewProps) {
-  const top = [...rows.slice(0, 10), ...rows.slice(-5).filter((r) => (r.pnl as number) < 0 && !rows.slice(0, 10).includes(r))];
-  return <Bars bars={top.map((r) => ({ label: String(r.symbol), value: r.pnl as number, detail: [["Trades", String(r.trades)], ["Win rate", pct(r.win_rate, 0)]] }))} format={(v) => money(v)} height={240} />;
-}
-
-/** Same trades, reshuffled order: the band of equity paths luck alone could have dealt. */
-export function TradeFan({ rows, result }: ViewProps) {
-  const p = metaOf(result).paths;
-  if (!rows.length) return <Skipped reason={p.reason ?? "fewer than 10 closed trades"} />;
-  const line = (k: string, label: string, color: string, dash?: boolean) => ({ label, color, dash, points: rows.map((r) => ({ x: r.trade as number, y: r[k] as number })) });
-  return <XYPlot points={[]} lines={[line("p5", "5th", "var(--text-4)", true), line("p25", "25th", "var(--text-3)"), line("p50", "Median", "var(--accent)"), line("p75", "75th", "var(--text-3)"), line("p95", "95th", "var(--text-4)", true)]}
-    xLabel="Trade" yLabel="Equity" height={260} formatX={(v) => String(Math.round(v))} formatY={usd} />;
-}
-
-export function Ruin({ rows }: ViewProps) {
-  return <Bars bars={rows.map((r) => ({ label: `> ${pct(r.drawdown, 0)}`, value: r.probability as number }))} format={(v) => pct(v, 0)} signed={false} yLabel="Chance" height={200} />;
-}
-
-export function Streaks({ rows, result }: ViewProps) {
-  const p = metaOf(result).paths;
-  if (!rows.length) return <Skipped reason={p.reason ?? "fewer than 10 closed trades"} />;
-  return <Bars bars={rows.map((r) => ({ label: String(r.length), value: r.share as number, color: r.length === p.streak_actual ? "var(--accent)" : undefined }))} format={(v) => pct(v, 0)} signed={false} yLabel="Share of paths" height={200} />;
-}
-
-/** The most-traded names, each opening Chart with this run's trades on price (C-4). */
-export function OnChart({ rows, result }: ViewProps) {
-  const { run: runMeta, strategy } = result.meta as { run?: { id: string }; strategy?: { id?: string } };
-  const run = runMeta?.id;
-  const top = [...rows].sort((a, b) => (b.trades as number) - (a.trades as number)).slice(0, 12);
-  if (!run || !top.length) return <Skipped reason="no trades to show" />;
-  return (
-    <div className="ch-chips">
-      {top.map((r) => <Link key={String(r.symbol)} className="chip" href={`/studio/build${strategy?.id ? `/${strategy.id}` : ""}?ui=dev&symbol=${encodeURIComponent(String(r.symbol))}`}>{String(r.symbol)} · {String(r.trades)}</Link>)}
-    </div>
-  );
-}
-
-const REGIME_COLORS: Record<string, string> = { "trend up, low vol": "var(--up)", "trend up, high vol": "var(--s3)", "trend down, low vol": "var(--warn)", "trend down, high vol": "var(--down)", "warm-up": "var(--line-2)" };
-
-/** Equity against the benchmark with the market regime of each day as a strip underneath. */
-export function Timeline({ rows, result }: ViewProps) {
-  const m = metaOf(result);
-  if (!rows.some((r) => r.regime)) return <Skipped reason="no benchmark to label regimes" />;
-  return <TimeSeries data={rows} series={[{ key: "strategy", label: "Strategy", color: "var(--accent)", width: 2 }, ...(m.benchmark ? [{ key: "benchmark", label: m.benchmark, color: "var(--text-3)" }] : [])]}
-    ribbon={{ key: "regime", label: "Regime", colors: REGIME_COLORS }} height={280} format={usd} />;
 }
 
 /** Daily results split by market conditions known the night before. */
@@ -246,16 +187,10 @@ export function RuleCheck({ rows, result }: ViewProps) {
 }
 
 /** Where the profit sat: names sized by P&L, and how many were held over time. */
-export function Holdings({ rows, result }: ViewProps) {
-  const held = (result.tables.holdings ?? []) as { date: string; names: number }[];
+export function NameMap({ rows }: ViewProps) {
   const items = rows.filter((r) => isNum(r.pnl) && r.pnl !== 0).slice(0, 200).map((r) => ({ label: String(r.symbol), group: String(r.symbol), size: Math.abs(r.pnl as number), colorValue: r.pnl as number }));
   if (!items.length) return <Skipped reason="no closed trades" />;
-  return (
-    <div style={{ display: "grid", gap: 10 }}>
-      <Treemap title="Profit and loss by name" sizeLabel="P&L" colorLabel="P&L" items={items} format={usd} colorFormat={usd} />
-      <TimeSeries data={held} series={[{ key: "names", label: "Names held", color: "var(--accent)", kind: "step" }]} height={160} format={(v) => v.toFixed(0)} />
-    </div>
-  );
+  return <Treemap title="Profit and loss by name" sizeLabel="P&L" colorLabel="P&L" items={items} format={usd} colorFormat={usd} />;
 }
 
 /** Realised equity of all trades, longs and shorts, with the same trade statistics split by side. */
@@ -276,17 +211,6 @@ export function SideEquity({ rows, result }: ViewProps) {
           </tr>
         ))}</tbody>
       </table>
-    </div>
-  );
-}
-
-/** Gross gains, gross losses, commissions and slippage; the steps add up to net P&L. */
-export function Attribution({ rows }: ViewProps) {
-  if (!rows.length) return <Skipped reason="no trades" />;
-  const max = Math.max(1e-9, ...rows.map((r) => Math.abs(r.value as number)));
-  return (
-    <div className="st-pairs">
-      {rows.map((r) => <div key={String(r.step)} className="st-pair"><span>{String(r.step)}</span><div className="bar"><i className={(r.value as number) < 0 ? "neg" : ""} style={{ width: `${(Math.abs(r.value as number) / max) * 100}%` }} /></div><b className="num">{usd(r.value as number)}</b></div>)}
     </div>
   );
 }

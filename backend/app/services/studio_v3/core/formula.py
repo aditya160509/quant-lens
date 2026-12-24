@@ -157,6 +157,15 @@ def parse(expr: str, params: dict[str, float] | None = None) -> ast.Expression:
     return _parse(expr, set(FIELDS) | set(params or {}), OPERATORS, ARITY, max_nodes=1000)
 
 
+def readings(expr: str) -> list[str]:
+    """The values a rule compares, in reading order: `rsi(close, 14) < 30 and close > sma(close, 50)` reads rsi(close, 14), close and sma(close, 50)."""
+    out: list[str] = []
+    for node in ast.walk(ast.parse(expand(expr).strip(), mode="eval")):
+        sides = [node.left, *node.comparators] if isinstance(node, ast.Compare) else node.args if isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("crosses_above", "crosses_below", "cross_up", "cross_down") else []
+        out += [ast.unparse(s) for s in sides if not isinstance(s, (ast.Constant, ast.Compare, ast.BoolOp, ast.UnaryOp))]
+    return list(dict.fromkeys(out))
+
+
 def tokens(tree: ast.Expression) -> tuple[set[str], set[str]]:
     """(fields and parameters, operators) a formula uses."""
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}

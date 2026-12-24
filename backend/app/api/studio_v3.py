@@ -22,6 +22,7 @@ from app.services.screener_v2.core.data_loader import BACKEND_DATA, normalize_sy
 from app.services.shared.formula import SignalError
 from app.services.studio.jobs import JobStore
 from app.services.studio_v3.core import (
+    analyse,
     backtest,
     book,
     data,
@@ -1643,6 +1644,53 @@ def job_status(job_id: str) -> dict[str, Any]:
             raise HTTPException(503, "Completed job result is missing from storage")
         out["result"] = json.loads(path.read_text())
     return out
+
+
+def _stored(job_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", job_id) or not (path := RESULTS_DIR / f"{job_id}.json").is_file():
+        raise HTTPException(404, "Unknown run")
+    return analyse.load(path)
+
+
+def _asked(answer, *args) -> Any:
+    try:
+        return backtest._clean(answer(*args))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/jobs/{job_id}/stats")
+def run_stats(job_id: str, start: str | None = None, end: str | None = None, side: Literal["all", "long", "short"] = "all") -> dict[str, Any]:
+    """Every statistic of a finished run between two dates, for all trades or one side."""
+    return _asked(analyse.slice_stats, _stored(job_id), start, end, side)
+
+
+class WhatIfRequest(BaseModel):
+    stop: float | None = Field(default=None, gt=0, lt=1)
+    target: float | None = Field(default=None, gt=0, le=10)
+    max_bars: int | None = Field(default=None, ge=1)
+
+
+@router.post("/jobs/{job_id}/what-if")
+def run_what_if(job_id: str, request: WhatIfRequest) -> dict[str, Any]:
+    """The run's trades with a tighter stop, target or time limit. Approximate: sizes and later entries stay as they were."""
+    return _asked(analyse.what_if, _stored(job_id), request.stop, request.target, request.max_bars)
+
+
+@router.get("/jobs/{job_id}/monte-carlo")
+def run_monte_carlo(job_id: str, method: Literal["shuffle", "resample", "blocks", "skip"] = "shuffle", runs: int = Query(1000, ge=100, le=5000)) -> dict[str, Any]:
+    return _asked(analyse.monte_carlo, _stored(job_id), method, runs)
+
+
+@router.get("/jobs/{job_id}/trades.parquet")
+def run_trades_file(job_id: str) -> Response:
+    return Response(analyse.parquet(_stored(job_id)), media_type="application/vnd.apache.parquet", headers={"Content-Disposition": f'attachment; filename="trades-{job_id[:8]}.parquet"'})
+
+
+@router.get("/jobs/{job_id}/trades/{number}")
+def run_trade(job_id: str, number: int) -> dict[str, Any]:
+    """One trade: the bars around it and what its rules read on the signal day."""
+    return _asked(analyse.trade, _stored(job_id), number)
 
 
 @router.post("/jobs/{job_id}/reproduce")

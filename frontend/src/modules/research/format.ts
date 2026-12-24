@@ -78,7 +78,7 @@ export const first = (result: FeatureResult, key: string): Row | undefined => ou
 
 const P_RE = /(^|_)(p|pvalue|p_value)$|p_value|^pr\(/i;
 const T_RE = /(^|_)t(_stat)?$|_t$|^t_|t_stat|z$|^stouffer_z$/i;
-const PCT_RE = /(return|spread|share|fraction|weight|coverage|power|survival|probability|drawdown|contribution|pnl|r2$|^r2|accuracy|exposure|^net$|^gross$|cagr|volatility|both_active|active_share|overlap)/i;
+const PCT_RE = /(return|spread|share|fraction|weight|coverage|power|survival|probability|drawdown|contribution|pnl|r2$|^r2|accuracy|exposure|^net$|^gross$|cagr|volatility|both_active|active_share|overlap|^depth$|^gain$)/i;
 /** Ratios read to two places: Sharpe 0.60, correlation 0.73. */
 const RATIO_RE = /(sharpe|sortino|calmar|correlation|^corr|beta|information_ratio|ratio$)/i;
 /** Fundamentals stored as fractions however large (EPS growth of 47 is 4,700%). */
@@ -105,6 +105,7 @@ export function fmtKey(key: string, v: unknown): string {
   if (FRAC_RE.test(key)) return pct(v, Math.abs(v) >= 10 ? 0 : 1);
   if (PCT_RE.test(key) && Math.abs(v) <= 5) return pct(v, Math.abs(v) < 0.01 ? 2 : 1);
   if (RATIO_RE.test(key)) return v.toFixed(2);
+  if (/^(months|days|years)$/i.test(key)) return v.toFixed(1);
   if (/trials/i.test(key)) return Number.isInteger(v) ? v.toLocaleString("en-US") : v.toFixed(1);
   return num(v, Math.abs(v) < 0.1 ? 4 : 3);
 }

@@ -233,7 +233,10 @@ class Settings(_Model):
     capital: float = Field(100_000.0, gt=0)
     leverage: float = Field(1.0, gt=0, le=10)
     benchmark: str = "SPY"
-    benchmark_mode: Literal["ticker", "equal_weight", "cash"] = "ticker"  # ticker: the symbol above; equal_weight: the run's universe, rebalanced daily; cash: flat
+    # ticker: the symbol above; equal_weight: the run's universe, rebalanced daily; cash: flat; mix: benchmark_mix; strategy: another saved strategy under these settings
+    benchmark_mode: Literal["ticker", "equal_weight", "cash", "mix", "strategy"] = "ticker"
+    benchmark_mix: str = "SPY 60, AGG 40"  # weights, rebalanced monthly
+    benchmark_strategy: str = ""
     seed: int = 7
     rule_target: float = Field(0.10, gt=0, le=10)  # Backtest > Paths > Rule check
     rule_daily_loss: float = Field(0.05, gt=0, le=1)
@@ -241,7 +244,10 @@ class Settings(_Model):
     rule_min_days: int = Field(5, ge=0)
 
     def hash(self) -> str:
-        return hashlib.sha256(json.dumps(self.model_dump(), sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+        body = self.model_dump()
+        if self.benchmark_mode not in ("mix", "strategy"):  # settings from before these existed keep their hash
+            body.pop("benchmark_mix"), body.pop("benchmark_strategy")
+        return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
 
 _SIZE = {"shares": fills.SHARES, "cash": fills.CASH, "pct_equity": fills.PCT_EQUITY, "risk": fills.RISK, "equal": fills.EQUAL, "vol_target": fills.VOL, "score": fills.SCORE, "kelly": fills.KELLY, "risk_parity": fills.PARITY}

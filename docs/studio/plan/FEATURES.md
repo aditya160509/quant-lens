@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 215 | 1 | 0 | 23 |
 | Chart | 48 | 6 | 41 | 7 |
-| Backtest | 27 | 23 | 8 | 2 |
+| Backtest | 47 | 8 | 2 | 3 |
 | Optimise | 16 | 11 | 8 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 6 | 0 | 16 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 418 | 128 | 168 | 45 |
+| **Total** | 438 | 113 | 162 | 46 |
 
 ## Home (`/studio`)
 
@@ -495,41 +495,41 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] K-43 Hero: net return vs benchmark, drawdown shading, hold-out boundary line
 - [x] K-44 Cost ladder 1×, 2×, 4× beside the hero
 - [x] K-45 Tabs Overview, Trades, Returns, Risk, When, Names, Paths
-- [ ] K-14 Stat tiles: pick any 8 of 60+ stats; each has a definition on hover (formula and LEAN reference) **Partly.** Left: pick 8 of 60+ and definitions on hover (4 to 6 can be picked)
-- [ ] K-15 Add PSR, expectancy, fees total, volume traded and capacity to the stat strip **Partly.** Left: all are computed, none is on the strip
-- [ ] K-16 All, Long and Short toggles on every metric **Partly.** Left: toggle on every metric (one long and short card exists)
-- [ ] K-17 Date range brush recomputes every stat for the selected range
-- [ ] K-18 Benchmark overlay: log or linear, % or $; regime shading; trade markers toggle **Partly.** Left: log or linear, % or $, regime shading and marker toggles
+- [x] K-14 Stat tiles: pick any 12 of 71 statistics, each with its formula on hover; Every statistic shows them all
+- [x] K-15 Add PSR, expectancy, fees total, volume traded and capacity to the stat strip
+- [x] K-16 All, Long and Short toggles on every metric
+- [x] K-17 Zoom any chart, or pick 1, 3, 5 or 10 years, and every statistic and the trade list recompute for those dates, beside the whole run
+- [x] K-18 Benchmark overlay: log or linear, % or $; regime shading; trade markers toggle
 - [x] K-50 Start-date card: CAGR by start date with the My limits pass marked
 - [x] K-51 Survivorship delta: delisted names kept vs survivors only
-- [ ] K-33 Warnings card: look-ahead suspicion, fewer than 30 trades, top trade above 20% of profit, parameter at range edge, costs above 50% of gross, survivorship note, data gaps **Partly.** Left: one card for all warnings (few trades, survivorship and refusals exist)
-- [ ] K-36 Benchmarks: any symbol, a 60/40 blend, another strategy; alpha, beta, information ratio and tracking error against each **Partly.** Left: 60/40 blend and another strategy as benchmark
+- [x] K-33 Warnings card: look-ahead suspicion, fewer than 30 trades, top trade above 20% of profit, parameter at range edge, costs above 50% of gross, survivorship note, data gaps
+- [x] K-36 Benchmarks: any symbol, equal weight, cash, a fixed mix such as SPY 60, AGG 40, or another saved strategy; alpha, beta, information ratio and tracking error against each
 
 ### Trades
 
-- [ ] K-23 Trades: 100,000+ rows; column toggles; filters (winners, losers, symbol, tag, date, size); export CSV and Parquet **Partly.** Left: winner, loser, tag and date filters (search, column chooser and export exist)
-- [ ] K-24 Per-trade drill: chart with entry and exit bars, rule values at entry, MAE and MFE, the code line that fired (jump to code) **Partly.** Left: rule values at entry and the code line on Backtest (Build's chart and debugger show both)
-- [ ] K-25 Trade analytics: P&L by hour, weekday, month, regime and symbol; streaks; expectancy by tag **Partly.** Left: by weekday and by tag (month, regime, symbol and streaks exist)
-- [ ] K-26 What-if exit overlay (stop or target change), flagged as approximate
+- [x] K-23 Trades: 100,000+ rows; column toggles; filters by result, side, exit, tag, symbol search and zoomed dates; export CSV and Parquet
+- [x] K-24 Per-trade drill: chart with entry and exit bars, rule values at entry and exit, MAE and MFE; Debug the signal pauses the code on that bar
+- [x] K-25 Trade analytics: P&L by symbol, tag, exit, side, weekday, month, year and days held, following the filters; regime and streaks on their own cards
+- [x] K-26 What-if exit overlay (stop or target change), flagged as approximate
 - [ ] K-39 Tabs Orders, Positions and Exposure, Logs and Plots, Warnings, Code and Settings **Partly.** Left: Logs and Plots, Warnings, and Code tabs (Orders and Run settings exist)
 - [ ] K-42 Unfilled limit orders card **Partly.** Left: count is computed; the filled against unfilled card is open
 - [ ] K-41 Options-specific output: fill at mid with slippage per contract, Greeks, assignment events **Dropped.** options are out of v3 (OD-12)
 
 ### Returns and risk
 
-- [ ] K-19 Rolling 6, 12 and 36-month windows for return, Sharpe, volatility and beta **Partly.** Left: 36-month and rolling return are computed; confirm they show
-- [ ] K-20 Return distribution with a normal overlay; best and worst day lists **Partly.** Left: computed in the backend, no card on Backtest
-- [ ] K-21 VaR and CVaR at 95 and 99, tail ratio, Ulcer index, beta and correlation to benchmark, leverage, concentration **Partly.** Left: VaR, CVaR, tail ratio and Ulcer are computed, no card; concentration open
-- [ ] K-22 Stress scenarios inside the data (2018 Q4, 2020, 2022) **Partly.** Left: strip covers 2015 on; earlier crises have no data
-- [ ] K-34 Run-ups table, mirror of the drawdown table (top 10: start, trough, recovery, length)
-- [ ] K-35 Capital efficiency: cash idle %, gross and net exposure over time, margin used, buying-power headroom **Partly.** Left: cash idle, margin used and headroom
+- [x] K-19 Rolling 6, 12 and 36-month windows for return, Sharpe, volatility and beta
+- [x] K-20 Return distribution with a normal overlay; best and worst day lists
+- [x] K-21 VaR and CVaR at 95 and 99, tail ratio, Ulcer index, beta and correlation to benchmark, leverage, concentration
+- [x] K-22 Stress periods that fall inside the run (Q4 2018, Covid, 2022 and any other named crisis the data covers)
+- [x] K-34 Run-ups table, mirror of the drawdown table (top 10: start, trough, recovery, length)
+- [x] K-35 Capital efficiency: cash idle %, gross and net exposure over time, margin used, buying-power headroom
 - [x] K-52 Capacity card: one number, impact curve in Table view
 - [x] K-53 Seasonality: month-of-year hit rate
 
 ### Costs and fills
 
-- [ ] K-27 Costs tab: gross vs net, commission, slippage, borrow and financing bars; break-even cost level **Partly.** Left: financing bar; break-even sits on Validate
-- [ ] K-28 Cost sensitivity slider 0× to 3×, recomputed from stored fills
+- [ ] K-27 Costs tab: gross vs net, commission, slippage, borrow and financing bars; break-even cost level **Partly.** Left: interest on borrowed cash; gross and net, commission, slippage, borrow and the break-even multiple show
+- [x] K-28 Cost slider 0× to 3×, recomputed from each day's recorded cost
 - [ ] K-29 Execution model panel with presets (US retail, crypto, futures) and a custom Python cost hook: fill, slippage (fixed bps, volume share, spread), commission, borrow, financing, margin, settlement, lot size, tick rounding, session calendar **Partly.** Left: presets beyond US retail and crypto, custom Python cost hook
 - [ ] K-30 Intrabar fill fidelity levels (fast, standard, detailed, tick) with the ambiguous-bar count shown **Blocked.** hourly bars removed; stop fills first instead
 
@@ -543,7 +543,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ### Paths
 
-- [ ] K-31 Trade Monte Carlo methods: shuffle, resample, block bootstrap, trade skip; 250, 1,000 or 2,500 runs; caveat "bands are not limits" **Partly.** Left: block bootstrap; Backtest only shuffles, the other methods are on Validate
+- [x] K-31 Trade Monte Carlo methods: resample, reshuffle, blocks, miss 10%; 250, 1,000 or 2,500 paths
 - [x] K-32 Confidence-level table at 80, 90, 95 and 99 percent for the trade Monte Carlo
 - [x] K-49 Rule check: target, daily loss, max drawdown and min days from every monthly start (ring and table)
 - [x] K-55 Ruin table: P(drawdown above each threshold)
@@ -563,8 +563,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] EX-47 Carried by: share of profit from the best 1, 5 and 10 trades
 - [x] EX-48 Trade shape: MAE and MFE scatter, returns and holding time
 - [x] EX-49 Report page per run: summary, tearsheet, robustness, trades, certificate
-- [ ] EX-50 Honest order: fine print and drawdown first, equity last
-- [ ] EX-51 Turnover, holding count and exposure by symbol over time
+- [ ] EX-50 Honest order: fine print and drawdown first, equity last **Dropped.** the doubts card sits directly under the equity chart, which carries its own drawdown, and cards can be reordered
+- [x] EX-51 Turnover, holding count and exposure by symbol over time
 - [ ] EX-52 Sector and factor exposure, and return attribution
 - [x] EX-53 Your own results page in Python (`results.py`): metrics, tables, lines, bars, scatter, histogram, heatmap, text and your own tabs; five starters, autocomplete, errors in Problems at their line
 - [x] EX-54 Your own HTML results page (`report.html` or `report.html()`) in a locked frame: D3 and Plotly built in, Studio's theme, source view, stop, full screen, download; a click can open a trade on the chart

@@ -36,17 +36,33 @@ def seasonality(equity: np.ndarray, dates: pd.DatetimeIndex) -> list[dict]:
     return [{"month": pd.Timestamp(2000, k, 1).strftime("%b"), "mean": float(v.mean()), "hit_rate": float((v > 0).mean()), "years": len(v)} for k, v in g]
 
 
-def trade_monte_carlo(pnl: np.ndarray, capital: float, n: int = 1000, seed: int = 7) -> dict | None:
-    """Reshuffle the order of closed trades n times: same trades, different luck of sequence."""
-    if len(pnl) < 10:
+METHODS = ("shuffle", "resample", "blocks", "skip")
+
+
+def trade_monte_carlo(pnl: np.ndarray, capital: float, n: int = 1000, seed: int = 7, method: str = "shuffle") -> dict | None:
+    """The same closed trades with different luck, n times: reshuffled, drawn with replacement, drawn in runs of neighbours (keeps streaks), or with one in ten missed."""
+    count = len(pnl)
+    if count < 10:
         return None
+    if method not in METHODS:
+        raise ValueError(f"method is one of {', '.join(METHODS)}")
     rng = np.random.default_rng(seed)
-    paths = capital + np.cumsum(rng.permuted(np.tile(pnl, (n, 1)), axis=1), axis=1)
-    paths = np.hstack([np.full((n, 1), capital), paths])
+    if method == "shuffle":
+        drawn = rng.permuted(np.tile(pnl, (n, 1)), axis=1)
+    elif method == "resample":
+        drawn = pnl[rng.integers(0, count, (n, count))]
+    elif method == "blocks":
+        size = max(2, round(count ** (1 / 3)) * 2)
+        starts = rng.integers(0, count, (n, -(-count // size)))
+        drawn = pnl[((starts[:, :, None] + np.arange(size)) % count).reshape(n, -1)[:, :count]]
+    else:
+        drawn = np.where(rng.random((n, count)) < 0.10, 0.0, pnl)
+    paths = np.hstack([np.full((n, 1), capital), capital + np.cumsum(drawn, axis=1)])
     peak = np.maximum.accumulate(paths, axis=1)
     dd = ((paths - peak) / peak).min(axis=1)
     losing = pnl <= 0
-    streaks = np.array([_longest(losing[rng.permutation(len(pnl))]) for _ in range(n)])
+    streaks = _longest_rows((drawn <= 0) if method != "skip" else (drawn < 0))
+    final = paths[:, -1] / capital - 1
     step = max(1, paths.shape[1] // 200)
     cols = sorted(set(range(0, paths.shape[1], step)) | {paths.shape[1] - 1})
     q = np.percentile(paths[:, cols], [5, 25, 50, 75, 95], axis=0)
@@ -57,8 +73,14 @@ def trade_monte_carlo(pnl: np.ndarray, capital: float, n: int = 1000, seed: int 
         "ruin": [{"drawdown": lvl, "probability": float((dd <= -lvl).mean())} for lvl in RUIN_LEVELS],
         "streak_p95": int(np.percentile(streaks, 95)), "streak_actual": _longest(losing),
         "streaks": [{"length": int(k), "share": float((streaks == k).mean())} for k in range(int(streaks.min()), int(streaks.max()) + 1)],
-        "paths": n,
+        "paths": n, "return_p5": float(np.percentile(final, 5)), "return_median": float(np.median(final)), "return_p95": float(np.percentile(final, 95)), "loss_probability": float((final < 0).mean()),
     }
+
+
+def _longest_rows(flags: np.ndarray) -> np.ndarray:
+    """Longest run of true values in each row."""
+    count = np.cumsum(flags, axis=1)
+    return (count - np.maximum.accumulate(np.where(flags, 0, count), axis=1)).max(axis=1)
 
 
 def _longest(flags: np.ndarray) -> int:
