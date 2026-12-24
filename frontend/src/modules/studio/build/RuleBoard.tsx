@@ -63,10 +63,10 @@ export function RuleBoard({ spec, edit, mode, setMode, compiled, symbol, years, 
         </div>
         <div className="rb-body">
           {guide ? <Functions reference={reference} onPick={insert} onClose={() => setGuide(false)} /> : null}
-          {code ? <div className="rb-code"><p>This strategy runs Python. Its rules are kept but not used.</p><button type="button" className="btn sm" onClick={onDev}>Open in Dev</button><button type="button" className="btn sm" onClick={() => edit({ code: "", files: {} })}>Use the rules</button></div> : null}
+          {code ? <div className="rb-code"><p>{blank ? "This strategy runs Python." : "This strategy runs Python. Its rules are kept but not used."}</p><button type="button" className="btn sm bd-ui" onClick={onDev}>Open in Dev</button>{blank ? null : <button type="button" className="btn sm" onClick={() => edit({ code: "", files: {} })}>Use the rules</button>}</div> : null}
           {spec.tree ? <TreeEditor tree={spec.tree} suggestions={catalogue} onChange={(tree, next) => edit({ tree, code: next })} /> : null}
           {mode === "english" && !spec.tree ? <English spec={spec} edit={edit} catalogue={catalogue} onUsed={() => setMode("formula")} /> : null}
-          {mode === "english" || spec.tree ? null : <div className="rb-rules" data-unused={code || undefined}>
+          {mode === "english" || spec.tree || (code && blank) ? null : <div className="rb-rules" data-unused={code || undefined}>
             {ROLES.map(([role, label]) => {
               const optional = OPTIONAL_ROLES.some(([r]) => r === role), text = (spec[role] as string).trim();
               if (optional && !text && !roles.includes(role)) return null;

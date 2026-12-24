@@ -13,6 +13,7 @@ import { DevTearsheet } from "./DevTearsheet";
 import type { DevPreview, QuickRun, RunSum } from "./devTypes";
 import { HeadBar } from "./HeadBar";
 import { ResultsPane, type Source } from "./ResultsPane";
+import { ReportView } from "./ReportView";
 import type { Highlight } from "./RuleBoard";
 import { RunButton } from "./RunButton";
 import { RunConfigsEditor, useRunConfigs } from "./RunConfigs";
@@ -24,7 +25,7 @@ const WIDE = "(min-width: 961px)";
 const watch = (f: () => void) => { const q = matchMedia(WIDE); q.addEventListener("change", f); return () => q.removeEventListener("change", f); };
 const sizes = (key: string) => { try { return (JSON.parse(localStorage.getItem(`studio:simple:${key}`) ?? "null") as Record<string, number> | null) ?? undefined; } catch { return undefined; } };
 const remember = (key: string) => (v: Record<string, number>) => { try { localStorage.setItem(`studio:simple:${key}`, JSON.stringify(v)); } catch { /* blocked */ } };
-type Tab = "overview" | "trades" | "checks" | "tearsheet" | "robust";
+type Tab = "overview" | "trades" | "orders" | "page" | "checks" | "tearsheet" | "robust";
 
 /** Build without code: the rule board on the left, the chart with its trades and the results on the right. The same chart, results and run menu as Dev. */
 export function SimpleView({ tools, settings, start, board, checks, compiled, symbol, onSymbol, years, onYears, prev, stale, strategyId, saved, version, quick, starting, canRun, onRun, onCancel, onPreview, onBacktest, highlight, paused, onPause }: {
@@ -55,8 +56,8 @@ export function SimpleView({ tools, settings, start, board, checks, compiled, sy
   const go = (date: string | null, step?: 1 | -1) => { if (date) return onPause(date); const i = dates.indexOf(paused ?? ""); const next = dates[i + (step ?? 1)]; if (next) onPause(next); else setPlaying(false); };
   useEffect(() => { if (!playing) return; const t = setTimeout(() => go(null, 1), 700 / speed); return () => clearTimeout(t); });
 
-  const ran = quick?.result?.tables?.trades, rows = ran && (from ?? "run") !== "preview" ? ran : prev?.trades ?? [], failed = checks.filter((c) => c.ok === false).length;
-  const tabs: [Tab, string, number | null][] = [["overview", "Overview", null], ["trades", "Trades", rows.length || null], ["checks", "Checks", failed || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null]];
+  const ran = quick?.result?.tables?.trades, rows = ran && (from ?? "run") !== "preview" ? ran : prev?.trades ?? [], orders = quick?.result?.tables?.orders ?? [], failed = checks.filter((c) => c.ok === false).length;
+  const tabs: [Tab, string, number | null][] = [["overview", "Overview", null], ["trades", "Trades", rows.length || null], ...(orders.length ? [["orders", "Orders", orders.length] as [Tab, string, number]] : []), ["checks", "Checks", failed || null], ["tearsheet", "Tearsheet", null], ["robust", "Robustness", null], ...(quick?.result?.report ? [["page", "Your page", null] as [Tab, string, null]] : [])];
   const window_ = <select className="ch-select" aria-label="Preview window" title="Preview window" value={years} onChange={(e) => onYears(+e.target.value)}>{[1, 2, 3, 5].map((y) => <option key={y} value={y}>{y === 1 ? "1 year" : `${y} years`}</option>)}</select>;
   const chart = <div className="dv-side"><div className="dv-chartpane"><DevChart symbol={name} onSymbol={onSymbol} drawKey={strategyId ?? "new"} prev={prev} highlight={highlight?.dates} pausedAt={paused} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={go} onExit={() => { setPlaying(false); onPause(null); }} max={max} onMax={() => setMax((m) => !m)} /></div></div>;
   const results = (
@@ -65,6 +66,8 @@ export function SimpleView({ tools, settings, start, board, checks, compiled, sy
       <div className="dv-pbody" role="tabpanel">
         {tab === "overview" ? <ResultsPane quick={quick} prev={prev} symbol={name} saved={saved} version={version} canRun={canRun} starting={starting} stale={stale} pick={from} onPick={setFrom} profile={null} onProfile={() => undefined} onPreview={onPreview} onRun={() => run()} inputs={null} span={window_} /> : null}
         {tab === "trades" ? rows.length ? <DataTable rows={rows} opts={{ viewKey: "studio:dev:trades" }} /> : <Empty text="No closed trades" /> : null}
+        {tab === "orders" ? <DataTable rows={orders} opts={{ viewKey: "studio:dev:orders" }} /> : null}
+        {tab === "page" && quick?.result?.report ? <ReportView report={quick.result.report} onOpen={(s, d) => { onSymbol(s); onPause(d); }} /> : null}
         {tab === "checks" ? <Checks checks={checks} compiled={compiled} /> : null}
         {tab === "tearsheet" ? <DevTearsheet quick={quick} /> : null}
         {tab === "robust" ? <DevRobust quick={quick} /> : null}

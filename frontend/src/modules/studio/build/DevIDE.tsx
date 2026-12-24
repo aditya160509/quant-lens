@@ -70,13 +70,13 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
   const [iconsOpen, setIconsOpen] = useState(true);
   // Zen hides the rail, icons, bottom panel and chart without touching the saved layout, so leaving it restores exactly.
   const [zen, setZen] = useState(false);
-  // Maximised chart: the chart takes the whole body (CSS collapses the other panels), the saved layout is untouched.
-  const [maxChart, setMaxChart] = useState(false);
+  // Maximised chart or results: one takes the whole body (CSS collapses the other panels), the saved layout is untouched.
+  const [maxChart, setMaxChart] = useState(false), [panelMax, setPanelMax] = useState(false);
   useEffect(() => {
-    if (!maxChart) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest("input, textarea, select, .monaco-editor, [role=dialog]"))) setMaxChart(false); };
+    if (!maxChart && !panelMax) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest("input, textarea, select, .monaco-editor, [role=dialog]"))) { setMaxChart(false); setPanelMax(false); } };
     window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc);
-  }, [maxChart]);
+  }, [maxChart, panelMax]);
   useEffect(() => {
     if (!zen) return;
     let last = 0;
@@ -127,8 +127,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
   const [speed, setSpeed] = useState(1);
   const stepping = useRef(false);
   const debugRef = useRef<(b: Record<string, unknown>, quiet?: boolean) => Promise<void> | void>(() => undefined);
-  const [panelMax, setPanelMax] = useState(false);
-  const testerBeforeMax = useRef<number | null>(null);
   const [tab, setTab] = useState<Tab>("tester");
   const [lint, setLint] = useState<Problem[]>([]);
   const [types, setTypes] = useState<Problem[]>([]);
@@ -525,7 +523,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
   const [runLog, setRunLog] = useState<RunEntry[]>([]);
   useEffect(() => {
     if (quick?.status !== "completed" || !quick.result?.meta) return;
-    setRunLog((l) => (l.some((r) => r.id === quick.job_id) ? l : [{ id: quick.job_id, label: `Run ${l.length + 1} · ${quick.level}`, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), pinned: false, run: quick, settings: lastRun.current?.settings }, ...l].slice(0, 20)));
+    setRunLog((l) => (l.some((r) => r.id === quick.job_id) ? l : [{ id: quick.job_id, label: `${quick.level === "full" ? "Full" : "Quick"} run ${l.length + 1}`, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), pinned: false, run: quick, settings: lastRun.current?.settings }, ...l].slice(0, 20)));
   }, [quick]);
   const pinRun = (id: string) => setRunLog((l) => l.map((r) => (r.id === id ? { ...r, pinned: !r.pinned } : r)));
   const renameRun = (id: string, label: string) => setRunLog((l) => l.map((r) => (r.id === id ? { ...r, label } : r)));
@@ -638,7 +636,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
     if (!m.isUserInteraction) return;
     ws.patch((x) => ({ open: { ...x.open, tester: x.open.tester && l.tester >= 8 }, size: { ...x.size, tester: x.open.tester && l.tester >= 8 ? l.tester : x.size.tester } }));
   };
-  const maxTester = () => { const next = !panelMax; setPanelMax(next); if (next) testerBeforeMax.current = vRef.current?.getLayout().tester ?? ws.cur.layout.size.tester; const t = next ? 85 : (testerBeforeMax.current ?? 34); ws.patch((x) => ({ ...x, size: { ...x.size, tester: t } })); vRef.current?.setLayout(vKeys({ editor: 100 - t, tester: t })); };
 
   const running = quick?.status === "queued" || quick?.status === "running";
   // Settings > Run: a finished run opens the full-page chart (watchlist, replay, trades).
@@ -1238,7 +1235,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
               {fit < shownTabs.length ? <select className="input sm dv-pmore" aria-label="More panel tabs" value={shownTabs.slice(fit).some(([k]) => k === tab) ? tab : ""} onChange={(e) => e.target.value && setTab(e.target.value as Tab)}>
                 <option value="">More</option>{shownTabs.slice(fit).map(([k, l, n]) => <option key={k} value={k}>{l}{n ? ` (${n})` : ""}</option>)}
               </select> : null}
-              <button className="icon-btn" aria-label={panelMax ? "Restore panel" : "Maximise panel"} title={panelMax ? "Restore panel" : "Maximise panel"} onClick={maxTester}>{panelMax ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>
+              <button className="icon-btn" aria-label={panelMax ? "Restore panel" : "Maximise panel"} title={panelMax ? "Restore panel" : "Maximise panel"} onClick={() => setPanelMax((m) => !m)}>{panelMax ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>
               <button className="icon-btn" aria-label="Hide panel" title="Hide panel ⌘J" onClick={() => setPanelOpen(false)}><X size={13} /></button>
             </div>
             <div className="dv-pbody" onScroll={(e) => { if (tab === "output") setLogTop(e.currentTarget.scrollTop); }}>
@@ -1279,7 +1276,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, checks, fail
   );
 
   return (
-    <div className="dv" data-activity={iconsOpen} data-zen={zen || undefined} data-max={maxChart && chartOpen ? "chart" : undefined}>
+    <div className="dv" data-activity={iconsOpen} data-zen={zen || undefined} data-max={maxChart && chartOpen ? "chart" : panelMax && panelOpen ? "panel" : undefined}>
       <HeadBar>{bar}</HeadBar>
       <nav className="dv-icons" aria-label="Activity bar" hidden={!iconsOpen || zen}>
         {/* Four entry points; Outline sits beside Files in the side bar header, Starters opens from ⌘⇧S and the empty editor. */}

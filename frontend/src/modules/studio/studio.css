@@ -521,7 +521,9 @@
 /* Maximised chart: every other panel folds to zero; the saved sizes are untouched, so restore is exact. */
 .dv[data-max="chart"] .dv-body [data-panel]:is(#rail, #center, #tester) { flex: 0 0 0px !important; min-width: 0 !important; min-height: 0 !important; overflow: hidden; }
 .dv[data-max="chart"] .dv-body [data-panel]:is(#right, #top) { flex: 1 1 0px !important; }
-.dv[data-max="chart"] .dv-body .dv-gutter { display: none; }
+.dv[data-max="panel"] .dv-body [data-panel]:not(#tester, :has(#tester)) { flex: 0 0 0px !important; min-width: 0 !important; min-height: 0 !important; overflow: hidden; }
+.dv[data-max="panel"] .dv-body [data-panel]:is(#tester, :has(#tester)) { flex: 1 1 0px !important; }
+.dv[data-max] .dv-body .dv-gutter { display: none; }
 /* Symbols and months drawer over the chart (universe list, symbol × month heatmap). */
 .dv-heat { display: grid; gap: 1px; padding: 8px; overflow: auto; flex: 1; align-content: start; font-size: 10.5px; }
 .dv-heat > b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -624,9 +626,9 @@
 .dv-page .rp-tabs { overflow-x: auto; }
 .dv-note { margin: 0; max-width: 72ch; white-space: pre-wrap; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .dv-starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; align-content: start; }
-.dv-starters button { display: grid; gap: 4px; align-content: start; min-height: 64px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: none; color: var(--text); text-align: start; cursor: pointer; }
-.dv-starters button:hover { background: var(--hover); }
-.dv-starters b { font-size: 13px; font-weight: 600; }
+.dv-starters button { display: grid; gap: 4px; align-content: start; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 8px; background: color-mix(in oklab, var(--text) 3.5%, transparent); color: var(--text); text-align: start; cursor: pointer; }
+.dv-starters button:hover { background: color-mix(in oklab, var(--text) 8%, transparent); }
+.dv-starters b { font-size: 13px; font-weight: 500; }
 .dv-starters span { font-size: 12px; color: var(--text-3); }
 .dv-html { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
 .dv-html header { display: flex; align-items: center; gap: 2px; }

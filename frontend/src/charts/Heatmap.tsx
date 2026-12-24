@@ -49,7 +49,7 @@ function HeatmapImpl({ rows, cols, values, format = (v) => v.toFixed(3), centere
   return (
     <div style={{ overflowX: "auto" }}>
       {colTitle ? <div style={{ fontSize: 11.5, color: "var(--text-3)", margin: "0 0 6px", paddingLeft: 120 }}>{colTitle} →</div> : null}
-      <div className="heat-key"><span>{format(centered ? -maxAbs : flat.length ? min : 0)}</span>{[0, .25, .5, .75, 1].map((v) => <i key={v} aria-hidden style={{ background: fill(centered ? (v * 2 - 1) * maxAbs : min + v * (max - min)) }} />)}<span>{format(centered ? maxAbs : flat.length ? max : 0)}</span><span>Missing: –</span>{sortRow || sortCol ? <button className="btn sm ghost" onClick={() => { setSortRow(null); setSortCol(null); }}>Reset order</button> : null}</div>
+      <div className="heat-key"><span>{format(centered ? -maxAbs : flat.length ? min : 0)}</span>{[0, .25, .5, .75, 1].map((v) => <i key={v} aria-hidden style={{ background: fill(centered ? (v * 2 - 1) * maxAbs : min + v * (max - min)) }} />)}<span>{format(centered ? maxAbs : flat.length ? max : 0)}</span>{flat.length < rows.length * cols.length ? <span>Missing: –</span> : null}{sortRow || sortCol ? <button className="btn sm ghost" onClick={() => { setSortRow(null); setSortCol(null); }}>Reset order</button> : null}</div>
       <table aria-label={[rowTitle, colTitle].filter(Boolean).join(" by ") || "Heat table"} style={{ borderCollapse: "separate", borderSpacing: 3, width: "100%", fontFamily: "var(--mono)", fontSize: 11.5 }}>
         <thead>
           {colGroups?.length ? (

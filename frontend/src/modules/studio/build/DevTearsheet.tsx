@@ -45,8 +45,8 @@ export function DevTearsheet({ quick }: { quick: QuickRun | null }) {
       {on("Statistics") ? <StatStrip stats={cards.map(([label, value]) => ({ label, value, title: TIPS[label] }))} /> : null}
       {on("Monthly returns") && mo.years.length ? <div className="dv-plot"><b>Monthly returns</b><Heatmap rows={mo.years} cols={MONTHS} values={mo.values} format={pc} /></div> : null}
       {on("Drawdown") ? <div className="dv-plot"><b>Underwater</b>
-        <TimeSeries data={dd} height={160} series={[{ key: "dd", label: "Drawdown", color: SERIES[1] }]} />
-        <DataTable rows={worst.map((d, i) => ({ rank: i + 1, depth: d.depth, start: d.start, trough: d.trough, recovered: d.end ?? "open", days: Math.round(d.days) }))} /></div> : null}
+        <TimeSeries data={dd} height={160} format={pc} legend={false} series={[{ key: "dd", label: "Drawdown", kind: "area", color: "var(--down)" }]} />
+        <DataTable rows={worst.map((d, i) => ({ rank: i + 1, drawdown: d.depth, start: d.start, trough: d.trough, recovered: d.end ?? "open", days: Math.round(d.days) }))} /></div> : null}
       {on("Rolling Sharpe") && roll.length ? <div className="dv-plot"><b>Rolling Sharpe, 63 days</b><TimeSeries data={roll} height={160} series={[{ key: "sharpe", label: "Sharpe", color: SERIES[0] }]} refLines={[{ y: 0 }]} /></div> : null}
       {on("Distribution") ? <div className="dv-plot"><b>Daily returns</b><Distribution values={returns(eq)} xLabel="Daily return" height={180} /></div> : null}
     </div>

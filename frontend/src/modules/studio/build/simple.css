@@ -1,7 +1,7 @@
 /* Build, Simple: the rule board, then the chart over the results. Panels are a step above the page and share Dev's panel styles. */
 .sv { --line: color-mix(in oklab, var(--text) 7%, transparent); flex: 1 1 0; min-height: 0; padding: 0 6px 6px; box-sizing: border-box; }
 .sv[data-max] :is(#rules, #results), .sv[data-max] .dv-gutter { display: none; }
-.dv-bar { flex: none; } .sv-stack { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } .sv-stack > .dv-side { height: 64dvh; min-height: 380px; } .sv-stack > .dv-panel { height: auto; min-height: 320px; } .sv-stack .rb { height: auto; }
+.dv-bar { flex: none; } .sv-stack { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } .sv-stack > .dv-side { height: 64dvh; min-height: 380px; } .sv-stack > .dv-panel { height: auto; min-height: 320px; } .sv-stack .rb { height: auto; } .sv-stack > .rb:has(.rb-code) { order: 1; }
 .dv-ptabs [data-bad] .num { color: var(--down); }
 
 /* Document controls in the header: name, version, trials. */
