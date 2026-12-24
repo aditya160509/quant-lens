@@ -17,7 +17,7 @@ import { Pop } from "../../chart/Pop";
 import { STUDIO_BASE } from "../../base";
 import { gridOf, sharedAxes } from "./calc";
 import { SmallMap } from "./Map";
-import { cellsOf, chosenOf, fmt, indexOf, labelOf, loadSweep, metaOf, paramText, signOf, statsOf } from "./shared";
+import { cellsOf, chosenOf, fmt, indexOf, labelOf, loadSweep, metaOf, paramText, signOf, statsOf, valueText } from "./shared";
 import "../run/run.css";
 import "./sweep.css";
 
@@ -25,7 +25,7 @@ export type SweepRow = { job_id: string; version: number | null; at: number; met
 type Try = { tries: number; at: number; kind: string; effective: number; best: number | null; luck: number | null };
 export const useSweepList = (id: string | null) => useQuery({ queryKey: ["studio", "sweeps", id], enabled: !!id, staleTime: 15_000, queryFn: async () => (await studio<{ sweeps: SweepRow[] }>("GET", `/strategies/${id}/sweeps`)).sweeps });
 const f2 = (v: number | null | undefined) => (isNum(v) ? v.toFixed(2) : "–"), day = (t: number) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const rangeText = (r: SweepRow["ranges"]) => Object.entries(r).map(([n, [a, b]]) => `${n} ${Number(a.toPrecision(4))} to ${Number(b.toPrecision(4))}`).join(", ");
+const rangeText = (r: SweepRow["ranges"]) => Object.entries(r).map(([n, [a, b]]) => `${n} ${valueText(n, a)} to ${valueText(n, b)}`).join(", ");
 const WAS: Record<string, string> = { rules: "rules", prices: "prices", costs: "costs" };
 export const changedText = (c: string[]) => `${c.map((x) => WAS[x] ?? x).join(" and ").replace(/^./, (x) => x.toUpperCase())} changed since`;
 
@@ -99,10 +99,14 @@ export function OutOfDate({ strategyId, job }: { strategyId: string; job: string
 const M = { top: 14, right: 84, bottom: 34, left: 40 }, H = 260;
 /** The best Sharpe found against the Sharpe luck alone would have reached by then, over every try on this strategy. */
 function Luck({ strategyId }: { strategyId: string }) {
-  const q = useQuery({ queryKey: ["studio", "tries", strategyId], queryFn: async () => (await studio<{ tries: Try[] }>("GET", `/strategies/${strategyId}/tries`)).tries }), [ref, width] = useWidth<HTMLDivElement>(), [at, setAt] = useState<number | null>(null);
+  const q = useQuery({ queryKey: ["studio", "tries", strategyId], queryFn: async () => (await studio<{ tries: Try[] }>("GET", `/strategies/${strategyId}/tries`)).tries });
   const rows = useMemo(() => (q.data ?? []).filter((r) => r.best !== null), [q.data]);
   if (q.isLoading) return <p className="dv-empty">Loading</p>;
-  if (rows.length < 2) return <p className="dv-empty">Needs tries on at least two occasions</p>;
+  if (q.error) return <p className="bd-find error" role="alert">{(q.error as Error).message}</p>;
+  return rows.length < 2 ? <p className="dv-empty">Needs tries on at least two occasions</p> : <LuckChart rows={rows} />;
+}
+function LuckChart({ rows }: { rows: Try[] }) {
+  const [ref, width] = useWidth<HTMLDivElement>(), [at, setAt] = useState<number | null>(null);
   const last = rows[rows.length - 1], x1 = Math.max(120, width - M.right), values = rows.flatMap((r) => [r.best!, r.luck ?? 0]), xs = scaleLinear().domain([0, last.tries]).range([M.left, x1]), ys = scaleLinear().domain([Math.min(0, ...values), Math.max(...values)]).range([H - M.bottom, M.top]).nice();
   const path = (k: "best" | "luck") => { const p = rows.filter((r) => r[k] !== null); return p.map((r, i) => `${i ? `H${xs(r.tries)}V` : `M${xs(r.tries)},`}${ys(r[k]!)}`).join(""); };
   const over = last.best! - (last.luck ?? 0), r = at === null ? null : rows[at], ends = [ys(last.best!), ys(last.luck ?? 0)], gap = Math.abs(ends[0] - ends[1]) < 15 ? (15 - Math.abs(ends[0] - ends[1])) / 2 : 0;
@@ -137,10 +141,10 @@ function Pair({ a, b, names }: { a: FeatureResult; b: FeatureResult; names: [str
     const value = (r: FeatureResult) => gridOf(cellsOf(r), axes.ranges, axes.x, axes.y, stat, "best", {}, signOf(stat, r)).top.map((row) => row.map((c) => (c ? (c[stat] as number) : null))), va = value(a), vb = value(b);
     return { axes, va, vb, change: vb.map((row, i) => row.map((v, j) => (v === null || va[i][j] === null ? null : v - va[i][j]!))) };
   }, [a, b, picked]);
-  const show = stat ? fmt(stat, a) : f2, use = [a, b].map((r) => indexOf(r).cells.get(chosenOf(r) ?? -1)), columns = COLUMNS.filter((k) => use.some((c) => isNum(c?.[k])) && (k !== "score" || sameGoal));
+  const show = stat ? fmt(stat, a) : f2, use = [a, b].map((r) => indexOf(r).cells.get(chosenOf(r) ?? -1)), columns = COLUMNS.filter((k) => use.some((c) => isNum(c?.[k])) && (k !== "score" || (sameGoal && !use.every((c) => c?.score === c?.sharpe))));
   return <>
     {maps ? <section><div className="rs-bar"><select className="input" aria-label="Statistic" value={stat} onChange={(e) => setPicked(e.target.value)}>{stats.map((k) => <option key={k} value={k}>{labelOf(k, a)}</option>)}</select></div>
-      <div className="sw-trio">{([[names[0], maps.va, false], [names[1], maps.vb, false], ["Change", maps.change, true]] as const).map(([title, v, centred]) => <SmallMap key={title} title={title} x={maps.axes.x} y={maps.axes.y} v={v} span={centred ? span(maps.change) : span([...maps.va, ...maps.vb])} centred={centred} sign={signOf(stat, a)} show={show} scale />)}</div></section>
+      <div className="sw-trio">{([[names[0], maps.va, false], [names[1], maps.vb, false], ["Change", maps.change, true]] as const).map(([title, v, centred]) => <SmallMap key={title} title={title} x={maps.axes.x} y={maps.axes.y} ranges={maps.axes.ranges} v={v} span={centred ? span(maps.change) : span([...maps.va, ...maps.vb])} centred={centred} sign={signOf(stat, a)} show={show} scale />)}</div></section>
       : <p className="dv-empty">The two sweeps moved different parameters, so there is no shared map</p>}
     <div className="rs-scroll"><table className="sw-side"><thead><tr><th scope="col">Chosen setting</th>{columns.map((k) => <th key={k} scope="col">{labelOf(k, a)}</th>)}</tr></thead>
       <tbody>{use.map((c, i) => <tr key={names[i]}><th scope="row" className="num">{c ? paramText(Object.fromEntries(metaOf([a, b][i]).parameters.map((n) => [n, c[n] as number]))) : "–"}<small>{names[i]}</small></th>{columns.map((k) => <td key={k} className="num">{isNum(c?.[k]) ? fmt(k, a)(c[k] as number) : "–"}</td>)}</tr>)}</tbody></table></div>

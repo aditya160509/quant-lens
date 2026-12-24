@@ -17,6 +17,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 nan = math.nan
+smooth_rows = None  # the compiled loop of `_smooth`, where the backend has one (core/fast.py)
 
 
 def _a(x):
@@ -45,6 +46,9 @@ def _smooth(x, n, alpha):
     seed = start + n - 1
     for j in np.flatnonzero(seed < rows):
         out[seed[j], j] = v[start[j]:seed[j] + 1, j].mean()
+    if smooth_rows is not None:
+        smooth_rows(out, np.ascontiguousarray(v), seed, alpha)
+        return out[:, 0] if flat else out
     live_from = int(seed.min()) + 1 if cols else rows
     for t in range(live_from, rows):
         live = seed < t

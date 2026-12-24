@@ -119,6 +119,9 @@ def test_one_parameter_ahead_matches_the_sweep_and_counts_as_tries(swept):  # O-
     assert line is None or line == out["rows"][2]["v"]
     assert all(r["v"][0] == 1 and len(r["v"]) == len(out["dates"]) for r in out["rows"])
     assert client.get(f"{API}/strategies/{sid}/ledger").json()["raw"] == before + 3
+    last = client.post(f"{API}/sweeps/ahead", json={"payload": {"spec": SPEC, "symbols": ["AAA"], "years": 1}, "parameter": "fast", "values": [10]}).json()
+    seen = client.post(f"{API}/preview", json={"spec": SPEC, "symbol": "AAA", "years": 1}).json()
+    assert last["dates"][0] == seen["bars"][0]["date"] and last["rows"][0]["total_return"] == pytest.approx(last["rows"][0]["v"][-1] - 1, abs=1e-3)
     assert client.post(f"{API}/sweeps/ahead", json={"payload": {**SETTINGS, "strategy_id": sid}, "parameter": "nope", "values": [1]}).status_code == 422
 
 

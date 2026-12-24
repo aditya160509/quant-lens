@@ -16,7 +16,7 @@ import { OutOfDate, RepeatSweep, SweepsMenu } from "./views/sweep/Sweeps";
 import { metaOf as sweepOf } from "./views/sweep/shared";
 import "./studio.css";
 
-const show = (row: LimitRow, v: number | null) => (v === null ? "—" : row.format === "pct" ? pct(v, 0) : row.format === "int" ? String(Math.round(v)) : v.toFixed(1));
+const show = (row: LimitRow, v: number | null) => (v === null ? "–" : row.format === "pct" ? pct(v, 0) : row.format === "int" ? String(Math.round(v)) : v.toFixed(1));
 
 /** "Drawdown 22% of 25% limit: 12% room": the condition nearest to failing, or the one that failed by most. */
 export function closestCall(row: LimitRow | null): string | null {
@@ -39,7 +39,7 @@ export function TrialChip({ ledger, strategyId }: { ledger: Ledger; strategyId?:
       <div className="st-pop-b" style={{ maxHeight: 360, overflow: "auto" }}>
         {by ? <div className="st-row"><span>{by}</span></div> : null}
         {(rows ?? []).slice().reverse().map((t) => (
-          <div key={t.run_hash} className="st-row"><span>{new Date(t.at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span>{t.kind}</span><span>{t.actor}</span><b className="num">{isNum(t.sharpe) ? t.sharpe.toFixed(2) : "—"}</b></div>
+          <div key={t.run_hash} className="st-row"><span>{new Date(t.at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span>{t.kind}</span><span>{t.actor}</span><b className="num">{isNum(t.sharpe) ? t.sharpe.toFixed(2) : "–"}</b></div>
         ))}
         {rows === null ? <div className="st-row"><span>Loading…</span></div> : null}
       </div>
@@ -67,7 +67,7 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
             <details className="st-pop">
               <summary className={`chip ${m.my_limits.passed === m.my_limits.of ? "up" : "down"}`} data-testid="my-limits">Passes {m.my_limits.passed} of {m.my_limits.of}{closestCall(m.my_limits.closest) ? `, ${closestCall(m.my_limits.closest)}` : ""}</summary>
               <div className="st-pop-b">
-                {limits.map((x) => <div key={x.limit} className="st-row"><span>{x.limit}</span><b className="num">{show(x, x.value)}</b><span className="num">limit {show(x, x.bound)}</span><i className={x.pass === null ? "" : x.pass ? "up" : "down"}>{x.pass === null ? "—" : x.pass ? "pass" : "fail"}</i></div>)}
+                {limits.map((x) => <div key={x.limit} className="st-row"><span>{x.limit}</span><b className="num">{show(x, x.value)}</b><span className="num">limit {show(x, x.bound)}</span><i className={x.pass === null ? "" : x.pass ? "up" : "down"}>{x.pass === null ? "–" : x.pass ? "pass" : "fail"}</i></div>)}
               </div>
             </details>
           ) : null}
@@ -102,7 +102,7 @@ function MoveParameter({ meta, oneOff }: { meta: object; oneOff?: Record<string,
   const params = Object.fromEntries(Object.entries(spec?.params ?? {}).map(([k, p]) => [k, { ...p, value: oneOff?.[k] ?? p.value }])), names = Object.keys(params);
   if (!names.length || !run?.payload) return null;
   const { _actor, ...payload } = run.payload; void _actor;
-  return <ParamButton className="chip num" title="Move a parameter" payload={payload} params={params} start={names[0]} onUse={(n, v) => void studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { ...payload, params: { ...oneOff, [n]: v } } }).then((j) => router.push(`/studio/backtest?run=${j.job_id}`), (e: Error) => toast.error(e.message))}>{names.slice(0, 3).map((n) => `${n} ${params[n].value}`).join(", ")}</ParamButton>;
+  return <ParamButton className="chip" title="Move a parameter" payload={payload} params={params} start={names[0]} onUse={(n, v) => void studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { ...payload, params: { ...oneOff, [n]: v } } }).then((j) => router.push(`/studio/backtest?run=${j.job_id}`), (e: Error) => toast.error(e.message))}>Parameters</ParamButton>;
 }
 
 /** The strategy this run uses: every saved strategy, latest version. */

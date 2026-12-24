@@ -28,7 +28,7 @@ export function Elsewhere({ result }: ViewProps) {
   const found = useQuery({ queryKey: ["studio", "sweep-many", ids], enabled: !!ids, queryFn: () => studio<Found[]>("GET", `/optimise/many?ids=${ids}`), refetchInterval: (q) => (q.state.data?.every((r) => !["queued", "running"].includes(r.status)) ? false : 1500) });
   const strategies = useQuery({ queryKey: ["studio", "strategies"], enabled: mode === "strategies", queryFn: () => studio<{ id: string; name: string }[] | { strategies: { id: string; name: string }[] }>("GET", "/strategies") });
   const list = Array.isArray(strategies.data) ? strategies.data : strategies.data?.strategies ?? [], [off, setOff] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false);
-  if (!payload) return <span className="bd-meta">Run the sweep again to repeat it elsewhere</span>;
+  if (!payload || !(m as unknown as { period?: unknown }).period) return <span className="bd-meta">Run the sweep again to repeat it elsewhere</span>;
   const [from, to] = (m as unknown as { period: [string, string] }).period, middle = new Date((new Date(from).getTime() + new Date(to).getTime()) / 2).toISOString().slice(0, 10);
   const names = mode === "places" ? PLACES.map((p) => ({ id: p.name, name: p.name })) : list.filter((s) => s.id !== m.strategy?.id);
   const go = () => {

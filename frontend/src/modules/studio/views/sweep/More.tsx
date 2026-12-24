@@ -72,7 +72,9 @@ export function MarketStates({ result }: ViewProps) {
 
 /** How the search itself went: whether separate starts agree, and where the time was spent. */
 export function SearchRun({ result }: ViewProps) {
-  const m = metaOf(result), e = extra(result), t = e.time, total = (t?.rules ?? 0) + (t?.trading ?? 0);
+  const m = metaOf(result);
+  if (m.source) return <Skipped reason="these results came from another program" />;
+  const e = extra(result), t = e.time, total = (t?.rules ?? 0) + (t?.trading ?? 0);
   return (
     <div className="rs">
       {e.starts ? <><p className="ch-say" data-tone={e.starts.agree >= Math.ceil(e.starts.runs.length * 0.6) ? "up" : "down"}>{e.starts.agree} of {e.starts.runs.length} starts ended on the same hill</p>

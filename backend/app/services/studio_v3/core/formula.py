@@ -17,7 +17,10 @@ import pandas as pd
 from app.services.shared.formula import BINOPS, CMPOPS, SignalError
 from app.services.shared.formula import parse as _parse
 
-from . import ta
+from . import (
+    fast,  # noqa: F401  puts the compiled loops into ta
+    ta,
+)
 
 MAX_WINDOW = 2000
 FIELDS = {"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume", "returns": "Close-to-close return", "market": "SPY close (the market), same on every name"}

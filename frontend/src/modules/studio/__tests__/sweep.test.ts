@@ -4,7 +4,7 @@ import { fmt, groupedStats, labelOf, minusOf, signOf, statsOf, type Cell } from 
 import { answerOf } from "../views/sweep/Notice";
 import { stopsOf } from "../views/sweep/ParamPanel";
 import { sharedAxes } from "../views/sweep/calc";
-import { pineInputs, pythonFor } from "../views/sweep/shared";
+import { exhausted, pineInputs, pythonFor } from "../views/sweep/shared";
 import type { FeatureResult } from "@/modules/research/types";
 
 // Two parameters on the map (a, b) and a third (k) behind it; score = a + 10b + 100k, so every pick can be checked by hand.
@@ -117,6 +117,13 @@ describe("taking a sweep elsewhere", () => {
     const text = pythonFor({ meta: { run: { payload: { strategy_id: "abc", _actor: "human", method: "grid", same_dates: true, start: null, limits: "", space: { fast: { min: 5, max: 20, step: 5 } } } } } } as never);
     expect(text).toContain('Studio().sweep("abc",\n    method="grid",\n    same_dates=True,\n    space={"fast": {"min": 5, "max": 20, "step": 5}})');
     expect(text).not.toMatch(/_actor|None/);
+  });
+});
+
+describe("carrying on with a sweep", () => {
+  const swept = (cells: number, step: number | null) => ({ meta: { cells, ranges: { fast: [10, 50, 10], slow: [60, 200, step] } } }) as never;
+  it("has nothing left once every step was tried, and always something on a range without steps", () => {
+    expect([exhausted(swept(40, 20)), exhausted(swept(39, 20)), exhausted(swept(40, null))]).toEqual([true, false, false]);
   });
 });
 

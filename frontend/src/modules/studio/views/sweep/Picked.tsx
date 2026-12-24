@@ -13,7 +13,7 @@ import { studio } from "../../api";
 import { Pop } from "../../chart/Pop";
 import { middleOf } from "./calc";
 import { Fan } from "./Fan";
-import { backtest, fmt, groupedStats, indexOf, labelOf, metaOf, paramsOf, paramText, save, signOf, statsOf, SWEEP_SPACE, type Cell, type Space } from "./shared";
+import { backtest, failed, fmt, groupedStats, indexOf, labelOf, metaOf, paramsOf, paramText, save, signOf, statsOf, SWEEP_SPACE, type Cell, type Space } from "./shared";
 import { MAX_COMPARED, pickColour, toggled, useGoal, useMarks, usePicked } from "./state";
 
 /** The statistic every view on the page ranks and colours by. */
@@ -57,11 +57,11 @@ export function Picked({ result }: { result: FeatureResult }) {
             {columns.map((k) => <td key={k} className="num" data-top={(top[k] !== null && c[k] === top[k]) || undefined}>{isNum(c[k]) ? fmt(k, result)(c[k]) : "–"}</td>)}
             <td><button type="button" className="btn sm" onClick={() => run(c)}>Backtest</button>
               <Pop label={`More for ${paramText(paramsOf(result, c))}`} icon={<MoreHorizontal size={14} />} end bare>
-                {m.strategy?.id ? <button type="button" role="menuitem" onClick={() => void save(result, paramsOf(result, c))}>Save to strategy</button> : null}
+                {m.strategy?.id && !failed(c) ? <button type="button" role="menuitem" onClick={() => void save(result, paramsOf(result, c))}>Save to strategy</button> : null}
                 <button type="button" role="menuitem" onClick={() => marks.set(c, { star: !star })}>{star ? "Remove star" : "Star"}</button>
                 {region ? null : <button type="button" role="menuitem" onClick={() => setPicked(toggled(picked, t))}>Take out</button>}
               </Pop></td></tr>); })}</tbody></table></div>
-      {rows.length === 2 && !region && !m.source ? <TradesApart key={picked.join()} result={result} a={rows[0]} b={rows[1]} colours={[pickColour(picked, picked[0]), pickColour(picked, picked[1])]} /> : null}
+      {rows.length === 2 && !region && !m.source && !rows.some(failed) ? <TradesApart key={picked.join()} result={result} a={rows[0]} b={rows[1]} colours={[pickColour(picked, picked[0]), pickColour(picked, picked[1])]} /> : null}
     </section>
   );
 }

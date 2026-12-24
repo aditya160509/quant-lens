@@ -36,7 +36,7 @@ import { toCsv } from "@/charts/export";
 import { NotifyBell } from "./NotifyBell";
 import { CellPlots, Empty, finder, KV, pct, show, Spark, tableOf, VarGrid } from "./DevParts";
 import type { Point, DevPreview, Profile, QuickRun, Sym, Debug, QC, Member, Version, Timeline, Snapshot, Shelved, Snippet, RunSum, Logpoint, Tab, CellPlot, CellRow, View, Rail, TestRow, Spec, Saved } from "./devTypes";
-import { ParamButton, quickRun } from "../views/sweep/ParamPanel";
+import { ParamButton, asPreviewed } from "../views/sweep/ParamPanel";
 import { useChosen, WhyKept } from "./WhyKept";
 import { Terminal, type TerminalHost } from "./Terminal";
 
@@ -53,8 +53,8 @@ const RAILS: [Rail, ReactNode, string][] = [
 const EMPTY_CODE: Starter = { name: "Empty strategy", rule: "A class with on_bar, nothing else", spec: { code: "class Strategy:\n    def on_bar(self, ctx):\n        pass\n" } };
 
 /** Build › Dev: a project rail, the editor in tabs, Problems / Output / Plots / Trades / Debug below, preview and checks on the right, a status bar. */
-export function DevIDE({ tools, settings, spec, edit, symbol, prev, previewing, checks, failing = 0, onSymbol, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, readOnly, onReload, version, stale, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
-  tools?: ReactNode; settings?: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; spec: Spec; edit: (next: Partial<Spec>) => void; symbol: string; prev: DevPreview | null; previewing?: boolean; checks: ReactNode; failing?: number; onSymbol?: (s: string) => void; canRun: boolean; starting: boolean; onPreview: () => void;
+export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previewing, checks, failing = 0, onSymbol, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, readOnly, onReload, version, stale, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
+  years: number; tools?: ReactNode; settings?: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; spec: Spec; edit: (next: Partial<Spec>) => void; symbol: string; prev: DevPreview | null; previewing?: boolean; checks: ReactNode; failing?: number; onSymbol?: (s: string) => void; canRun: boolean; starting: boolean; onPreview: () => void;
   onSave: () => void; compileProblems: Problem[];
   strategyId?: string; versions: Version[]; runs: Record<string, RunSum>; saved: Saved; readOnly?: boolean; onReload?: () => void; version?: number; stale?: boolean; font?: number; savedFiles?: Record<string, string>;
   quick?: QuickRun | null; onQuickRun: (level: "quick" | "full", settings?: Record<string, unknown>) => void; onCancel?: () => void; onOpenFeature?: (fid: string, slug: string) => void; logpoints?: Logpoint[]; onLogpoints?: (l: Logpoint[]) => void; coverage?: boolean; onCoverage?: (on: boolean) => void;
@@ -224,7 +224,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, previewing, 
   // One inputs list, shown in the Files rail and in the Tester's settings (TradingView Strategy Tester "Inputs").
   const inputList = Object.keys(inputs).length ? Object.entries(inputs).map(([n, p]) => (
     <div key={n} className="dv-input">
-      <span><ParamButton className="rb-move" title={`Move ${n}`} payload={quickRun(spec, strategyId)} params={inputs} start={n} onUse={(k, v) => setInput(k, inputs[k], v)}><code>{n}</code></ParamButton><input className="input sm" type="number" aria-label={n} value={p.value} min={p.min ?? undefined} max={p.max ?? undefined} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /></span>
+      <span><ParamButton className="rb-move" title={`Move ${n}`} payload={asPreviewed(spec, symbol, years, strategyId)} params={inputs} start={n} onUse={(k, v) => setInput(k, inputs[k], v)}><code>{n}</code></ParamButton><input className="input sm" type="number" aria-label={n} value={p.value} min={p.min ?? undefined} max={p.max ?? undefined} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /></span>
       {p.min != null && p.max != null ? <input type="range" aria-label={n} value={p.value} min={p.min} max={p.max} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /> : null}
     </div>
   )) : <p className="dv-empty">None</p>;

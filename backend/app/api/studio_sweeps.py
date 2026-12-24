@@ -126,7 +126,7 @@ async def import_results(request: Request, name: str, strategy_id: str | None = 
     payload = {"strategy_id": strategy_id} if strategy_id else {}
     job = studio.JOBS.create(job_type=f"studio_v3_{sweeps.FEATURE}", params={"feature_id": sweeps.FEATURE, "payload": payload, "file": name[:120]})
     result = studio._finish(job["job_id"], sweeps.FEATURE, payload, result, studio._actor(x_studio_actor))
-    result["meta"]["run"] = {"id": job["job_id"], "feature_id": sweeps.FEATURE, "payload": payload}
+    result["meta"]["run"] = {"id": job["job_id"], "feature_id": sweeps.FEATURE}  # no payload: there is nothing to run again
     studio.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     (studio.RESULTS_DIR / f"{job['job_id']}.json").write_text(json.dumps(result, allow_nan=False))
     studio.JOBS.update(job["job_id"], status="completed", result={"result_file": f"{job['job_id']}.json"})

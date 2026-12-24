@@ -13,7 +13,7 @@ import { Skipped } from "../BacktestViews";
 import { axisOf, gridOf, lonePeaks, smoothed, type Grid, type Over, type Sign } from "./calc";
 import { Peek, usePeeking } from "./Peek";
 import { GoalSelect, Picked, useBacktest } from "./Picked";
-import { cellsOf, chosenOf, fmt, labelOf, metaOf, minusOf, paramsOf, save, signOf, type Cell } from "./shared";
+import { cellsOf, chosenOf, failed, fmt, labelOf, metaOf, minusOf, paramsOf, save, signOf, type Cell, valueText } from "./shared";
 import { pickColour, toggled, useGoal, usePicked, usePrefs } from "./state";
 
 type At = [row: number, col: number];
@@ -125,7 +125,7 @@ function Squares({ result, grid, v, peak, lo, hi, painter, plain, label, across,
     const at = cursor ?? home(), top = grid.top[at[0]][at[1]], by = ({ ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, At>)[e.key], key = e.key.toLowerCase();
     if (by) go([Math.max(0, Math.min(grid.ys.values.length - 1, at[0] + by[0])), Math.max(0, Math.min(grid.xs.values.length - 1, at[1] + by[1]))]);
     else if (key === "enter") { if (top) run(top); }
-    else if (key === "s") { if (top && m.strategy?.id) void save(result, paramsOf(result, top)); }
+    else if (key === "s") { if (top && m.strategy?.id && !failed(top)) void save(result, paramsOf(result, top)); }
     else if (key === "c") pick(at[0], at[1], true);
     else if (key === " ") pick(at[0], at[1], false);
     else if (key === "escape") { setPicked([]); peek.hide(); }
@@ -159,8 +159,9 @@ function Shades({ v, lo, hi, centred, sign }: { v: Small["v"]; lo: number; hi: n
   return <svg viewBox={`0 0 ${v[0].length} ${v.length}`} preserveAspectRatio="none" aria-hidden>{[...shades].map(([f, d]) => <path key={f} d={d} fill={f} />)}</svg>;
 }
 /** A map to read and not to work on, with its own scale. */
-export function SmallMap({ title, x, y, v, span, centred = false, sign = 1, show, scale }: Small & { span: [number, number]; centred?: boolean; sign?: Sign; show: (v: number) => string; scale?: boolean }) {
-  return <figure className="sw-small">{title ? <figcaption className="num">{title}</figcaption> : null}<span>{x === y ? "" : y}</span><Shades v={v} lo={span[0]} hi={span[1]} centred={centred} sign={sign} /><span>{x}</span>{scale ? <Scale lo={span[0]} hi={span[1]} show={show} centred={centred} sign={sign} /> : null}</figure>;
+export function SmallMap({ title, x, y, ranges, v, span, centred = false, sign = 1, show, scale }: Small & { span: [number, number]; centred?: boolean; sign?: Sign; ranges?: Record<string, readonly [number, number, ...unknown[]]>; show: (v: number) => string; scale?: boolean }) {
+  const named = (n: string) => { const r = ranges?.[n]; return r ? `${n}, ${valueText(n, r[0])} to ${valueText(n, r[1])}` : n; };
+  return <figure className="sw-small">{title ? <figcaption className="num">{title}</figcaption> : null}<span className="num">{x === y ? "" : named(y)}</span><Shades v={v} lo={span[0]} hi={span[1]} centred={centred} sign={sign} /><span className="num">{named(x)}</span>{scale ? <div><Scale lo={span[0]} hi={span[1]} show={show} centred={centred} sign={sign} /></div> : null}</figure>;
 }
 /** Small maps on one colour scale; one opens as the big map. The arrow keys step through them. */
 function Wall({ maps, centred = false, sign = 1, show, label }: { maps: (Small & { key: string; open: () => void })[]; centred?: boolean; sign?: Sign; show: (v: number) => string; label?: string }) {

@@ -9,6 +9,7 @@ import type { FeatureSpec } from "@/modules/research/types";
 import { studio } from "../api";
 import { SmallMap } from "./sweep/Map";
 import { useNotify } from "./sweep/Notice";
+import { valueText } from "./sweep/shared";
 import "./run/run.css";
 import "./sweep/sweep.css";
 
@@ -40,7 +41,7 @@ export default function LiveSweep({ feature, progress }: { feature: FeatureSpec;
           <span className="rs-dates num">{paused ? "Paused" : [isNum(p.rate) ? `${p.rate >= 10 ? Math.round(p.rate) : p.rate.toFixed(1)} settings a second` : null, isNum(p.left) ? left(p.left) : null].filter(Boolean).join(", ")}</span>
         </div>
         {line.length > 1 ? <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Equity of the best setting so far"><path d={line.map((v, i) => `${i ? "L" : "M"}${((i / (line.length - 1)) * W).toFixed(1)},${(H - 3 - ((v - lo) / (hi - lo || 1)) * (H - 6)).toFixed(1)}`).join("")} /></svg> : null}
-        {p.top?.length && p.names ? <table className="sw-side"><thead><tr>{p.names.map((n) => <th key={n} scope="col">{n}</th>)}<th scope="col">Score</th></tr></thead><tbody>{p.top.map(([score, values]) => <tr key={values.join()}>{values.map((v, i) => <td key={p.names![i]} className="num">{Number(v.toPrecision(5))}</td>)}<td className="num">{f2(score)}</td></tr>)}</tbody></table> : null}
+        {p.top?.length && p.names ? <table className="sw-side"><thead><tr>{p.names.map((n) => <th key={n} scope="col">{n}</th>)}<th scope="col">Score</th></tr></thead><tbody>{p.top.map(([score, values]) => <tr key={values.join()}>{values.map((v, i) => <td key={p.names![i]} className="num">{valueText(p.names![i], v)}</td>)}<td className="num">{f2(score)}</td></tr>)}</tbody></table> : null}
       </div>
     </div>
   );

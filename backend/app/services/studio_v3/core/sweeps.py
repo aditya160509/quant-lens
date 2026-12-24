@@ -26,7 +26,7 @@ from . import backtest, data, engine, goals, optimise, store
 from .spec import Settings, Strategy
 
 FEATURE = "st02"
-GAP_S, STEPS = 120, 120  # tries closer together than this are one sitting; most sittings drawn
+GAP_S, STEPS = 120, 60  # tries closer together than this are one sitting; most sittings drawn
 AHEAD, POINTS = 41, 96  # settings worked out for one parameter; points in each equity line
 
 
@@ -120,17 +120,18 @@ def repeat(stored: dict, budget_s: float = 60) -> dict:
 
 
 def tries(sid: str) -> list[dict]:
-    """After each sitting: tries so far, the best Sharpe found, and the Sharpe that many tries of nothing would reach."""
+    """After each sitting, and along a long one: tries so far, the best Sharpe found, and the Sharpe that many tries of nothing would reach."""
     with store.db() as con:
-        rows = con.execute("SELECT kind, sharpe, returns, created FROM trials WHERE strategy_id = ? ORDER BY created", (sid,)).fetchall()
+        rows = con.execute("SELECT kind, sharpe, returns, created FROM trials WHERE strategy_id = ? ORDER BY created, rowid", (sid,)).fetchall()
     if not rows:
         return []
     returns, sharpes = [np.array(json.loads(r["returns"])) for r in rows], [r["sharpe"] for r in rows]
     ends = [i for i in range(len(rows)) if i + 1 == len(rows) or rows[i + 1]["created"] - rows[i]["created"] > GAP_S or rows[i + 1]["kind"] != rows[i]["kind"]]
     ends = [ends[i] for i in np.unique(np.linspace(0, len(ends) - 1, STEPS).astype(int))]
+    ends = sorted({*ends, *(np.geomspace(1, len(rows), STEPS // 2).astype(int) - 1).tolist()})  # one long sweep is many tries, not one point
     out, effective, luck = [], 0.0, None
     for i in ends:
-        n, recent = i + 1, returns[max(0, i - 399): i + 1]
+        n, recent = i + 1, returns[max(0, i - 299): i + 1]
         known = np.array([s for s in sharpes[:n] if s is not None])
         # Both are estimates that wobble from one sitting to the next; another try can never make luck smaller, so neither may fall.
         effective = max(effective, min(store.effective_trials(recent) * n / len(recent), n))
@@ -182,7 +183,8 @@ def differing_trades(stored: dict, a: dict[str, float], b: dict[str, float], mos
 
 
 def ahead(payload: dict, parameter: str, values: list[float]) -> dict:
-    """One parameter moved on its own: the statistics and equity line of every value, so a slider can move without waiting."""
+    """One parameter moved on its own: the statistics and equity line of every value, so a slider can move without waiting.
+    `years` in the payload counts only the last of them, the way Build's preview does: earlier prices warm the look-backs up."""
     base, settings, sid, _ = parse(payload)
     known = base.parameter_definitions()
     if parameter not in known:
@@ -193,14 +195,15 @@ def ahead(payload: dict, parameter: str, values: list[float]) -> dict:
         values = sorted({values[i] for i in np.linspace(0, len(values) - 1, AHEAD - 1).astype(int)} | {now})
     prep = optimise._prepared(settings)
     dates = prep.panel.dates
-    frame, ends = goals.Frame(dates, 0, len(dates), prep.benchmark), optimise._month_ends(dates)
+    lo = max(0, int(dates.searchsorted(dates[-1] - pd.DateOffset(days=int(365 * float(payload["years"])))))) if payload.get("years") else 0
+    frame, ends = goals.Frame(dates, lo, len(dates), prep.benchmark), optimise._month_ends(dates)
     key = (base.hash(), settings.hash(), data.data_version(), engine.ENGINE_VERSION)
     held = {k: float(p.value) for k, p in known.items()}
-    at = np.unique(np.linspace(0, len(dates) - 1, POINTS).astype(int))
+    at = np.unique(np.linspace(lo, len(dates) - 1, POINTS).astype(int))
 
     def one(v: float) -> dict:
         c = optimise._cell(base, prep, settings, key, {**held, parameter: v}, frame, ends)
-        return {"cell": c, "row": {"value": v, **{k: c["m"][k] for k in goals.BASIC}, "v": [round(float(x), 4) for x in c["equity"][at] / c["equity"][0]]}}
+        return {"cell": c, "row": {"value": v, **{k: c["m"][k] for k in goals.BASIC}, "v": [round(float(x), 4) for x in c["equity"][at] / c["equity"][lo]]}}
 
     with ThreadPoolExecutor(optimise._workers(base)) as pool:
         got = list(pool.map(one, values))
@@ -425,7 +428,7 @@ def bring_in(raw: bytes, name: str, strategy: dict | None = None, less_is_better
             "tables": {"cells": ranked, "top_sets": ranked[:20], "stability": [{"score": v} for v in (stab or {}).get("scores", [])], "importance": optimise.importance(whole, varied), "pareto": optimise.pareto(whole), "warnings": warnings, "forward_windows": []},
             "meta": {"headline": f"{len(whole)} settings from {kind}: best {best}", "plateau": plat, "parameters": varied, "ranges": {k: list(v) for k, v in ranges.items()}, "objective": lead, "objective_label": label, "method": "file", "method_label": kind, "cells": len(whole),
                      "stability": {k: v for k, v in (stab or {}).items() if k != "scores"} or None, "spread_labels": [], "choice": {"status": "skipped", "reason": "a results file has no equity lines"}, "pasts": None, "curve_dates": [], "trial_cost": {"raw": len(whole), "effective": None}, "excluded": {}, "removed": {},
-                     "limits": [], "statistics": {k: list(v) for k, v in stats.items()}, "stopped_early": None, "cached": 0, "seconds": 0, "cores": 0, "hurdle": None, "unseen_from": None, "forward": {"status": "skipped", "reason": "a results file has no equity lines"}, "dropped": 0,
+                     "limits": [], "statistics": {k: list(v) for k, v in stats.items()}, "together": optimise.interactions(whole, varied), "stopped_early": None, "cached": 0, "seconds": 0, "cores": 0, "hurdle": None, "unseen_from": None, "forward": {"status": "skipped", "reason": "a results file has no equity lines"}, "dropped": 0,
                      "total_return": ranked[0]["total_return"], "metrics": {"sharpe": ranked[0]["sharpe"], "trades": ranked[0]["trades"] or 0}, "run_hash": digest_, "result_hash": digest_, "source": {"program": kind, "file": name[:120], "matches": set(varied) <= own}, "verdict_chip": "not validated",
                      "strategy": strategy or {"id": None, "version": None, "name": Path(name).stem[:80]}}}
 

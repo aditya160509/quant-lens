@@ -20,7 +20,7 @@ import { Dots } from "./sweep/Dots";
 import { Fan } from "./sweep/Fan";
 import { Peek, usePeeking } from "./sweep/Peek";
 import { GoalSelect, Picked, StarButton, StatSelect, useBacktest } from "./sweep/Picked";
-import { cellsOf, chosenOf, fmt, indexOf, labelOf, metaOf, minusOf, paramText, presentOf, save, signOf, statOf, statsOf, type Cell } from "./sweep/shared";
+import { cellsOf, chosenOf, failed, fmt, indexOf, labelOf, metaOf, minusOf, paramText, presentOf, save, signOf, statOf, statsOf, type Cell } from "./sweep/shared";
 import { settingKey, useGoal, useMarks, usePicked, usePrefs, type Mark, type Prefs } from "./sweep/state";
 import "./run/run.css";
 import "./sweep/sweep.css";
@@ -99,7 +99,7 @@ export function SweepTable({ result }: ViewProps) {
   useEffect(() => { const t = useTableViews.getState(), v = t.live[VIEW]; if (v?.hidden.includes(goal)) t.set(VIEW, { ...v, hidden: v.hidden.filter((k) => k !== goal) }); }, [goal]);
   // Picks this filter hides stay picked, and a new one goes last so the others keep their colours.
   const pick = useMemo(() => ({ key: "trial", value: picked, onChange: (k: unknown[]) => { const here = new Set(rows.map((r) => r.trial)); setPicked(k.length ? [...picked.filter((t) => !here.has(t) || k.includes(t)), ...(k as number[]).filter((t) => !picked.includes(t))] : []); } }), [picked, rows]); // eslint-disable-line react-hooks/exhaustive-deps
-  const columns = useMemo(() => { const { parameters, objective } = metaOf(result); return [...new Set([...parameters, goal === "score" && objective in (cellsOf(result)[0] ?? {}) ? objective : goal, ...TABLE])]; }, [result, goal]);
+  const columns = useMemo(() => { const { parameters, objective } = metaOf(result); return [...new Set([...parameters, ...(show === "excluded" ? ["excluded"] : []), goal === "score" && objective in (cellsOf(result)[0] ?? {}) ? objective : goal, ...TABLE])]; }, [result, goal, show]);
   // The table opens on the columns it always had; every other statistic waits in its column menu, already in its own unit.
   const [labels, start] = useMemo(() => { const keys = [...new Set([...statsOf(result), m.objective])]; return [Object.fromEntries(keys.map((k) => [k, labelOf(k, result)])), { hidden: keys.filter((k) => !TABLE.includes(k) && k !== m.objective && k !== goal), num: Object.fromEntries(keys.map((k) => [k, statOf(k, result).kind]).filter(([, u]) => u !== "int").map(([k, u]) => [k, { style: u === "pct" ? "percent" : "fixed", dp: u === "pct" ? 1 : 2 }])) }]; }, [result, m.objective, goal]);
   const kinds: [NonNullable<Prefs["show"]>, string][] = [["all", "Every setting"], ["robust", "Robust"], ["starred", "Starred"], ...(cells.some((c) => c.excluded) ? [["excluded", "Ruled out"] as [NonNullable<Prefs["show"]>, string]] : [])];
@@ -127,7 +127,7 @@ export function SweepTable({ result }: ViewProps) {
 function Detail({ result, cell, run }: { result: ViewProps["result"]; cell: Cell; run: (c: Cell) => void }) {
   const marks = useMarks(result), m = metaOf(result);
   return <div className="sw-detail">
-    <div className="rs-bar"><button type="button" className="btn sm" onClick={() => run(cell)}><Play size={12} />Backtest</button>{m.strategy?.id ? <button type="button" className="btn sm ghost" onClick={() => void save(result, Object.fromEntries(m.parameters.map((n) => [n, cell[n] as number])))}><Save size={12} />Save to strategy</button> : null}</div>
+    <div className="rs-bar"><button type="button" className="btn sm" onClick={() => run(cell)}><Play size={12} />Backtest</button>{m.strategy?.id && !failed(cell) ? <button type="button" className="btn sm ghost" onClick={() => void save(result, Object.fromEntries(m.parameters.map((n) => [n, cell[n] as number])))}><Save size={12} />Save to strategy</button> : null}</div>
     <textarea className="input" rows={2} aria-label="Note" placeholder="Note" defaultValue={marks.of(cell).note ?? ""} onBlur={(e) => marks.set(cell, { note: e.target.value.trim() || undefined })} />
   </div>;
 }

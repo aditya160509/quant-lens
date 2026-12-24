@@ -10,7 +10,7 @@ import { copyText, studio } from "../../api";
 import { Pop } from "../../chart/Pop";
 import { Skipped } from "../BacktestViews";
 import { useBacktest } from "./Picked";
-import { chosenOf, fmt, indexOf, metaOf, paramText, pineInputs, pythonFor, save, sweepAgain } from "./shared";
+import { chosenOf, exhausted, fmt, indexOf, metaOf, paramText, pineInputs, pythonFor, save, sweepAgain } from "./shared";
 
 const f2 = (v: number) => v.toFixed(2);
 const chosenCell = (r: FeatureResult) => indexOf(r).cells.get(chosenOf(r) ?? -1);
@@ -46,7 +46,7 @@ export function AnswerTiles({ result }: { result: FeatureResult }) {
 export function SweepAnswer({ result }: ViewProps) {
   const router = useRouter(), run = useBacktest(result), m = metaOf(result), cell = chosenCell(result), use = m.plateau.status === "plateau" ? m.plateau.centre : m.plateau.best, sid = m.strategy?.id, own = sid && m.source?.matches !== false, job = m.run?.id;
   if (!use || !cell) return <Skipped reason={m.plateau.reason ?? "no setting has a result"} />;
-  const pine = pineInputs(use, m.ranges), item = (label: string, go: () => void) => <button type="button" role="menuitem" onClick={go}>{label}</button>, fail = (e: Error) => toast.error(e.message);
+  const declared = m.spec?.params ?? {}, pine = pineInputs(Object.fromEntries(Object.entries(use).filter(([k]) => m.source || k in declared)), m.ranges), took = m.searched ?? m.seconds, item = (label: string, go: () => void) => <button type="button" role="menuitem" onClick={go}>{label}</button>, fail = (e: Error) => toast.error(e.message);
   const link = () => void studio<{ token: string }>("POST", `/strategies/${sid}/share?${new URLSearchParams({ job_id: job ?? "", ...(m.strategy?.version ? { version: String(m.strategy.version) } : {}) })}`).then((r) => copyText(`${location.origin}/studio/share/${r.token}`, "Read-only link copied"), fail);
   return (
     <div className="rs">
@@ -54,11 +54,11 @@ export function SweepAnswer({ result }: ViewProps) {
         {own ? <button type="button" className="btn sm" onClick={() => run(cell)}><Play size={12} />Backtest</button> : null}{own ? <button type="button" className="btn sm ghost" onClick={() => void save(result, use)}><Save size={12} />Save to strategy</button> : null}
         <Pop label="More with this sweep" icon={<MoreHorizontal size={15} />} bare>
           {sid ? item("Validate", () => router.push("/studio/validate")) : null}
-          {m.source ? null : item("Try more settings", () => void sweepAgain(result, { from_run: job }).then((href) => router.push(href), fail))}
+          {m.source || exhausted(result) ? null : item("Try more settings", () => void sweepAgain(result, { from_run: job }).then((href) => router.push(href), fail))}
           <hr />{item("One-page report", () => router.push(`/studio/report/${job}`))}{sid ? item("Copy read-only link", link) : null}
           <hr />{pine ? item("Copy as Pine inputs", () => void copyText(pine, "Pine inputs copied")) : null}{m.source ? null : item("Copy as Python", () => void copyText(pythonFor(result), "Python copied"))}
         </Pop>
-        <span className="rs-dates num">{m.cells.toLocaleString()} settings {m.source ? `from ${m.source.program}` : `in ${m.seconds < 1 ? "under a second" : `${m.seconds.toFixed(0)} s`}`}{m.stopped_early ? `, stopped: ${m.stopped_early}` : ""}</span></div>
+        <span className="rs-dates num">{m.cells.toLocaleString()} settings {m.source ? `from ${m.source.program}` : `in ${took < 1 ? "under a second" : `${took.toFixed(0)} s`}`}{m.stopped_early ? `, stopped: ${m.stopped_early}` : ""}</span></div>
       <AnswerText result={result} />
       <AnswerTiles result={result} />
     </div>

@@ -157,3 +157,18 @@ def test_indicator_script_plots_without_trading(studio):  # noqa: F811
     assert result["plot_charts"] == {"mid": "main"} and not result["trades"]
     refused = studio.post("/api/studio-v3/compile", json={"spec": {"code": code.replace('ctx.plot("mid"', 'ctx.buy()\n        ctx.plot("mid"')}}).json()
     assert any("only plots" in f["message"] for f in refused["findings"])
+
+
+def test_the_compiled_loop_gives_the_same_numbers_bit_for_bit(monkeypatch):
+    import numpy as np
+
+    from app.services.studio_v3.core import fast, ta
+
+    x = np.cumsum(np.random.default_rng(0).normal(size=(600, 7)), axis=0)
+    x[:40, 1], x[100:110, 2], x[:, 3], x[595:, 4], x[:597, 5] = np.nan, np.nan, np.nan, np.inf, np.nan
+    for f in (ta.ema, ta.rma):
+        for v in (x, x[:, 0], x[:, 1]):
+            monkeypatch.setattr(ta, "smooth_rows", None)
+            plain = f(v, 14)
+            monkeypatch.setattr(ta, "smooth_rows", fast._smooth_rows)
+            assert np.array_equal(f(v, 14), plain, equal_nan=True)

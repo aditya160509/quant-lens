@@ -14,8 +14,8 @@ export type Param = { value: number; min?: number | null; max?: number | null; s
 type Ahead = { parameter: string; now: number; dates: string[]; rows: ({ value: number; v: number[] } & Record<"sharpe" | "cagr" | "max_drawdown" | "profit_factor" | "total_return" | "win_rate" | "trades", number | null>)[] };
 const MOST = 41, W = 340, H = 110, f2 = (v: number) => v.toFixed(2);
 
-/** The draft on what Build's quick run uses, so the slider answers in the time that run takes. */
-export const quickRun = (spec: unknown, strategyId?: string | null) => ({ spec, ...(strategyId ? { strategy_id: strategyId } : {}), top_n: 50, start: new Date(Date.now() - 5 * 365.25 * 864e5).toISOString().slice(0, 10) });
+/** The draft on what Build's preview shows, so the slider and the preview beside it agree. */
+export const asPreviewed = (spec: unknown, symbol: string, years: number, strategyId?: string | null) => ({ spec, ...(strategyId ? { strategy_id: strategyId } : {}), symbols: [symbol.trim().toUpperCase()], benchmark: "", years });
 /** The values a slider stops at: the parameter's own range, or a sensible one around its value. Long ranges are thinned. */
 export function stopsOf(name: string, p: Param): number[] {
   const own = p.min != null && p.max != null && p.max > p.min, { min, max, step } = own ? { min: p.min!, max: p.max!, step: p.step || (p.max! - p.min!) / 20 } : rangeFor(name, p.value);

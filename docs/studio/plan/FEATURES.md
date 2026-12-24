@@ -23,7 +23,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 0 | 23 |
 | Chart | 79 | 2 | 5 | 18 |
 | Backtest | 54 | 3 | 0 | 3 |
-| Optimise | 128 | 5 | 17 | 7 |
+| Optimise | 149 | 1 | 0 | 7 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
 | Live | 9 | 9 | 16 | 4 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 17 | 0 | 10 | 0 |
 | Checks | 32 | 11 | 20 | 0 |
-| **Total** | 602 | 97 | 125 | 64 |
+| **Total** | 623 | 93 | 108 | 64 |
 
 ## Next
 
@@ -627,7 +627,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 ### Honesty and control
 
-- [ ] O-17 Controls: pause, resume, cancel, clone with changed ranges, zoom in on a selection, save sweep as template, pin best **Partly.** Left: pause and resume. Cancel keeps finished settings and a rerun reuses them; changed ranges, searching a region and saving a setting work
+- [x] O-17 Controls: pause, resume, cancel, clone with changed ranges, zoom in on a selection, save sweep as template, pin best
 - [x] O-19 The Sharpe that luck alone would reach is shown before the run and beside the answer; counts independent tries, not raw ones
 - [x] O-28 Send the plateau centre to Build as a new version (adds to the ledger)
 - [x] O-29 Customise: default method, objective, split, max workers, auto-run Validate on the top 5
@@ -738,9 +738,9 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ### Reading the result, part two
 
-- [ ] O-115 While it runs: leaderboard, best equity line so far, settings per second and time left (TradingView extensions, W&B)
+- [x] O-115 While it runs: leaderboard, best equity line so far, settings per second and time left (TradingView extensions, W&B)
 - [x] O-116 Point at any cell, dot or row for its equity line and key numbers, without leaving the page
-- [ ] O-117 Pick two to four settings to compare: equity lines, statistics, and the trades that differ **Partly.** Left: the trades that differ
+- [x] O-117 Pick two to four settings to compare: equity lines, statistics, and the trades that differ
 - [x] O-118 One selection everywhere: rows picked in the table light up on the map, the scatter and the parallel lines, and the reverse
 - [x] O-119 Every pair of parameters as a wall of small maps; click one to open it (Optuna contour)
 - [x] O-120 The other parameters on the map: held at a value with a slider, or shown as best, middle or worst over all of them (VectorBT PRO, AmiBroker water level)
@@ -753,19 +753,19 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] O-127 Where the search has looked, and which parts of the ranges are still empty
 - [x] O-128 Settings that make the same trades shown as one row, with the count
 - [x] O-129 Table: colour by value, pin, star, note, several rows at once, filter by formula, group by any parameter, saved column sets (Wealth-Lab, MetaTrader 5)
-- [ ] O-130 Settings that failed are listed with the error and the line, and can be run again alone **Partly.** Left: settings that crash, with the error and line, and running them again alone (ruled-out ones are listed with the reason)
+- [x] O-130 Settings that failed are listed with the error and the line, and can be run again alone
 - [x] O-131 The answer in one plain sentence with its two strongest reasons for and against, written by rules and not by a model
-- [ ] O-132 One-page report with the map, the choice and the doubts; print, PDF and read-only link
+- [x] O-132 One-page report with the map, the choice and the doubts; print, PDF and read-only link
 
 ### History
 
-- [ ] O-133 Every sweep of a strategy in one list: date, method, ranges, goal, tries, chosen setting; opens at once with nothing run again (MetaTrader 5, NinjaTrader)
-- [ ] O-134 Compare two sweeps on the same scale, before and after a rule change
-- [ ] O-135 Add more: a finished sweep can be given more tries or wider ranges and runs only what is new
+- [x] O-133 Every sweep of a strategy in one list: date, method, ranges, goal, tries, chosen setting; opens at once with nothing run again (MetaTrader 5, NinjaTrader)
+- [x] O-134 Compare two sweeps on the same scale, before and after a rule change
+- [x] O-135 Add more: a finished sweep can be given more tries or wider ranges and runs only what is new
 - [x] O-136 Results already worked out are kept on disk, so they survive a restart (MetaTrader 5 cache, VectorBT PRO)
-- [ ] O-137 All tries on this idea across time, with the luck bar rising beside the best Sharpe found
-- [ ] O-138 Exact repeat: a sweep keeps its code, data version and seed, and one click proves it gives the same numbers
-- [ ] O-139 Out-of-date mark when the code, data or costs have changed since the sweep
+- [x] O-137 All tries on this idea across time, with the luck bar rising beside the best Sharpe found
+- [x] O-138 Exact repeat: a sweep keeps its code, data version and seed, and one click proves it gives the same numbers
+- [x] O-139 Out-of-date mark when the code, data or costs have changed since the sweep
 
 ### Speed and size
 
@@ -774,31 +774,31 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [ ] O-142 Results written to disk as they come, so memory stays flat and a crash loses nothing **Dropped.** The page needs numbers only above 5,000 settings, so memory stays flat; slow settings are kept on disk under O-136
 - [x] O-143 Queue: line up sweeps, change their order, run overnight, limit the cores used (completes O-29)
 - [x] O-144 What slows it: time in indicators, rules and fills, with the one change that would help most
-- [ ] O-145 Notice when a sweep ends or fails, with the answer in it
+- [x] O-145 Notice when a sweep ends or fails, with the answer in it
 - [ ] O-146 More machines sharing one sweep (MetaTrader 5 cloud, QuantConnect nodes) **Later.** One machine is enough until O-140 is measured, and it would cost money
 
 ### Workflow
 
-- [ ] O-147 Slider in Build: drag a parameter and the equity line moves with it, from settings worked out ahead
-- [ ] O-148 Quick sweep from Build and Backtest: one click on a parameter shows its curve in a small panel
+- [x] O-147 Slider in Build: drag a parameter and the equity line moves with it, from settings worked out ahead
+- [x] O-148 Quick sweep from Build and Backtest: one click on a parameter shows its curve in a small panel
 - [x] O-149 Chain: sweep, validate the best, then paper trade, stopping at the first failure; saved and reused (StrategyQuant, Build Alpha)
 - [x] O-150 Sweep any of the strategies with one setup and get a table of what survived. Shares its runner with V-31
-- [ ] O-151 Sweep setups saved as templates: quick look, full search, robust search; three come ready made
-- [ ] O-152 Choosing a setting writes down why: rule used, score, unseen result, tries, date; shown in the version history
+- [x] O-151 Sweep setups saved as templates: quick look, full search, robust search; three come ready made
+- [x] O-152 Choosing a setting writes down why: rule used, score, unseen result, tries, date; shown in the version history
 - [x] O-153 Keys: move over the map with the arrows, Enter to backtest, S to save, C to compare
 
 ### Open to code, agents and other tools
 
-- [ ] O-154 Whole sweep from Python: start it, follow it, get the results as a data frame (QuantConnect, Wealth-Lab)
+- [x] O-154 Whole sweep from Python: start it, follow it, get the results as a data frame (QuantConnect, Wealth-Lab)
 - [x] O-155 Agents can run a sweep under a cap on tries and time, get the honest answer first, and cannot open the hold-out
-- [ ] O-156 Results out as Excel, Parquet and JSON, with the setup and data version inside
-- [ ] O-157 Best setting as a ready-to-paste Pine input block for strategies that came from Pine (QuantPulse)
-- [ ] O-158 Bring in a results file from TradingView, MetaTrader 5, NinjaTrader or Optuna and read it with our maps and luck tests
+- [x] O-156 Results out as Excel, Parquet and JSON, with the setup and data version inside
+- [x] O-157 Best setting as a ready-to-paste Pine input block for strategies that came from Pine (QuantPulse)
+- [x] O-158 Bring in a results file from TradingView, MetaTrader 5, NinjaTrader or Optuna and read it with our maps and luck tests
 - [x] O-159 Own search method in Python: ask for a setting, tell the score, run in the sandbox (AmiBroker, Zorro, Wealth-Lab)
 
 ### Guard rails
 
-- [ ] O-160 The sealed hold-out dates are drawn on the period and the search is refused if it touches them **Partly.** Left: the dates drawn on the period (a search only ever loads bars before the hold-out)
+- [x] O-160 The sealed hold-out dates are drawn on the period and the search is refused if it touches them
 - [x] O-161 Searching again after seeing the unseen part marks that part as seen, and says so on every later sweep
 - [x] O-162 A sweep with no costs, a period with no bear market or a universe of today's survivors is named beside the answer
 

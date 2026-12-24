@@ -12,7 +12,7 @@ export type Cell = Record<string, number | string | boolean | null>;
 type Plateau = { status: string; reason?: string; centre?: Record<string, number>; region?: Record<string, [number, number]>; centre_score?: number; best?: Record<string, number>; best_score?: number; best_neighbourhood?: number };
 export type SweepMeta = {
   plateau: Plateau; parameters: string[]; ranges: Record<string, [number, number, number | null]>; objective: string; objective_label: string; strategy?: { id: string | null; version: number | null; name?: string }; stability: { radius: number; cells: number; within_20pct: number } | null;
-  answer?: { text: string; for: string[]; against: string[] } | null; source?: { program: string; file: string; matches?: boolean }; holdout_from?: string | null;
+  answer?: { text: string; for: string[]; against: string[] } | null; source?: { program: string; file: string; matches?: boolean }; holdout_from?: string | null; /** seconds in the search alone */ searched?: number;
   curve_dates?: string[]; /** key: [label, unit, more is better] */ statistics?: Record<string, [string, "pct" | "num" | "int", boolean]>; choice?: { years?: number[] }; run_hash?: string; spec?: { params?: Record<string, { value: number }> };
   spread_labels: string[]; cells: number; cached: number; seconds: number; cores: number; hurdle: number | null; dropped: number; stopped_early: string | null; unseen_from: string | null; method: string; excluded: Record<string, number>;
   trial_cost?: { raw: number; effective: number }; forward: { status: string; reason?: string; wfe?: number | null; oos_sharpe?: number; profitable?: number }; run?: { id?: string; payload?: Record<string, unknown> };
@@ -79,9 +79,11 @@ export const presentOf = (r: FeatureResult) => { const p = metaOf(r).spec?.param
 export async function backtest(r: FeatureResult, params: Record<string, number>): Promise<string> {
   const no = foreign(r); if (no) throw new Error(no);
   const { space: _s, method: _m, objective: _o, max_cells: _c, unseen: _u, ...base } = metaOf(r).run?.payload ?? {};
-  return `/studio/backtest?run=${(await studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { ...base, params } })).job_id}`;
+  return `/studio/backtest?run=${(await studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { strategy_id: metaOf(r).strategy?.id, ...base, params } })).job_id}`;
 }
 
+/** A setting whose code stopped with an error: it can be run to see why, and nothing else. */
+export const failed = (c: Cell) => String(c.excluded ?? "").startsWith("failed");
 /** A file from another program can name parameters this strategy does not have. */
 const foreign = (r: FeatureResult) => { const s = metaOf(r).source; return s && !s.matches ? "This file's parameters are not the strategy's" : null; };
 /** Writes one setting into the strategy as a new version, and beside it why: the server reads the reason from the stored sweep. */
@@ -91,10 +93,10 @@ export async function save(r: FeatureResult, params: Record<string, number>): Pr
   const no = foreign(r); if (no) { toast.error(no); return; }
   try {
     // A setting can hold more than parameters (a stop, the number of positions), so the server writes it into the rules.
-    const { spec } = await studio<{ spec: Record<string, unknown> }>("POST", "/optimise/apply", { strategy_id: id, params }), { latest } = await studio<{ latest: number }>("PUT", `/strategies/${id}`, { spec });
+    const { spec } = await studio<{ spec: Record<string, unknown> }>("POST", "/optimise/apply", { payload: { strategy_id: id, params } }), { latest } = await studio<{ latest: number }>("PUT", `/strategies/${id}`, { spec });
     toast.success(`Saved as version ${latest}`);
     if (m.run?.id) void studio("POST", `/sweeps/${m.run.id}/chosen`, { params, version: latest }).catch(() => undefined);
-  } catch (e) { toast.error((e as Error).message); }
+  } catch (e) { const why = (e as Error).message; toast.error(/editing session/.test(why) ? "This strategy is open in Build. Close it there, then save again" : why); }
 }
 
 /** Starts a sweep from this one's setup with some of it changed, and gives its page. It joins the run list, so its end is announced like any other. */
@@ -103,6 +105,8 @@ export async function sweepAgain(r: FeatureResult, change: Record<string, unknow
   useRuns.getState().add({ jobId: job.job_id, featureId: "st02", featureName: "Optimise", startedAt: Date.now(), status: job.status, payload });
   return `/studio/optimise?run=${job.job_id}`;
 }
+/** Whether every setting of the ranges has been tried, so there is nothing to carry on with. */
+export const exhausted = (r: FeatureResult) => { const m = metaOf(r), of = Object.values(m.ranges); return of.every(([, , step]) => step) && m.cells >= of.reduce((n, [lo, hi, step]) => n * (Math.floor((hi - lo) / step! + 1e-6) + 1), 1); };
 /** One stored sweep, for reading beside another. */
 export const loadSweep = async (id: string) => { const j = await studio<{ status: string; result?: FeatureResult }>("GET", `/jobs/${id}`); if (!j.result) throw new Error("That sweep has no result"); return j.result; };
 
@@ -120,5 +124,5 @@ export function pineInputs(params: Record<string, number>, ranges: Record<string
 export function pythonFor(r: FeatureResult): string {
   const m = metaOf(r), { strategy_id, _actor, spec: _spec, from_run: _from, ...setup } = m.run?.payload ?? {}; void _actor; void _spec; void _from;
   const py = (v: unknown): string => (v === null || v === undefined ? "None" : v === true ? "True" : v === false ? "False" : Array.isArray(v) ? `[${v.map(py).join(", ")}]` : typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${py(x)}`).join(", ")}}` : JSON.stringify(v));
-  return [`# ${STUDIO_BASE}/client.py, saved as atlas_studio.py`, "from atlas_studio import Studio", "", `sweep = Studio().sweep(${JSON.stringify(strategy_id ?? m.strategy?.name)}${Object.entries(setup).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => `,\n    ${k}=${py(v)}`).join("")})`, "sweep.settings.head(10)"].join("\n");
+  return [`# ${typeof location === "undefined" ? "" : location.origin}${STUDIO_BASE}/client.py, saved as atlas_studio.py`, "from atlas_studio import Studio", "", `sweep = Studio().sweep(${JSON.stringify(strategy_id ?? m.strategy?.name)}${Object.entries(setup).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => `,\n    ${k}=${py(v)}`).join("")})`, "sweep.settings.head(10)"].join("\n");
 }
