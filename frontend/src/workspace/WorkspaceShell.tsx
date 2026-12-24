@@ -77,6 +77,8 @@ export function WorkspaceShell({ module, className = "", children }: { module: s
   const stored = useLayout((s) => s.open);
   const open = mounted ? stored : SERVER_OPEN;
   const toggleRegion = useLayout((s) => s.toggle);
+  const regions = useLayout((s) => s.regions);
+  const regionUi = useMemo(() => REGION_UI.filter((r) => regions.includes(r.region)), [regions]);
 
   const toggleTheme = useCallback(() => themeStore.set(themeStore.get() === "dark" ? "light" : "dark"), []);
 
@@ -87,12 +89,12 @@ export function WorkspaceShell({ module, className = "", children }: { module: s
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const key = e.key.toLowerCase();
       if (key === "k") { e.preventDefault(); setPaletteOpen((o) => !o); return; }
-      const region = (Object.keys(SHORTCUTS) as Region[]).find((r) => SHORTCUTS[r].key === key);
+      const region = regions.find((r) => SHORTCUTS[r].key === key);
       if (region) { e.preventDefault(); toggleRegion(region); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleRegion]);
+  }, [toggleRegion, regions]);
 
   const registerPalette = useCallback((source: string, items: PaletteItem[]) => {
     setSources((cur) => ({ ...cur, [source]: items }));
@@ -102,13 +104,13 @@ export function WorkspaceShell({ module, className = "", children }: { module: s
 
   const builtIn: PaletteItem[] = useMemo(() => [
     ...MODULES.map((m) => ({ id: `module-${m.id}`, group: "Modules", label: m.label, icon: m.icon, run: () => router.push(m.href) })),
-    ...REGION_UI.map((r) => ({ id: `toggle-${r.region}`, group: "Layout", label: `${open[r.region] ? "Hide" : "Show"} ${r.label.toLowerCase()}`, icon: r.icon, meta: SHORTCUTS[r.region].label, run: () => toggleRegion(r.region) })),
+    ...regionUi.map((r) => ({ id: `toggle-${r.region}`, group: "Layout", label: `${open[r.region] ? "Hide" : "Show"} ${r.label.toLowerCase()}`, icon: r.icon, meta: SHORTCUTS[r.region].label, run: () => toggleRegion(r.region) })),
     { id: "theme", group: "Layout", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? Sun : Moon, run: toggleTheme },
     { id: "prefs-push", group: "Preferences", label: "Save preferences to the server", icon: CloudUpload, run: () => void pushPrefs() },
     { id: "prefs-pull", group: "Preferences", label: "Load preferences from the server", icon: CloudDownload, run: () => void pullPrefs() },
     { id: "prefs-export", group: "Preferences", label: "Export preferences as JSON", icon: FileDown, run: exportPrefs },
     { id: "prefs-import", group: "Preferences", label: "Import preferences from JSON", icon: FileUp, run: importPrefs },
-  ], [router, theme, toggleTheme, open, toggleRegion]);
+  ], [router, theme, toggleTheme, open, toggleRegion, regionUi]);
 
   const allItems = [...Object.values(sources).flat(), ...builtIn];
   const prefs = usePrefs();
@@ -145,7 +147,7 @@ export function WorkspaceShell({ module, className = "", children }: { module: s
             <span className="kbd">⌘K</span>
           </button>
           <div className="ws-layout-toggles" role="group" aria-label="Layout">
-            {REGION_UI.map(({ region, label, icon: Icon }) => (
+            {regionUi.map(({ region, label, icon: Icon }) => (
               <Tooltip key={region} label={<span>{open[region] ? "Hide" : "Show"} {label.toLowerCase()} <span className="kbd" style={{ marginLeft: 6 }}>{SHORTCUTS[region].label}</span></span>}>
                 <button aria-pressed={open[region]} aria-label={`Toggle ${label.toLowerCase()}`} onClick={() => toggleRegion(region)}>
                   <Icon size={15} strokeWidth={1.6} />

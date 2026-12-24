@@ -839,6 +839,16 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     })();
   };
   const saveAndRun = () => { onSave(); setSavedTick((n) => n + 1); if (rc.runOnSave && !readOnly) runCode("quick"); };
+  // ⌘B and ⌘J mean Dev's own side bar and panel wherever the focus is; caught before the workspace shell sees them.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || (e.key !== "b" && e.key !== "j") || document.querySelector("dialog[open]")) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.key === "j") setPanelOpen((o) => !o); else if (railOpen) setRailOpen(false); else revealRail(rail);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return;

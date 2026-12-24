@@ -38,6 +38,8 @@ export type LabConfig = {
   liveView?: ComponentType<{ feature: FeatureSpec; progress: unknown }>;
   /** Feature ids whose page opens with the inspector shut. */
   inspectorClosed?: string[];
+  /** Special pages that bring their own panels; the study inspector and runs dock stay out of their way. */
+  ownPanels?: string[];
   /** Saves the current settings under a name (the Screener keeps them as a saved screen). */
   save?: (name: string, feature: FeatureSpec, payload: Record<string, unknown>) => Promise<unknown>;
   /** One-click fixes for a failed run: a label and the form change that addresses the message. */

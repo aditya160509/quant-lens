@@ -307,5 +307,6 @@ export const STUDIO_LAB: LabConfig = {
   runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st04: "Combine", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",
   specials: { build: BuildPage, data: DataPage, report: ReportPage, share: SharePage },
+  ownPanels: ["build"],
   overview: { home: HomePage, intro: "", stages: [] },
 };

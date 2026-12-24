@@ -5,7 +5,11 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 export type Region = "left" | "right" | "bottom";
 
+export const ALL_REGIONS: Region[] = ["left", "right", "bottom"];
+
 type LayoutStore = {
+  /** Regions the current page has; toggles and shortcuts for the others do nothing and are not shown. */
+  regions: Region[];
   open: Record<Region, boolean>;
   /** Set when a toggle came from a button or shortcut, so panels animate instead of snapping. */
   animate: boolean;
@@ -17,6 +21,7 @@ type LayoutStore = {
 export const useLayout = create<LayoutStore>()(
   persist(
     (set) => ({
+      regions: ALL_REGIONS,
       open: { left: true, right: true, bottom: false },
       animate: false,
       toggle: (r) => set((s) => ({ open: { ...s.open, [r]: !s.open[r] }, animate: true })),

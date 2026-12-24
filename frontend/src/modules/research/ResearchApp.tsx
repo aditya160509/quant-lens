@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useMemo, useState, useSyncExternalStore
 import { Bookmark, ClipboardCheck, FlaskConical, GitCompare, History, LayoutGrid, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { create } from "zustand";
-import { useLayout } from "@/workspace/layout";
+import { ALL_REGIONS, useLayout } from "@/workspace/layout";
 import { useRegionPanel } from "@/workspace/panels";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { Dot } from "@/workspace/ui";
@@ -146,7 +146,14 @@ function ResearchPanels() {
     ]);
   }, [runs, library.data, registerPalette, router, L]);
 
-  const outer = useDefaultLayout({ id: `${L.id}-columns-v2`, storage: panelStorage });
+  // Pages with their own panels (Studio Build) take the full width: no study inspector, no runs dock.
+  const bare = !!special && !!L.ownPanels?.includes(special.id);
+  useEffect(() => {
+    useLayout.setState({ regions: bare ? ["left"] : ALL_REGIONS });
+    return () => { useLayout.setState({ regions: ALL_REGIONS }); };
+  }, [bare]);
+  const columns = `${L.id}-columns-v2${bare ? "-bare" : ""}`;
+  const outer = useDefaultLayout({ id: columns, storage: panelStorage });
   const inner = useDefaultLayout({ id: `${L.id}-rows-v2`, storage: panelStorage });
   const left = useRegionPanel("left");
   const right = useRegionPanel("right");
@@ -189,26 +196,26 @@ function ResearchPanels() {
   }
 
   return (
-    <Group orientation="horizontal" id={`${L.id}-columns-v2`} className={animate ? "ws-animate" : undefined} defaultLayout={outer.defaultLayout} onLayoutChanged={outer.onLayoutChanged} style={{ height: "100%" }}>
+    <Group key={columns} orientation="horizontal" id={columns} className={animate ? "ws-animate" : undefined} defaultLayout={outer.defaultLayout} onLayoutChanged={outer.onLayoutChanged} style={{ height: "100%" }}>
       <Panel id="nav" panelRef={left.panelRef} onResize={left.onResize} defaultSize={left.defaultOpen ? 236 : 0} minSize={196} maxSize={340} collapsible collapsedSize={0}>
         <FeatureNav features={manifest.data ?? []} loading={manifest.isLoading} activeId={featureId} activePage={special?.id ?? pageOf(featureId)?.id ?? null} runs={runs} />
       </Panel>
       <Separator className="ws-sep" />
       <Panel id="center" minSize={460}>
-        <Group orientation="vertical" id={`${L.id}-rows-v2`} className={animate ? "ws-animate" : undefined} defaultLayout={inner.defaultLayout} onLayoutChanged={inner.onLayoutChanged}>
+        {bare ? <div style={{ height: "100%", display: "flex" }}>{center}</div> : <Group orientation="vertical" id={`${L.id}-rows-v2`} className={animate ? "ws-animate" : undefined} defaultLayout={inner.defaultLayout} onLayoutChanged={inner.onLayoutChanged}>
           <Panel id="results" minSize={260}>
-            <div style={{ position: "relative", height: "100%", display: "flex" }}>{center}{special?.id === "build" ? null : <RunsPill runs={runs} />}</div>
+            <div style={{ position: "relative", height: "100%", display: "flex" }}>{center}<RunsPill runs={runs} /></div>
           </Panel>
           <Separator className="ws-sep h" />
           <Panel id="dock" panelRef={bottom.panelRef} onResize={bottom.onResize} defaultSize={bottom.defaultOpen ? 220 : 0} minSize={120} maxSize="85%" collapsible collapsedSize={0}>
             <Dock runs={runs} activeFeature={featureId} onMaximize={(on) => bottom.panelRef.current?.resize(on ? "75%" : 220)} />
           </Panel>
-        </Group>
+        </Group>}
       </Panel>
-      <Separator className="ws-sep" />
+      {bare ? null : <><Separator className="ws-sep" />
       <Panel id="inspector" panelRef={right.panelRef} onResize={right.onResize} defaultSize={right.defaultOpen ? 340 : 0} minSize={280} maxSize={560} collapsible collapsedSize={0}>
         {feature ? <InspectorHost feature={feature} /> : <OverviewInspector runs={runs} />}
-      </Panel>
+      </Panel></>}
     </Group>
   );
 }
