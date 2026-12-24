@@ -20,7 +20,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 215 | 0 | 1 | 23 |
+| Build | 215 | 1 | 0 | 23 |
 | Chart | 48 | 6 | 41 | 7 |
 | Backtest | 24 | 23 | 10 | 2 |
 | Optimise | 16 | 11 | 8 | 0 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 1 | 0 | 21 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 410 | 136 | 167 | 45 |
+| **Total** | 410 | 137 | 166 | 45 |
 
 ## Home (`/studio`)
 
@@ -296,7 +296,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [ ] EX-24 Live share with cursors, once teams exist **Dropped.** one person works on a strategy at a time; the editing lock covers two tabs
 - [x] EX-25 More risk rules: orders per day and a cool-down after losses
 - [x] EX-26 List of the next 10 rebalance dates before a run
-- [ ] EX-27 ML lab models and Research signals as inputs to a rule
+- [ ] EX-27 ML lab models and Research signals as inputs to a rule **Partly.** Left: ML lab models (Research signals that need only prices and volume work in every rule box)
 - [ ] EX-28 Git sync for a strategy project **Dropped.** versions, branches and zip export cover it; git belongs on the user's machine
 - [ ] EX-29 AI: explain the paused bar, critique a robustness run, next-edit completion, rules file **Later.** AI comes later (OD-11)
 

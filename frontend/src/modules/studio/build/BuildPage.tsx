@@ -232,7 +232,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
   const [conds, setConds] = useState<Record<string, Cond | { error: string }>>({});
   const [fired, setFired] = useState<{ role: string; dates: string[] } | null>(null);
   const [pyView, setPyView] = useState<string | null>(null);
-  useEffect(() => { void studio<{ formula: { fields: Ref[]; operators: Ref[] } }>("GET", "/manifest").then((m) => { setCatalogue([...m.formula.fields.map((f) => f.name), ...m.formula.operators.map((o) => o.example ?? o.name)]); setReference([...m.formula.operators, ...m.formula.fields]); }, () => undefined); }, []);
+  useEffect(() => { void studio<{ formula: { fields: Ref[]; operators: Ref[]; research: Ref[] } }>("GET", "/manifest").then((m) => { setCatalogue([...m.formula.fields.map((f) => f.name), ...m.formula.operators.map((o) => o.example ?? o.name), ...m.formula.research.map((r) => r.example!)]); setReference([...m.formula.operators, ...m.formula.fields, ...m.formula.research]); }, () => undefined); }, []);
   const history = useRef<{ past: Spec[]; future: Spec[]; at: number }>({ past: [], future: [], at: 0 });
   const specRef = useRef<Spec | null>(null);
   const editRev = useRef(0), saveInFlight = useRef(false);

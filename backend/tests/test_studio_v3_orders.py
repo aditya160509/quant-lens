@@ -185,3 +185,14 @@ def test_every_starter_has_a_style_and_the_framework_trades():
     framework = next(t for t in python if t["name"] == "Python framework")
     out = backtest.preview(Strategy(**framework["spec"]), "SPY", 2.0)
     assert out["status"] == "ok" and out["trades"] and out["repaint"]["changed"] == 0
+
+
+def test_research_signals_are_daily_formulas_that_rank_the_whole_universe():  # EX-27
+    from app.services.studio_v3.core import formula
+    rng = np.random.default_rng(3)
+    data = bars(100 * np.cumprod(1 + rng.normal(0, 0.01, (800, 3)), axis=0))
+    dates = pd.bdate_range("2020-01-01", periods=800)
+    signals = formula.catalogue()["research"]
+    assert len(signals) == len(formula.RESEARCH) and all(np.isfinite(formula.evaluate(s["example"], data, dates)[-1]).all() for s in signals)
+    momentum = formula.evaluate(formula.RESEARCH["mom_12_1"], data, dates)[-1]
+    assert np.allclose(momentum, data["close"][-22] / data["close"][-253] - 1)  # twelve months to one month ago, in sessions

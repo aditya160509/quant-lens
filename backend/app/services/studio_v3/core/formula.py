@@ -251,6 +251,22 @@ def evaluate(expr: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, pa
     return out
 
 
+# Published signals from Research on daily bars (EX-27). Research counts in months, so each is written out here at 21 sessions a month and
+# signed so that higher is better. Those that need fundamentals or sectors stay in Research.
+RESEARCH = {
+    "mom_12_1": "delay(close, 21) / delay(close, 252) - 1", "mom_6_1": "delay(close, 21) / delay(close, 126) - 1", "mom_intermediate": "delay(close, 147) / delay(close, 252) - 1",
+    "mom_52w_high": "close / highest(close, 252)", "str_1m": "0 - roc(close, 21)", "str_2m": "0 - roc(close, 42)", "ltr_36_12": "0 - (delay(close, 252) / delay(close, 756) - 1)",
+    "rvol_daily": "0 - std(returns, 21)", "vol_12m": "0 - std(returns, 252)", "maxret": "0 - highest(returns, 21)", "amihud": "sma(abs(returns) / (close * volume), 21)",
+    "dollar_volume": "0 - sma(close * volume, 21)", "volume_trend": "sma(volume, 63) / sma(volume, 252)", "price_level": "0 - close",
+}
+
+
+def research_signals() -> list[dict[str, str]]:
+    from app.services.research_v2.core.signal_library import BY_ID
+
+    return [{"name": BY_ID[k]["name"], "doc": f"{BY_ID[k]['citation']}; higher is better", "example": text} for k, text in RESEARCH.items()]
+
+
 def catalogue() -> dict[str, Any]:
-    return {"fields": [{"name": k, "doc": v} for k, v in FIELDS.items()],
+    return {"research": research_signals(), "fields": [{"name": k, "doc": v} for k, v in FIELDS.items()],
             "operators": [{"name": k, "args": v[1], "doc": v[2], "example": v[3]} for k, v in OPERATORS.items()]}
