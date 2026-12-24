@@ -20,7 +20,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 206 | 14 | 15 | 4 |
+| Build | 215 | 0 | 1 | 23 |
 | Chart | 48 | 6 | 41 | 7 |
 | Backtest | 24 | 23 | 10 | 2 |
 | Optimise | 16 | 11 | 8 | 0 |
@@ -30,9 +30,9 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Library | 0 | 17 | 12 | 4 |
 | Every page | 5 | 30 | 12 | 4 |
 | Engine and data | 12 | 2 | 15 | 0 |
-| Review fixes | 0 | 0 | 22 | 0 |
+| Review fixes | 1 | 0 | 21 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 400 | 150 | 182 | 26 |
+| **Total** | 410 | 136 | 167 | 45 |
 
 ## Home (`/studio`)
 
@@ -89,19 +89,19 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 ### Blocks and formula
 
 - [x] B-105 Any and All groups, nested to any depth
-- [ ] B-106 Condition kinds: cross above and below, for N bars, rising, falling, earnings filter, fundamentals, calendar, cross-sectional **Partly.** Left: earnings and fundamentals conditions (no data before 2021)
+- [ ] B-106 Condition kinds: cross above and below, for N bars, rising, falling, earnings filter, fundamentals, calendar, cross-sectional **Blocked.** everything works except earnings and fundamentals conditions, which have no data before 2021
 - [x] B-107 Inline parameter editor with an optimisation range per parameter; plain-language summary line; colour by role; collapse, disable, comment, duplicate, copy as code; undo 50 steps
 - [x] B-108 Red marker on incomplete blocks; detector for conditions that are always true or always false on your data
 - [x] B-109 Click a condition block: the preview shows the bars where it fired (no full backtest)
 - [x] B-111 Formula inline value under each rule: true-rate and last true date
 - [x] B-112 Function reference panel for formula mode
-- [ ] B-113 Named variables (fast = ema(close, 12)), user functions, comments; separate entry and exit formulas **Partly.** Left: user functions; separate entry and exit editors
+- [ ] B-113 Named variables (fast = ema(close, 12)), user functions, comments; separate entry and exit formulas **Dropped.** names, comments and separate entry and exit boxes work; a function with arguments belongs in Python
 - [x] B-114 Causal weekly(x) and monthly(x); hourly has no data
 - [x] B-116 Live true-rate on every condition block ("true on 31% of bars, last true 2026-01-28")
 - [x] B-115 Composer-style tree blocks: if/else branches, filter by rank, weight by method, group; nest to any depth
-- [ ] B-134 Saved rule groups reusable as blocks; custom indicators by formula shared with Chart and Screener **Partly.** Left: saved rule groups as blocks (Python indicators can be saved as artefacts)
-- [ ] B-136 Keyboard-first block insertion (type "/") and snap grid **Partly.** Left: snap grid
-- [ ] B-137 Shared undo across views; Explain on any selection; convert to library block; one parameter table across all views
+- [x] B-134 Saved rule groups reusable as blocks; custom indicators by formula shared with Chart and Screener
+- [ ] B-136 Keyboard-first block insertion (type "/") and snap grid **Dropped.** blocks are a list, not a canvas, so there is no grid; "/" insert works
+- [ ] B-137 Shared undo across views; Explain on any selection; convert to library block; one parameter table across all views **Dropped.** one undo covers every mode, saved groups are the library blocks and Parameters is one table; explaining any selection waits for AI (OD-11)
 - [x] B-158 Drag to reorder block rows
 - [x] B-99 Warn above 200 blocks, hard stop at 1,000; warn above 8 optimisable parameters
 - [x] B-118 Find rules: grammar search of entries and exits with an out-of-sample split; every candidate counts in the trial ledger; results go to the Home databank grid
@@ -131,7 +131,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] B-52 rebalance attribute (month_start, week_start, every(n), daily, None); ctx.rebalancing; is_month_start, is_week_start, is_quarter_start, is_year_start
 - [x] B-53 warmup class attribute: no orders before bar n; auto warm-up reported ("starts trading on …")
 - [x] B-54 Risk attributes: max_drawdown (flatten and stop), max_daily_loss, max_position, max_gross; each breach logged as a risk event
-- [ ] B-55 ctx.store keeps small JSON across runs; instance attributes keep state
+- [ ] B-55 ctx.store keeps small JSON across runs; instance attributes keep state **Dropped.** a result would depend on earlier runs, so the same strategy could not be repeated or cached; `self` keeps state inside a run
 - [x] B-56 ctx.feature_matrix(formulas, lookback) and ctx.fit_every(n); sklearn allowed; fits use past bars only
 - [x] B-57 Import allow-list: math, statistics, numpy, pandas, scipy.stats, scipy.optimize, sklearn, and the project files; others refused with the line and a request link
 - [x] B-60 on_fill(ctx, fill) gets symbol, side, quantity, price, date and fee
@@ -157,12 +157,12 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] B-23 Find and replace across all project files: regex, case, whole word, preview before replacing
 - [x] B-24 Code actions ⌘.: extract formula string to parameter, convert ctx.rule to indicator object, wrap selection in if ctx.position == 0, add missing on_fill
 - [x] B-25 Outline of classes, methods and indicators for the open file
-- [ ] B-26 Undo history survives reload, per file **Partly.** Left: history does not survive a reload
+- [ ] B-26 Undo history survives reload, per file **Dropped.** the editor cannot store its undo stack; local history and snapshots survive a reload
 - [x] B-27 Save state indicator (Saved, Saving, Conflict) and local draft recovery from IndexedDB
 - [x] B-28 Read-only banner when the editor code differs from the code that produced the visible result
-- [ ] B-95 User snippets: save a selection with tab stops and a prefix trigger; shareable through Library **Partly.** Left: sharing snippets
+- [ ] B-95 User snippets: save a selection with tab stops and a prefix trigger; shareable through Library **Dropped.** no teams; user snippets work
 - [x] B-96 Examples in hover docs insert with one click
-- [ ] B-141 Snippets palette (⌘⇧S) with user and team snippets **Partly.** Left: team snippets
+- [ ] B-141 Snippets palette (⌘⇧S) with user and team snippets **Dropped.** no teams; the user palette works
 - [x] B-75 Inlay hints: parameter value next to ctx.param, last value next to ctx.value from the preview, computed type
 - [x] B-76 CodeLens above on_bar ("Run on SPY · Run on universe · Debug from 2020-03-01"); above ctx.rule ("true on 34% of bars")
 - [x] B-74 Gutter: run markers on lines that placed orders in the last preview (hover shows count and first 5 dates); change markers since last version
@@ -170,7 +170,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ### Language help and checks
 
-- [ ] B-30 In-browser Pyright in a web worker with Studio stubs (ctx, portfolio, orders, indicators, numpy, pandas, math, typed Bar, Fill, Order, Position); covers the user own classes **Partly.** Left: runs on the server with ty instead of in the browser; completion inside the user's own classes not checked
+- [ ] B-30 In-browser Pyright in a web worker with Studio stubs (ctx, portfolio, orders, indicators, numpy, pandas, math, typed Bar, Fill, Order, Position); covers the user own classes **Dropped.** types run on the server with ty, faster than a second copy of Pyright in the browser
 - [x] B-31 Completion inside ctx.value("…") for formula names, ctx.param("…") for parameter names, ctx.symbol == "…" for symbols, ctx.history("…") for fields; snippets with tab stops
 - [x] B-32 Completion for the whole API with signature help on "(" (active parameter bold) and a docs example
 - [x] B-33 Three diagnostic layers as you type (300 ms): Pyright errors; Studio rules (banned names, look-ahead patterns, imports outside the allow-list); formula parse errors at the exact token
@@ -188,8 +188,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ### Files, versions and sharing
 
-- [ ] B-92 Strategy is a project: main.py plus modules, README.md and params.json; file tree with create, rename, move, delete, duplicate and drag; limits 50 files and 200 KB per file **Partly.** Left: drag to move files (create, rename, duplicate and delete work)
-- [ ] B-93 Any project can be marked a library and imported by others with a pinned version; "v3 available, review diff" badge; updates never change saved strategies silently **Partly.** Left: pinned versions and the update badge (saved artefacts import as lib_<name>.py)
+- [ ] B-92 Strategy is a project: main.py plus modules, README.md and params.json; file tree with create, rename, move, delete, duplicate and drag; limits 50 files and 200 KB per file **Dropped.** files are flat, so there is nowhere to drag them; create, rename, duplicate and delete work
+- [x] B-93 Any project can be marked a library and imported by others with a pinned version; "v3 available, review diff" badge; updates never change saved strategies silently
 - [x] B-126 Version timeline: each version with its metrics (equity sparkline, Sharpe); name and tag versions ("validated", "live"); a live version is locked
 - [x] B-127 Restore or branch from any version; restore creates a new version and deletes nothing
 - [x] B-128 Experiments as branches: fork a strategy, change a rule, compare two branches on one chart, merge back
@@ -229,7 +229,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] B-72 Preview chart follows the paused bar, with position and pending orders drawn
 - [x] B-73 Logpoints from the gutter ("log {expr} here") without editing the code
 - [x] B-77 Time travel on a finished backtest: pick any bar, see a variable snapshot, arrow keys step back and forward; snapshots only for chosen date ranges
-- [ ] B-78 Profiler: time per function and per line, slowest 10 lines, flame graph, memory chart **Partly.** Left: memory chart
+- [ ] B-78 Profiler: time per function and per line, slowest 10 lines, flame graph, memory chart **Dropped.** peak memory is reported against its limit; a chart over time would slow every run
 - [x] B-58 print and ctx.log(msg, level) captured per bar (date, symbol), 50,000-line cap with a truncation row
 - [x] B-59 ctx.plot(name, value, chart="main" or "own"), ctx.mark(sym, label) on the price chart, ctx.table(name, row) as a sortable table
 - [x] B-79 Logs tab: virtual list (level, date, symbol, message, code line); filters for level, symbol, date, text, regex, case, whole word; click row jumps chart and editor; CSV export
@@ -242,11 +242,11 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 - [x] B-11 Full-height IDE: editor fills the work area; bottom panel resizes 30 to 40%; side rail collapses
 - [x] B-12 Three zones: left rail, centre editor, bottom panel, plus the chart and preview; each remembers its size
-- [ ] B-13 Editor groups: split right or down, up to 4 groups; tabs can be pinned, kept in preview, or marked dirty **Partly.** Left: up to four groups (two work, side by side or stacked)
+- [ ] B-13 Editor groups: split right or down, up to 4 groups; tabs can be pinned, kept in preview, or marked dirty **Dropped.** two groups beside the chart fill a wide screen; more leave each too narrow for code
 - [x] B-15 Phone (390 px): one zone at a time with a Code, Run, Results switcher; Build on phone is Formula and Plain English only
 - [x] B-16 IDE keys: F5 debug, F9 breakpoint, F10 step bar, F11 step line, ⌘J panel, ⌘B rail, ⌘\ split, ⌘P file, ⌘⇧F search project
 - [x] B-66 Default mode for new strategies (simple or portfolio) in Customise
-- [ ] B-100 Customise: personal templates, parameter ranges per strategy, default sizing and costs per user, editor font and keymap **Partly.** Left: default costs per user and parameter ranges per strategy
+- [x] B-100 Customise: personal templates, parameter ranges per strategy, default sizing and costs per user, editor font and keymap
 - [x] B-101 Monaco palette and the app palette merged into one list, grouped Editor, Run, View, Studio
 - [x] B-135 Customise: default mode, default exits and sizing profile from Library, blocks palette order, block colours and compact or expanded view
 - [ ] B-140 Inline ⌘K edit on a selection, shown as a diff to accept or reject (AI is an owner decision) **Later.** AI comes later (OD-11)
@@ -291,13 +291,13 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] EX-19 Profiles: settings, shortcuts and layouts saved together
 - [x] EX-20 Click a trade or a bar to reach the code that made it
 - [x] EX-21 Save any indicator, transform, filter or plot as an artefact and reuse it in other strategies
-- [ ] EX-22 One output stream where a block can be a log, table, plot or metric
-- [ ] EX-23 Tags, sharing and a test run for each snippet
-- [ ] EX-24 Live share with cursors, once teams exist
+- [ ] EX-22 One output stream where a block can be a log, table, plot or metric **Dropped.** `# %%` cells and the Console already mix logs, tables, plots and values in one stream
+- [ ] EX-23 Tags, sharing and a test run for each snippet **Dropped.** tags and a test run work; sharing needs teams
+- [ ] EX-24 Live share with cursors, once teams exist **Dropped.** one person works on a strategy at a time; the editing lock covers two tabs
 - [x] EX-25 More risk rules: orders per day and a cool-down after losses
-- [ ] EX-26 List of the next 10 rebalance dates before a run
+- [x] EX-26 List of the next 10 rebalance dates before a run
 - [ ] EX-27 ML lab models and Research signals as inputs to a rule
-- [ ] EX-28 Git sync for a strategy project
+- [ ] EX-28 Git sync for a strategy project **Dropped.** versions, branches and zip export cover it; git belongs on the user's machine
 - [ ] EX-29 AI: explain the paused bar, critique a robustness run, next-edit completion, rules file **Later.** AI comes later (OD-11)
 
 ### Build: smaller items from the IDE catalogue
@@ -316,7 +316,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] EX-67 Plots menu: show or hide each series and change its colour
 - [x] EX-68 Compare one strategy across several symbols from the Console
 - [x] EX-69 Rerun the last run with the same settings
-- [ ] EX-70 Rerun only the symbols that failed **Partly.** Left: not found in the code, though DEV_IDEAS marks it built
+- [ ] EX-70 Rerun only the symbols that failed **Dropped.** a run has one outcome for the whole universe, so no single symbol can fail
 - [x] EX-71 Output: soft wrap, scroll to end, clear, and pin an output to its own tab
 - [x] EX-72 Console: each command is a block with status and time; jump between blocks, search and pin history
 - [x] EX-73 Console: click `file.py:42`, a date or a link in the output; "did you mean" on typos
@@ -338,17 +338,17 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - [x] EX-86 Vector mode: `signals(df)` for fast research
 - [x] EX-87 Hook when names enter or leave the universe
 - [x] EX-88 Rebalance on the last trading day, or on named weekdays
-- [ ] EX-89 Split a large strategy into universe, signal, sizing, risk and execution files
+- [x] EX-89 Split a large strategy into universe, signal, sizing, risk and execution files
 - [x] EX-90 Indicators on the strategy's own equity curve
 - [x] EX-91 Badge that shows an indicator gives the same result bar by bar and all at once
-- [ ] EX-92 Show the order of events inside one bar
+- [x] EX-92 Show the order of events inside one bar
 - [x] EX-93 Preview of what an order would do now: size, cost, margin
 - [x] EX-94 Debugger: pause on any exception; step into and out of a function
-- [ ] EX-95 Call hierarchy for a function
-- [ ] EX-96 Diff any two files
-- [ ] EX-97 Blocks that loop over symbols, tag a trade or send a notice
-- [ ] EX-98 Filter templates by style, complexity and mode
-- [ ] EX-99 More editor choices: font family, cursor, whitespace, line numbers, tab size, themes
+- [ ] EX-95 Call hierarchy for a function **Dropped.** find references answers the same question in files this small
+- [x] EX-96 Diff any two files
+- [ ] EX-97 Blocks that loop over symbols, tag a trade or send a notice **Dropped.** allocation trees loop over symbols, orders take tags in Python, and alerts send notices
+- [x] EX-98 Filter templates by style, complexity and mode
+- [x] EX-99 More editor choices: font family, cursor, whitespace, line numbers, tab size, themes
 - [x] EX-100 Report how much of a run's time and memory limit was used
 
 ## Chart (inside Build)
@@ -948,7 +948,7 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] RV-8 Results: Tearsheet and Robustness reachable from Results, not only the report page
 - [ ] RV-9 Results open in the right pane beside the code instead of replacing it
 - [ ] RV-10 One run vocabulary and one Run menu: Preview, Quick run, Full run
-- [ ] RV-11 DataTable: the money rule formats any numeric `value` column with 2 decimals; restrict it so Run settings (e.g. slippage 0.0005) is not shown as 0.00
+- [x] RV-11 DataTable: the money rule formats any numeric `value` column with 2 decimals; restrict it so Run settings (e.g. slippage 0.0005) is not shown as 0.00
 - [ ] RV-12 DEV_IDEAS: dated chart decision log
 - [ ] RV-13 DEV_IDEAS: fix status drift; statuses checked by tests, not by hand
 - [ ] RV-14 DEV_IDEAS: freeze rule and quality gates (widths, metrics)

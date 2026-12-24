@@ -1318,3 +1318,14 @@ class Strategy:
     assert caught["line"] == 10 and caught["exception"].startswith("AttributeError")
     code = code.replace("except Exception:\n            b = 0", "finally:\n            b = 0")
     assert debug(breakpoint={"line": 1, "exceptions": True})["breakpoint"]["line"] == 10
+
+
+def test_debugger_uses_the_strategy_s_own_universe(studio):
+    code = """class Strategy:
+    universe = ["AAA", "BBB"]
+    def on_data(self, ctx):
+        self.names = len(ctx.symbols)
+"""
+    date = studio.post("/api/studio-v3/preview", json={"symbol": "SPY", "spec": {"code": code}}).json()["bars"][5]["date"]
+    out = studio.post("/api/studio-v3/build/debug", json={"symbol": "SPY", "date": date, "spec": {"code": code}}).json()
+    assert out["symbol"] == "AAA" and out["state"]["names"] == 2

@@ -34,6 +34,7 @@ from app.services.studio_v3.core import (
     plain,
     pycode,
     qc_import,
+    sessions,
     store,
     strategy_tests,
     ta,
@@ -127,8 +128,10 @@ def bars(symbols: str, tf: str = "1d", start: str | None = Query(None, alias="fr
 @router.post("/compile")
 def compile_strategy(request: SpecRequest) -> dict[str, Any]:
     t0 = time.perf_counter()
-    out = compiler.compile_spec(_spec(request.spec))
-    return {**out, "ms": round((time.perf_counter() - t0) * 1000, 2)}
+    spec = _spec(request.spec)
+    out = compiler.compile_spec(spec)
+    schedule = sessions.schedule_of(spec.code) if spec.code.strip() else spec.frequency
+    return {**out, "ms": round((time.perf_counter() - t0) * 1000, 2), "next_sessions": sessions.upcoming(schedule, pd.Timestamp.now(tz="America/New_York").tz_localize(None))}
 
 
 class PlainRequest(BaseModel):
@@ -753,6 +756,7 @@ class BuildDebugResult(BaseModel):
     context: dict[str, float | None]
     orders: list[DebugOrder]
     fills: list[DebugFill]
+    events: list[dict[str, Any]] = []  # this bar's order events in the order they happened
     previous_date: str | None
     next_date: str | None
     breakpoint: DebugBreakpointHit | None = None
@@ -761,15 +765,17 @@ class BuildDebugResult(BaseModel):
 
 @router.post("/build/debug", response_model=BuildDebugResult, response_model_exclude_unset=True)
 def debug_python(request: BuildDebugRequest) -> dict:
-    symbol = normalize_symbol(request.symbol)
-    settings = request.settings or Settings(symbols=[symbol], benchmark="")
+    symbol, settings, spec = normalize_symbol(request.symbol), request.settings, _spec(request.spec)
+    if settings is None:  # the preview's universe, so a paused bar shows the trades the preview shows
+        names = backtest.resolve_universe(pycode.universe_attribute(spec.code), [symbol])
+        symbol = symbol if symbol in names else names[0]
+        settings = Settings(symbols=names, benchmark="")
     if request.step_line and (not request.breakpoint or request.step or request.event):
         raise HTTPException(422, "Step a line from a paused file and line: send `breakpoint` with step_line and no step or event.")
     if sum(bool(item) for item in (request.step, request.event, request.breakpoint)) > 1:
         raise HTTPException(422, "Choose a session step, event jump or breakpoint.")
     if (request.event == "equity") != (request.loss_fraction is not None):
         raise HTTPException(422, "Set loss_fraction only for an equity event.")
-    spec = _spec(request.spec)
     breakpoint = None
     if request.breakpoint:
         source = spec.project_files().get(request.breakpoint.file)

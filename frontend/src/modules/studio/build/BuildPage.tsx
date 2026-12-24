@@ -12,7 +12,7 @@ import { copyText, studio, useTemplates, type Compiled, type Ledger } from "../a
 import { TimeSeries } from "@/charts/TimeSeries";
 import { TrialChip } from "../RunHeader";
 import { GroupEditor, groupFormula, paletteOrder, toGroup } from "./BlockRows";
-import { REBINDABLE } from "./CodeEditor";
+import { EDITOR_FONTS, REBINDABLE } from "./CodeEditor";
 import { FIXED, conflictWith } from "./keymap";
 import { useServerPref } from "./serverPref";
 import { BranchDialog } from "./Branches";
@@ -25,6 +25,7 @@ import type { DevPreview, Logpoint, QuickRun, Saved } from "./devTypes";
 import { Palette, type Command } from "./Palette";
 import { specDiff, type Group } from "./blocks";
 import { Finder } from "./Finder";
+import { useStyleFilter } from "./StyleFilter";
 import { BLANK_TREE, TreeEditor, type Tree } from "./TreeEditor";
 import "../studio.css";
 
@@ -70,11 +71,12 @@ const LIMITS: FieldSpec[] = [
   { key: "max_drawdown", label: "Max drawdown", pct: true, start: 0.25 }, { key: "max_drawdown_months", label: "Drawdown months", start: 12 }, { key: "min_trades", label: "Min trades", start: 30 },
   { key: "min_years", label: "Min years", start: 5 }, { key: "max_beta", label: "Max beta", start: 0.5 }, { key: "max_cost_share", label: "Max cost share", pct: true, start: 0.3 },
   { key: "min_start_pass", label: "Start dates passing", pct: true, start: 0.7 }];
-type Defaults = { ui: "simple" | "dev"; mode: "blocks" | "formula" | "english"; exits: Values; sizing: Spec["sizing"]; compact: boolean; palette: string[]; keys: Record<string, string>; wrap: boolean; hints?: boolean; rulers: number; ligatures: boolean; minimap: boolean; lens: boolean };
+type Defaults = { ui: "simple" | "dev"; mode: "blocks" | "formula" | "english"; exits: Values; sizing: Spec["sizing"]; compact: boolean; palette: string[]; keys: Record<string, string>; wrap: boolean; hints?: boolean; rulers: number; ligatures: boolean; minimap: boolean; lens: boolean; family: string; cursor: string; whitespace: boolean; numbers: string; tab: number };
 type Profile = { name: string; defaults: Partial<Defaults>; layouts?: unknown; keys?: Record<string, string> };
 /** What a profile captures besides the Build defaults: theme, appearance, run configurations, layouts, editor font. */
 const PROFILE_KEYS = ["ws-theme", "ws-prefs", "studio:runconfigs", "studio:dev:workspaces", "studio:dev:font", "studio:dev:chartafterrun", "studio:chart:watch", "studio:chart:view"];
-const writeDefaults = (d: Partial<Defaults>) => { try { localStorage.setItem("studio:build:defaults", JSON.stringify(d)); localStorage.removeItem("studio:build:ui"); } catch { /* blocked */ } void studio("PUT", "/build/prefs/settings", d).catch(() => undefined); };
+const writeDefaults = (settings: Partial<Defaults>) => { const d = { ...settings, groups: (readDefaults() as { groups?: unknown }).groups }; // saved rule groups are content, not a setting to reset
+  try { localStorage.setItem("studio:build:defaults", JSON.stringify(d)); localStorage.removeItem("studio:build:ui"); } catch { /* blocked */ } void studio("PUT", "/build/prefs/settings", d).catch(() => undefined); };
 const readDefaults = (): Partial<Defaults> => { try { return JSON.parse(localStorage.getItem("studio:build:defaults") ?? "{}") as Partial<Defaults>; } catch { return {}; } };
 const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed");
 
@@ -158,6 +160,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
   // ?symbol= opens the preview on a name (Backtest → "on the chart" links here).
   const [symbol, setSymbol] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("symbol")?.toUpperCase()) || "SPY");
   const [years, setYears] = useState(5);
+  const starters = useStyleFilter(templates.data ?? []);
   const [roles, setRoles] = useState<string[]>([]); // optional rules opened but still empty
   const [auto, setAuto] = useState(() => { try { return localStorage.getItem("studio:build:auto") !== "off"; } catch { return true; } });
   const [previewed, setPreviewed] = useState<string | null>(null);
@@ -544,7 +547,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
           {ui === "dev" ? <details className="bd-card dv-preview-details">
             <summary>What it does</summary>
             <p className="bd-desc">{compiled?.description || "—"}</p>
-          </details> : <section className="bd-card"><h3>What it does</h3><p className="bd-desc">{compiled?.description || "—"}</p></section>}
+          </details> : <section className="bd-card"><h3>What it does</h3><p className="bd-desc">{compiled?.description || "—"}</p>{compiled?.next_sessions?.length ? <p className="bd-meta" style={{ margin: 0 }} title={compiled.next_sessions.join("\n")}>Next {compiled.next_sessions.slice(0, 3).map((d) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })).join(", ")}</p> : null}</section>}
     </>
   );
   const paramsCard = (
@@ -657,12 +660,13 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
       {ui === "simple" && blank && templates.data ? (
         <section className="bd-card">
           <h3>Start from</h3>
+          {starters.chips}
           <div className="bd-tpls">
             {mine.map((t) => (
               <div key={`m-${t.name}`} className="bd-tpl-mine"><button type="button" className="bd-tpl" onClick={() => applyTemplate(t)}><b>{t.name}</b><span>{t.rule}</span></button>
                 <button type="button" className="icon-btn" aria-label={`Delete template ${t.name}`} onClick={() => saveMine(mine.filter((x) => x !== t))}><Trash2 size={12} /></button></div>
             ))}
-            {templates.data.map((t) => (
+            {starters.shown.map((t) => (
               <button key={t.name} className="bd-tpl" onClick={() => applyTemplate(t)}><b>{t.name}</b><span>{t.rule}</span><TplStat name={t.name} /></button>
             ))}
           </div>
@@ -782,7 +786,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
           <h3>Exits</h3>
           <Fields add="Exit" fields={EXITS} values={spec.exits} off={0} onChange={(v) => edit({ exits: v as Values })} />
         </section>
-        <section className="bd-card">
+        <section className="bd-card" hidden={!!spec.tree}>
           <h3>Sizing</h3>
           <div className="bd-nums">
             <label className="bd-num"><span>Mode</span>
@@ -881,6 +885,11 @@ function CustomiseDialog({ spec, onClose, sections = [], start, font, onFont }: 
         <label className="bd-num"><span>Editor minimap</span><input type="checkbox" checked={!!d.minimap} onChange={(e) => setD({ ...d, minimap: e.target.checked })} /></label>
         <label className="bd-num"><span>Editor ligatures</span><input type="checkbox" checked={!!d.ligatures} onChange={(e) => setD({ ...d, ligatures: e.target.checked })} /></label>
         {onFont ? <label className="bd-num"><span>Editor font size</span><Segmented<number> label="Editor font size" value={font ?? 13} onChange={onFont} options={[12, 13, 14, 15].map((v) => ({ value: v, label: String(v) }))} /></label> : null}
+        <label className="bd-num"><span>Editor font</span><select className="input" value={d.family ?? "JetBrains Mono"} onChange={(e) => setD({ ...d, family: e.target.value })}>{EDITOR_FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
+        <label className="bd-num"><span>Line numbers</span><Segmented<string> label="Line numbers" value={d.numbers ?? "on"} onChange={(numbers) => setD({ ...d, numbers })} options={[{ value: "on", label: "All" }, { value: "relative", label: "Relative" }, { value: "off", label: "None" }]} /></label>
+        <label className="bd-num"><span>Cursor</span><Segmented<string> label="Cursor" value={d.cursor ?? "line"} onChange={(cursor) => setD({ ...d, cursor })} options={[{ value: "line", label: "Line" }, { value: "block", label: "Block" }, { value: "underline", label: "Underline" }]} /></label>
+        <label className="bd-num"><span>Tab size</span><Segmented<number> label="Tab size" value={d.tab ?? 4} onChange={(tab) => setD({ ...d, tab })} options={[2, 4, 8].map((v) => ({ value: v, label: String(v) }))} /></label>
+        <label className="bd-num"><span>Show spaces</span><input type="checkbox" checked={!!d.whitespace} onChange={(e) => setD({ ...d, whitespace: e.target.checked })} /></label>
         <label className="bd-num"><span>Run and Debug lenses above Strategy</span><input type="checkbox" checked={!!d.lens} onChange={(e) => setD({ ...d, lens: e.target.checked })} /></label>
       </div> : null}
       {show("Keybindings") ? <div className="bd-nums">

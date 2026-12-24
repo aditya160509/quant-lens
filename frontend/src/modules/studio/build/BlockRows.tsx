@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Copy, Eye, EyeOff, FolderPlus, Plus, X } from "lucide-react";
+import { BookmarkPlus, ChevronDown, ChevronRight, Copy, Eye, EyeOff, FolderPlus, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { copyText } from "../api";
+import toast from "react-hot-toast";
+import { copyText, studio } from "../api";
 import { fromFormula, OPS, toFormula, type Group, type Item, type Leaf } from "./blocks";
 
 export const KINDS: [string, string][] = [
@@ -18,6 +19,23 @@ const rowKeys = new WeakMap<object, string | number>();
 let nextRowKey = 0;
 const rowKey = (item: Item, i: number): string | number => { if (typeof item === "string") return `s${i}`; let k = rowKeys.get(item); if (k === undefined) rowKeys.set(item, (k = ++nextRowKey)); return k; };
 const keep = (from: Item, to: Item, i: number) => { if (typeof to !== "string" && from !== to) rowKeys.set(to, rowKey(from, i)); };
+
+type Saved = { name: string; group: Group };
+const DEFAULTS = "studio:build:defaults";
+/** Rule groups saved as blocks (B-134). They live with the Build settings, so they follow the user to any browser. */
+const savedGroups = (): Saved[] => { try { return (JSON.parse(localStorage.getItem(DEFAULTS) ?? "{}") as { groups?: Saved[] }).groups ?? []; } catch { return []; } };
+function storeGroups(groups: Saved[]) {
+  try {
+    const next = { ...(JSON.parse(localStorage.getItem(DEFAULTS) ?? "{}") as object), groups };
+    localStorage.setItem(DEFAULTS, JSON.stringify(next));
+    void studio("PUT", "/build/prefs/settings", next).catch(() => undefined);
+  } catch { toast.error("The group could not be saved"); }
+}
+function saveGroup(group: Group) {
+  const name = window.prompt("Save group as")?.trim(); if (!name) return;
+  storeGroups([...savedGroups().filter((g) => g.name !== name), { name, group }]);
+  toast.success(`Saved ${name}`);
+}
 
 /** One rule as an Any/All tree of conditions, nested to any depth; each condition can be switched off without deleting it (B-105, B-107). */
 export function GroupEditor({ id, group, onChange, suggestions, depth = 0, onRemove }: {
@@ -42,6 +60,7 @@ export function GroupEditor({ id, group, onChange, suggestions, depth = 0, onRem
         <span className="gx-sum">{group.items.length} condition{group.items.length === 1 ? "" : "s"}</span>
         <span style={{ flex: 1 }} />
         <button className="icon-btn" title="Copy as code" aria-label="Copy as code" onClick={() => void copyText(groupFormula(group))}><Copy size={12} /></button>
+        <button className="icon-btn" title="Save as a block" aria-label="Save as a block" disabled={!groupFormula(group)} onClick={() => saveGroup(group)}><BookmarkPlus size={12} /></button>
         {onRemove ? <button className="icon-btn" aria-label="Remove group" onClick={onRemove}><X size={12} /></button> : null}
       </div>
       {open ? (
@@ -50,9 +69,14 @@ export function GroupEditor({ id, group, onChange, suggestions, depth = 0, onRem
             ? <GroupEditor key={rowKey(item, i)} id={id} group={item} depth={depth + 1} suggestions={suggestions} onChange={(g) => set(i, g)} onRemove={() => set(i, null)} />
             : <Condition key={rowKey(item, i)} id={id} item={leaf(item)} onChange={(l) => set(i, l)} onRemove={() => set(i, null)} onDuplicate={() => onChange({ ...group, items: [...group.items.slice(0, i + 1), { ...leaf(item) }, ...group.items.slice(i + 1)] })} />)}
           <div className="gx-add">
-            <select ref={addRef} className="input" aria-label="Add condition" aria-keyshortcuts="/" value="" onChange={(e) => { if (e.target.value !== "-") add({ rule: e.target.value, enabled: true }); }}>
+            <select ref={addRef} className="input" aria-label="Add condition" aria-keyshortcuts="/" value="" onChange={(e) => {
+              const v = e.target.value, mine = v.startsWith("saved:") ? savedGroups().find((g) => g.name === v.slice(6)) : null;
+              if (mine) add(structuredClone(mine.group)); else if (v.startsWith("forget:")) storeGroups(savedGroups().filter((g) => g.name !== v.slice(7))); else add({ rule: v, enabled: true });
+            }}>
               <option value="" disabled hidden>Condition</option>
               {paletteOrder().map(([v, l]) => <option key={l} value={v}>{l}</option>)}
+              {savedGroups().length ? <><optgroup label="Saved">{savedGroups().map((g) => <option key={g.name} value={`saved:${g.name}`}>{g.name}</option>)}</optgroup>
+                <optgroup label="Delete saved">{savedGroups().map((g) => <option key={g.name} value={`forget:${g.name}`}>{g.name}</option>)}</optgroup></> : null}
             </select>
             <button className="btn sm ghost" disabled={depth >= 6} title={depth >= 6 ? "Groups nest at most 6 deep" : undefined} onClick={() => add({ op: group.op === "all" ? "any" : "all", items: [{ rule: "", enabled: true }] })}><FolderPlus size={12} />Group</button>
           </div>

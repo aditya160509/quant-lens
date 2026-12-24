@@ -16,6 +16,7 @@ import { RECIPES } from "./recipes";
 import { useLayout } from "@/workspace/layout";
 import { CodeEditor, type EditorAction, type Problem } from "./CodeEditor";
 import { useServerPref } from "./serverPref";
+import { useStyleFilter } from "./StyleFilter";
 import { DevChart } from "./DevChart";
 import { chartChannel } from "./ChartPopout";
 import { RunConfigsEditor, useRunConfigs } from "./RunConfigs";
@@ -161,7 +162,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const [opt, setOpt] = useState({ regex: false, caseSensitive: false, word: false });
   const [docs, setDocs] = useState<(Member & { scope: string })[] | null>(null);
   const [docQ, setDocQ] = useState("");
-  const [diff, setDiff] = useState<{ version: number; files: Record<string, string>; to?: { version: number; files: Record<string, string> } } | null>(null);
+  const [diff, setDiff] = useState<{ version: number; name?: string; files: Record<string, string>; to?: { version: number; files: Record<string, string> } } | null>(null);
   const shelfKey = `studio:shelf:${strategyId ?? "draft"}`;
   const [shelf, setShelf] = useState<Shelved[]>(() => { try { return JSON.parse(localStorage.getItem(shelfKey) ?? "[]"); } catch { return []; } });
   const writeShelf = (next: Shelved[]) => { setShelf(next); try { localStorage.setItem(shelfKey, JSON.stringify(next)); } catch { toast.error("Shelf could not be saved"); } };
@@ -206,6 +207,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const insertAt = useRef<((text: string) => void) | null>(null);
   const qcRef = useRef<HTMLDialogElement>(null);
   const pyTemplates = usePyTemplates();
+  const pyStarters = useStyleFilter(pyTemplates.data ?? []);
   const source = files[active] ?? "";
 
   // Inputs: params = {"name": (default, min, max, step)} in class Strategy, plus saved overrides; editing one re-runs the preview.
@@ -588,6 +590,15 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     const load = (n: number) => studio<{ files: Record<string, string> }>("GET", `/strategies/${strategyId}/files?version=${n}`).then((r) => r.files);
     void Promise.all([load(v), right == null ? null : load(right)]).then(([files, to]) => setDiff({ version: v, files, to: right != null && to ? { version: right, files: to } : undefined }), (e: Error) => toast.error(e.message));
   };
+  // Diff the open file against any other file of the project.
+  const compareFile = () => {
+    const others = Object.keys(files).filter((f) => f !== active);
+    if (!others.length) return toast("There is no second file to compare with");
+    const name = window.prompt(`Compare ${active} with`, others[0])?.trim();
+    if (!name) return;
+    if (!(name in files)) return toast.error(`There is no ${name}. Choose from ${others.join(", ")}`);
+    setView("code"); setDiff({ version: 0, name, files: { [active]: files[name] } });
+  };
   // Park the draft's files on the shelf, then reset the draft to the latest saved version (⌘Z undoes the reset).
   const shelveChanges = () => {
     const last = timeline[timeline.length - 1]?.version;
@@ -765,6 +776,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
     { id: "studio.rerun", label: "Run: rerun last", run: () => rerunLast() },
     { id: "studio.runonsave", label: `Run: run on save ${rc.runOnSave ? "(on)" : "(off)"}`, run: () => rc.setRunOnSave(!rc.runOnSave) },
     { id: "studio.newfile", label: "File: new", run: () => addFile() },
+    { id: "studio.comparefile", label: "File: compare with another file", run: () => compareFile() },
     { id: "studio.newscratch", label: "File: new scratch file", run: () => addScratch() },
     { id: "studio.bm", label: "Bookmark: toggle", keys: (m) => [m.KeyMod.CtrlCmd | m.KeyMod.Alt | m.KeyCode.KeyK], run: (line) => toggleBm(line) },
     { id: "studio.bmnext", label: "Bookmark: next", keys: (m) => [m.KeyMod.CtrlCmd | m.KeyMod.Alt | m.KeyCode.Period], run: (line) => bmJump(1, line) },
@@ -1090,7 +1102,8 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
             </div>
           ) : (
             <div className="dv-list">
-              {(pyTemplates.data ?? []).map((t) => <button key={t.name} className="dv-tpl" onClick={() => { edit({ ...(t.spec as Partial<Spec>) }); setOpen(["main.py"]); setActive("main.py"); }}><b>{t.name}</b><span>{t.rule}</span></button>)}
+              {pyStarters.chips}
+              {pyStarters.shown.map((t) => <button key={t.name} className="dv-tpl" onClick={() => { edit({ ...(t.spec as Partial<Spec>) }); setOpen(["main.py"]); setActive("main.py"); }}><b>{t.name}</b><span>{t.rule}</span></button>)}
               <button className="btn sm ghost" onClick={() => { setQc(null); qcRef.current?.showModal(); }}><Upload size={13} />QuantConnect algorithm</button>
               <h4 className="dv-sub">My snippets</h4>
               {(() => { const all = [...new Set(snippets.flatMap((sn) => sn.tags ?? []))].sort(); return all.length ? <div className="dv-chips">{all.map((t) => <button key={t} className="pill" aria-pressed={snipTag === t} onClick={() => setSnipTag((x) => (x === t ? null : t))}>{t}</button>)}</div> : null; })()}
@@ -1106,6 +1119,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
               {artefacts.map((a) => (
                 <div key={a.name} className="dv-file">
                   <button className="dv-item" title={`Add lib_${a.name}.py to this strategy`} onClick={() => addArtefact(a)}><code>{a.kind}</code>{a.name}</button>
+                  {`lib_${a.name}.py` in files && files[`lib_${a.name}.py`] !== a.code ? <button className="btn sm" title={`lib_${a.name}.py here is not the saved version`} onClick={() => addArtefact(a)}>Update</button> : null}
                   <button className="icon-btn" aria-label={`Delete artefact ${a.name}`} onClick={() => { if (window.confirm(`Delete artefact ${a.name}?`)) setArtefacts((x) => x.filter((y) => y.name !== a.name)); }}><Trash2 size={12} /></button>
                 </div>
               ))}
@@ -1131,7 +1145,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
             </div>
           ))}
           {extra.map((v) => <div key={v} role="tab" aria-selected={view === v} className="dv-tab" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setView(v); } }} onClick={() => setView(v)}>{VIEW_LABEL[v]}<button className="icon-btn" aria-label={`Close ${v}`} onClick={(e) => { e.stopPropagation(); closeView(v); }}><X size={11} /></button></div>)}
-          {diff ? <div role="tab" aria-selected className="dv-tab">v{diff.version} ↔ {diff.to ? `v${diff.to.version}` : "draft"} · {active}<button className="icon-btn" aria-label="Close diff" onClick={() => setDiff(null)}><X size={11} /></button></div> : null}
+          {diff ? <div role="tab" aria-selected className="dv-tab">{diff.name ?? `v${diff.version}`} ↔ {diff.name ? active : <>{diff.to ? `v${diff.to.version}` : "draft"} · {active}</>}<button className="icon-btn" aria-label="Close diff" onClick={() => setDiff(null)}><X size={11} /></button></div> : null}
         </div>
         {view === "code" && !diff ? <nav className="dv-crumbs" aria-label="Breadcrumbs"><button onClick={() => revealRail("files")}>{active}</button>{crumbs.map((c) => <button key={`${c.name}${c.line}`} onClick={() => goto(active, c.line, c.column)}>{c.name}</button>)}</nav> : null}
         <div className="dv-editor">

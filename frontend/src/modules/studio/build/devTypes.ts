@@ -26,6 +26,7 @@ export type QuickRun = { job_id: string; level: "quick" | "full"; status: string
       period?: [string, string]; universe?: { requested?: number; held?: number }; holdout_from?: string | null; fill_model?: string; data_version?: string; exposure?: { time_in_market?: number } } } };
 export type Sym = { name: string; kind: string; line: number; column: number; children: Sym[] };
 export type Debug = { date: string; symbol: string; bar_index: number; state: Record<string, unknown>; context: Record<string, number | null>; orders: Record<string, unknown>[]; fills: Record<string, unknown>[];
+  events?: { symbol: string; state: string; side: string; quantity: number | null; price: number | null; note: string; tag: string }[];
   previous_date: string | null; next_date: string | null; breakpoint?: { file: string; line: number; hit_count: number; locals: Record<string, unknown>; stack?: { file: string; line: number; function: string }[]; exception?: string | null; watch?: { name: string; before: unknown; after: unknown } | null } | null; equity_change?: number | null };
 export type QC = { ok: boolean; code: string; symbols: string[]; converted: { line: number; before: string; after: string }[]; unconverted: { line: number; source: string; reason: string }[] };
 export type Member = { name: string; kind: string; signature: string | null; documentation: string | null };

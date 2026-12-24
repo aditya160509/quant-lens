@@ -1437,6 +1437,8 @@ def _debug_snapshot(adapter, account, submitted, bars, dates, symbols, n, captur
                     "quantity": float(holding.shares) if holding else 0,
                     **{field: _debug_value(float(series[t, n])) for field, series in bars.items()}},
         "orders": orders, "fills": captured_fills,
+        # What happened inside the bar, in the order the engine did it; the strategy sees the close, so its own orders come last.
+        "events": [{"symbol": symbols[row["sym"]], **{k: row[k] for k in ("state", "side", "quantity", "price", "note", "tag")}} for row in account.order_log if row["bar"] == t],
     }
 
 

@@ -165,3 +165,23 @@ def test_finder_splits_the_period_and_keeps_an_entry(monkeypatch):  # B-118
     assert out["tried"] == 12 == len(out["_trials"]) == len({t["hash"] for t in out["_trials"]}) and out["period"][0] < out["split_date"] < out["period"][1]
     assert all("sma(close, 30)" in row["entry"] for row in out["rows"]) and out["luck_sharpe"] > 0
     assert [r["family"] for r in finder.candidates(Strategy(), 4, 1, ["Dip", "Trend"])] == ["Trend", "Dip", "Trend", "Dip"]
+
+
+def test_next_rebalances_follow_nyse_holidays():  # EX-26
+    from app.services.studio_v3.core import sessions
+    after = pd.Timestamp("2024-03-20")
+    assert sessions.upcoming("month_end", after, 3) == ["2024-03-28", "2024-04-30", "2024-05-31"]
+    assert sessions.upcoming("friday", after, 3) == ["2024-03-22", "2024-03-28", "2024-04-05"]
+    assert sessions.upcoming("monday", pd.Timestamp("2024-05-22"), 2) == ["2024-05-28", "2024-06-03"]  # Memorial Day
+    assert sessions.upcoming("year_start", after, 2) == ["2025-01-02", "2026-01-02"] and len(sessions.upcoming("quarter_start", after)) == 10
+    assert sessions.upcoming("daily", after) == [] == sessions.upcoming(21, after)
+
+
+def test_every_starter_has_a_style_and_the_framework_trades():
+    from app.services.studio_v3.core import backtest, templates
+    from app.services.studio_v3.core.spec import Strategy
+    python = templates.list_python_templates()
+    assert {t["style"] for t in python + templates.list_templates()} == {"Reversion", "Breakout", "Momentum", "Allocation", "Trend"}
+    framework = next(t for t in python if t["name"] == "Python framework")
+    out = backtest.preview(Strategy(**framework["spec"]), "SPY", 2.0)
+    assert out["status"] == "ok" and out["trades"] and out["repaint"]["changed"] == 0

@@ -66,7 +66,7 @@ export function groupCols(cols: string[]): { head: string | null; span: number; 
 const ACR: Record<string, string> = { pnl: "P&L", mae: "MAE", mfe: "MFE", var: "VaR", cvar: "CVaR" };
 const colLabel = (c: string) => label(c).replace(/\b(pnl|mae|mfe|cvar|var)\b/gi, (m) => ACR[m.toLowerCase()]);
 
-const MONEY_COL = /(^|_)(pnl|p&l|costs?|fees?|avg_win|avg_loss|value|equity|price|entry|exit)$/i;
+const MONEY_COL = /(^|_)(pnl|p&l|costs?|fees?|avg_win|avg_loss|equity|price|entry|exit)$/i;
 const PCT_COL = /(^|_)(returns?|ret|drawdown|mae|mfe|win_rate)$/i;
 const COUNT_COL = /^(trades|bars|n|count)$|_(trades|bars|count|n)$/i;
 const SHARES_COL = /^(shares|qty|quantity)$/i;

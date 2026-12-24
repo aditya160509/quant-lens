@@ -52,11 +52,54 @@ TEMPLATES = [
 ]
 
 
+# What each starter tries to earn from, for the gallery's filter.
+_STYLES = (("Reversion", r"reversion|dip|reversal|bounce|fade|pullback|RSI|stochastic|consecutive|pivot"), ("Breakout", r"breakout|high|Donchian|channel|expansion|inside|outside|Bollinger|bar up"),
+           ("Momentum", r"momentum|rotation"), ("Allocation", r"risk parity|volatility target|framework|Low volatility|pairs|seasonality|ML"), ("Trend", r"."))
+
+
+def style(name: str) -> str:
+    return next(label for label, pattern in _STYLES if re.search(pattern, name, re.IGNORECASE))
+
+
 def list_templates() -> list[dict]:
-    return [{**t, "description": compile_spec(Strategy(**t["spec"]))["description"]} for t in TEMPLATES]
+    return [{**t, "style": style(t["name"]), "description": compile_spec(Strategy(**t["spec"]))["description"]} for t in TEMPLATES]
 
 
 PYTHON_TEMPLATES = [
+    _t("Python framework", "One job per file: what to trade, how to score it, how much to hold, when to stop, and how to order.", code='''from execution import send
+from risk import cap
+from signals import score
+from sizing import weights
+
+
+class Strategy:
+    universe = ["SPY", "QQQ", "IWM", "EFA", "TLT", "GLD"]
+    rebalance_schedule = "month_end"
+    warmup = 126
+
+    def on_data(self, ctx):
+        if ctx.rebalancing:
+            send(ctx, cap(ctx, weights(ctx, score(ctx))))
+''', files={
+        "signals.py": '''def score(ctx):
+    """{symbol: score}; higher is better."""
+    return dict(ctx.rank("roc(close, 126)", where="close > sma(close, 100)"))
+''',
+        "sizing.py": '''def weights(ctx, scores, names=3):
+    """Equal weight in the best names; the rest of the slots stay in cash."""
+    best = sorted(scores, key=scores.get, reverse=True)[:names]
+    return {symbol: 1 / names for symbol in best}
+''',
+        "risk.py": '''def cap(ctx, weights, drawdown=0.15):
+    """Halve everything while the account is this far below its peak of the last year."""
+    curve = ctx.equity_curve(252).to_numpy()
+    scale = 0.5 if curve[-1] < (1 - drawdown) * curve.max() else 1
+    return {symbol: weight * scale for symbol, weight in weights.items()}
+''',
+        "execution.py": '''def send(ctx, weights):
+    """Trade to the targets at the next open, leaving small drifts alone."""
+    ctx.target_weights({symbol: 0.98 * weights.get(symbol, 0) for symbol in ctx.symbols}, corridor=0.02)
+'''}),
     _t("Python trend", "Buy above the 100-session average and exit below it.", code='''class Strategy:
     warmup = 99
 
@@ -307,7 +350,7 @@ return {{"buy": np.isfinite(low_pivot), "sell": np.isfinite(high_pivot)}}"""),
 
 
 def list_python_templates() -> list[dict]:
-    return [{"name": template["name"], "rule": template["rule"], "spec": template["spec"],
+    return [{"name": template["name"], "rule": template["rule"], "spec": template["spec"], "style": style(template["name"]), "portfolio": "def on_data(" in template["spec"]["code"],
              "symbols": _universe(template["spec"]["code"]) or (["SPY", "QQQ"] if template["name"] == "Python pairs" else ["SPY", "QQQ", "IWM"])}
             for template in PYTHON_TEMPLATES + CLASSICS]
 

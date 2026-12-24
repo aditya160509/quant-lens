@@ -4,7 +4,7 @@ import { Bug, CornerDownRight, StepBack, StepForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DataTable } from "@/kit/DataTable";
 import { studio } from "../api";
-import { KV, pct } from "./DevParts";
+import { KV, pct, show } from "./DevParts";
 import type { Debug, Spec } from "./devTypes";
 
 /** What a breakpoint also needs: a condition, a hit number, another breakpoint first, or a value to watch. */
@@ -62,6 +62,7 @@ export function DebugPane({ spec, dbg, date, onDate, debug, onStepLine, goto, bp
             </form>
             {watchRows.map((r, i) => <div key={r.expression} className="dv-watch"><code>{r.expression}</code><b className={r.error && !(r.expression in (dbg.breakpoint?.locals ?? {})) ? "error" : undefined} title={r.error ?? r.history.map((h) => `${h.date}  ${h.value}`).join("\n")}>{r.error ? String((dbg.breakpoint?.locals ?? {})[r.expression] ?? r.error) : (typeof r.value === "number" ? +r.value.toFixed(4) : String(r.value))}</b>
               <button className="icon-btn" aria-label="Remove watch" onClick={() => { const w = watches.filter((_, k) => k !== i); setWatches(w); try { localStorage.setItem("studio:watch", JSON.stringify(w)); } catch { /* private window */ } }}>×</button></div>)}</div>
+          {dbg.events?.length ? <div><h4>This bar, in order</h4><ol className="dv-events">{dbg.events.map((e, i) => <li key={i}><b>{e.state}</b> {e.side}{e.quantity === null ? "" : ` ${show(e.quantity)}`} {e.symbol}{e.price === null ? "" : ` at ${show(e.price)}`}{[e.note, e.tag].filter(Boolean).map((x) => <i key={x}>{x}</i>)}</li>)}</ol></div> : null}
           <div><h4>Orders</h4>{dbg.orders.length ? <DataTable rows={dbg.orders} /> : <p className="dv-empty">None this bar</p>}
             <h4>Fills</h4>{dbg.fills.length ? <DataTable rows={dbg.fills} /> : <p className="dv-empty">None this bar</p>}</div>
         </div>
