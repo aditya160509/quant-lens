@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from app.services.studio_v3.core import goals, search, store
 from app.services.studio_v3.core import optimise as O
-from app.services.studio_v3.core import store
 from app.services.studio_v3.core.spec import Settings, Strategy
 
 RANGES = {"a": (0.0, 10.0, 1.0), "b": (0.0, 10.0, 1.0)}
@@ -46,10 +46,10 @@ def test_custom_objective_and_link_rule_are_checked_and_applied():
     from app.services.studio_v3.core import optimise as O
     from app.services.studio_v3.core.backtest import Refusal
 
-    assert O._arith("cagr / abs(max_drawdown)", {"cagr": 0.1, "max_drawdown": -0.2}) == pytest.approx(0.5)
-    assert O._arith("fast < slow", {"fast": 10, "slow": 50}) is True
+    assert goals.arith("cagr / abs(max_drawdown)", {"cagr": 0.1, "max_drawdown": -0.2}) == pytest.approx(0.5)
+    assert goals.arith("fast < slow", {"fast": 10, "slow": 50}) is True
     with pytest.raises(Refusal):
-        O.check_expr("__import__('os')", O.METRIC_NAMES)
+        goals.check_expr("__import__('os')", goals.NAMES)
     cells = [{"a": a, "b": b, "score": float(a + b)} for a in range(5) for b in range(5)]
     st = O.stability(cells, ["a", "b"], {"a": (0, 4, 1), "b": (0, 4, 1)}, {"a": 4, "b": 4})
     assert st["cells"] == 4 and st["within_20pct"] == 0.75  # (3,3)=6 is more than 20% below the best 8
@@ -69,7 +69,7 @@ def test_python_declared_parameters_are_used_by_preview_and_grid():
 """)
     compiled = C.compile_spec(spec)
     assert compiled["ok"] and compiled["parameters"]["shares"]["value"] == 2
-    assert O._ranges(spec) == {"shares": (1, 3, 1)}
+    assert (a := search.space_of(spec).axes["shares"]).lo == 1 and a.hi == 3 and a.step == 1
     prep = backtest.prepare(Settings(symbols=["SPY"]))
     for quantity in (1, 2, 3):
         result = backtest.simulate(spec, prep, Settings(symbols=["SPY"]), params={"shares": quantity})
@@ -242,3 +242,83 @@ def test_running_sums_give_the_same_sharpe_as_the_returns():
     p = choose.Panel(np.array([c["_equity"] for c in cells], dtype=float), np.arange(10.0)[:, None])
     r = p.r[4, 200:700]
     assert p.sharpe(200, 700)[4] == pytest.approx(r.mean() / r.std(ddof=1) * np.sqrt(252), rel=1e-6)
+
+
+def test_ranges_can_be_typed_and_parameters_can_follow_each_other():  # O-42, O-46, O-48, O-51
+    from app.services.studio_v3.core.backtest import Refusal
+
+    read = search.read_values
+    assert read("5..25:5") == {"min": 5, "max": 25, "step": 5} and read("50, 10 20") == {"values": [10, 20, 50]}
+    assert read("10..20:20%") == {"values": [10, 12, 14, 17]} and read("0.1..0.2:50%") == {"values": [0.1, 0.15]}
+    with pytest.raises(Refusal, match="ten"):
+        read("ten")
+    out = O.run_optimise(CROSS, Settings(symbols=["SPY"]), "grid", "sharpe", 50, space={"fast": {"values": "10, 20, 30"}}, link="slow = fast * 4 and fast < 30")
+    assert sorted((c["fast"], c["slow"]) for c in out["tables"]["cells"]) == [(10, 40), (20, 80)] and out["meta"]["parameters"] == ["fast", "slow"] and out["meta"]["removed"] == {"fast < 30": 1}
+    with pytest.raises(Refusal, match="no parameter speed"):
+        search.space_of(CROSS, link="speed = fast * 2")
+
+
+def test_the_automatic_search_runs_everything_when_it_fits():  # O-52
+    few = search.space_of(CROSS, {"fast": {"values": [10, 20]}, "slow": {"values": [100, 150, 200]}})
+    assert few.size() == 6 and search.choose_method(few, 6) == "grid" and search.choose_method(few, 5) == "sobol"
+    assert len(few.grid(6)) == 6 and len(search.space_of(CROSS).grid(100)) <= 100
+    tried = search.planned("random", search.space_of(CROSS), 30, 1)
+    assert tried[0] == {k: float(v) for k, v in CROSS.values().items()}  # O-59 the strategy's own setting goes first
+
+
+@pytest.mark.parametrize("method", ["zoom", "hill", "one_by_one", "bayesian"])
+def test_a_learning_search_climbs_the_wide_hill(method):  # O-53, O-55, O-56
+    space = search.Space({"a": search.Axis(0, 100, 1), "b": search.Axis(0, 100, 1)}, {"a": 5.0, "b": 95.0})
+    hill = lambda p: float(np.exp(-((p["a"] - 60) ** 2 + (p["b"] - 40) ** 2) / 800)) + (1.5 if (p["a"], p["b"]) == (5, 95) else 0)
+    steps, seen = search.plan(method, space, 120, 7), {}
+    batch, _ = next(steps)
+    while batch:
+        scores = [hill(p) for p in batch]
+        seen.update({tuple(p.values()): s for p, s in zip(batch, scores, strict=True)})
+        try:
+            batch, _ = steps.send(scores)
+        except StopIteration:
+            break
+    top = max((k for k in seen if k != (5, 95)), key=seen.get)
+    assert len(seen) <= 120 and abs(top[0] - 60) <= 8 and abs(top[1] - 40) <= 8
+
+
+def test_goals_by_hand():  # O-65 to O-70
+    dates = pd.bdate_range("2019-01-01", "2020-12-31")
+    r = np.where(np.arange(len(dates) - 1) % 2 == 0, 0.01, -0.005)
+    eq = np.concatenate([[1.0], np.cumprod(1 + r)])
+    frame = goals.Frame(dates, 0, len(dates), eq.copy())
+    m = goals.measure(eq, np.array([2.0, -1, -1, 3, -1, 2]), frame, np.array([0.02, -0.01, -0.01, 0.03, -0.01, 0.02]), np.array([1, 2, 3, 4, 5, 3]), np.full(len(eq), 0.5))
+    assert m["losing_streak"] == 2 and m["holding"] == 3 and m["expectancy"] == pytest.approx(0.04 / 6) and m["exposure"] == 0.5 and m["return_on_time"] == pytest.approx(m["cagr"])
+    assert m["beta"] == pytest.approx(1) and m["excess"] == pytest.approx(0) and m["alpha"] == pytest.approx(0) and m["tail_loss"] == pytest.approx(-0.005)
+    assert m["low_sharpe"] < m["sharpe"] and m["worst_year"] <= m["middle_year"] and m["cautious_factor"] < m["profit_factor"] == pytest.approx(7 / 3)
+    assert m["sharpe_without_best"] < m["sharpe"] and 0.9 < m["straightness"] <= 1
+    assert goals.broken(["trades >= 6", "losing_streak < 2"], m) == "breaks losing_streak < 2" and goals.broken(["trades >= 6"], m) is None
+
+
+def test_a_mix_ranks_so_no_number_drowns_another():  # O-67
+    rows = [{"sharpe": 1.0, "max_drawdown": -0.5}, {"sharpe": 2.0, "max_drawdown": -0.1}, {"sharpe": 900.0, "max_drawdown": -0.9}]
+    assert goals.mixed(rows, {"sharpe": 1, "max_drawdown": 1}) == pytest.approx([0.5, 5 / 6, 2 / 3])
+    out = O.run_optimise(CROSS, Settings(symbols=["SPY"]), "auto", "mix", 25, mix={"sharpe": 2, "worst_year": 1}, limit="trades >= 5")
+    scores = [c["score"] for c in out["tables"]["cells"] if c["score"] is not None]
+    assert scores == sorted(scores, reverse=True) and 0 < scores[-1] <= scores[0] <= 1
+
+
+def test_close_scores_can_go_to_the_quieter_setting_and_costs_can_be_raised():  # O-71, O-73
+    run = lambda **k: O.run_optimise(CROSS, Settings(symbols=["SPY"]), "grid", "sharpe", 60, **k)
+    plain, quiet, dear = run(), run(prefer="fewer_trades", close=0.2), run(costs=5.0)
+    trades = lambda r: next(c["trades"] for c in r["tables"]["cells"] if all(c[k] == v for k, v in r["meta"]["plateau"]["centre"].items()))
+    assert trades(quiet) <= trades(plain)
+    by = lambda r: {(c["fast"], c["slow"]): c["total_return"] for c in r["tables"]["cells"]}
+    assert all(by(dear)[k] <= v for k, v in by(plain).items())
+
+
+def test_a_run_without_names_uses_the_most_traded_and_says_it_is_hindsight(monkeypatch):  # O-162
+    from app.services.studio_v3.core import backtest, data
+
+    monkeypatch.setattr(backtest.data_loader, "parse_symbols", lambda *a, **k: [])
+    names = backtest._universe(Settings(top_n=5))
+    assert len(names) == 5 and names == list(data.most_traded(data.data_version())[:5]) and "SPY" in names
+    out = O.run_optimise(CROSS, Settings(top_n=5, start="2020-06-01", costs={"commission_bps": 0, "slippage_bps": 0}), "grid", "sharpe", 9)
+    said = " ".join(w["warning"] for w in out["tables"]["warnings"])
+    assert "hindsight" in said and "No costs" in said and "trades to choose" in said

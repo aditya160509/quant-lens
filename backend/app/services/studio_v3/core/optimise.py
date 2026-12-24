@@ -6,11 +6,8 @@ already simulated for the same strategy, settings and data comes from the cache.
 
 from __future__ import annotations
 
-import ast
 import hashlib
-import itertools
 import math
-import operator
 import os
 import time
 from collections import OrderedDict
@@ -25,134 +22,21 @@ from scipy.spatial import cKDTree
 from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle
 from app.services.shared import metrics as M
 
-from . import choose, data, engine, formula, limits, validate
+from . import choose, data, engine, formula, goals, limits, search, validate
 from . import compile as C
 from .backtest import Refusal, prepare, simulate
+from .goals import MORE, OBJECTIVES
 from .objective import ObjectiveError, Scorer
+from .search import METHODS, Space
 from .spec import Settings, Strategy
 from .store import effective_trials as store_effective
 
-OBJECTIVES = {"sharpe": "Sharpe", "cagr": "CAGR", "calmar": "Calmar", "sortino": "Sortino", "profit_factor": "Profit factor", "ulcer": "Return / Ulcer", "custom": "Formula", "python": "objective.py"}
-METHODS = {"grid": "Grid", "random": "Random", "sobol": "Sobol", "bayesian": "Bayesian", "genetic": "Genetic", "halving": "Halving"}
-BATCH = 8  # settings a learning search asks for at once; fixed, so the same seed gives the same search on any machine
 CACHE_CELLS = 5_000
+TRADES_EACH = 40  # trades per searched parameter below which a choice means little
 CURVES, CURVE_POINTS = 1_000, 96  # equity lines sent to the page: the best settings, thinned
-_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Pow: operator.pow, ast.USub: operator.neg,
-        ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge}
-METRIC_NAMES = ("sharpe", "cagr", "max_drawdown", "sortino", "trades", "total_return", "profit_factor", "ulcer", "win_rate", "calmar", "annual_vol")
-
-
-def _arith(expr: str, names: dict[str, float | None]) -> float | bool | None:
-    """Arithmetic and comparisons over named numbers; nothing else parses. None when a name has no value."""
-    def go(n):
-        if isinstance(n, ast.Expression):
-            return go(n.body)
-        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
-            return float(n.value)
-        if isinstance(n, ast.Name):
-            if n.id not in names:
-                raise ValueError(f"unknown name '{n.id}'")
-            return names[n.id]
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "abs" and len(n.args) == 1:
-            v = go(n.args[0])
-            return None if v is None else abs(v)
-        if isinstance(n, ast.UnaryOp) and type(n.op) in _OPS:
-            v = go(n.operand)
-            return None if v is None else _OPS[type(n.op)](v)
-        if isinstance(n, ast.BinOp) and type(n.op) in _OPS:
-            a, b = go(n.left), go(n.right)
-            if a is None or b is None or (isinstance(n.op, ast.Div) and b == 0):
-                return None
-            return _OPS[type(n.op)](a, b)
-        if isinstance(n, ast.Compare) and len(n.ops) == 1 and type(n.ops[0]) in _OPS:
-            a, b = go(n.left), go(n.comparators[0])
-            return None if a is None or b is None else _OPS[type(n.ops[0])](a, b)
-        raise ValueError("only numbers, names, + - * / **, abs() and one comparison")
-    return go(ast.parse(expr, mode="eval"))
-
-
-def check_expr(expr: str, names) -> None:
-    try:
-        _arith(expr, dict.fromkeys(names, 1.0))
-    except (SyntaxError, ValueError) as e:
-        raise Refusal(f"Cannot read '{expr}': {e}", [f"names allowed: {', '.join(names)}"]) from e
-
-
-def _ranges(spec: Strategy, space: dict | None = None) -> dict[str, tuple[float, float, float | None]]:
-    """What to search: each parameter's own range, or the one the setup sheet gives it ({name: {on, min, max, step}})."""
-    out = {}
-    for k, p in spec.parameter_definitions().items():
-        row = (space or {}).get(k) or {}
-        if row.get("on") is False:
-            continue
-        lo, hi, step = (row.get(f) if row.get(f) is not None else getattr(p, f) for f in ("min", "max", "step"))
-        if lo is not None and hi is not None and float(hi) > float(lo):
-            out[k] = (float(lo), float(hi), float(step) if step else None)
-    if not out:
-        raise Refusal("No parameter has a range to search.", ["give a parameter a lowest and highest value"])
-    return out
-
-
-def _grid(ranges: dict, n_max: int) -> list[dict[str, float]]:
-    k = len(ranges)
-    per = max(2, int(n_max ** (1 / k)))
-    axes = []
-    for lo, hi, step in ranges.values():
-        if step:
-            vals = np.arange(lo, hi + step / 2, step)
-            if len(vals) > per:
-                vals = vals[np.linspace(0, len(vals) - 1, per).round().astype(int)]
-        else:
-            vals = np.linspace(lo, hi, per)
-        axes.append(np.unique(np.round(vals, 6)))
-    return [dict(zip(ranges, c, strict=True)) for c in itertools.product(*axes)][:n_max]
-
-
-def _snap(v: float, lo: float, step: float | None) -> float:
-    return round(lo + round((v - lo) / step) * step, 6) if step else round(v, 6)
-
-
-def _random(ranges: dict, n: int, seed: int, logs: set[str] = frozenset()) -> list[dict[str, float]]:
-    rng = np.random.default_rng(seed)
-    def draw(k, lo, hi):
-        return float(np.exp(rng.uniform(np.log(lo), np.log(hi)))) if k in logs and lo > 0 else rng.uniform(lo, hi)
-    return [{k: _snap(draw(k, lo, hi), lo, step) for k, (lo, hi, step) in ranges.items()} for _ in range(n)]
-
-
-def _sobol(ranges: dict, n: int, seed: int, logs: set[str] = frozenset()) -> list[dict[str, float]]:
-    """Points spread evenly over the whole space: fewer gaps and clumps than random."""
-    from scipy.stats import qmc
-
-    points = qmc.Sobol(len(ranges), seed=seed).random_base2(max(1, math.ceil(math.log2(n))))[:n]
-    at = lambda u, k, lo, hi: math.exp(math.log(lo) + u * (math.log(hi) - math.log(lo))) if k in logs and lo > 0 else lo + u * (hi - lo)
-    return [{k: min(hi, _snap(at(u, k, lo, hi), lo, step)) for u, (k, (lo, hi, step)) in zip(row, ranges.items(), strict=True)} for row in points]
-
-
 def _month_ends(dates: pd.DatetimeIndex) -> np.ndarray:
     m = dates.year * 12 + dates.month
     return np.flatnonzero(np.append(m[1:] != m[:-1], True))
-
-
-def _measure(eq: np.ndarray, pnl: np.ndarray) -> dict:
-    """The sweep's statistics for one curve, by the same definitions as a full run but without its calendar tables."""
-    out = dict.fromkeys(METRIC_NAMES)
-    out["trades"] = len(pnl)
-    if len(eq) < 3 or not np.isfinite(eq).all() or (eq <= 0).any():
-        return out
-    r = eq[1:] / eq[:-1] - 1
-    dd = eq / np.maximum.accumulate(eq) - 1
-    sd, down = r.std(ddof=1), math.sqrt(float(np.mean(np.minimum(r, 0) ** 2)))
-    cagr, fall, ulcer = float((eq[-1] / eq[0]) ** (M.ANN / len(r)) - 1), float(dd.min()), math.sqrt(float(np.mean(dd**2)))
-    wins, losses = float(pnl[pnl > 0].sum()), float(-pnl[pnl < 0].sum())
-    out.update(sharpe=float(r.mean() / sd * math.sqrt(M.ANN)) if sd > 1e-12 else None, cagr=cagr, max_drawdown=fall, sortino=float(r.mean() * M.ANN / (down * math.sqrt(M.ANN))) if down > 1e-12 else None,
-               total_return=float(eq[-1] / eq[0] - 1), profit_factor=wins / losses if losses > 0 else None, ulcer=ulcer, win_rate=float((pnl > 0).mean()) if len(pnl) else None,
-               calmar=cagr / abs(fall) if fall < -1e-12 else None, annual_vol=float(sd * math.sqrt(M.ANN)))
-    return out
-
-
-def _value(m: dict, objective: str, custom: str) -> float | None:
-    v = (m["cagr"] / m["ulcer"] if m["cagr"] is not None and m["ulcer"] else None) if objective == "ulcer" else _arith(custom, {k: m.get(k) for k in METRIC_NAMES}) if objective == "custom" else m.get(objective)
-    return None if v is None or isinstance(v, bool) or not math.isfinite(v) else float(v)
 
 
 def plateau(cells: list[dict], names: list[str], ranges: dict, objective: str = "score") -> dict:
@@ -216,21 +100,24 @@ _cache: OrderedDict[tuple, dict] = OrderedDict()
 _pace: dict[tuple, float] = {}  # seconds the last fresh setting took, per strategy, settings and data
 
 
-def _cell(spec: Strategy, prep, settings: Settings, key: tuple, params: dict[str, float], cut: int, ends: np.ndarray) -> dict:
-    """One setting's in-sample and unseen statistics and curve, simulated once per strategy, settings and data."""
-    full = (*key, len(prep.panel.dates), cut, tuple(sorted(params.items())))
+def _cell(spec: Strategy, prep, settings: Settings, key: tuple, params: dict[str, float], frame: goals.Frame, ends: np.ndarray, costs: float = 1.0) -> dict:
+    """One setting's searched and unseen statistics and curve, simulated once per strategy, settings and data."""
+    cut, start = frame.cut, frame.start
+    full = (*key, len(prep.panel.dates), cut, start, costs, frame.half_life, frame.rules, frame.benchmark is not None, tuple(sorted(params.items())))
     hit = _cache.get(full)
     if hit is not None:
         _cache.move_to_end(full)
         return {**hit, "cached": True}
     t = time.perf_counter()
-    r = simulate(spec, prep, settings, params=params)
+    r = simulate(spec, prep, settings, params=params, cost_multiple=costs)
     closed = r.trades[r.trades[:, engine.T_REASON] != engine.R_OPEN] if len(r.trades) else np.zeros((0, engine.NT))
     exits = closed[:, engine.T_EXIT_BAR]
-    seen, unseen = closed[exits < cut], closed[exits >= cut]
+    seen, unseen = closed[(exits < cut) & (exits >= start)], closed[exits >= cut]
+    held = seen[:, engine.T_EXIT_BAR] - seen[:, engine.T_ENTRY_BAR]
     e = r.equity[ends]
-    out = {"m": _measure(r.equity[:cut], seen[:, engine.T_PNL]), "oos": _measure(r.equity[cut - 1:], unseen[:, engine.T_PNL]) if cut < len(r.equity) else None, "returns": e[1:] / e[:-1] - 1,
-           "equity": r.equity.astype(np.float32), "trades": {"pnl": seen[:, engine.T_PNL].tolist(), "return": seen[:, engine.T_RET].tolist(), "bars": (seen[:, engine.T_EXIT_BAR] - seen[:, engine.T_ENTRY_BAR]).tolist()}}
+    out = {"m": goals.measure(r.equity[start:cut], seen[:, engine.T_PNL], frame, seen[:, engine.T_RET], held, r.gross_exposure[start:cut]),
+           "oos": goals.measure(r.equity[cut - 1:], unseen[:, engine.T_PNL]) if cut < len(r.equity) else None, "returns": e[1:] / e[:-1] - 1,
+           "equity": r.equity.astype(np.float32), "trades": {"pnl": seen[:, engine.T_PNL].tolist(), "return": seen[:, engine.T_RET].tolist(), "bars": held.tolist()}}
     _cache[full] = out
     _pace[key] = time.perf_counter() - t
     while len(_cache) > CACHE_CELLS:
@@ -243,38 +130,36 @@ def _partial(cells: list[dict], names: list[str]) -> tuple:
     return ({"x": names[0], "y": names[1] if len(names) > 1 else None, "cells": [[c[names[0]], c[names[1]] if len(names) > 1 else 0, c["score"]] for c in cells]},)
 
 
-def _candidates(method: str, ranges: dict, n: int, seed: int, logs: set[str], allowed) -> list[dict[str, float]]:
-    """The settings a search without feedback will try, in order."""
-    draw = {"grid": lambda k: _grid(ranges, k), "random": lambda k: _random(ranges, k, seed, logs), "sobol": lambda k: _sobol(ranges, k, seed, logs), "halving": lambda k: _sobol(ranges, k, seed, logs)}[method]
-    for k in (n, n * 2, n * 4):  # a link rule rejects some; ask for more until enough pass
-        todo = list({tuple(p.values()): p for p in draw(k) if allowed(p)}.values())
-        if len(todo) >= n:
-            break
-    return todo[:n]
+def _warm(spec: Strategy, space: Space, prep) -> int:
+    """Sessions the longest look-back in the search still needs after the earlier prices the run holds, so a slow setting is not scored on a shorter period."""
+    far = [{k: hi for k, hi in zip(space.axes, [a.hi for a in space.axes.values()], strict=True)}, space.complete({k: a.hi for k, a in space.axes.items()}) or {}]
+    need = max(C.warmup_bars(spec.model_copy(update={"params": {k: p.model_copy(update={"value": f.get(k, p.value)}) for k, p in spec.params.items()}})) for f in far)
+    return max(0, need - prep.sig_bars.lead)
 
 
 def estimate(spec: Strategy, settings: Settings, method: str, n_max: int, space: dict | None = None, link: str = "", tried: float = 0) -> dict:
     """How many settings a sweep will run, how long it should take here, and the Sharpe luck alone would reach after that many tries."""
-    ranges = _ranges(spec, space)
-    if link:
-        check_expr(link, list(spec.parameter_definitions()))
-    logs = {k for k, p in spec.parameter_definitions().items() if ((space or {}).get(k) or {}).get("log", p.log)}
-    allowed = lambda p: not link or bool(_arith(link, {**spec.values(), **p}))
-    n = n_max if method in ("bayesian", "genetic") else len(_candidates(method, ranges, n_max, settings.seed, logs, allowed))
-    sample = [p for p in _random(ranges, 200, settings.seed + 1, logs) if allowed(p)][: max(12, 2 * _workers(spec))]
+    where = search.space_of(spec, space, link)
+    method = search.choose_method(where, n_max) if method == "auto" else method
+    if method not in METHODS:
+        raise Refusal("Unknown search method.", [f"methods: {', '.join(METHODS)}"])
+    n = int(min(n_max, where.size())) if method in search.LEARN else len(search.planned("sobol" if method == "halving" else method, where, n_max, settings.seed))
+    removed = dict(where.removed)
+    sample = [p for q in where.random(200, settings.seed + 1) if (p := where.complete(q))][: max(12, 2 * _workers(spec))]
     if not sample:
-        raise Refusal("The link rule rejects every setting.", ["loosen the link rule"])
+        raise Refusal("The rules between parameters reject every setting.", ["loosen a rule"])
     prep = _prepared(settings)
     dates = prep.panel.dates
-    key, ends = (spec.hash(), settings.hash(), data.data_version(), engine.ENGINE_VERSION), _month_ends(dates)
-    run = lambda p: _cell(spec, prep, settings, key, p, len(dates), ends)
+    key, ends, frame = (spec.hash(), settings.hash(), data.data_version(), engine.ENGINE_VERSION), _month_ends(dates), goals.Frame(dates, 0, len(dates), prep.benchmark)
+    run = lambda p: _cell(spec, prep, settings, key, p, frame, ends)
     run(sample[0])  # the first call also loads what later calls reuse
     with ThreadPoolExecutor(_workers(spec)) as pool:
         cells = list(pool.map(run, sample))
     each = _pace[key] / _workers(spec)
     sharpes = np.array([c["m"]["sharpe"] for c in cells if c["m"]["sharpe"] is not None])
     hurdle = _hurdle(tried + store_effective([c["returns"] for c in cells]), sharpes, len(dates))
-    return {"cells": n, "seconds": each * n * (0.5 if method == "halving" else 1), "cores": _workers(spec), "hurdle": hurdle, "tried": tried, "parameters": list(ranges)}
+    return {"cells": n, "seconds": each * n * (0.5 if method == "halving" else 1), "cores": _workers(spec), "hurdle": hurdle, "tried": tried, "parameters": [*where.axes, *where.derived], "method": METHODS[method], "removed": removed,
+            "trades": float(np.median([c["m"]["trades"] for c in cells])) / len(where.axes)}
 
 
 def _hurdle(independent: float, sharpes: np.ndarray, sessions: int) -> float | None:
@@ -305,8 +190,17 @@ def _forward(cells: list[dict], names: list[str], dates: pd.DatetimeIndex, cut: 
     return {"status": "ok", **summary, "windows": rows, "curve": curve}
 
 
-def _warnings(plat: dict, ranges: dict, cells: list[dict], unseen: float) -> list[dict]:
+def _warnings(plat: dict, ranges: dict, cells: list[dict], unseen: float, settings: Settings | None = None, market: np.ndarray | None = None) -> list[dict]:
     out = []
+    trades = [c["trades"] for c in cells if c.get("trades") is not None]
+    if trades and np.median(trades) < TRADES_EACH * len(ranges):
+        out.append({"level": "medium", "warning": f"{np.median(trades):.0f} trades to choose {len(ranges)} parameter{'s' if len(ranges) > 1 else ''}", "detail": f"About {TRADES_EACH} trades per parameter are needed before a choice means much. Add names or years, or search fewer parameters."})
+    if settings and not (settings.costs.commission_bps or settings.costs.commission_share or settings.costs.slippage_bps or settings.costs.slippage_range):
+        out.append({"level": "high", "warning": "No costs in this search", "detail": "Without costs a search drifts to settings that trade too often to survive them."})
+    if settings and not settings.symbols:
+        out.append({"level": "medium", "warning": "The names were picked with hindsight", "detail": "The default list holds today's largest names, so past winners are already in it. Expect less."})
+    if market is not None and len(market) and np.min(np.cumprod(1 + market) / np.maximum.accumulate(np.cumprod(1 + market)) - 1) > -0.2:
+        out.append({"level": "medium", "warning": "No bear market in the searched part", "detail": "The benchmark never fell 20%, so no setting was tested in one. Start the period earlier."})
     at_edge = [f"{n} {v:g}" for n, v in (plat.get("best") or {}).items() if v in ranges[n][:2] or (ranges[n][2] and min(v - ranges[n][0], ranges[n][1] - v) < ranges[n][2])]
     if plat.get("status") == "spike":
         out.append({"level": "high", "warning": "The best setting is a lone peak", "detail": "Its neighbours do far worse. Use the plateau, not the peak."})
@@ -321,23 +215,45 @@ def _warnings(plat: dict, ranges: dict, cells: list[dict], unseen: float) -> lis
     return out
 
 
+def _nearly(cells: list[dict], plat: dict, prefer: str, close: float) -> None:
+    """When settings on the plateau score within `close` of its middle, take the one the user would rather hold."""
+    if plat.get("status") != "plateau" or prefer not in PREFER or prefer == "score":
+        return
+    key, low = PREFER[prefer][1:]
+    line = plat["centre_score"] - close * abs(plat["centre_score"])
+    near = [c for c in cells if c.get("neighbourhood") is not None and c["neighbourhood"] >= line and c.get(key) is not None]
+    if near:
+        best = min(near, key=lambda c: (c[key] if low else -c[key], -c["neighbourhood"]))
+        plat["centre"], plat["centre_score"] = {n: best[n] for n in plat["centre"]}, best["neighbourhood"]
+
+
+PREFER = {"score": ("Highest score", "", False), "fewer_trades": ("Fewer trades", "trades", True), "smaller_falls": ("Smaller falls", "max_drawdown", False), "less_exposure": ("Less exposure", "exposure", True)}
+
+
 def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objective: str = "sharpe", n_max: int = 200, progress=None, cancelled=lambda: False,
-                 custom: str = "", link: str = "", min_trades: int = 0, max_dd: float | None = None, radius: int = 1, budget_s: float = 0, unseen: float = 0.0, patience: int = 0,
-                 space: dict | None = None, rule: str = "plateau") -> dict:
+                 custom: str = "", link: str = "", limit: str = "", mix: dict | None = None, radius: int = 1, budget_s: float = 0, unseen: float = 0.0, patience: int = 0,
+                 space: dict | None = None, rule: str = "plateau", same_dates: bool = False, costs: float = 1.0, half_life: float = 3.0, prefer: str = "score", close: float = 0.03) -> dict:
     stage = progress or (lambda *_: None)
-    method = {"optuna": "bayesian"}.get(method, method)
-    if method not in METHODS or objective not in OBJECTIVES or rule not in choose.RULES:
-        raise Refusal("Unknown search method, objective or rule for choosing.", [f"methods: {', '.join(METHODS)}", f"rules: {', '.join(choose.RULES)}"])
+    method, objective = {"optuna": "bayesian"}.get(method, method), {"ulcer": "ulcer_return"}.get(objective, objective)
+    if method not in METHODS or objective not in OBJECTIVES or rule not in choose.RULES or prefer not in PREFER:
+        raise Refusal("Unknown search method, objective or rule for choosing.", [f"methods: {', '.join(METHODS)}", f"objectives: {', '.join(OBJECTIVES)}", f"rules: {', '.join(choose.RULES)}"])
     found = C.compile_spec(spec)
     if not found["ok"]:
         raise Refusal("The strategy does not compile.", ["fix the rule in Build"])
-    ranges = _ranges(spec, space)
-    names = list(ranges)
-    if objective == "custom":
-        check_expr(custom or "x", METRIC_NAMES)
-    if link:
-        check_expr(link, list(spec.parameter_definitions()))
-    logs = {k for k, p in spec.parameter_definitions().items() if ((space or {}).get(k) or {}).get("log", p.log)}
+    where = search.space_of(spec, space, link)
+    names = [*where.axes, *where.derived]
+    bounds = goals.split(limit)
+    for expr in bounds + ([custom or "x"] if objective == "custom" else []):
+        goals.check_expr(expr, goals.NAMES)
+    asked = method
+    if method == "auto":
+        method = search.choose_method(where, n_max)
+        if objective == "mix" and method in search.LEARN:
+            method = "sobol"
+    if objective == "mix":
+        goals.mixed([], mix or {})
+        if method in (*search.LEARN, "halving"):
+            raise Refusal("A mix ranks settings against each other, so they must all be run first.", ["search by grid, random or Sobol"])
     t0 = time.perf_counter()
     stage("load", 5)
     prep = _prepared(settings)
@@ -345,26 +261,32 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
     cut = len(dates) - int(len(dates) * unseen)
     if cut < 60:
         raise Refusal("Too few sessions to search on.", ["lengthen the period", "keep less of it unseen"])
+    start = _warm(spec, where, prep) if same_dates else 0
+    if start > cut // 2:
+        raise Refusal(f"The longest look-back needs {start} sessions before it can trade, over half of the {cut} searched.", ["lengthen the period", "lower the highest value of the slowest parameter"])
+    uses = " ".join([*bounds, custom if objective == "custom" else objective, *(mix or {} if objective == "mix" else {})])
+    account = (settings.rule_target, settings.rule_daily_loss, settings.rule_max_dd, settings.rule_min_days) if "pass_chance" in uses else None
+    frame = goals.Frame(dates, start, cut, prep.benchmark, half_life, account)
     key = (spec.hash(), settings.hash(), data.data_version(), engine.ENGINE_VERSION)
     try:
-        scorer = Scorer(spec.files, [str(d.date()) for d in dates[:cut]]) if objective == "python" else None
+        scorer = Scorer(spec.files, [str(d.date()) for d in dates[start:cut]]) if objective == "python" else None
     except ObjectiveError as exc:
         raise Refusal(str(exc), ["fix the file in Build"]) from exc
+    leading = max(mix, key=lambda k: mix[k]) if objective == "mix" else None  # shown while a mix runs; ranks need every setting
+    ends = _month_ends(dates)
 
     def one(params: dict[str, float], on=None) -> dict:
-        p, c, month_ends = on or (prep, cut, ends)
-        raw = _cell(spec, p, settings, key, params, c, month_ends)
+        p, f, month_ends = on or (prep, frame, ends)
+        params = where.complete(params)
+        raw = _cell(spec, p, settings, key, params, f, month_ends, costs)
         m, later = raw["m"], raw["oos"] or {}
-        excluded = "too few trades" if m["trades"] < min_trades else "drawdown over limit" if max_dd and m["max_drawdown"] is not None and m["max_drawdown"] < -max_dd else None
-        score = None if excluded else score_with(raw["equity"][:c], raw["trades"], m, params) if scorer else _value(m, objective, custom)
-        return {**params, "score": score, "excluded": excluded, **{k: m[k] for k in ("sharpe", "cagr", "max_drawdown", "profit_factor", "total_return", "win_rate", "trades")},
+        excluded = goals.broken(bounds, m)
+        score = None if excluded else score_with(raw["equity"][f.start:f.cut], raw["trades"], m, params) if scorer else (m[leading] if goals.CATALOG[leading][3] else None if m[leading] is None else -m[leading]) if leading else goals.value(m, objective, custom)
+        return {**params, "score": score, "excluded": excluded, **{k: m[k] for k in goals.BASIC},
                 **({"unseen_sharpe": later.get("sharpe"), "unseen_return": later.get("total_return"), "unseen_drawdown": later.get("max_drawdown")} if unseen else {}),
+                **{k: round(m[k], 5) for k in MORE if m[k] is not None}, **({"pass_chance": m["pass_chance"]} if account else {}),
                 "_returns": raw["returns"], "_equity": raw["equity"], "_cached": "cached" in raw}
 
-    def allowed(p: dict[str, float]) -> bool:
-        return not link or bool(_arith(link, {**spec.values(), **p}))
-
-    ends = _month_ends(dates)
     cells: list[dict] = []
     best, since, stopped = -math.inf, 0, None
 
@@ -379,63 +301,49 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
         stopped = "cancelled" if cancelled() else "time budget" if budget_s and time.perf_counter() - t0 > budget_s else f"no better setting in {patience} tries" if patience and since >= patience else None
         return stopped is None
 
+    early: dict[tuple, dict] = {}  # settings scored on part of the period, for a search that drops the weak ones first
+    windows: dict[float, tuple] = {}
+    total = int(min(n_max, where.size()))
     try:
         with ThreadPoolExecutor(_workers(spec)) as pool, (scorer or nullcontext()) as score_with:
-            if method in ("bayesian", "genetic"):
-                import optuna
-
-                optuna.logging.set_verbosity(optuna.logging.WARNING)
-                sampler = optuna.samplers.TPESampler(seed=settings.seed, constant_liar=True) if method == "bayesian" else optuna.samplers.NSGAIISampler(seed=settings.seed, population_size=max(8, min(50, n_max // 6)))
-                study = optuna.create_study(direction="maximize", sampler=sampler)
-                asked, known = 0, {}  # a learning search returns to good settings; a repeat is answered from here and is not another try
-                while asked < n_max * 3 and len(cells) < n_max:
-                    batch = []
-                    for _ in range(min(BATCH, n_max - len(cells))):
-                        t = study.ask()
-                        asked += 1
-                        p = {k: (t.suggest_float(k, lo, hi, log=True) if k in logs and lo > 0 else t.suggest_float(k, lo, hi, step=step) if step else t.suggest_float(k, lo, hi)) for k, (lo, hi, step) in ranges.items()}
-                        at = tuple(p.values())
-                        if not allowed(p):
-                            study.tell(t, -1e9)
-                        elif at in known:
-                            study.tell(t, known[at])
-                        elif any(p == q for _, q in batch):
-                            study.tell(t, state=optuna.trial.TrialState.FAIL)
-                        else:
-                            batch.append((t, p))
-                    done = list(pool.map(one, [p for _, p in batch]))
-                    for (t, _), c in zip(batch, done, strict=True):
-                        known[tuple(c[n] for n in names)] = c["score"] if c["score"] is not None else -1e9
-                        study.tell(t, known[tuple(c[n] for n in names)])
-                    if done and not take(done, n_max):
+            steps = search.plan(method, where, n_max, settings.seed)
+            batch, share = next(steps, ([], 1.0))
+            while batch:
+                on = None
+                if share < 1:
+                    k = max(60, start + int((cut - start) * share))
+                    on = windows.setdefault(share, (replace(prep, panel=prep.panel.window(0, k), sig_bars=prep.sig_bars.until(k), benchmark=None if prep.benchmark is None else prep.benchmark[:k]),
+                                                    goals.Frame(dates[:k], start, k, None if prep.benchmark is None else prep.benchmark[:k], half_life, account), _month_ends(dates[:k])))
+                done = list(pool.map(lambda p, on=on: one(p, on), batch))
+                if share < 1:
+                    early.update({tuple(p.values()): {**c, "score": None, "excluded": f"dropped at {share:.0%} of the period", "_equity": None} for p, c in zip(batch, done, strict=True)})
+                    stage(f"first {share:.0%} of the period", 10 + 60 * share, *_partial(done, names))
+                    if cancelled():
                         break
-            else:
-                todo = _candidates(method, ranges, n_max, settings.seed, logs, allowed)
-                if method == "halving":
-                    # Everything on the first quarter, the better third on the first half, the better third of those on all of it.
-                    for share in (0.25, 0.5):
-                        if len(todo) < 9 or cut * share < 60:
-                            continue
-                        k = int(cut * share)
-                        early = (replace(prep, panel=prep.panel.window(0, k), sig_bars=prep.sig_bars.until(k), benchmark=None if prep.benchmark is None else prep.benchmark[:k]), k, _month_ends(dates[:k]))
-                        tried = list(pool.map(lambda p, early=early: one(p, early), todo))
-                        order = sorted(range(len(todo)), key=lambda i: -(tried[i]["score"] if tried[i]["score"] is not None else -math.inf))
-                        keep = set(order[: max(3, -(-len(todo) // 3))])
-                        cells += [{**c, "score": None, "excluded": f"dropped at {share:.0%} of the period", "_equity": None} for i, c in enumerate(tried) if i not in keep]
-                        todo = [p for i, p in enumerate(todo) if i in keep]
-                        stage(f"kept {len(todo)}", 10 + 60 * share, *_partial(cells, names))
-                size = max(_workers(spec) * 2, 8)
-                total = len(cells) + len(todo)
-                for i in range(0, len(todo), size):
-                    if not take(list(pool.map(one, todo[i:i + size])), total):
-                        break
+                elif not take(done, total):
+                    break
+                try:
+                    batch, share = steps.send([c["score"] for c in done])
+                except StopIteration:
+                    break
     except ObjectiveError as exc:
         raise Refusal(str(exc), ["fix the file in Build"]) from exc
+    finished = {tuple(c[n] for n in where.axes) for c in cells}
+    cells += [c for at, c in early.items() if at not in finished]
+    for n in where.derived:
+        v = [c[n] for c in cells]
+        where.axes[n] = search.Axis(min(v), max(v)) if v else search.Axis(0, 1)
+    ranges = {n: (a.lo, a.hi if a.hi > a.lo else a.lo + 1, a.step) for n, a in where.axes.items()}
+    if objective == "mix":
+        kept = [c for c in cells if not c["excluded"]]
+        for c, v in zip(kept, goals.mixed(kept, mix), strict=True):
+            c["score"] = v
     if not cells:
-        raise Refusal("No cell finished.", ["the run was cancelled before the first cell", "the link rule rejects every setting"])
+        raise Refusal("No cell finished.", ["the run was cancelled before the first cell", "the rules between parameters reject every setting"])
 
     stage("report", 92)
     plat = plateau(cells, names, ranges)
+    _nearly(cells, plat, prefer, close)
     for c in cells:  # holds up around it, and on the part the search never saw
         c["robust"] = None if c["score"] is None or c.get("neighbourhood") is None else bool(c["score"] > 0 and c["neighbourhood"] >= 0.7 * c["score"] and (not unseen or (c["unseen_sharpe"] or 0) > 0))
     stab = stability(cells, names, ranges, plat.get("centre") or {}, radius)
@@ -453,8 +361,8 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
     cached = sum(c["_cached"] for c in cells)
     for i, c in enumerate(cells):
         c["trial"] = i + 1
-    held = {n: float(spec.values()[n]) for n in names}
-    choice = choose.study(cells, names, ranges, dates, cut, (held, _cell(spec, prep, settings, key, held, cut, ends)["equity"]), prep.benchmark, hurdle, plat, rule)
+    held = {n: float(where.base[n]) for n in names}
+    choice = choose.study(cells, names, ranges, dates, cut, (held, _cell(spec, prep, settings, key, held, frame, ends, costs)["equity"]), prep.benchmark, hurdle, plat, rule)
     trials = [{"returns": c.pop("_returns"), "sharpe": c["sharpe"], "hash": hashlib.sha256(f"{spec.hash()}:{settings.hash()}:{sorted((k, v) for k, v in c.items() if k in names)}".encode()).hexdigest()[:16]} for c in cells]
     at = np.unique(np.linspace(0, len(dates) - 1, CURVE_POINTS).astype(int))
     curves = []
@@ -473,17 +381,18 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
         headline = f"Spike only: best cell {label} {plat['best_score']:.2f}, its neighbours {plat['best_neighbourhood']:.2f}"
     else:
         headline = f"{len(cells)} cells; {plat['reason']}"
-    run_hash = hashlib.sha256(f"st02:{spec.hash()}:{settings.hash()}:{method}:{objective}:{n_max}:{custom}:{link}:{min_trades}:{max_dd}:{unseen}:{patience}:{rule}:{sorted(ranges.items())}:{sorted(logs)}:{spec.files.get("objective.py", "") if scorer else ""}".encode()).hexdigest()[:16]
+    run_hash = hashlib.sha256(f"st02:{spec.hash()}:{settings.hash()}:{method}:{objective}:{n_max}:{custom}:{link}:{limit}:{sorted((mix or {}).items())}:{unseen}:{patience}:{rule}:{same_dates}:{costs}:{half_life}:{prefer}:{close}:{sorted((k, repr(a)) for k, a in where.axes.items())}:{spec.files.get("objective.py", "") if scorer else ""}".encode()).hexdigest()[:16]
     best = ranked[0]
     return {
         "feature_id": "st02", "status": "ok",
         "summary_cards": [{"label": "Cells", "value": len(cells)}, {"label": f"Plateau {label}", "value": plat.get("centre_score")}, {"label": f"Best cell {label}", "value": best["score"]},
                           {"label": "Profitable nearby", "value": plat.get("share_profitable_nearby"), "unit": "%"}],
         "charts": {"heatmap": heat, "spread": spread, "walk": forward.pop("curve", []), "by_year": choice.pop("by_year", []), "curves": [c for _, c in sorted(curves, key=lambda x: -x[0])[:CURVES]]},
-        "tables": {"cells": ranked, "top_sets": ranked[:20], "stability": [{"score": v} for v in (stab or {}).get("scores", [])], "importance": importance(cells, names), "pareto": pareto(cells), "warnings": _warnings(plat, ranges, cells, unseen), "forward_windows": forward.pop("windows", [])},
+        "tables": {"cells": ranked, "top_sets": ranked[:20], "stability": [{"score": v} for v in (stab or {}).get("scores", [])], "importance": importance(cells, names), "pareto": pareto(cells), "warnings": _warnings(plat, ranges, cells, unseen, settings, frame.market), "forward_windows": forward.pop("windows", [])},
         "meta": {"headline": headline, "plateau": plat, "parameters": names, "ranges": {k: list(v) for k, v in ranges.items()}, "objective": objective, "objective_label": label,
                  "method": method, "cells": len(cells), "stability": {k: v for k, v in (stab or {}).items() if k != "scores"} or None, "spread_labels": spread_labels, "choice": choice, "curve_dates": [str(dates[i].date()) for i in at],
-                 "trial_cost": {"raw": len(cells), "effective": eff}, "excluded": {k: sum(c.get("excluded") == k for c in cells) for k in ("too few trades", "drawdown over limit")},
+                 "trial_cost": {"raw": len(cells), "effective": eff}, "excluded": {f"breaks {b}": n for b in bounds if (n := sum(c.get("excluded") == f"breaks {b}" for c in cells))}, "removed": where.removed, "asked": asked, "method_label": METHODS[method], "limits": bounds, "mix": mix if objective == "mix" else None, "costs": costs,
+                 "scored_from": str(dates[start].date()) if start else None, "statistics": {k: [v[0], v[2], v[3]] for k, v in goals.CATALOG.items()},
                  "stopped_early": stopped, "cached": cached, "seconds": round(time.perf_counter() - t0, 2), "cores": _workers(spec), "hurdle": hurdle, "unseen_from": str(dates[cut].date()) if cut < len(dates) else None, "forward": forward, "dropped": sum(str(c.get("excluded")).startswith("dropped") for c in cells), "custom": custom if objective == "custom" else None, "link": link or None, "total_return": best["total_return"], "metrics": {"sharpe": best["sharpe"], "trades": best["trades"]},
                  "run_hash": run_hash, "result_hash": hashlib.sha256(str([c["score"] for c in cells]).encode()).hexdigest()[:16], "period": [str(dates[0].date()), str(dates[-1].date())],
                  "spec": spec.model_dump(), "settings": settings.model_dump(), "freshness": limits.freshness(), "verdict_chip": "not validated"},

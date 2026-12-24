@@ -48,7 +48,8 @@ class Prepared:
 def _universe(settings: Settings) -> list[str]:
     if settings.symbols:
         return [data_loader.normalize_symbol(s) for s in settings.symbols]
-    return list(data_loader.parse_symbols({"universe": "master", "primary_only": True, "max_symbols": settings.top_n}, max_symbols=5000))
+    ranked = list(data_loader.parse_symbols({"universe": "master", "primary_only": True, "max_symbols": settings.top_n}, max_symbols=5000))
+    return ranked or list(data.most_traded(data.data_version())[: settings.top_n])
 
 
 LEAD, LEAD_DAYS = 756, 1130  # sessions of earlier bars indicators may read, and the calendar days that hold them

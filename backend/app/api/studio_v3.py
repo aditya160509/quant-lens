@@ -1619,7 +1619,7 @@ def estimate_sweep(request: EstimateRequest) -> dict[str, Any]:
     try:
         spec, settings, sid, _ = parse_payload(p)
         tried = store.ledger(sid, detail=False)["effective"] if sid else 0
-        return backtest._clean(optimise.estimate(spec, settings, str(p.get("method") or "grid"), int(p.get("max_cells") or 200), p.get("space") if isinstance(p.get("space"), dict) else None, str(p.get("link") or ""), tried))
+        return backtest._clean(optimise.estimate(spec, settings, str(p.get("method") or "auto"), int(p.get("max_cells") or 200), p.get("space") if isinstance(p.get("space"), dict) else None, str(p.get("link") or ""), tried))
     except KeyError as exc:
         raise HTTPException(404, str(exc).strip("'\"")) from exc
     except (ValueError, TypeError) as exc:

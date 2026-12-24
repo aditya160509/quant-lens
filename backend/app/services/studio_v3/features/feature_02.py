@@ -4,25 +4,34 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core import backtest, choose, optimise
+from ..core import backtest, choose, goals, optimise
 from .inputs import field, parse, shared_inputs
 
 FEATURE_ID = "st02"
 FEATURE_NAME = "Optimise"
-INPUTS = [*shared_inputs(),
-          field("method", "Search", "select", "grid", "Search", options=list(optimise.METHODS)),
-          field("objective", "Objective", "select", "sharpe", "Search", options=list(optimise.OBJECTIVES)),
+_shared = shared_inputs()
+_split = next(i for i, f in enumerate(_shared) if f["group"] != "Strategy")
+_mix = {"depends_on": {"field": "objective", "values": ["mix"]}}
+INPUTS = [*_shared[:_split],
+          field("space", "Ranges", "json", None, "Strategy"),
+          field("link", "Rules between parameters", "text", "", "Strategy"),
+          field("objective", "Goal", "select", "sharpe", "Search", options=list(goals.OBJECTIVES), statistics=goals.CATALOG),
           field("custom", "Formula", "text", "sharpe + cagr / abs(max_drawdown)", "Search", depends_on={"field": "objective", "values": ["custom"]}),
+          field("mix", "Mix", "json", {"sharpe": 2, "max_drawdown": 1, "worst_year": 1}, "Search", statistics=goals.CATALOG, **_mix),
+          field("limits", "Limits", "text", "", "Search", statistics=goals.CATALOG),
+          field("method", "Search", "select", "auto", "Search", options=list(optimise.METHODS), labels=optimise.METHODS),
           field("max_cells", "Settings to try", "number", 200, "Search", min=4, max=5000),
           field("unseen", "Kept unseen", "number", 0.3, "Search", min=0, max=0.6),
-          field("rule", "Choose by", "select", "plateau", "Search", options=list(choose.RULES)),
-          field("patience", "Stop after this many without a better one", "number", 0, "Budget", min=0, max=5000),
-          field("budget_s", "Time budget", "number", 0, "Budget", min=0, max=3600, unit="s"),
-          field("link", "Link parameters", "text", "", "Constraints"),
-          field("min_trades", "Min trades", "number", 0, "Constraints", min=0),
-          field("max_dd", "Max drawdown", "number", 0, "Constraints", min=0, max=1),
-          field("space", "Ranges", "json", None, "Strategy"),
-          field("radius", "Neighbourhood (steps)", "number", 1, "Neighbourhood", min=1, max=5)]
+          field("rule", "Choose by", "select", "plateau", "Advanced", options=list(choose.RULES), labels=choose.RULES),
+          field("prefer", "When settings are close, take", "select", "score", "Advanced", options=list(optimise.PREFER), labels={k: v[0] for k, v in optimise.PREFER.items()}),
+          field("close", "Close means within", "number", 0.03, "Advanced", min=0, max=0.3),
+          field("stress", "Costs during the search, times", "number", 1, "Advanced", min=0, max=5),
+          field("half_life", "Half-life for recent years", "number", 3, "Advanced", min=0.5, max=10, unit="years"),
+          field("same_dates", "Score every setting on the same dates", "boolean", True, "Advanced"),
+          field("patience", "Stop after this many without a better one", "number", 0, "Advanced", min=0, max=5000),
+          field("budget_s", "Time budget", "number", 0, "Advanced", min=0, max=3600, unit="s"),
+          field("radius", "Neighbourhood", "number", 1, "Advanced", min=1, max=5, unit="steps"),
+          *_shared[_split:]]
 OUTPUTS = [
     {"key": "heatmap", "source": "charts", "render": "table", "label": "Map", "primary": True},
     {"key": "top_sets", "source": "tables", "render": "table", "label": "Top sets"},
@@ -40,11 +49,13 @@ OUTPUTS = [
 def run(payload: dict[str, Any] | None = None, progress=None) -> dict[str, Any]:
     payload = payload or {}
     spec, settings, sid, version = parse(payload)
-    out = optimise.run_optimise(spec, settings, str(payload.get("method") or "grid"), str(payload.get("objective") or "sharpe"), int(payload.get("max_cells") or 200),
-                                progress, getattr(progress, "cancelled", lambda: False), custom=str(payload.get("custom") or ""), link=str(payload.get("link") or ""),
-                                min_trades=int(payload.get("min_trades") or 0), max_dd=float(payload.get("max_dd") or 0) or None, radius=int(payload.get("radius") or 1),
-                                budget_s=float(payload.get("budget_s") or 0), unseen=min(0.6, max(0.0, float(payload.get("unseen") or 0))), patience=int(payload.get("patience") or 0),
-                                space=payload.get("space") if isinstance(payload.get("space"), dict) else None, rule=str(payload.get("rule") or "plateau"))
+    number = lambda key, default: float(payload[key]) if payload.get(key) not in (None, "") else default
+    known = lambda key: payload[key] if isinstance(payload.get(key), dict) else None
+    out = optimise.run_optimise(spec, settings, str(payload.get("method") or "auto"), str(payload.get("objective") or "sharpe"), int(number("max_cells", 200)),
+                                progress, getattr(progress, "cancelled", lambda: False), custom=str(payload.get("custom") or ""), link=str(payload.get("link") or ""), limit=str(payload.get("limits") or ""),
+                                mix={k: float(v) for k, v in (known("mix") or {}).items()}, radius=int(number("radius", 1)), budget_s=number("budget_s", 0), unseen=min(0.6, max(0.0, number("unseen", 0))),
+                                patience=int(number("patience", 0)), space=known("space"), rule=str(payload.get("rule") or "plateau"), same_dates=payload.get("same_dates", True) is not False,
+                                costs=max(0.0, number("stress", 1)), half_life=number("half_life", 3), prefer=str(payload.get("prefer") or "score"), close=number("close", 0.03))
     out["meta"]["strategy"] = {"id": sid, "version": version, "name": spec.name, "hypothesis": spec.hypothesis, "regime_claim": spec.regime_claim, "notes": spec.notes}
     trials = out.pop("_trials")
     out = backtest._clean(out)

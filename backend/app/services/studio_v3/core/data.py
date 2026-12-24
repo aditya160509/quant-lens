@@ -64,3 +64,10 @@ def panel(symbols, start: str | None = None, end: str | None = None) -> Panel:
     return _panel(performance.symbol_key(symbols), start, end, performance._market_version())
 
 
+@lru_cache(maxsize=2)
+def most_traded(version: str) -> tuple[str, ...]:
+    """Names in the price file by dollars traded over its last year, largest first: the default universe when there is no fundamentals file to rank by."""
+    bars = pl.scan_parquet(performance._market_source_path())
+    last = bars.select(pl.col("Date").max()).collect().item()
+    return tuple(bars.filter(pl.col("Date") > last - pd.Timedelta(days=365)).group_by("Ticker").agg((pl.col("Close") * pl.col("Volume")).sum().alias("traded"))
+                 .sort("traded", "Ticker", descending=[True, False]).select(pl.col("Ticker").cast(pl.String)).collect()["Ticker"].to_list())
