@@ -24,7 +24,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Chart | 79 | 2 | 4 | 19 |
 | Backtest | 54 | 3 | 3 | 3 |
 | Optimise | 149 | 1 | 0 | 7 |
-| Validate | 79 | 0 | 0 | 1 |
+| Validate | 79 | 0 | 1 | 1 |
 | Portfolio | 20 | 3 | 4 | 1 |
 | Live | 10 | 8 | 10 | 14 |
 | Library | 3 | 7 | 13 | 10 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 689 | 72 | 69 | 108 |
+| **Total** | 689 | 72 | 70 | 108 |
 
 ## Next
 
@@ -40,7 +40,7 @@ Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in 
 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
 2. Live: order sheet (L-47), health (L-48), live against test (L-10), sealed record (L-50).
-3. The new Backtest, Build and Portfolio items marked "What people pay for".
+3. Validate, second pass (V-91), then the new Backtest, Build and Portfolio items marked "What people pay for".
 4. Portfolio merge (OD-20), Library screens, Home.
 5. Every page: phone, keyboard, themes. Then LEAN checks for fills, costs and statistics.
 
@@ -929,6 +929,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] V-88 Chance that one strategy is really better than another on the same days, with the range of the difference (AlgoChef)
 - [x] V-89 Python strategies are validated by their own engine in every test, not turned into signals first (most of them failed before)
 - [x] V-90 The verdict says when no name in the test ever stopped trading, so past losers are missing
+- [ ] V-91 Every card at its best look, every test with its own settings, and a stronger engine. 79 points in [VALIDATE_FIXES.md](VALIDATE_FIXES.md)
 
 ## Portfolio
 
