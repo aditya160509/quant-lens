@@ -22,9 +22,9 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 216 | 0 | 2 | 23 |
 | Chart | 79 | 2 | 4 | 19 |
-| Backtest | 54 | 3 | 3 | 3 |
+| Backtest | 54 | 3 | 39 | 3 |
 | Optimise | 149 | 1 | 0 | 7 |
-| Validate | 79 | 0 | 1 | 1 |
+| Validate | 80 | 0 | 0 | 2 |
 | Portfolio | 20 | 3 | 4 | 1 |
 | Live | 10 | 8 | 10 | 14 |
 | Library | 3 | 7 | 13 | 10 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 689 | 72 | 70 | 108 |
+| **Total** | 690 | 72 | 105 | 109 |
 
 ## Next
 
@@ -576,6 +576,61 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [ ] K-60 Report with own name, logo, colours, sections and fine print (Portfolio Visualizer, $30 a month)
 - [x] K-56 Losing streaks: 95th percentile
 
+### Backtest, second pass (research of 2026-12-24)
+
+Read for this: TradingView's strategy report, QuantConnect, AmiBroker, RealTest, Wealth-Lab 9 with Power Pack, TradeStation, MultiCharts, Portfolio123, vectorbt PRO, NautilusTrader, Jesse, freqtrade, Lumibot, Quant Analyzer, Build Alpha, testfolio, Portfolio Visualizer, GNG, Quantpedia, Composer, the SBAI and allocator checklists, the papers on price impact and spreads, and what traders asked for on Reddit and on six vendor forums in 2025 and 2026.
+
+#### Why it made money
+
+- [ ] K-62 What each rule adds: every condition, exit, filter, ranking and size rule taken out one at a time and the account traded again. No tool found sells this; the SBAI checklist asks for it
+- [ ] K-63 Any value at entry: a formula read on each trade's signal day, trades split into groups by it, and the account if only a range had been taken (Wealth-Lab Power Pack, $49.95; asked for by users of cTrader and Gainium)
+- [ ] K-64 What separates the winners: about 40 values ranked, with the chance that the best of them is luck
+- [ ] K-65 Signals it could not take: what they would have made next to the ones taken, and the same signals picked at random (Wealth-Lab, AmiBroker)
+- [ ] K-66 Which branch of the rule fired: profit for each side of an "or"
+- [ ] K-67 Profit between any two dates by name and side, so each drawdown says who caused it (GNG, Zipfolio)
+- [ ] K-68 The book on any day: positions, weights, cash, orders and what each rule read that night (asked for on Reddit as a point-in-time audit)
+- [ ] K-69 Inside the average trade: gain by day held for winners and losers, and the edge ratio by day (Build Alpha)
+- [ ] K-70 Map of stops against targets on the trades of the run (Wealth-Lab Perfect Exits)
+- [ ] K-71 Trade efficiency at entry and exit, and outlier trades (TradeStation, TradingView)
+
+#### Is the money real
+
+- [ ] K-72 Slippage that knows the order: half the spread read from daily bars plus price impact that grows with the root of the order's share of the day (Portfolio123)
+- [ ] K-73 Results by account size, $10K to $1B, traded again with that impact, and the size where the edge halves (QuantConnect gives one number)
+- [ ] K-74 Every order against the day's volume, and the days it would take to sell
+- [ ] K-75 Interest on idle cash
+- [ ] K-76 Whole shares or lots
+- [ ] K-77 Fills at the next close or the day's average price as well; how many days held both the stop and the target, and the result if the target had come first
+- [ ] K-78 Constant size next to compounded, so growth from bigger bets is not read as skill (asked for on Reddit; NautilusTrader)
+- [ ] K-79 Benchmark at the same risk, and the strategy divided by the benchmark
+- [ ] K-80 More or less of it: leverage with interest, a steady volatility, and switching off in a slump, with the cost of switching (Quant Analyzer equity control)
+- [ ] K-81 Other ways to size the same signals, nine side by side (Quant Analyzer, Wealth-Lab)
+
+#### How sure
+
+- [ ] K-82 A range for every statistic, from redrawn blocks of days
+- [ ] K-83 Rebalance day: a weekly or monthly strategy run from every other day, and spread over all of them (Newfound)
+- [ ] K-84 Your own statistic, by formula, as a tile (AmiBroker, RealTest)
+- [ ] K-85 Another 25 statistics: K-ratio, return over exposure, recovery factor, M squared, CDaR, pain index, Sterling, Burke, Sharpe corrected for days that move together, track record needed, months ahead of the benchmark, losing days in a row, days between trades, profit without outliers and more
+- [ ] K-96 More reasons to doubt a run: most of the profit from the last quarter of it, days with both stop and target, orders too large for the name, growth that is only compounding
+
+#### When
+
+- [ ] K-86 Your own condition: any formula on the market, with the results while it is true and while it is not
+- [ ] K-87 Calendar effects: weekday, day of the month, turn of the month, before holidays, options week (Quantpedia Pro)
+- [ ] K-88 Your own periods beside the named crises, each with its lines, and twice as many named ones
+- [ ] K-89 Every year in one table: return, benchmark, Sharpe, worst fall, trades, win rate, turnover and costs
+- [ ] K-90 The strategy's months against the market's, with the beta in months up and down
+
+#### Compare and keep
+
+- [ ] K-91 Two runs compared: the settings that differ, the statistics, and the trades only one of them has, with the money each made (asked for on TraderWe and planned there)
+- [ ] K-92 Every run of a strategy with a name, a note and a star
+- [ ] K-93 The whole run as one Excel file, a sheet for each output
+- [ ] K-94 A trade list or a line of returns from another tool, read as a run (Quant Analyzer)
+- [ ] K-95 Every card on the same engine as Validate: named columns, its own settings kept, any chart, own outputs, Python
+- [ ] K-97 A backtest in half the time: start dates, cost steps and survivors run side by side
+
 ### Export and customise
 
 - [ ] K-37 Report export: PDF or HTML tear sheet in a fixed order set in Library, with the Properties block **Partly.** Left: section order from Library (print to PDF works, one page or full)
@@ -929,7 +984,8 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] V-88 Chance that one strategy is really better than another on the same days, with the range of the difference (AlgoChef)
 - [x] V-89 Python strategies are validated by their own engine in every test, not turned into signals first (most of them failed before)
 - [x] V-90 The verdict says when no name in the test ever stopped trading, so past losers are missing
-- [ ] V-91 Every card at its best look, every test with its own settings, any output drawn any way, and a stronger engine. 99 points in [VALIDATE_FIXES.md](VALIDATE_FIXES.md)
+- [x] V-91 Every card at its best look, every test with its own settings, any output drawn any way, and a stronger engine. 98 of 99 points in [VALIDATE_FIXES.md](../archive/VALIDATE_FIXES.md); the last one is V-92
+- [ ] V-92 A Full validation on the whole market file, for speed and for the error rate with dead companies in it **Blocked.** the market file is not on the build machine
 
 ## Portfolio
 

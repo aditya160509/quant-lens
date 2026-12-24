@@ -280,16 +280,16 @@ export const STUDIO_LAB: LabConfig = {
         ] },
         { id: "paper", label: "Paper", items: [
           { keys: ["forward"], span: 12, view: "lineChart", title: "Paper vs backtest band" },
-          { keys: ["forward"], span: 6, view: "stPaper", title: "Paper" },
+          { keys: ["forward"], span: 6, view: "stPaper", title: "Paper", always: true },
           { keys: ["segments"], span: 6, view: "dataTable", title: "Segments" },
           { keys: ["fills"], span: 12, view: "dataTable", title: "Fills" },
         ] },
         { id: "reconcile", label: "Reconcile", items: [
-          { keys: ["reconcile"], span: 12, view: "stReconcile", title: "Reconcile" },
+          { keys: ["reconcile"], span: 12, view: "stReconcile", title: "Reconcile", always: true },
           { keys: ["reconcile"], span: 12, view: "dataTable", title: "Matched" },
         ] },
         { id: "alerts", label: "Alerts", items: [
-          { keys: ["deliveries"], span: 6, view: "stAlerts", title: "Channels" },
+          { keys: ["deliveries"], span: 6, view: "stAlerts", title: "Channels", always: true },
           { keys: ["deliveries"], span: 6, view: "dataTable", title: "Deliveries" },
         ] },
       ],

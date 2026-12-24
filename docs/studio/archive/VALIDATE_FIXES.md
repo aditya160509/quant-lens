@@ -1,6 +1,6 @@
 # Validate: what is still wrong
 
-Found on 2026-12-24 by looking at all six tabs with a real run (SMA cross, ten names, quick profile) and reading the code behind them. Every feature in [FEATURES.md](FEATURES.md) works. This list is about how good it looks, how much can be set, and how strong the engine is.
+Found on 2026-12-24 by looking at all six tabs with a real run (SMA cross, ten names, quick profile) and reading the code behind them. Every feature in [FEATURES.md](../plan/FEATURES.md) works. This list is about how good it looks, how much can be set, and how strong the engine is.
 
 Tick here. When all are done, tick V-91 in FEATURES.md and move this file to the archive.
 
@@ -158,8 +158,8 @@ ML goes further in three ways: each output says what its columns mean, so the ri
 - [x] VF-75 Speed: Quick on 100 names went from 21.9 to 9.2 seconds on this machine, with every p value equal. The shuffled pasts were made on one core; now each core makes its own and shares indicators inside it
 - [x] VF-76 Daily bars cannot show a loss won back before the close, or whether the stop or the target came first. Use the day's high and low to give the worst case
 - [x] VF-77 Rounds stop at 60 candidates. Lift it once one test can run alone
-- [ ] VF-78 Not yet run on the full market data; only on the 127 names on the build machine
-- [ ] VF-79 The new alarm line on Live has not been seen on screen
+- [ ] VF-78 Not yet run on the full market data; only on the 127 names on the build machine. Now V-92 in FEATURES.md, waiting on the market file
+- [x] VF-79 The new alarm line on Live, seen on screen on a frozen strategy; the Paper, Channels and Reconcile cards now show before there is anything in them
 
 ## Order
 

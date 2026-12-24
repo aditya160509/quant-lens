@@ -7,7 +7,6 @@ Build a trading strategy (blocks, formula, Python or plain English), test it unt
 | File | Holds |
 |---|---|
 | [FEATURES.md](plan/FEATURES.md) | Every feature and what is built. The only progress tracker |
-| [VALIDATE_FIXES.md](plan/VALIDATE_FIXES.md) | What is still wrong on Validate: settings, look and engine |
 | [PLAN.md](plan/PLAN.md) | Principles, backend architecture, engine, data |
 | [DECISIONS.md](plan/DECISIONS.md) | Data limits and decisions taken |
 
