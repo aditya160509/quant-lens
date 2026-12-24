@@ -1689,6 +1689,12 @@ def run_monte_carlo(job_id: str, method: Literal["shuffle", "resample", "blocks"
     return _asked(analyse.monte_carlo, _stored(job_id), method, runs)
 
 
+@router.get("/jobs/{job_id}/drivers")
+def run_drivers(job_id: str) -> dict[str, Any]:
+    """How much of the return known factors and sectors explain."""
+    return _asked(analyse.drivers, _stored(job_id))
+
+
 @router.get("/jobs/{job_id}/trades.parquet")
 def run_trades_file(job_id: str) -> Response:
     return Response(analyse.parquet(_stored(job_id)), media_type="application/vnd.apache.parquet", headers={"Content-Disposition": f'attachment; filename="trades-{job_id[:8]}.parquet"'})

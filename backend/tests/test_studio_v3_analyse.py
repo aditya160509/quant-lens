@@ -105,3 +105,29 @@ def test_a_run_with_a_start_date_is_ready_to_trade_on_its_first_day(spec):
     whole = backtest.run_backtest(spec, Settings(symbols=["SPY"], end="2018-12-31"))
     again = [t["entry_date"] for t in whole["tables"]["trades"] if t["entry_date"] > first["exit_date"]]
     assert again and again == [t["entry_date"] for t in late["tables"]["trades"]][1:]  # the same signals as the full history, whatever the start
+
+
+def test_drivers_find_the_factor_and_the_sectors_behind_a_run(run, monkeypatch):
+    from app.services.factors_v2.core import data_loader
+    curve = run["charts"]["equity_curve"]
+    dates = pd.DatetimeIndex([r["date"] for r in curve])
+    mine = pd.Series([r["strategy"] for r in curve], index=dates).pct_change().fillna(0.0)
+    noise = np.random.default_rng(1).normal(0, 0.01, (len(dates), 2))
+    monkeypatch.setattr(data_loader, "load_factor_returns", lambda model: pd.DataFrame({"Mkt-RF": mine / 0.5, "SMB": noise[:, 0], "HML": noise[:, 1], "RF": 0.0}, index=dates))
+    monkeypatch.setattr(data_loader, "load_sector_maps", lambda: {"sector": {"AAPL": "Technology", "JPM": "Financials"}})
+    out = analyse.drivers(run)
+    assert out["factors"][0]["beta"] == pytest.approx(0.5, abs=1e-6) and out["r2"] == pytest.approx(1) and abs(out["alpha"]) < 1e-6
+    assert {s["sector"] for s in out["sectors"]} == {"Technology", "Financials", "Unknown"} and sum(s["pnl"] for s in out["sectors"]) == pytest.approx(sum(t["pnl"] for t in run["tables"]["trades"]))
+    net = {r["date"]: r["net"] for r in run["charts"]["exposure"]}
+    assert all(sum(v for k, v in r.items() if k != "date") == pytest.approx(net[r["date"]], abs=0.02) for r in out["sector_weights"])
+
+
+def test_drivers_say_what_is_missing(run, monkeypatch):
+    from app.services.factors_v2.core import data_loader
+
+    def missing(*_):
+        raise FileNotFoundError("no file")
+    monkeypatch.setattr(data_loader, "load_factor_returns", missing)
+    monkeypatch.setattr(data_loader, "load_sector_maps", missing)
+    out = analyse.drivers(run)
+    assert "not in the data folder" in out["factor_reason"] and out["sector_reason"] and out["factors"] == []

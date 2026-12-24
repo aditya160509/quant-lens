@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 215 | 1 | 0 | 23 |
 | Chart | 79 | 2 | 5 | 18 |
-| Backtest | 50 | 6 | 1 | 3 |
+| Backtest | 54 | 3 | 0 | 3 |
 | Optimise | 16 | 11 | 8 | 0 |
 | Validate | 20 | 14 | 6 | 0 |
 | Portfolio | 20 | 3 | 3 | 1 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 15 | 0 |
 | Review fixes | 12 | 0 | 10 | 0 |
 | Checks | 30 | 11 | 22 | 0 |
-| **Total** | 478 | 107 | 119 | 57 |
+| **Total** | 482 | 104 | 118 | 57 |
 
 ## Home (`/studio`)
 
@@ -490,8 +490,8 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 ### Run record
 
-- [ ] K-12 Run header: strategy, version, range, capital, data version, execution preset, seed, duration, engine version; Reproduce and Duplicate and edit buttons **Partly.** Left: header does not show data version, seed or engine version; no Duplicate and edit
-- [ ] K-13 Immutable run record: code hash, params, data version, execution model, engine version, seed, timing; a re-run gives the same numbers **Partly.** Left: timing and one record shared by every page (hashes, seed, data and engine version are stored)
+- [x] K-12 Run record: strategy, version, dates, capital, fill, costs, seed, engine and data version, time and memory, both hashes; Reproduce, and Duplicate and edit
+- [x] K-13 Immutable run record: code hash, params, data version, execution model, engine version, seed, timing; a re-run gives the same numbers
 - [x] K-38 Properties list: every setting used and the data version
 
 ### Overview
@@ -515,8 +515,8 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] K-24 Per-trade drill: chart with entry and exit bars, rule values at entry and exit, MAE and MFE; Debug the signal pauses the code on that bar
 - [x] K-25 Trade analytics: P&L by symbol, tag, exit, side, weekday, month, year and days held, following the filters; regime and streaks on their own cards
 - [x] K-26 What-if exit overlay (stop or target change), flagged as approximate
-- [ ] K-39 Tabs Orders, Positions and Exposure, Logs and Plots, Warnings, Code and Settings **Partly.** Left: Logs and Plots, Warnings, and Code tabs (Orders and Run settings exist)
-- [ ] K-42 Unfilled limit orders card **Partly.** Left: count is computed; the filled against unfilled card is open
+- [x] K-39 Tabs: Overview, Trades (with orders), Returns, Risk, Holdings, Costs, Luck, Compare, and Run with the record, code, logs, plots and settings
+- [x] K-42 Orders filled, partly filled, refused and cancelled, with the reasons
 - [ ] K-41 Options-specific output: fill at mid with slippage per contract, Greeks, assignment events **Dropped.** options are out of v3 (OD-12)
 
 ### Returns and risk
@@ -556,7 +556,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 ### Export and customise
 
 - [ ] K-37 Report export: PDF or HTML tear sheet in a fixed order set in Library, with the Properties block **Partly.** Left: section order from Library (print to PDF works, one page or full)
-- [ ] K-40 Customise: KPI set and order (shared with Backtest), tab order, default benchmark, report template, number formats, colour-blind palette **Partly.** Left: default benchmark, report template and colour-blind palette (cards can be moved, hidden and resized)
+- [ ] K-40 Customise: KPI set and order (shared with Backtest), tab order, default benchmark, report template, number formats, colour-blind palette **Partly.** Left: colour-blind palette (statistics, cards, default settings and number formats can be changed)
 
 ### Results extras (from DEV_IDEAS and FEATURES_AND_OUTPUTS)
 
@@ -569,7 +569,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-49 Report page per run: summary, tearsheet, robustness, trades, certificate
 - [ ] EX-50 Honest order: fine print and drawdown first, equity last **Dropped.** the doubts card sits directly under the equity chart, which carries its own drawdown, and cards can be reordered
 - [x] EX-51 Turnover, holding count and exposure by symbol over time
-- [ ] EX-52 Sector and factor exposure, and return attribution
+- [ ] EX-52 Sector and factor exposure, and return attribution **Partly.** Left: a check against the real factor and sector files, which are not on the build machine (tested with made-up ones)
 - [x] EX-53 Your own results page in Python (`results.py`): metrics, tables, lines, bars, scatter, histogram, heatmap, text and your own tabs; five starters, autocomplete, errors in Problems at their line
 - [x] EX-54 Your own HTML results page (`report.html` or `report.html()`) in a locked frame: D3 and Plotly built in, Studio's theme, source view, stop, full screen, download; a click can open a trade on the chart
 - [x] EX-55 Annotate trades with `on_trade`, and reuse report blocks across strategies by importing a saved library file

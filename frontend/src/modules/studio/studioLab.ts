@@ -90,7 +90,8 @@ const RS = group(() => import("./views/run/RunStats") as Promise<Record<string, 
 const RT = group(() => import("./views/run/RunTrades") as Promise<Record<string, unknown>>);
 const RL = group(() => import("./views/run/RunLabs") as Promise<Record<string, unknown>>);
 const RB = group(() => import("./views/run/RunBatch") as Promise<Record<string, unknown>>);
-registerViews({ stBatch: RB.RunBatch, stStats: RS.RunStats, stWarnings: RS.RunWarnings, stTrades: RT.RunTrades, stWhatIf: RT.WhatIfExits, stCostLab: RL.CostLab, stMonteCarlo: RL.MonteCarlo, stReturnShape: RL.ReturnShape, stRolling: RL.Rolling, stHoldings: RL.Holdings,
+const RR = group(() => import("./views/run/RunRecord") as Promise<Record<string, unknown>>);
+registerViews({ stRecord: RR.RunRecord, stOrderOutcomes: RR.OrderOutcomes, stCode: RR.RunCode, stDrivers: RR.Drivers, stBatch: RB.RunBatch, stStats: RS.RunStats, stWarnings: RS.RunWarnings, stTrades: RT.RunTrades, stWhatIf: RT.WhatIfExits, stCostLab: RL.CostLab, stMonteCarlo: RL.MonteCarlo, stReturnShape: RL.ReturnShape, stRolling: RL.Rolling, stHoldings: RL.Holdings,
   stEquity: BV.Equity, stStartDates: BV.StartDates, stSurvivorship: BV.Survivorship, stCarriedBy: BV.CarriedBy, stTradeShape: BV.TradeShape, stTradeReturns: BV.TradeReturns, stHoldTime: BV.HoldTime, stCrises: BV.Crises, 
   stDrawdowns: BV.Drawdowns, stByRegime: BV.ByRegime, stSeasonality: BV.Seasonality, stPerName: BV.PerName, stConditions: BV.Conditions, stRuleCheck: BV.RuleCheck, stNameMap: BV.NameMap, stSideEquity: BV.SideEquity,
   stRunSettings: BV.RunSettings, stEventStudy: BV.EventStudy, monthlyHeatmap: TS.MonthlyHeatmap, yearlyVsBenchmark: TS.YearlyVsBenchmark, underwater: TS.Underwater },
@@ -130,7 +131,7 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["carried_by"], span: 5, view: "stCarriedBy", title: "Carried by" },
           { keys: ["trades"], span: 7, view: "stTradeShape", title: "Trade shape", toggle: "Excursion" },
           { keys: ["event_study"], span: 12, view: "stEventStudy", title: "Around entries" },
-          { keys: ["orders"], span: 12, view: "dataTable", title: "Orders", opts: { max: 20000, maxHeight: 420, viewKey: "studio-orders" } },
+          { keys: ["orders", "statistics"], span: 12, view: "stOrderOutcomes", title: "Orders", when: (r) => ((r.tables.orders ?? []) as unknown[]).length > 0 },
         ] },
         { id: "returns", label: "Returns", items: [
           { keys: ["equity_curve"], span: 8, view: "monthlyHeatmap", title: "Calendar" },
@@ -142,6 +143,7 @@ export const STUDIO_LAB: LabConfig = {
         { id: "risk", label: "Risk", items: [
           { keys: ["drawdowns"], span: 12, view: "stDrawdowns", title: "Drawdowns" },
           { keys: ["run_ups"], span: 12, view: "dataTable", title: "Run-ups" },
+          { keys: ["exposure"], span: 12, view: "stDrivers", title: "What drove the return" },
           { keys: ["crises"], span: 12, view: "stCrises", title: "Crisis periods" },
           { keys: ["by_regime"], span: 7, view: "stByRegime", title: "By regime" },
           { keys: ["conditions"], span: 5, view: "stConditions", title: "Conditions" },
@@ -162,6 +164,8 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["run_settings"], span: 12, view: "stBatch", title: "Several runs at once" },
         ] },
         { id: "run", label: "Run", items: [
+          { keys: ["run_settings"], span: 12, view: "stRecord", title: "Record" },
+          { keys: ["run_settings"], span: 12, view: "stCode", title: "Code" },
           { keys: ["run_settings"], span: 12, view: "stRunSettings", title: "Run settings" },
         ] },
       ],

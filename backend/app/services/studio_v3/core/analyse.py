@@ -162,6 +162,71 @@ def parquet(result: dict) -> bytes:
     return buffer.getvalue()
 
 
+# --- what drove the return ---------------------------------------------------------------------------------------
+
+
+def _ols(y: np.ndarray, x: np.ndarray, lags: int = 5) -> tuple[np.ndarray, np.ndarray, float]:
+    """Least squares with Newey-West t-statistics and R squared; the first column of x is the constant."""
+    beta, *_ = np.linalg.lstsq(x, y, rcond=None)
+    e = y - x @ beta
+    inv = np.linalg.pinv(x.T @ x)
+    u = x * e[:, None]
+    s = u.T @ u
+    for k in range(1, lags + 1):
+        g = u[k:].T @ u[:-k]
+        s += (1 - k / (lags + 1)) * (g + g.T)
+    se = np.sqrt(np.maximum(np.diag(inv @ s @ inv), 0))
+    return beta, np.divide(beta, se, out=np.zeros_like(beta), where=se > 0), float(1 - e.var() / y.var()) if y.var() > 0 else 0.0
+
+
+def drivers(result: dict) -> dict:
+    """Return by factor (five Fama-French factors and momentum) and by sector. Either part says why when its data file is missing."""
+    from app.services.factors_v2.core import data_loader
+
+    out: dict = {"factors": [], "alpha": None, "alpha_t": None, "r2": None, "rolling": [], "factor_reason": None, "sectors": [], "sector_weights": [], "sector_reason": None}
+    curve = result["charts"]["equity_curve"]
+    dates = pd.DatetimeIndex([r["date"] for r in curve])
+    equity = pd.Series([r["strategy"] for r in curve], index=dates, dtype=float)
+    try:
+        table = data_loader.load_factor_returns("ff5_mom")
+        names = [c for c in ("Mkt-RF", "SMB", "HML", "RMW", "CMA", "Mom") if c in table]
+        both = pd.concat([equity.pct_change().rename("y"), table], axis=1, join="inner").dropna(subset=["y", *names])
+        if len(both) < 60:
+            out["factor_reason"] = "fewer than 60 sessions overlap the factor data"
+        else:
+            y, f = (both["y"] - both.get("RF", 0.0)).to_numpy(), both[names].to_numpy()
+            beta, t, r2 = _ols(y, np.column_stack([np.ones(len(y)), f]))
+            out.update(alpha=float(beta[0] * M.ANN), alpha_t=float(t[0]), r2=r2, factors=[{"factor": n, "beta": float(b), "t": float(s), "yearly": float(b * m * M.ANN)} for n, b, s, m in zip(names, beta[1:], t[1:], f.mean(axis=0), strict=True)])
+            for i in range(252, len(y) + 1, max(1, (len(y) - 252) // 150)):
+                b, *_ = np.linalg.lstsq(np.column_stack([np.ones(252), f[i - 252:i]]), y[i - 252:i], rcond=None)
+                out["rolling"].append({"date": str(both.index[i - 1].date()), **{n: float(v) for n, v in zip(names, b[1:], strict=True)}})
+    except (OSError, ValueError, KeyError):
+        out["factor_reason"] = "the factor return files are not in the data folder"
+    try:
+        sector = data_loader.load_sector_maps()["sector"]
+    except (OSError, ValueError):
+        sector = {}
+    trades = result["tables"]["trades"]
+    if not any(t["symbol"] in sector for t in trades):
+        out["sector_reason"] = "no sector is known for these names"
+        return out
+    p = data.panel(sorted({t["symbol"] for t in trades}), curve[0]["date"], curve[-1]["date"])
+    close = pd.DataFrame(p.close, index=p.dates, columns=p.symbols).reindex(dates).ffill()
+    groups = sorted({sector.get(t["symbol"], "Unknown") for t in trades})
+    held = {g: np.zeros(len(dates)) for g in groups}
+    totals = {g: {"sector": g, "pnl": 0.0, "trades": 0} for g in groups}
+    for t in trades:
+        g = sector.get(t["symbol"], "Unknown")
+        a, b = dates.searchsorted(pd.Timestamp(t["entry_date"])), dates.searchsorted(pd.Timestamp(t["exit_date"])) + (t["exit_reason"] == OPEN)
+        held[g][a:b] += t["shares"] * (1 if t["side"] == "long" else -1) * np.nan_to_num(close[t["symbol"]].to_numpy()[a:b])
+        totals[g]["pnl"] += t["pnl"]
+        totals[g]["trades"] += 1
+    weight = {g: v / equity.to_numpy() for g, v in held.items()}
+    out["sectors"] = sorted(({**totals[g], "weight": float(weight[g].mean())} for g in groups), key=lambda r: -r["pnl"])
+    out["sector_weights"] = [{"date": str(dates[i].date()), **{g: float(weight[g][i]) for g in groups}} for i in range(0, len(dates), max(1, len(dates) // 500))]
+    return out
+
+
 # --- extra tables of a run ---------------------------------------------------------------------------------------
 
 
