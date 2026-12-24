@@ -61,6 +61,46 @@ def run_cells(files: dict[str, str], file: str, upto: int, only: bool = False, s
     return {"cells": parts, "outputs": outputs, "seconds": round(time.perf_counter() - start, 3)}
 
 
+MAX_OUT_ROWS = 20_000
+
+
+def on_tables(code: str, tables: dict[str, list[dict]]) -> dict:
+    """Runs a script on a finished run's tables, in the same sandbox as a cell. `tables["edge"]` is a DataFrame; the last line, or a variable called `out`, is the answer.
+    {rows, stdout, error, error_line, seconds}"""
+    from . import pycode
+
+    if len(code) > 100_000:
+        raise ValueError("The script is over 100 KB")
+    problems = pycode.check(code, {}, modules={RESEARCH, FIXTURE}, entry=False)
+    if problems:
+        return {"rows": [], "stdout": "", "error": problems[0]["message"], "error_line": problems[0]["line"], "seconds": 0.0}
+    part = {"index": 0, "line": 1, "end": len(code.splitlines()) or 1}
+    got = _child({"files": {"main.py": code}, "fixture": FIXTURE, "cells": {"file": "main.py", "parts": [part], "only": True, "bars": {}, "tables": tables}}, [])
+    row = got[0] if got else {"error": "the script stopped", "error_line": None}
+    return {"rows": row.get("rows") or [], "stdout": row.get("stdout") or "", "error": row.get("error") or (None if row.get("rows") else "The last line gave no table"), "error_line": row.get("error_line"), "seconds": row.get("seconds") or 0.0}
+
+
+def _records(value) -> list[dict]:
+    """A DataFrame, Series, list or dict as plain rows; an index that says something becomes a column."""
+    import numpy as np
+    import pandas as pd
+
+    if value is None:
+        return []
+    frame = value if isinstance(value, pd.DataFrame) else value.to_frame(value.name or "value") if isinstance(value, pd.Series) else pd.DataFrame(value if not np.isscalar(value) else [{"value": value}])
+    if not isinstance(frame.index, pd.RangeIndex):
+        frame = frame.reset_index()
+    frame = frame.head(MAX_OUT_ROWS).copy()
+    frame.columns = [" ".join(map(str, c)).strip() if isinstance(c, tuple) else str(c) for c in frame.columns]
+    for c in frame.columns:
+        if pd.api.types.is_datetime64_any_dtype(frame[c]):
+            frame[c] = frame[c].dt.strftime("%Y-%m-%d")
+        elif isinstance(frame[c].dtype, pd.PeriodDtype | pd.CategoricalDtype):
+            frame[c] = frame[c].astype(str)
+    clean = lambda v: None if v is None or isinstance(v, float) and not np.isfinite(v) else v.item() if isinstance(v, np.generic) else v if isinstance(v, bool | int | float | str) else str(v)
+    return [{k: clean(v) for k, v in r.items()} for r in frame.to_dict("records")]
+
+
 # --- kernels: a sandboxed cells child kept alive per session, so variables survive between runs -----------------
 _kernels: dict[str, dict] = {}
 _kernels_lock = threading.Lock()
@@ -326,6 +366,8 @@ def _cells_main(job: dict, sources: dict, builtins: dict, guarded_import, pyrunn
     builtins["__import__"] = cell_import
     builtins["print"] = print
     namespace = {"__builtins__": builtins, "__name__": "__cells__", "math": pyrunner.math}
+    if job.get("tables") is not None:
+        namespace.update(tables={k: pd.DataFrame(v) for k, v in job["tables"].items()}, pd=pd, np=np)
     real_stdout = sys.stdout
     if job.get("kernel"):  # stay alive: each stdin line runs some cells in the same namespace, then prints {"done": true}
         for raw in sys.stdin:
@@ -350,11 +392,14 @@ def _run_parts(job: dict, sources: dict, namespace: dict, plots: list, pyrunner,
             tail = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
             with contextlib.redirect_stdout(buf):
                 exec(compile(tree, f"<studio:{job['file']}>", "exec"), namespace)  # noqa: S102 checked by pycode.check
+                value = None
                 if tail is not None:
                     value = eval(compile(ast.Expression(tail.value), f"<studio:{job['file']}>", "eval"), namespace)
                     row["value"] = pyrunner._debug_value(value) if value is not None else None
                     if row["value"] is None and value is not None:
                         row["value"] = repr(value)[:2000]
+                if job.get("tables") is not None:
+                    row["rows"] = _records(value if value is not None else namespace.get("out"))
         except BaseException as e:  # noqa: BLE001 report the failing line
             frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.startswith("<studio:")]
             row["error"] = f"{type(e).__name__}: {e}"[:1024]

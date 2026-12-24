@@ -1,16 +1,22 @@
 "use client";
 
-import { line as d3line, polygonContains, scaleLinear } from "d3";
+import { area as d3area, line as d3line, polygonContains, scaleLinear } from "d3";
 import { memo, useMemo, useState, type ReactNode } from "react";
+import { usePicked } from "./ChartScope";
 import { downloadCsv } from "./export";
-import { AxisLabel, AxisX, AxisY, GridX, GridY, Legend, Readout, ReadoutRow, ReadoutTitle, SERIES, Svg, crisp, fmtTick, robustExtent, useWidth } from "./core";
+import { AxisLabel, AxisX, AxisY, GridX, GridY, Legend, Readout, ReadoutRow, ReadoutTitle, SERIES, Svg, crisp, fmtTick, logScale, robustExtent, useWidth } from "./core";
 
 export type XYPoint = { x: number; y: number; label?: string; group?: string; size?: number; emphasis?: boolean; detail?: [string, string][] };
 
 type Props = {
   points: XYPoint[];
   /** Lines drawn through ordered points, e.g. fitted values either side of a cutoff. */
-  lines?: { label: string; points: { x: number; y: number }[]; color?: string; dash?: boolean }[];
+  lines?: { label: string; points: { x: number; y: number }[]; color?: string; dash?: boolean; width?: number; /** Drawn faint and left out of the legend: one of many. */ muted?: boolean }[];
+  /** A shaded range behind the lines. */
+  band?: { x: number; lo: number; hi: number }[];
+  /** Equal steps are equal ratios on that axis, where every value is above zero. */
+  logX?: boolean; logY?: boolean;
+  limits?: [number | null, number | null];
   xLabel: string;
   yLabel: string;
   height?: number;
@@ -36,7 +42,7 @@ const M = { top: 14, right: 16, bottom: 34, left: 52 };
 /** Scatter plot with optional fitted lines, reference lines, quadrant labels and nearest-point readout. */
 function XYPlotImpl({
   points, lines = NO_LINES, xLabel, yLabel, height = 300, refX = NO_REF_X, refY = NO_REF_Y, diagonal = false, quadrants, labelPoints = false,
-  groupColors, formatX = fmtTick, formatY = fmtTick, robust = false, square = false, footer, onSelection,
+  groupColors, formatX = fmtTick, formatY = fmtTick, robust = false, square = false, footer, onSelection, band, logX = false, logY = false, limits,
 }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [selecting, setSelecting] = useState(false);
@@ -48,24 +54,33 @@ function XYPlotImpl({
   const colorOf = (g = "") => groupColors?.[g] ?? (groups.length > 1 ? SERIES[groups.indexOf(g) % SERIES.length] : "var(--s1)");
 
   const [xd, yd] = useMemo(() => {
-    const xsv = [...points.map((p) => p.x), ...lines.flatMap((l) => l.points.map((p) => p.x)), ...refX.map((r) => r.x)];
-    const ysv = [...points.map((p) => p.y), ...lines.flatMap((l) => l.points.map((p) => p.y)), ...refY.map((r) => r.y)];
-    const ext = (v: number[]): [number, number] => {
+    const xsv = [...points.map((p) => p.x), ...(band ?? []).map((b) => b.x), ...lines.flatMap((l) => l.points.map((p) => p.x)), ...refX.map((r) => r.x)];
+    const ysv = [...points.map((p) => p.y), ...(band ?? []).flatMap((b) => [b.lo, b.hi]), ...lines.flatMap((l) => l.points.map((p) => p.y)), ...refY.map((r) => r.y)];
+    const ext = (v: number[], log: boolean): [number, number] => {
       if (robust) return robustExtent(v, 0.06, 0.01);
       const f = v.filter(Number.isFinite);
       if (!f.length) return [0, 1];
-      const lo = Math.min(...f), hi = Math.max(...f), pad = (hi - lo || 1) * 0.08;
+      const lo = Math.min(...f), hi = Math.max(...f);
+      if (log && lo > 0) return [lo / 1.05, hi * 1.05];
+      const pad = (hi - lo || 1) * 0.08;
       return [lo - pad, hi + pad];
     };
-    let xe = ext(xsv);
-    let ye = ext(ysv);
+    let xe = ext(xsv, logX);
+    // Lines alone start and end at the edge of the plot; only points need room around them.
+    if (!points.length && !logX) { const f = xsv.filter(Number.isFinite); if (f.length) xe = [Math.min(...f), Math.max(...f)]; }
+    let ye = ext(ysv, logY);
     if (square) { const lo = Math.min(xe[0], ye[0]); const hi = Math.max(xe[1], ye[1]); xe = [lo, hi]; ye = [lo, hi]; }
     return [xe, ye];
-  }, [points, lines, refX, refY, robust, square]);
+  }, [points, lines, refX, refY, robust, square, band, logX, logY]);
 
   const plotW = Math.max(40, width - M.left - M.right);
-  const xs = scaleLinear().domain(xd).range([M.left, M.left + plotW]).nice();
-  const ys = scaleLinear().domain(yd).range([height - M.bottom, M.top]).nice();
+  const axis = (log: boolean, d: [number, number], range: [number, number], exact = false) => { if (log && d[0] > 0) return logScale(d, range); const s = scaleLinear().domain(d[1] > d[0] ? d : [d[0] - 1, d[0] + 1]).range(range); return exact ? s : s.nice(); };
+  const low = limits?.[0] ?? null, high = limits?.[1] ?? null;
+  const xs = axis(logX, xd, [M.left, M.left + plotW], !points.length);
+  const ys = low === null && high === null ? axis(logY, yd, [height - M.bottom, M.top]) : scaleLinear().domain([low ?? yd[0], high ?? yd[1]]).range([height - M.bottom, M.top]);
+  const names = useMemo(() => points.map((p) => p.label), [points]), { lit, pick } = usePicked(names);
+  const named = lines.filter((l) => !l.muted), stops = useMemo(() => (points.length ? [] : [...new Set(lines.filter((l) => !l.muted).flatMap((l) => l.points.map((p) => p.x)))].sort((a, b) => a - b)), [points.length, lines]);
+  const [at, setAt] = useState<number | null>(null);
   const inside = (p: { x: number; y: number }) => p.x >= xs.domain()[0] && p.x <= xs.domain()[1] && p.y >= ys.domain()[0] && p.y <= ys.domain()[1];
   const shown = points.filter(inside);
   const hp = hover === null ? null : shown[hover];
@@ -96,6 +111,7 @@ function XYPlotImpl({
   const pointAt = (e: React.PointerEvent<SVGSVGElement>): [number, number] => { const b = e.currentTarget.getBoundingClientRect(); return [Math.max(M.left, Math.min(M.left + plotW, e.clientX - b.left)), Math.max(M.top, Math.min(height - M.bottom, e.clientY - b.top))]; };
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const [mx, my] = pointAt(e);
+    if (stops.length) { const v = xs.invert(mx); let best = stops[0]; for (const s of stops) if (Math.abs(s - v) < Math.abs(best - v)) best = s; setAt(best); return; }
     if (lasso.length) { const last = lasso[lasso.length - 1]; if (Math.hypot(mx - last[0], my - last[1]) > 3) setLasso([...lasso, [mx, my]]); return; }
     if (density) { let best = -1, distance = 14 * 14; bins.forEach((b, i) => { const d = (b.x - mx) ** 2 + (b.y - my) ** 2; if (d < distance) { best = i; distance = d; } }); setHoverBin(best < 0 ? null : best); return; }
     let best = -1, bestD = 24 * 24;
@@ -108,22 +124,22 @@ function XYPlotImpl({
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      {points.length ? <div className="chart-mode-tabs" role="group" aria-label="Scatter selection">
+      {onSelection || points.length > 60 ? <div className="chart-mode-tabs" role="group" aria-label="Scatter selection">
         <button aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setLasso([]); }}>Lasso</button>
         <button onClick={() => choose(shown)}>Select all {shown.length}</button>
-        {selected.length ? <><button onClick={() => choose([])}>Clear selection</button><button onClick={() => downloadCsv(selected.map(({ x, y, label, group }) => ({ x, y, label, group })), "scatter-selection")}>CSV · {selected.length} selected</button></> : null}
-        {density ? <span>{shown.length.toLocaleString()} observations · 1–{maxBin} per hexagon</span> : null}
+        {selected.length ? <><button onClick={() => choose([])}>Clear selection</button><button onClick={() => downloadCsv(selected.map(({ x, y, label, group }) => ({ x, y, label, group })), "scatter-selection")}>Export {selected.length}</button></> : null}
+        {density ? <span>{shown.length.toLocaleString()} observations, up to {maxBin} in a cell</span> : null}
       </div> : null}
-      {groups.length > 1 && !density || lines.length ? (
+      {(groups.length > 1 && !density) || named.length > 1 || (named.length && points.length) ? (
         <div style={{ marginBottom: 6 }}>
-          <Legend items={[...groups.filter(Boolean).map((g) => ({ label: g, color: colorOf(g) })), ...lines.map((l, i) => ({ label: l.label, color: l.color ?? SERIES[(i + 1) % SERIES.length], dash: l.dash }))]} />
+          <Legend items={[...groups.filter(Boolean).map((g) => ({ label: g, color: colorOf(g) })), ...lines.map((l, i) => ({ label: l.label, color: l.color ?? SERIES[(i + 1) % SERIES.length], dash: l.dash, muted: l.muted })).filter((l) => !l.muted)]} />
         </div>
       ) : null}
       {width > 0 ? (
         <Svg width={width} height={height} label={`${yLabel} against ${xLabel}. ${shown.length} observations${density ? ", hexagonal density" : ""}.`} tabIndex={0}
           onFocus={() => setHover(shown.length ? 0 : null)} onBlur={() => setHover(null)}
           onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End", "Escape", " "].includes(e.key)) { e.preventDefault(); if (e.key === "Escape") { setLasso([]); setSelecting(false); setHover(null); choose([]); } else if (e.key === " " && hp) choose(selected.includes(hp) ? selected.filter((p) => p !== hp) : [...selected, hp]); else setHover(e.key === "Home" ? 0 : e.key === "End" ? shown.length - 1 : Math.max(0, Math.min(shown.length - 1, (hover ?? 0) + (e.key === "ArrowLeft" ? -1 : 1)))); } }}
-          onPointerMove={onMove} onPointerLeave={() => { setHover(null); setHoverBin(null); }}
+          onPointerMove={onMove} onPointerLeave={() => { setHover(null); setHoverBin(null); setAt(null); }} onClick={pick && hp?.label && !selecting ? (e) => pick(hp.label as string, e.shiftKey || e.metaKey) : undefined}
           onPointerDown={(e) => { if (selecting && e.button === 0) { e.preventDefault(); setLasso([pointAt(e)]); e.currentTarget.setPointerCapture(e.pointerId); } }}
           onPointerUp={() => { if (lasso.length >= 3) choose(shown.filter((p) => polygonContains(lasso, [xs(p.x), ys(p.y)]))); setLasso([]); }} onPointerCancel={() => setLasso([])} style={{ touchAction: selecting ? "none" : "auto", cursor: selecting ? "crosshair" : "default" }}>
           <GridY scale={ys} x1={M.left} x2={M.left + plotW} ticks={5} />
@@ -156,12 +172,14 @@ function XYPlotImpl({
           ))}
           {density ? bins.map((b, i) => <path key={i} d={Array.from({ length: 6 }, (_, j) => { const a = (60 * j - 30) * Math.PI / 180; return `${j ? "L" : "M"}${b.x + 8.5 * Math.cos(a)},${b.y + 8.5 * Math.sin(a)}`; }).join("") + "Z"} fill="var(--accent)" fillOpacity={0.12 + .88 * Math.sqrt(b.count / maxBin)} stroke={b.members.some((p) => selectedSet.has(p)) ? "var(--warn)" : "none"}><title>{b.count} observations</title></path>) : shown.map((p, i) => (
             <circle key={i} cx={xs(p.x)} cy={ys(p.y)} r={p.size ?? (p.emphasis ? r + 2.5 : r)} fill={p.emphasis ? "var(--warn)" : colorOf(p.group)}
-              fillOpacity={p.emphasis ? 1 : shown.length > 300 ? 0.35 : 0.75} stroke={p.emphasis ? "var(--panel)" : "none"} strokeWidth={1.5} />
+              fillOpacity={lit ? (lit.has(p.label ?? "") ? 1 : 0.12) : p.emphasis ? 1 : shown.length > 300 ? 0.35 : 0.75} stroke={p.emphasis ? "var(--panel)" : "none"} strokeWidth={1.5} />
           ))}
+          {band?.length ? <path d={d3area<{ x: number; lo: number; hi: number }>().x((p) => xs(p.x)).y0((p) => ys(Math.max(ya, Math.min(yb, p.lo)))).y1((p) => ys(Math.max(ya, Math.min(yb, p.hi))))([...band].sort((a, b) => a.x - b.x)) ?? ""} fill="var(--band)" /> : null}
           {lines.map((l, i) => {
             const d = d3line<{ x: number; y: number }>().x((p) => xs(p.x)).y((p) => ys(p.y))([...l.points].filter(inside).sort((a, b) => a.x - b.x));
-            return <path key={l.label} d={d ?? ""} fill="none" stroke={l.color ?? SERIES[(i + 1) % SERIES.length]} strokeWidth={2} strokeDasharray={l.dash ? "5 4" : undefined} />;
+            return <path key={`${l.label}${i}`} d={d ?? ""} fill="none" stroke={l.color ?? SERIES[(i + 1) % SERIES.length]} strokeWidth={l.width ?? (l.muted ? 1 : 2)} strokeOpacity={l.muted ? 0.4 : 1} strokeDasharray={l.dash ? "5 4" : undefined} strokeLinejoin="round" />;
           })}
+          {at !== null ? <g pointerEvents="none"><line x1={crisp(xs(at))} x2={crisp(xs(at))} y1={M.top} y2={height - M.bottom} stroke="var(--text-3)" strokeDasharray="2 3" />{named.map((l, i) => { const p = l.points.find((q) => q.x === at); return p && inside(p) ? <circle key={i} cx={xs(p.x)} cy={ys(p.y)} r={3.5} fill={l.color ?? SERIES[(lines.indexOf(l) + 1) % SERIES.length]} stroke="var(--panel)" strokeWidth={1.5} /> : null; })}</g> : null}
           {labelPoints && !density ? shown.filter((p) => p.label).map((p, i) => (
             <text key={`l${i}`} x={xs(p.x)} y={ys(p.y) - (p.emphasis ? 11 : 8)} textAnchor="middle" fontSize={10.5} fill={p.emphasis ? "var(--text)" : "var(--text-2)"} style={{ fontFamily: "var(--font)" }} fontWeight={p.emphasis ? 600 : 400}>{p.label}</text>
           )) : null}
@@ -170,6 +188,7 @@ function XYPlotImpl({
           {hp ? <circle cx={xs(hp.x)} cy={ys(hp.y)} r={(hp.size ?? r) + 3} fill="none" stroke="var(--text)" strokeWidth={1.5} /> : null}
         </Svg>
       ) : <div style={{ height }} />}
+      {at !== null && named.length ? <Readout x={xs(at)} y={M.top + 6} width={width} w={210}><ReadoutTitle>{`${xLabel} ${formatX(at)}`}</ReadoutTitle>{named.slice(0, 8).map((l, i) => { const p = l.points.find((q) => q.x === at); return p ? <ReadoutRow key={i} label={l.label || yLabel} value={formatY(p.y)} swatch={l.color ?? SERIES[(lines.indexOf(l) + 1) % SERIES.length]} /> : null; })}{band?.length ? (() => { const b = band.find((q) => q.x === at); return b ? <ReadoutRow label="Range" value={`${formatY(b.lo)} to ${formatY(b.hi)}`} /> : null; })() : null}</Readout> : null}
       {hp ? (
         <Readout x={xs(hp.x)} y={Math.max(0, ys(hp.y) - 40)} width={width} w={210}>
           {hp.label ? <ReadoutTitle>{hp.label}</ReadoutTitle> : null}

@@ -1,37 +1,63 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, type ReactNode } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { Bars } from "@/charts/Bars";
-import { parseDate } from "@/charts/core";
+import { CalendarHeatmap } from "@/charts/CalendarHeatmap";
+import { SERIES, fmtDate, parseDate } from "@/charts/core";
 import { Distribution } from "@/charts/Distribution";
 import { Diverging } from "@/charts/Diverging";
+import { Dumbbell } from "@/charts/Dumbbell";
+import { Forest } from "@/charts/Forest";
 import { Heatmap } from "@/charts/Heatmap";
+import { Radar } from "@/charts/Radar";
 import { RankList } from "@/charts/RankList";
-import { Treemap } from "@/charts/Treemap";
+import { Spread } from "@/charts/Spread";
+import { StackedArea } from "@/charts/StackedArea";
 import { TimeSeries } from "@/charts/TimeSeries";
+import { Treemap } from "@/charts/Treemap";
+import { Waterfall } from "@/charts/Waterfall";
 import { XYPlot } from "@/charts/XYPlot";
-import { label } from "../format";
 import { DataTable } from "@/kit/DataTable";
 import { reduce, type Fn } from "@/kit/tableView";
+import { isNum } from "../format";
+import { FROM, aggregate, calculate, columnsOf, join, keep, nameOf, profile, text, transformed, wide, writer, type Fields, type Formula, type Row, type Transform, type Unit, type Where } from "./columns";
 
 /**
- * "View as": any output can be re-drawn as any chart its columns support, with the
- * columns, grouping, sorting and transforms chosen by the reader. Choices persist per card.
+ * Any output drawn as any chart its columns allow, with the data, columns, shape and style chosen by the reader. One engine serves every lab.
+ * A chart is a plain object (`ExploreConfig`), so it can be kept per card, saved as a template, shared as a link, or written by an agent.
  */
 
-type Row = Record<string, unknown>;
-type ColKind = "number" | "date" | "text" | "bool";
-export type ViewKind = "line" | "area" | "step" | "bars" | "hbars" | "scatter" | "histogram" | "heatmap" | "rank" | "treemap" | "pivot" | "table";
+export type ViewKind = "line" | "area" | "step" | "stacked" | "calendar" | "bars" | "hbars" | "rank" | "dumbbell" | "ranges" | "waterfall" | "radar" | "histogram" | "box" | "violin" | "dots" | "scatter" | "heatmap" | "treemap" | "pivot" | "table";
+export type Style = { title?: string; x?: string; y?: string; min?: number; max?: number; log?: boolean; as?: Unit; digits?: number; colors?: Record<string, string>; labels?: boolean; height?: number; notes?: { at: string; text: string }[] };
+export type RunRef = { id: string; name: string; /** Its output, when not the same as this card's. */ key?: string };
 export type ExploreConfig = {
   kind: ViewKind;
+  /** Name of an output the reader built. */
+  name?: string;
+  /** A script on the run's tables whose last line gives the rows; `source` is then "python". */
+  python?: string;
+  /** Which output the rows come from, when it is not the card's first. */
+  source?: string;
+  /** Other outputs of the run added as columns, matched on date or name. */
+  also?: string[];
+  /** Other finished runs of any strategy drawn with this one. */
+  runs?: RunRef[];
+  /** Columns worked out from others. */
+  formulas?: Formula[];
+  where?: Where[];
   x?: string;
   ys?: string[];
+  /** Series read on their own scale at the left. */
+  left?: string[];
+  /** Splits lines, colours points, names rows. */
   group?: string;
   sort?: "none" | "asc" | "desc";
   limit?: number;
-  transform?: "none" | "cumulative" | "rebase" | "zscore" | "rank" | "log";
+  transform?: Transform;
+  /** Rows in the moving average. */
+  window?: number;
   zeroFill?: boolean;
   /** One small chart per value of this column. */
   facet?: string;
@@ -39,8 +65,9 @@ export type ExploreConfig = {
   agg?: { by: string; fn: Fn };
   /** Scatter: the column that sizes each point. */
   size?: string;
-  /** Treemap: the column that colours each rectangle. Pivot: how cells reduce. */
+  /** Treemap: the column that colours each rectangle. */
   color?: string;
+  /** Pivot: how cells reduce. */
   fn?: Fn;
   /** Chart and table side by side. */
   split?: boolean;
@@ -50,340 +77,225 @@ export type ExploreConfig = {
   ref?: { y: number; note?: string };
   /** One accent colour for every series instead of the palette. */
   mono?: boolean;
+  /** Hide the shaded low to high range. */
+  bare?: boolean;
+  style?: Style;
 };
 
-/** Column roles by name, so defaults pick the estimate and not its standard error or bounds. */
-const BOUND = /(^|_)(lo|hi|lower|upper|ci|se|std_err|stderr|p|p_value|pval|n|count|obs)(_|$|\d)/i;
-const PRIMARY = /(beta|coef|estimate|effect|return|ret|spread|alpha|lambda|premium|value|sharpe|t_stat|tstat|ic|mean)/i;
-const byRole = (cols: string[]) => [...cols].sort((a, b) => Number(BOUND.test(a)) - Number(BOUND.test(b)) || Number(PRIMARY.test(b)) - Number(PRIMARY.test(a)));
-/** "beta" → its interval columns, when the output has them ("lower_95"/"upper_95", "beta_lo"/"beta_hi", "ci_low"/"ci_high"). */
-function bandFor(cols: string[], y: string): { lo: string; hi: string } | undefined {
-  const lo = cols.find((c) => new RegExp(`^(${y}_)?(lo|lower|ci_lo|ci_low)(_?\\d+)?$`, "i").test(c));
-  const hi = cols.find((c) => new RegExp(`^(${y}_)?(hi|upper|ci_hi|ci_high)(_?\\d+)?$`, "i").test(c));
+export const VIEW_LABEL: Record<ViewKind, string> = {
+  line: "Line", area: "Area", step: "Step", stacked: "Stacked area", calendar: "Calendar", bars: "Columns", hbars: "Bars", rank: "Ranked list", dumbbell: "Dumbbell", ranges: "Ranges", waterfall: "Waterfall", radar: "Radar",
+  histogram: "Histogram", box: "Box", violin: "Violin", dots: "Dots", scatter: "Scatter", heatmap: "Heatmap", treemap: "Treemap", pivot: "Pivot", table: "Table",
+};
+export const KIND_GROUPS: [string, ViewKind[]][] = [["Over time", ["line", "area", "step", "stacked", "calendar"]], ["Compare", ["bars", "hbars", "rank", "dumbbell", "ranges", "waterfall", "radar"]], ["Spread", ["histogram", "box", "violin", "dots", "scatter"]], ["Grid", ["heatmap", "treemap", "pivot", "table"]]];
+const LINES = new Set<ViewKind>(["line", "area", "step", "stacked"]), SPREADS = new Set<ViewKind>(["box", "violin", "dots"]);
+export const isLine = (k: ViewKind) => LINES.has(k);
+export const isSpread = (k: ViewKind) => SPREADS.has(k);
+
+/** Column roles by name, for outputs that do not say what their columns mean. */
+const BOUND = /(^|_)(lo|hi|low|high|lower|upper|ci|se|std_err|stderr|p|p_value|pval|n|count|obs|run|seed|id)(_|$|\d)/i;
+const PRIMARY = /(beta|coef|estimate|effect|return|ret|spread|alpha|lambda|premium|value|sharpe|skill|t_stat|tstat|ic|mean)/i;
+/** The columns worth drawing first: what the output calls its value, else the estimate and not its error or bounds. */
+const byRole = (cols: string[], fields?: Fields) => [...cols].sort((a, b) => Number(fields?.[b]?.part === "value") - Number(fields?.[a]?.part === "value") || Number(BOUND.test(a)) - Number(BOUND.test(b)) || Number(PRIMARY.test(b)) - Number(PRIMARY.test(a)));
+/** The low and high columns that belong to a value ("beta_lo"/"beta_hi", "ci_low"/"ci_high"), when the output has them. */
+export function bandFor(cols: string[], y: string, fields?: Fields): { lo: string; hi: string } | undefined {
+  const said = { lo: cols.find((c) => fields?.[c]?.part === "low"), hi: cols.find((c) => fields?.[c]?.part === "high") };
+  if (said.lo && said.hi && y !== said.lo && y !== said.hi && fields?.[said.lo]?.unit === fields?.[y]?.unit) return said as { lo: string; hi: string };
+  const lo = cols.find((c) => new RegExp(`^(${y.replace(/\W/g, ".")}_)?(lo|low|lower|ci_lo|ci_low)(_?\\d+)?$`, "i").test(c)), hi = cols.find((c) => new RegExp(`^(${y.replace(/\W/g, ".")}_)?(hi|high|upper|ci_hi|ci_high)(_?\\d+)?$`, "i").test(c));
   return lo && hi ? { lo, hi } : undefined;
 }
 
-export const VIEW_LABEL: Record<ViewKind, string> = {
-  line: "Line", area: "Area", step: "Step", bars: "Columns", hbars: "Bars (diverging)",
-  scatter: "Scatter", histogram: "Histogram", heatmap: "Heatmap", rank: "Ranked list", treemap: "Treemap", pivot: "Pivot", table: "Table",
-};
-
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-
-/** Column types, judged on the first 200 rows so wide outputs stay cheap. */
-export function profile(rows: Row[]): Record<string, ColKind> {
-  const sample = rows.slice(0, 200);
-  const cols = [...new Set(sample.flatMap((r) => Object.keys(r)))];
-  const out: Record<string, ColKind> = {};
-  for (const c of cols) {
-    const vals = sample.map((r) => r[c]).filter((v) => v !== null && v !== undefined && v !== "");
-    if (!vals.length) continue;
-    if (vals.every((v) => typeof v === "boolean")) out[c] = "bool";
-    else if (vals.every(isNum)) out[c] = "number";
-    else if (vals.every((v) => typeof v === "string" && /^\d{4}-\d{2}(-\d{2})?/.test(v) && parseDate(v) !== null)) out[c] = "date";
-    else if (vals.every((v) => typeof v === "string" || typeof v === "number")) out[c] = "text";
-  }
-  return out;
-}
-
 /** The chart kinds this output's columns can support, best first. */
-export function viewsFor(rows: Row[]): ViewKind[] {
-  const p = profile(rows);
-  const nums = Object.keys(p).filter((c) => p[c] === "number");
-  const dates = Object.keys(p).filter((c) => p[c] === "date");
-  const cats = Object.keys(p).filter((c) => p[c] === "text");
-  const v: ViewKind[] = [];
+export function viewsFor(rows: Row[], fields?: Fields): ViewKind[] {
+  const p = profile(rows), of = (k: string) => Object.keys(p).filter((c) => p[c] === k), nums = of("number"), dates = of("date"), cats = of("text"), n = rows.length;
   if (!nums.length) return ["table"];
-  if (dates.length || nums.length >= 2) v.push("line", "area", "step");
-  if (cats.length || rows.length <= 60) v.push("bars", "hbars");
-  if (nums.length >= 2) v.push("scatter");
-  if (rows.length >= 8) v.push("histogram");
-  if (cats.length >= 2 || (cats.length >= 1 && nums.length >= 2)) v.push("heatmap");
-  if (cats.length && nums.length) v.push("rank", "treemap");
-  if (cats.length >= 2 && nums.length) v.push("pivot");
-  v.push("table");
-  return v;
+  const runs = nums.some((c) => fields?.[c]?.part === "x" && ["run", "path", "split"].includes(c)), can = new Set<ViewKind>(["table"]);
+  if (dates.length || nums.length >= 2) for (const k of ["line", "area", "step"] as const) can.add(k);
+  if (dates.length && (nums.length >= 2 || cats.length)) can.add("stacked");
+  if (dates.length && n >= 20) can.add("calendar");
+  if (cats.length || dates.length || n <= 60) { can.add("bars"); can.add("hbars"); }
+  if (cats.length) { can.add("rank"); can.add("treemap"); }
+  if (cats.length && nums.length >= 2 && n <= 60) can.add("dumbbell");
+  if (n <= 60 && nums.some((y) => bandFor(nums, y, fields))) can.add("ranges");
+  if (cats.length && n <= 60) can.add("waterfall");
+  if (cats.length && nums.length >= 3 && n <= 8) can.add("radar");
+  if (n >= 8) for (const k of ["histogram", "box", "violin", "dots"] as const) can.add(k);
+  if (nums.length >= 2) can.add("scatter");
+  if (cats.length >= 2 || (cats.length && nums.length >= 2) || nums.length >= 3) can.add("heatmap");
+  if (cats.length >= 2) can.add("pivot");
+  const first: ViewKind[] = runs ? ["histogram"] : dates.length ? ["line"] : cats.length && can.has("ranges") ? ["ranges"] : cats.length ? ["bars"] : ["line"];
+  return [...new Set([...first.filter((k) => can.has(k)), ...KIND_GROUPS.flatMap(([, ks]) => ks).filter((k) => can.has(k))])];
 }
 
 /** Sensible starting columns for a kind, so switching views never shows an empty chart. */
-export function defaults(rows: Row[], kind: ViewKind): ExploreConfig {
-  const p = profile(rows);
-  const nums = byRole(Object.keys(p).filter((c) => p[c] === "number"));
-  const dates = Object.keys(p).filter((c) => p[c] === "date");
-  const cats = Object.keys(p).filter((c) => p[c] === "text");
-  const timeX = dates[0] ?? nums[0];
+export function defaults(rows: Row[], kind: ViewKind, fields?: Fields): ExploreConfig {
+  const p = profile(rows), of = (k: string) => Object.keys(p).filter((c) => p[c] === k), dates = of("date"), cats = of("text"), xs = of("number").filter((c) => fields?.[c]?.part === "x");
+  const nums = byRole(of("number"), fields).filter((c) => !xs.includes(c)), all = nums.length ? nums : byRole(of("number"), fields), main = all[0];
+  const values = all.filter((c) => fields?.[c] ? fields[c].part === "value" || fields[c].part === "was" : !BOUND.test(c)), alike = values.filter((c) => fields?.[c]?.unit === fields?.[main]?.unit);
+  const along = dates[0] ?? xs[0] ?? of("number").find((c) => c !== main) ?? main, name = cats[0] ?? dates[0] ?? xs[0] ?? of("number")[0];
+  const repeats = new Set(rows.slice(0, 400).map((r) => r[along])).size < Math.min(rows.length, 400);  // several rows on one date: one line for each group
   switch (kind) {
-    case "line": case "area": case "step":
-      return { kind, x: timeX, ys: nums.filter((c) => c !== timeX && !BOUND.test(c)).slice(0, 2).concat(nums.filter((c) => c !== timeX && !BOUND.test(c)).length ? [] : nums.filter((c) => c !== timeX).slice(0, 1)), transform: "none" };
-    case "bars": case "hbars":
-      return { kind, x: cats[0] ?? dates[0] ?? nums[0], ys: [nums.find((c) => c !== (cats[0] ?? nums[0])) ?? nums[0]], sort: kind === "hbars" ? "desc" : "none", limit: 40 };
-    case "scatter":
-      return { kind, x: nums[0], ys: [nums[1] ?? nums[0]], group: cats[0] };
-    case "histogram":
-      return { kind, ys: [nums[0]] };
-    case "rank":
-      return { kind, x: cats[0], ys: [nums[0]], sort: "desc", limit: 20 };
-    case "treemap":
-      return { kind, x: cats[0], group: cats[1] ?? cats[0], ys: [nums[0]], color: nums[1] };
-    case "pivot":
-      return { kind, group: cats[0], x: cats[1], ys: [nums[0]], fn: "median" };
-    case "heatmap":
-      return { kind, x: cats[1] ?? undefined, group: cats[0], ys: cats[1] ? [nums[0]] : nums.slice(0, 8) };
-    default:
-      return { kind: "table" };
+    case "line": case "area": case "step": return { kind, x: along, ys: repeats && cats.length ? [main] : (alike.length ? alike : all).filter((c) => c !== along).slice(0, fields ? 4 : 2), ...(repeats && cats.length ? { group: cats[0] } : {}) };
+    case "stacked": return { kind, x: along, ys: cats.length && repeats ? [main] : alike.slice(0, 6), ...(repeats && cats.length ? { group: cats[0] } : {}) };
+    case "calendar": return { kind, x: dates[0], ys: [main] };
+    case "bars": case "hbars": return { kind, x: name, ys: [main === name ? all[1] ?? main : main], sort: kind === "hbars" ? "desc" : "none", limit: 40 };
+    case "scatter": return { kind, x: xs.find((c) => c !== main) ?? all[1] ?? all[0], ys: [main], group: cats[0] };
+    case "histogram": return { kind, ys: [main] };
+    case "box": case "violin": case "dots": return { kind, ys: cats.length ? [main] : alike.slice(0, 6), group: cats[0] };
+    case "rank": return { kind, x: name, ys: [main], sort: "desc", limit: 20 };
+    case "dumbbell": return { kind, x: name, ys: [alike[1] ?? all[1] ?? main, main] };
+    case "ranges": { const y = all.find((c) => bandFor(of("number"), c, fields)) ?? main; return { kind, x: name, ys: [y] }; }
+    case "waterfall": return { kind, x: name, ys: [main] };
+    case "radar": return { kind, x: name, ys: values.slice(0, 6) };
+    case "treemap": return { kind, x: name, group: cats[1] ?? name, ys: [main], color: all[1] };
+    case "pivot": return { kind, group: cats[0], x: cats[1], ys: [main], fn: "median" };
+    case "heatmap": return cats.length >= 2 ? { kind, x: cats[1], group: cats[0], ys: [main] } : cats.length ? { kind, group: cats[0], ys: all.slice(0, 8) } : { kind, x: xs[0] ?? all[1], group: xs[1] ?? all[2], ys: [main] };
+    default: return { kind: "table" };
   }
 }
 
-type Store = { configs: Record<string, ExploreConfig>; set: (id: string, c: ExploreConfig | null) => void };
+type Store = { configs: Record<string, ExploreConfig>; templates: Record<string, ExploreConfig>; set: (id: string, c: ExploreConfig | null) => void; keepAs: (name: string, c: ExploreConfig | null) => void };
+const without = <T,>(all: Record<string, T>, id: string) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id));
 export const useExplore = create<Store>()(persist((set) => ({
-  configs: {},
-  set: (id, c) => set((s) => {
-    const { [id]: _, ...rest } = s.configs;
-    void _;
-    return { configs: c ? { ...rest, [id]: c } : rest };
-  }),
+  configs: {}, templates: {},
+  set: (id, c) => set((s) => ({ configs: c ? { ...s.configs, [id]: c } : without(s.configs, id) })),
+  keepAs: (name, c) => set((s) => ({ templates: c ? { ...s.templates, [name]: { ...c, source: undefined, runs: undefined } } : without(s.templates, name) })),
 }), { name: "research-explore", storage: createJSONStorage(() => localStorage) }));
 
-function transformed(rows: Row[], ys: string[], t: ExploreConfig["transform"]): Row[] {
-  if (!t || t === "none") return rows;
-  const out = rows.map((r) => ({ ...r }));
-  for (const y of ys) {
-    const vals = out.map((r) => (isNum(r[y]) ? (r[y] as number) : null));
-    if (t === "cumulative") { let acc = 0; out.forEach((r, i) => { const v = vals[i]; if (v !== null) { acc += v; r[y] = acc; } }); }
-    if (t === "rebase") { const base = vals.find((v) => v !== null && v !== 0); if (base) out.forEach((r, i) => { const v = vals[i]; if (v !== null) r[y] = (v / base) * 100; }); }
-    if (t === "zscore") {
-      const f = vals.filter((v): v is number => v !== null); const m = f.reduce((a, b) => a + b, 0) / (f.length || 1);
-      const sd = Math.sqrt(f.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, f.length - 1)) || 1;
-      out.forEach((r, i) => { const v = vals[i]; if (v !== null) r[y] = (v - m) / sd; });
-    }
-    if (t === "log") out.forEach((r, i) => { const v = vals[i]; r[y] = v !== null && v > 0 ? Math.log10(v) : null; });
-    if (t === "rank") {
-      const order = vals.map((v, i) => [v, i] as const).filter(([v]) => v !== null).sort((a, b) => (a[0] as number) - (b[0] as number));
-      order.forEach(([, i], k) => { out[i][y] = order.length > 1 ? k / (order.length - 1) : 0.5; });
-    }
-  }
-  return out;
+/** A chart as text for a link, and back. */
+export const packed = (c: ExploreConfig) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(c)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export function unpacked(s: string): ExploreConfig | null {
+  try {
+    const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (x) => x.charCodeAt(0)))) as ExploreConfig;
+    return c && typeof c === "object" && c.kind in VIEW_LABEL ? c : null;
+  } catch { return null; }
 }
 
-/** Series label; keeps the overlay suffix " · B" upper-case. */
-const seriesLabel = (y: string) => (y.endsWith(" · B") ? `${label(y.slice(0, -4))} · B` : label(y));
+/** The rows a chart draws from: other outputs joined on, columns worked out, rows filtered, groups reduced. A formula that does not work is told, and the rest still draws. */
+export function prepare(rows: Row[], c: ExploreConfig, others: { name: string; rows: Row[] }[] = []): { rows: Row[]; errors: Record<string, string> } {
+  let out = others.length ? join(rows, others) : rows;
+  const errors: Record<string, string> = {};
+  for (const f of c.formulas ?? []) {
+    if (!f.name.trim() || !f.expr.trim()) continue;
+    try { const v = calculate(f.expr, out); out = out.map((r, i) => ({ ...r, [f.name]: v[i] })); } catch (e) { errors[f.name] = (e as Error).message; }
+  }
+  return { rows: keep(out, c.where), errors };
+}
 
-const text = (v: unknown) => (v === null || v === undefined ? "–" : typeof v === "string" ? v : String(v));
-
+type Draw = { rows: Row[]; config: ExploreConfig; fields?: Fields; runs?: { name: string; rows: Row[] }[] };
 /** Draws rows the way the config says. */
-export function Explore({ rows, config }: { rows: Row[]; config: ExploreConfig }) {
-  const base = useMemo(() => (config.agg ? aggregate(rows, config.agg, config.ys ?? []) : rows), [rows, config.agg, config.ys]);
-  if (config.split && config.kind !== "table") {
-    return (
-      <div className="x-split">
-        <div style={{ minWidth: 0 }}><Explore rows={base} config={{ ...config, split: false, agg: undefined }} /></div>
-        <div style={{ minWidth: 0, maxHeight: 360, overflow: "auto" }}><DataTable rows={base} /></div>
-      </div>
-    );
-  }
-  if (config.facet && config.kind !== "table") {
-    const groups = [...new Set(base.map((r) => text(r[config.facet!])))].slice(0, 12);
-    return (
-      <div className="x-facets">
-        {groups.map((g) => (
-          <div key={g} className="x-facet">
-            <div className="x-facet-h">{label(g)}</div>
-            <Explore rows={base.filter((r) => text(r[config.facet!]) === g)} config={{ ...config, facet: undefined, agg: undefined, split: false }} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  return <ExploreOne rows={base} config={config} />;
+export function Explore({ rows, config, fields, runs }: Draw) {
+  const lined = isLine(config.kind) && !config.group;
+  const { data, cfg } = useMemo(() => {
+    if (!runs?.length || config.kind === "table") return { data: rows, cfg: config };
+    if (lined) {
+      const ys = config.ys ?? [], has = (r: { rows: Row[] }, y: string) => profile(r.rows)[y] === "number";
+      // A run of another page has other columns; its main one is drawn instead.
+      const own = ys.flatMap((y) => [y, ...runs.filter((r) => has(r, y)).map((r) => `${y}${FROM}${r.name}`)]), rest = runs.filter((r) => !ys.some((y) => has(r, y))).flatMap((r) => (defaults(r.rows, "line").ys ?? []).slice(0, 1).map((y) => `${y}${FROM}${r.name}`));
+      return { data: join(rows, runs, config.x), cfg: { ...config, ys: [...own, ...rest] } };
+    }
+    // Any other chart takes the runs as one more column to split by.
+    const all = [...rows.map((r) => ({ ...r, Run: "This run" })), ...runs.flatMap((o) => o.rows.map((r) => ({ ...r, Run: o.name })))];
+    return { data: all, cfg: isSpread(config.kind) || config.kind === "scatter" ? { ...config, group: "Run" } : isLine(config.kind) || config.facet ? config : { ...config, facet: "Run" } };
+  }, [rows, runs, config, lined]);
+  const base = useMemo(() => (cfg.agg ? aggregate(data, cfg.agg.by, cfg.agg.fn, cfg.ys ?? []) : data), [data, cfg.agg, cfg.ys]);
+  if (!base.length) return <p className="chart-empty">No rows match.</p>;
+  const title = cfg.style?.title ? <p className="x-title">{cfg.style.title}</p> : null, inner = { ...cfg, agg: undefined, split: false, style: { ...cfg.style, title: undefined } };
+  let body: ReactNode;
+  if (cfg.split && cfg.kind !== "table") body = <div className="x-split"><div style={{ minWidth: 0 }}><Explore rows={base} config={inner} fields={fields} /></div><div style={{ minWidth: 0, maxHeight: 360, overflow: "auto" }}><Table rows={base} fields={fields} style={cfg.style} /></div></div>;
+  else if (cfg.facet && cfg.kind !== "table") {
+    const facet = cfg.facet, groups = [...new Set(base.map((r) => text(r[facet])))].slice(0, 24);
+    body = <div className="x-facets">{groups.map((g) => <div key={g} className="x-facet"><b>{g}</b><Explore rows={base.filter((r) => text(r[facet]) === g)} config={{ ...inner, facet: undefined, style: { ...inner.style, height: cfg.style?.height ?? 180 } }} fields={fields} /></div>)}</div>;
+  } else body = <One rows={base} config={cfg} fields={fields} />;
+  return <>{title}{body}</>;
 }
 
-function aggregate(rows: Row[], agg: NonNullable<ExploreConfig["agg"]>, ys: string[]): Row[] {
-  const by = new Map<string, Row[]>();
-  for (const r of rows) { const k = text(r[agg.by]); by.set(k, [...(by.get(k) ?? []), r]); }
-  const p = profile(rows);
-  const nums = ys.length ? ys : Object.keys(p).filter((c) => p[c] === "number");
-  return [...by.entries()].map(([k, rs]) => {
-    const out: Row = { [agg.by]: k, count: rs.length };
-    for (const y of nums) out[y] = reduce(rs.map((r) => r[y]).filter(isNum), agg.fn);
-    return out;
-  });
-}
+const Table = ({ rows, fields, style }: { rows: Row[]; fields?: Fields; style?: Style }) => {
+  const opts = useMemo(() => { const cols = columnsOf(rows); return { labels: Object.fromEntries(cols.map((c) => [c, nameOf(c, fields)])), formats: Object.fromEntries(cols.filter((c) => fields?.[c] || style?.as).map((c) => [c, writer(c, fields, style)])) }; }, [rows, fields, style]);
+  return <DataTable rows={rows} opts={fields ? opts : undefined} />;
+};
 
 /** Rows by columns of one reduced value, with a total column and a total row. */
 function pivot(rows: Row[], rowKey: string, colKey: string, y: string, fn: Fn): Row[] {
   const cols = [...new Set(rows.map((r) => text(r[colKey])))];
-  const cell = (keep: (r: Row) => boolean) => reduce(rows.filter(keep).map((r) => r[y]).filter(isNum), fn);
-  const line = (name: string, keep: (r: Row) => boolean): Row => ({ [rowKey]: name, ...Object.fromEntries(cols.map((c) => [c, cell((r) => keep(r) && text(r[colKey]) === c)])), Total: cell(keep) });
+  const cell = (hold: (r: Row) => boolean) => reduce(rows.filter(hold).map((r) => r[y]).filter(isNum), fn);
+  const line = (name: string, hold: (r: Row) => boolean): Row => ({ [rowKey]: name, ...Object.fromEntries(cols.map((c) => [c, cell((r) => hold(r) && text(r[colKey]) === c)])), Total: cell(hold) });
   return [...[...new Set(rows.map((r) => text(r[rowKey])))].map((a) => line(a, (r) => text(r[rowKey]) === a)), line("Total", () => true)];
 }
 
-function ExploreOne({ rows, config }: { rows: Row[]; config: ExploreConfig }) {
-  const { kind, x, ys = [], group, sort = "none", limit, transform, range } = config;
+function One({ rows, config: c, fields }: { rows: Row[]; config: ExploreConfig; fields?: Fields }) {
+  const { kind, group, sort = "none", limit, transform, range, style = {} } = c, rawYs = useMemo(() => c.ys ?? [], [c.ys]), xKey = c.x ?? "date";
+  const p = profile(rows), dated = p[xKey] === "date";
+  // Lines split by a column become one column a group.
+  const shaped = useMemo(() => (isLine(kind) && group && rawYs[0] ? wide(rows, xKey, group, rawYs[0]) : null), [rows, kind, group, rawYs, xKey]);
+  const ys = shaped?.keys ?? rawYs, y = ys[0], many = Boolean(shaped && ys.length > 8);
   const data = useMemo(() => {
-    const p = profile(rows), xKey = x ?? "date";
-    const dated = rows.filter((r) => typeof r[xKey] === "string");
-    const last = range && p[xKey] === "date" && dated.length ? Math.max(...dated.map((r) => Date.parse(String(r[xKey])))) : null;
-    const kept = last ? rows.filter((r) => Date.parse(String(r[xKey])) >= last - range! * 86_400_000) : rows;
-    return transformed(kept, ys, transform);
-  }, [rows, ys, transform, range, x]);
-  const marks = config.ref ? [{ y: config.ref.y, label: config.ref.note ?? "", dash: true, color: "var(--warn)" }] : [];
-  if (!rows.length) return null;
+    let out = shaped?.rows ?? rows;
+    if (dated && range) { const last = out.reduce((a, r) => Math.max(a, parseDate(r[xKey]) ?? a), -Infinity); out = out.filter((r) => (parseDate(r[xKey]) ?? -Infinity) >= last - range * 86_400_000); }
+    return transformed(out, ys, transform, c.window);
+  }, [rows, shaped, ys, transform, c.window, range, dated, xKey]);
+  const unitOf = shaped ? rawYs[0] : y, plain = !transform || transform === "none" || transform === "cumulative" || transform === "smooth";
+  const write = plain ? writer(unitOf, fields, style) : transform === "change" ? writer("", undefined, { as: "pct", digits: style.digits }) : writer("", undefined, { digits: style.digits }), writeX = writer(xKey, fields);
+  const called = (col: string) => (shaped ? col : nameOf(col, fields)), color = (col: string, i: number) => style.colors?.[called(col)] ?? (c.mono ? "var(--accent)" : ys.length === 1 ? "var(--accent)" : SERIES[i % SERIES.length]);
+  const xName = style.x ?? nameOf(xKey, fields), yName = style.y ?? (ys.length > 3 || shaped ? nameOf(rawYs[0] ?? "", fields) : ys.map(called).join(", ")), height = style.height ?? 280, limits: [number | null, number | null] = [style.min ?? null, style.max ?? null];
+  const marks = c.ref ? [{ y: c.ref.y, label: c.ref.note ?? "", dash: true, color: "var(--warn)" }] : [];
+  if (kind === "table") return <Table rows={rows} fields={fields} style={style} />;
+  if (!y && kind !== "heatmap") return <p className="chart-empty">Choose a column.</p>;
 
-  if (kind === "table") return <DataTable rows={rows} />;
-
+  if (kind === "stacked") return <StackedArea data={data} x={xKey} keys={ys} labels={Object.fromEntries(ys.map((k) => [k, called(k)]))} height={height} normalize={false} format={write} colors={style.colors} title={yName} />;
+  if (kind === "calendar") return <CalendarHeatmap title={yName} data={data.flatMap((r) => (isNum(r[y]) ? [{ date: String(r[xKey]), value: r[y] }] : []))} format={write} />;
   if (kind === "line" || kind === "area" || kind === "step") {
-    const p = profile(rows);
-    const xKey = x ?? "date";
-    if (p[xKey] === "date") {
-      const cols = Object.keys(p);
-      const band = ys.length === 1 && (!transform || transform === "none") ? bandFor(cols, ys[0]) : undefined;
-      const sig = cols.find((c) => p[c] === "bool" && /signif|reject|pass/i.test(c));
-      return <TimeSeries data={data} x={xKey} height={config.facet ? 180 : 280} zeroFill={config.zeroFill}
-        series={ys.map((y) => ({ key: y, label: seriesLabel(y), kind, dash: y.endsWith(" · B"), ...(config.mono ? { color: "var(--accent)" } : {}) }))} band={band}
-        highlight={sig} refLines={[...(transform === "rebase" ? [{ y: 100, dash: true }] : transform === "log" ? [] : [{ y: 0, dash: false, color: "var(--line-3)" }]), ...marks]} />;
+    const cols = Object.keys(p), band = !c.bare && !shaped && ys.length === 1 && plain ? bandFor(cols, y, fields) : undefined;
+    if (dated) {
+      const sig = cols.find((k) => p[k] === "bool" && /signif|reject|pass/i.test(k)), unit = fields?.[unitOf]?.unit;
+      return <TimeSeries data={data} x={xKey} height={height} zeroFill={c.zeroFill} log={style.log} limits={limits} pointLabels={style.labels} format={write} yLabel={style.y} band={band ? { ...band, label: "Range" } : undefined} legend={!many} highlight={sig}
+        series={ys.map((k, i) => ({ key: k, label: called(k), kind, dash: k.includes(FROM), color: many ? "var(--text-3)" : color(k, i), muted: many, left: c.left?.includes(k), format: c.left?.includes(k) ? writer(k, fields, style) : undefined }))}
+        refLines={[...(transform === "rebase" ? [{ y: 100, dash: true }] : unit === "times" ? [{ y: 1, dash: false, color: "var(--line-3)" }] : style.log || transform === "log" ? [] : [{ y: 0, dash: false, color: "var(--line-3)" }]), ...marks]}
+        markers={(style.notes ?? []).map((n) => ({ date: n.at, label: n.text }))} />;
     }
-    // Numeric x: ordered line through the points.
-    const sorted = [...data].filter((r) => isNum(r[xKey])).sort((a, b) => (a[xKey] as number) - (b[xKey] as number));
-    return <XYPlot points={[]} xLabel={label(xKey)} yLabel={ys.map(label).join(", ")} height={280}
-      lines={ys.map((y) => ({ label: seriesLabel(y), dash: y.endsWith(" · B"), points: sorted.filter((r) => isNum(r[y])).map((r) => ({ x: r[xKey] as number, y: r[y] as number })) }))} />;
+    // Numeric x: ordered lines through the points.
+    const at = data.filter((r) => isNum(r[xKey])).sort((a, b) => (a[xKey] as number) - (b[xKey] as number));
+    return <XYPlot points={[]} xLabel={xName} yLabel={yName} height={height} logY={style.log} limits={limits} formatX={writeX} formatY={write} refY={marks.map((m) => ({ y: m.y, label: m.label }))} refX={(style.notes ?? []).filter((n) => Number.isFinite(Number(n.at))).map((n) => ({ x: Number(n.at), label: n.text }))}
+      band={band ? at.filter((r) => isNum(r[band.lo]) && isNum(r[band.hi])).map((r) => ({ x: r[xKey] as number, lo: r[band.lo] as number, hi: r[band.hi] as number })) : undefined}
+      lines={ys.map((k, i) => ({ label: called(k), dash: k.includes(FROM), muted: many, color: many ? "var(--text-3)" : color(k, i), points: at.filter((r) => isNum(r[k])).map((r) => ({ x: r[xKey] as number, y: r[k] as number })) }))} />;
   }
 
+  const nameAt = (r: Row) => { const v = r[xKey]; return dated ? fmtDate(parseDate(v) ?? 0, true) : isNum(v) ? writeX(v) : text(v); };
+  const items = () => {
+    let out = data.filter((r) => isNum(r[y])).map((r) => ({ label: nameAt(r), value: r[y] as number, row: r }));
+    if (sort !== "none") out = out.sort((a, b) => (sort === "asc" ? a.value - b.value : b.value - a.value));
+    return limit ? out.slice(0, limit) : out;
+  };
   if (kind === "bars" || kind === "hbars") {
-    const y = ys[0];
-    let items = data.filter((r) => isNum(r[y])).map((r) => ({ label: x ? label(text(r[x])) : "", value: r[y] as number }));
-    if (sort !== "none") items = items.sort((a, b) => (sort === "asc" ? a.value - b.value : b.value - a.value));
-    if (limit) items = items.slice(0, limit);
-    if (kind === "hbars") return <Diverging rows={items} />;
-    return <Bars bars={items} height={260} yLabel={label(y)} hideLabels={items.length > 30} />;
+    const list = items(), pair = c.bare ? undefined : bandFor(Object.keys(p), y, fields);
+    if (kind === "hbars") return <Diverging rows={list} format={write} />;
+    const signed = list.some((b) => b.value < 0);
+    return <Bars height={height} format={write} yLabel={yName} hideLabels={list.length > 30} valueLabels={style.labels} limits={limits} signed={false} rangeLabel="Range" refLines={marks.map((m) => ({ y: m.y, label: m.label }))}
+      bars={list.map((b) => ({ label: b.label, value: b.value, color: style.colors?.[b.label] ?? (signed && !c.mono ? (b.value < 0 ? "var(--down)" : "var(--up)") : "var(--accent)"), ...(pair ? { lo: b.row[pair.lo] as number, hi: b.row[pair.hi] as number } : {}) }))} />;
   }
-
   if (kind === "scatter") {
-    const xKey = x as string, y = ys[0];
-    const sizes = config.size ? data.map((r) => r[config.size!]).filter(isNum) : [];
-    const [lo, hi] = [Math.min(...sizes), Math.max(...sizes)];
-    const label0 = Object.keys(profile(rows)).find((c) => profile(rows)[c] === "text");
-    const pts = data.filter((r) => isNum(r[xKey]) && isNum(r[y])).map((r) => ({
-      x: r[xKey] as number, y: r[y] as number, group: group ? text(r[group]) : undefined, label: label0 ? text(r[label0]) : undefined,
-      size: config.size && isNum(r[config.size]) ? 3 + 9 * Math.sqrt(hi > lo ? ((r[config.size] as number) - lo) / (hi - lo) : 0.5) : undefined,
-    }));
-    return <XYPlot points={pts} xLabel={label(xKey)} yLabel={label(y)} height={300} robust />;
+    const sizes = c.size ? data.map((r) => r[c.size!]).filter(isNum) : [], lo = Math.min(...sizes), hi = Math.max(...sizes), called0 = columnsOf(rows, "text")[0];
+    const pts = data.filter((r) => isNum(r[xKey]) && isNum(r[y])).map((r) => ({ x: r[xKey] as number, y: r[y] as number, group: group ? text(r[group]) : undefined, label: called0 ? text(r[called0]) : undefined, size: c.size && isNum(r[c.size]) ? 3 + 9 * Math.sqrt(hi > lo ? ((r[c.size] as number) - lo) / (hi - lo) : 0.5) : undefined }));
+    return <XYPlot points={pts} xLabel={xName} yLabel={yName} height={height + 20} robust={!style.log} logY={style.log} limits={limits} formatX={writeX} formatY={write} labelPoints={style.labels} groupColors={style.colors && Object.fromEntries(Object.entries(style.colors))} refY={marks.map((m) => ({ y: m.y, label: m.label }))} />;
   }
-
-  if (kind === "histogram") {
-    const y = ys[0];
-    return <Distribution values={data.map((r) => r[y]).filter(isNum)} xLabel={label(y)} observed={null} format={(v) => Number(v.toPrecision(3)).toString()} />;
+  if (kind === "histogram") return <Distribution own values={data.map((r) => r[y]).filter(isNum)} xLabel={yName} observed={c.ref?.y ?? null} observedLabel={c.ref?.note || (c.ref ? write(c.ref.y) : "")} tail="left" format={write} height={height - 60} />;
+  if (isSpread(kind)) {
+    const groups = group ? [...new Set(data.map((r) => text(r[group])))].map((g) => ({ label: g, values: data.filter((r) => text(r[group]) === g).map((r) => r[y]).filter(isNum) })) : ys.map((k) => ({ label: called(k), values: data.map((r) => r[k]).filter(isNum) }));
+    return <Spread groups={sort === "none" ? groups : groups.sort((a, b) => (sort === "asc" ? 1 : -1) * ((reduce(a.values, "median") ?? 0) - (reduce(b.values, "median") ?? 0)))} kind={kind as "box"} xLabel={yName} format={write} colors={style.colors} refX={c.ref ? { x: c.ref.y, label: c.ref.note } : undefined} />;
   }
-
-  if (kind === "rank") {
-    const y = ys[0];
-    const items = data.filter((r) => isNum(r[y])).map((r) => ({ label: text(r[x as string]), value: r[y] as number })).sort((a, b) => (sort === "asc" ? a.value - b.value : b.value - a.value));
-    return <RankList items={items} title={label(y)} top={limit ?? 12} format={(v) => Number(v.toPrecision(4)).toString()} />;
-  }
-
-  if (kind === "treemap") {
-    const y = ys[0];
-    const items = data.filter((r) => isNum(r[y]) && (r[y] as number) > 0).map((r) => ({ label: text(r[x as string]), group: text(r[(group ?? x) as string]), size: r[y] as number, colorValue: config.color && isNum(r[config.color]) ? (r[config.color] as number) : undefined }));
-    return <Treemap title={label(y)} sizeLabel={label(y)} colorLabel={config.color ? label(config.color) : ""} colorAggregate="mean" items={items} />;
-  }
-
-  if (kind === "pivot") return group && x && ys[0] ? <DataTable rows={pivot(data, group, x, ys[0], config.fn ?? "median")} /> : null;
-
-  // Heatmap: either long form (row cat × col cat → value) or wide form (row cat × numeric columns).
-  const rowKey = group as string;
-  if (x) {
-    const y = ys[0];
-    const rs = [...new Set(data.map((r) => text(r[rowKey])))], cs = [...new Set(data.map((r) => text(r[x])))];
-    const cell = new Map(data.map((r) => [`${text(r[rowKey])}|${text(r[x])}`, isNum(r[y]) ? (r[y] as number) : null]));
-    return <Heatmap rows={rs.map(label)} cols={cs.map(label)} values={rs.map((a) => cs.map((b) => cell.get(`${a}|${b}`) ?? null))} rowTitle={label(rowKey)} colTitle={label(x)} />;
+  if (kind === "rank") return <RankList items={items()} title={yName} top={limit ?? 12} format={write} />;
+  if (kind === "waterfall") return <Waterfall base={0} items={items()} maxRows={limit ?? 14} format={write} />;
+  if (kind === "dumbbell") { const [a, b] = [ys[0], ys[1] ?? ys[0]]; return <Dumbbell shared aLabel={called(a)} bLabel={called(b)} rows={data.slice(0, limit ?? 40).map((r) => ({ label: nameAt(r), a: isNum(r[a]) ? r[a] : null, b: isNum(r[b]) ? r[b] : null, format: write, neutral: true }))} />; }
+  if (kind === "ranges") { const pair = bandFor(Object.keys(p), y, fields); return <Forest format={write} refX={c.ref?.y ?? (fields?.[y]?.unit === "times" ? 1 : 0)} rows={items().map((b) => ({ label: b.label, estimate: b.value, lo: pair && isNum(b.row[pair.lo]) ? (b.row[pair.lo] as number) : null, hi: pair && isNum(b.row[pair.hi]) ? (b.row[pair.hi] as number) : null }))} />; }
+  if (kind === "radar") return <Radar axes={ys.map((k) => ({ key: k, label: called(k), format: writer(k, fields, style) }))} series={data.slice(0, 8).map((r, i) => ({ label: nameAt(r), values: Object.fromEntries(ys.map((k) => [k, isNum(r[k]) ? (r[k] as number) : null])), primary: i === 0 }))} />;
+  if (kind === "treemap") return <Treemap title={yName} sizeLabel={yName} colorLabel={c.color ? nameOf(c.color, fields) : ""} colorAggregate="mean" format={write} colorFormat={c.color ? writer(c.color, fields) : undefined}
+    items={data.filter((r) => isNum(r[y]) && (r[y] as number) !== 0).map((r) => ({ label: nameAt(r), group: text(r[group ?? xKey]), size: Math.abs(r[y] as number), colorValue: c.color && isNum(r[c.color]) ? (r[c.color] as number) : undefined }))} />;
+  if (kind === "pivot") return group && c.x ? <Table rows={pivot(data, group, c.x, y, c.fn ?? "median")} fields={{ ...fields, ...Object.fromEntries([...new Set(data.map((r) => text(r[c.x!])).concat("Total"))].map((k) => [k, { label: k, unit: fields?.[y]?.unit ?? "ratio", part: "value" as const }])) }} style={style} /> : <p className="chart-empty">Choose rows and columns.</p>;
+  // Heatmap: long form (rows by columns of one value) or wide form (rows by several columns).
+  const rowKey = group as string, tell = (k: string, v: unknown) => (isNum(v) ? writer(k, fields)(v) : text(v));
+  if (c.x) {
+    const rs = [...new Set(data.map((r) => tell(rowKey, r[rowKey])))], cs = [...new Set(data.map((r) => tell(xKey, r[xKey])))], cell = new Map(data.map((r) => [`${tell(rowKey, r[rowKey])}|${tell(xKey, r[xKey])}`, isNum(r[y]) ? (r[y] as number) : null]));
+    return <Heatmap rows={rs} cols={cs} values={rs.map((a) => cs.map((b) => cell.get(`${a}|${b}`) ?? null))} rowTitle={nameOf(rowKey, fields)} colTitle={xName} format={write} centered={[...cell.values()].some((v) => v !== null && v < 0)} />;
   }
   const take = data.slice(0, limit ?? 40);
-  return <Heatmap rows={take.map((r) => label(text(r[rowKey])))} cols={ys.map(label)} values={take.map((r) => ys.map((c) => (isNum(r[c]) ? (r[c] as number) : null)))} rowTitle={label(rowKey)} />;
-}
-
-/** Column and transform pickers for the chosen view. */
-export function ExploreControls({ rows, config, onChange, startOpen = false }: { rows: Row[]; config: ExploreConfig; onChange: (c: ExploreConfig) => void; startOpen?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
-  const p = profile(rows);
-  const cols = Object.keys(p);
-  const nums = cols.filter((c) => p[c] === "number");
-  const cats = cols.filter((c) => p[c] !== "number");
-  const k = config.kind;
-  const sel = (name: string, value: string | undefined, options: string[], set: (v: string | undefined) => void, allowNone = false, names?: Record<string, string>) => (
-    <label className="xc">
-      <span>{name}</span>
-      <select value={value ?? ""} onChange={(e) => set(e.target.value || undefined)}>
-        {allowNone ? <option value="">{names ? "All" : "None"}</option> : null}
-        {options.map((o) => <option key={o} value={o}>{names?.[o] ?? label(o)}</option>)}
-      </select>
-    </label>
-  );
-  const toggleY = (c: string) => {
-    const cur = config.ys ?? [];
-    const multi = k === "line" || k === "area" || k === "step" || (k === "heatmap" && !config.x);
-    onChange({ ...config, ys: multi ? (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]) : [c] });
-  };
-  const summary = [config.x && k !== "histogram" ? `${label(config.x)} →` : "", (config.ys ?? []).map(label).join(", "), config.transform && config.transform !== "none" ? `· ${config.transform}` : "", config.facet ? `· by ${label(config.facet)}` : "", config.agg ? `· ${config.agg.fn} by ${label(config.agg.by)}` : ""].filter(Boolean).join(" ");
-  if (!open) return <button type="button" className="xsum" onClick={() => setOpen(true)}><span>{summary || "Choose columns"}</span><span className="act">Customize</span></button>;
-  return (
-    <div className="xctl">
-      <button type="button" className="btn sm ghost" style={{ order: 99, marginLeft: "auto" }} onClick={() => setOpen(false)}>Done</button>
-      {cats.length && k !== "table" && k !== "pivot" ? sel("Small multiples", config.facet, cats, (v) => onChange({ ...config, facet: v }), true) : null}
-      {cats.length && k !== "pivot" ? sel("Group by", config.agg?.by, cats, (v) => onChange({ ...config, agg: v ? { by: v, fn: config.agg?.fn ?? "median" } : undefined }), true) : null}
-      {config.agg ? sel("Reduce", config.agg.fn, ["mean", "median", "sum", "count"], (v) => onChange({ ...config, agg: { by: config.agg!.by, fn: (v ?? "mean") as Fn } })) : null}
-      {k === "pivot" ? sel("Reduce", config.fn ?? "median", ["mean", "median", "sum", "count"], (v) => onChange({ ...config, fn: (v ?? "median") as Fn })) : null}
-      {k !== "table" && k !== "pivot" ? <label className="xc"><span>Layout</span><button type="button" className="pill" aria-pressed={Boolean(config.split)} onClick={() => onChange({ ...config, split: !config.split })}>Chart + table</button></label> : null}
-      {k !== "table" && k !== "histogram" && !(k === "heatmap" && !config.x) ? sel(k === "heatmap" || k === "pivot" ? "Columns" : k === "rank" || k === "treemap" ? "Label" : "X", config.x, k === "scatter" ? nums : k === "heatmap" || k === "pivot" || k === "rank" || k === "treemap" ? cats : cols, (v) => onChange({ ...config, x: v }), k === "heatmap") : null}
-      {k === "scatter" || k === "heatmap" || k === "treemap" || k === "pivot" ? sel(k === "heatmap" || k === "pivot" ? "Rows" : k === "treemap" ? "Group" : "Colour", config.group, cats, (v) => onChange({ ...config, group: v }), k === "scatter") : null}
-      {k === "scatter" ? sel("Size", config.size, nums, (v) => onChange({ ...config, size: v }), true) : null}
-      {k === "treemap" ? sel("Colour", config.color, nums, (v) => onChange({ ...config, color: v }), true) : null}
-      {k === "table" ? null : <div className="xc ys">
-        <span>{k === "line" || k === "area" || k === "step" || (k === "heatmap" && !config.x) ? "Series" : "Value"}</span>
-        <div className="xpills">
-          {nums.slice(0, 16).map((c) => (
-            <button key={c} type="button" className="pill" aria-pressed={(config.ys ?? []).includes(c)} onClick={() => toggleY(c)}>{label(c)}</button>
-          ))}
-        </div>
-      </div>}
-      {k === "line" || k === "area" || k === "step" ? sel("Transform", config.transform ?? "none", ["none", "cumulative", "rebase", "zscore", "rank", "log"], (v) => onChange({ ...config, transform: (v ?? "none") as ExploreConfig["transform"] })) : null}
-      {(k === "line" || k === "area" || k === "step") && profile(rows)[config.x ?? "date"] === "date" ? sel("Range", config.range ? String(config.range) : "", ["30", "91", "182", "365", "1095", "1825"], (v) => onChange({ ...config, range: v ? Number(v) : undefined }), true, { 30: "1M", 91: "3M", 182: "6M", 365: "1Y", 1095: "3Y", 1825: "5Y" }) : null}
-      {k === "line" || k === "area" || k === "step" ? (
-        <label className="xc"><span>Mark a level</span><span className="xc-pair">
-          <input className="input xc-num" type="number" step="any" aria-label="Level" value={config.ref?.y ?? ""} onChange={(e) => onChange({ ...config, ref: e.target.value === "" ? undefined : { y: Number(e.target.value), note: config.ref?.note } })} />
-          {config.ref ? <input className="input" aria-label="Note" placeholder="Note" value={config.ref.note ?? ""} onChange={(e) => onChange({ ...config, ref: { y: config.ref!.y, note: e.target.value || undefined } })} /> : null}
-        </span></label>
-      ) : null}
-      {k === "line" || k === "area" || k === "step" ? <label className="xc"><span>Colour</span><button type="button" className="pill" aria-pressed={Boolean(config.mono)} onClick={() => onChange({ ...config, mono: !config.mono })}>One colour</button></label> : null}
-      {k === "area" ? (
-        <label className="xc"><span>Fill</span><button type="button" className="pill" aria-pressed={Boolean(config.zeroFill)} onClick={() => onChange({ ...config, zeroFill: !config.zeroFill })}>Green / red at zero</button></label>
-      ) : null}
-      {k === "bars" || k === "hbars" || k === "rank" ? (
-        <>
-          {sel("Sort", config.sort ?? "none", ["none", "desc", "asc"], (v) => onChange({ ...config, sort: (v ?? "none") as ExploreConfig["sort"] }))}
-          {sel("Show", String(config.limit ?? 40), ["10", "20", "40", "100", "1000"], (v) => onChange({ ...config, limit: Number(v) }))}
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * Two runs of the same output on one time axis: run B's numeric columns are added with a " · B"
- * suffix, joined on the shared date (or first) column. Returns the merged rows and the line config.
- */
-export function overlay(a: Row[], b: Row[]): { rows: Row[]; config: ExploreConfig } | null {
-  const p = profile(a);
-  const x = Object.keys(p).find((c) => p[c] === "date") ?? Object.keys(p).find((c) => p[c] === "number");
-  if (!x) return null;
-  const ys = Object.keys(p).filter((c) => p[c] === "number" && c !== x).slice(0, 2);
-  if (!ys.length) return null;
-  const byX = new Map<string, Row>();
-  for (const r of a) byX.set(String(r[x]), { [x]: r[x], ...Object.fromEntries(ys.map((y) => [y, r[y]])) });
-  for (const r of b) {
-    const k = String(r[x]);
-    const row = byX.get(k) ?? { [x]: r[x] };
-    for (const y of ys) row[`${y} · B`] = r[y];
-    byX.set(k, row);
-  }
-  const rows = [...byX.values()].sort((m, n) => (String(m[x]) < String(n[x]) ? -1 : 1));
-  return { rows, config: { kind: "line", x, ys: ys.flatMap((y) => [y, `${y} · B`]) } };
+  return <Heatmap rows={take.map((r) => tell(rowKey, r[rowKey]))} cols={ys.map(called)} values={take.map((r) => ys.map((k) => (isNum(r[k]) ? (r[k] as number) : null)))} rowTitle={nameOf(rowKey, fields)} format={write} />;
 }

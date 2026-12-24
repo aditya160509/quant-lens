@@ -33,7 +33,7 @@ export function useWork<T>(key: string) {
 }
 
 type Kept = { name: string } & Record<string, unknown>;
-export type KeptAll = { shocks: Kept[]; markets: (Kept & { symbols: string[] })[]; challenges: (Kept & { rules: Record<string, number | string> })[]; rounds: Kept[]; statistics: string[] };
+export type KeptAll = { shocks: Kept[]; markets: (Kept & { symbols: string[] })[]; challenges: (Kept & { rules: Record<string, number | string> })[]; rounds: Kept[]; tests: Kept[]; statistics: string[] };
 export function useKeptLists() {
   const client = useQueryClient(), key = ["studio", "kept"], q = useQuery({ queryKey: key, staleTime: 60_000, queryFn: () => studio<KeptAll>("GET", "/validation/kept") });
   const done = (say: string) => () => { toast.success(say); void client.invalidateQueries({ queryKey: key }); }, no = (e: Error) => { toast.error(e.message); };
@@ -41,19 +41,19 @@ export function useKeptLists() {
 }
 
 /** One number by slider or by typing. `show` turns the stored value into the one read, for example a share into percent. */
-export function Dial({ label, value, min, max, step, times = 1, unit = "", onChange }: { label: string; value: number; min: number; max: number; step: number; times?: number; unit?: string; onChange: (v: number) => void }) {
+export function Dial({ label, value, min, max, step, times = 1, unit = "", mark, onChange }: { label: string; /** Changed from its start. */ mark?: boolean; value: number; min: number; max: number; step: number; times?: number; unit?: string; onChange: (v: number) => void }) {
   const shown = Number((value * times).toFixed(4)), [typed, setTyped] = useState<string | null>(null);
   const take = (raw: string) => { const v = Number(raw); setTyped(null); if (raw.trim() && Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)) / times); };
   return (
-    <div className="tr-dial"><span>{label}</span>
+    <div className="tr-dial"><span data-changed={mark || undefined}>{label}</span>
       <input type="range" className="range" aria-label={label} min={min} max={max} step={step} value={shown} style={{ ["--fill" as string]: `${((shown - min) / (max - min)) * 100}%` }} onChange={(e) => onChange(Number(e.target.value) / times)} />
       <label><input className="input sm num" inputMode="decimal" aria-label={`${label}, typed`} value={typed ?? shown} onChange={(e) => setTyped(e.target.value)} onBlur={(e) => take(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") take(e.currentTarget.value); }} />{unit}</label></div>
   );
 }
 
-/** Dials on the left, the answer on the right. */
-export function Panel({ dials, busy, error, children }: { dials: ReactNode; busy?: boolean; error?: Error | null; children: ReactNode }) {
-  return <div className="tr"><div className="tr-dials">{dials}</div><div className="rs tr-out" aria-busy={busy || undefined}>{error ? <p className="bd-find error" role="alert">{error.message}</p> : children}</div></div>;
+/** Dials above, the answer below. */
+export function Panel({ dials, busy, error, chart, children }: { dials: ReactNode; busy?: boolean; error?: Error | null; /** The reader's own chart of the answer. */ chart?: ReactNode; children: ReactNode }) {
+  return <div className="tr"><div className="tr-dials">{dials}</div><div className="rs tr-out" aria-busy={busy || undefined}>{error ? <p className="bd-find error" role="alert">{error.message}</p> : chart ?? children}</div></div>;
 }
 
 /** Ready and kept setups to start from, with a way to keep the one on screen. */

@@ -14,8 +14,8 @@ function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refL
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const ROW = 34;
-  const LABEL = Math.min(200, Math.max(110, width * 0.26));
-  const VALUE = Math.min(190, Math.max(130, width * 0.24));
+  const slim = width < 460, longest = Math.max(...rows.map((x) => x.label.length), 1) * 6.4 + 12, LABEL = slim ? Math.min(width * 0.46, longest) : Math.min(200, Math.max(110, width * 0.26));
+  const VALUE = slim ? 48 : Math.min(190, Math.max(130, width * 0.24));
   const height = rows.length * ROW + 26;
   const vals = rows.flatMap((r) => [r.estimate, r.lo ?? r.estimate, r.hi ?? r.estimate]).concat(refX === null ? [] : [refX]).filter(Number.isFinite);
   const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo || 1) * 0.06;
@@ -32,7 +32,7 @@ function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refL
     <div ref={ref}>
       {width > 0 ? (
         <Svg width={width} height={height} label="Forest plot of estimates" onPointerLeave={() => setHover(null)}>
-          {xs.ticks(5).map((t) => (
+          {xs.ticks(slim ? 3 : 5).map((t) => (
             <g key={t}>
               <line x1={crisp(xs(t))} x2={crisp(xs(t))} y1={4} y2={height - 22} stroke="var(--grid)" />
               <text x={xs(t)} y={height - 6} textAnchor="middle" fontSize={10.5} fill="var(--text-3)">{fmtTick(t)}</text>
@@ -55,7 +55,7 @@ function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refL
                 {r.lo !== null && r.hi !== null ? <line x1={xs(r.lo)} x2={xs(r.hi)} y1={y} y2={y} stroke={c} strokeWidth={2.2} strokeLinecap="round" strokeOpacity={0.55} /> : null}
                 <rect x={xs(r.estimate) - 4.5} y={y - 4.5} width={9} height={9} rx={2} fill={c} transform={`rotate(45 ${xs(r.estimate)} ${y})`} />
                 <text x={width - 4} y={y - 1} textAnchor="end" dy="0.32em" fontSize={12} fill="var(--text)">{format(r.estimate)}</text>
-                {r.lo !== null && r.hi !== null ? <text x={width - 4} y={y + 12} textAnchor="end" dy="0.32em" fontSize={10.5} fill="var(--text-3)">[{format(r.lo)}, {format(r.hi)}]</text> : r.note ? <text x={width - 4} y={y + 12} textAnchor="end" dy="0.32em" fontSize={10.5} fill="var(--text-3)">{r.note}</text> : null}
+                {r.lo !== null && r.hi !== null && !slim ? <text x={width - 4} y={y + 12} textAnchor="end" dy="0.32em" fontSize={10.5} fill="var(--text-3)">[{format(r.lo)}, {format(r.hi)}]</text> : r.note ? <text x={width - 4} y={y + 12} textAnchor="end" dy="0.32em" fontSize={10.5} fill="var(--text-3)">{r.note}</text> : null}
               </g>
             );
           })}

@@ -206,7 +206,7 @@ export function ValCpcv({ result }: ViewProps) {
   return (
     <div>
       <Kpis items={[["Median Sharpe", f2(d.p50)], ["Positive", pct(d.share_positive, 0), isNum(d.share_positive) ? (d.share_positive >= 0.8 ? "var(--up)" : d.share_positive >= 0.5 ? "var(--warn)" : "var(--down)") : undefined], ["Splits", String(s.splits ?? split.length)]]} />
-      {split.length ? <Distribution values={split} initialView="strip" xLabel="Purged split Sharpe" /> : <RangeStrip d={d} mark={null} />}
+      {split.length ? <Distribution values={split} view="strip" xLabel="Purged split Sharpe" /> : <RangeStrip d={d} mark={null} />}
       <p className="ml-note">{String(s.note ?? `${s.n_groups} date groups, ${s.k_test_groups} held out per split.`)}</p>
     </div>
   );

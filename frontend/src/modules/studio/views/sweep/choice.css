@@ -112,3 +112,9 @@
 .ch-queue li { display: grid; grid-template-columns: minmax(0, 1fr) 70px 26px 26px; gap: 8px; align-items: center; height: 30px; border-bottom: 1px solid var(--line); }
 .ch-queue li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-queue li span { text-align: end; color: var(--text-2); }
+
+/* A header that sorts */
+.th-sort { display: inline-flex; align-items: center; gap: 4px; height: 100%; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.th-sort:hover, .th-sort[data-dir] { color: var(--text); }
+.th-sort[data-dir]::after { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -1px; }
+.th-sort[data-dir="1"]::after { rotate: 225deg; translate: 0 2px; }

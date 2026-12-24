@@ -1,6 +1,6 @@
 import type { LucideIcon } from "@/kit/icons";
-import type { ComponentType } from "react";
-import type { FeatureLayout } from "./layouts";
+import type { ComponentType, ReactNode } from "react";
+import type { FeatureLayout, Item } from "./layouts";
 import type { FeatureRun } from "./ResearchApp";
 import type { FeatureResult, FeatureSpec, InputSpec, RunRecord } from "./types";
 
@@ -73,6 +73,10 @@ export type LabConfig = {
   takeaway?: (featureId: string, key: string, view: string | undefined, result: FeatureResult) => string | null;
   /** Verb on the run button for a feature, e.g. "Train and test"; defaults to "Run study". */
   runLabel?: (featureId: string) => string;
+  /** A card may answer again with settings of its own: the result it should draw, a control for its bar, and whether an answer is on its way. Called for every card of the lab. */
+  useCard?: (card: { item: Item; feature: FeatureSpec; result: FeatureResult }) => { result: FeatureResult; tool?: ReactNode; busy?: boolean };
+  /** Runs a reader's script on a run's tables; labs without it do not offer Python outputs. */
+  script?: (jobId: string, code: string) => Promise<{ rows: Record<string, unknown>[]; stdout: string; error: string | null; error_line: number | null }>;
   /** Research extras: Signal and Report card pages, projects, ledger, active signal. */
   signal: boolean;
 };

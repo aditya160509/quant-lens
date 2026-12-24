@@ -147,11 +147,30 @@ class Validation:
         """One test again with other settings, e.g. check("altered", size=0.5, runs=200). Studio.call("GET", "/validation/policy")["settings"] lists what each lets you set."""
         return self._call(f"/validation/check/{key}", options)
 
-    def _call(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
+    def outputs(self) -> pd.DataFrame:
+        """Every output of this run, with its columns."""
+        return pd.DataFrame(self._need().call("GET", f"/jobs/{self.meta['run']['id']}/outputs"))
+
+    def python(self, code: str) -> pd.DataFrame:
+        """A script on the run's tables, run by the server: python('tables["edge"].tail(5)')."""
+        got = self._need().call("POST", f"/jobs/{self.meta['run']['id']}/outputs/python", {"code": code})
+        if got["error"]:
+            raise ValueError(got["error"])
+        return pd.DataFrame(got["rows"])
+
+    def chart(self, board: str, title: str = "", span: int = 6, **config: Any) -> dict[str, Any]:
+        """Puts a chart on a board: chart("Review", "Skill", kind="line", source="edge", x="date", ys=["skill"])."""
+        return self._need().call("POST", f"/cards/boards/{board}", {"job_id": self.meta["run"]["id"], "title": title, "span": span, "config": config})
+
+    def _need(self) -> Studio:
         if self._studio is None:
             raise RuntimeError("This validation was not made by a Studio connection")
+        return self._studio
+
+    def _call(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
+        studio = self._need()
         who = self.meta.get("strategy") or {}
         saved = {"strategy_id": who["id"], "version": who["version"]} if who.get("id") else {"spec": self.meta["spec"]}
         costs = dict(self.meta["settings"]["costs"])
         setup = {k: v for k, v in self.meta["settings"].items() if k != "costs"} | {"cost_profile": costs.pop("profile", "Custom"), **costs}
-        return self._studio.call("POST", path, {"payload": {**setup, **saved, "profile": self.meta["profile"]}, "options": options})
+        return studio.call("POST", path, {"payload": {**setup, **saved, "profile": self.meta["profile"]}, "options": options})

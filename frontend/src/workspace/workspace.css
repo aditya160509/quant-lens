@@ -305,8 +305,10 @@
 .card-h { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 8px 0 14px; }
 .card-h h3 { font-size: 13px; font-weight: 550; letter-spacing: -0.005em; white-space: nowrap; color: var(--text); }
 .card-h .sub { color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.card-h .tools { margin-left: auto; display: flex; gap: 2px; opacity: 0; transition: opacity 0.15s; }
-.card:hover .card-h .tools, .card:focus-within .card-h .tools { opacity: 1; }
+.card-h .tools { flex: none; align-self: center; margin-left: auto; display: flex; align-items: center; gap: 2px; color: var(--text-3); }
+.card-h .tools :is(.btn, .ch-btn) { color: inherit; }
+.card-h .tools :is(.btn, .ch-btn):hover, .card-h .tools .ch-btn[data-on] { color: var(--text); }
+.card-busy { margin-inline-end: 4px; }
 .card-b { position: relative; flex: 1; padding: 10px 14px 14px; min-width: 0; }
 .card-b.flush { padding: 4px 0 6px; }
 
@@ -419,8 +421,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .results[data-lab="ml"] .card-h { padding: 0 0 8px; min-height: 0; border-bottom: 1px solid var(--line); }
 .results[data-lab="ml"] .card-h { position: relative; }
 /* Tools float over the title on hover instead of reserving width the finding-title needs. */
-.results[data-lab="ml"] .card-h .tools { position: absolute; right: 0; top: -6px; z-index: 2; padding: 2px 2px 2px 10px; border-radius: 8px; background: var(--island); box-shadow: -10px 0 12px -6px var(--island); pointer-events: none; }
-.results[data-lab="ml"] .card:hover .card-h .tools, .results[data-lab="ml"] .card:focus-within .card-h .tools { pointer-events: auto; }
+.results[data-lab="ml"] .card-h .tools { align-self: flex-start; margin-block: -5px; }
 .results[data-lab="ml"] .card-h h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.012em; }
 .results[data-lab="ml"] .card-b { padding: 14px 0 0; }
 .ex-no { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

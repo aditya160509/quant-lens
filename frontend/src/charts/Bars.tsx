@@ -1,7 +1,8 @@
 "use client";
 
 import { scaleBand, scaleLinear } from "d3";
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
+import { usePicked } from "./ChartScope";
 import { AxisY, Readout, ReadoutRow, ReadoutTitle, Svg, crisp, fmtTick, useWidth } from "./core";
 
 /** `muted` marks a comparator (control, baseline, alternative): drawn pale with an outline so the bar under test stands out. */
@@ -18,6 +19,9 @@ type Props = {
   yLabel?: string;
   /** Hide category labels when there are too many to read. */
   hideLabels?: boolean;
+  /** What the whiskers are. */
+  rangeLabel?: string;
+  limits?: [number | null, number | null];
 };
 
 const M = { top: 18, right: 12, bottom: 30, left: 48 };
@@ -35,14 +39,15 @@ function barPath(x: number, w: number, y: number, zero: number) {
 }
 
 /** Vertical bars with optional confidence whiskers, reference lines and per-bar readout. */
-function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed = true, valueLabels, yLabel, hideLabels }: Props) {
+function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed = true, valueLabels, yLabel, hideLabels, rangeLabel = "95% range", limits }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const names = useMemo(() => bars.map((b) => b.label), [bars]), { lit, pick } = usePicked(names);
   const showValues = valueLabels ?? bars.length <= 14;
   const values = bars.flatMap((b) => [b.value, b.lo ?? b.value, b.hi ?? b.value]).concat(refLines.map((r) => r.y), [0]).filter(Number.isFinite);
   // A y-axis title sits above the plot, so leave room for it and for the tallest bar's value label.
   const top = M.top + (yLabel ? 12 : 0);
-  const ys = scaleLinear().domain([Math.min(...values), Math.max(...values)]).range([height - M.bottom, top]).nice();
+  const ys = scaleLinear().domain([limits?.[0] ?? Math.min(...values), limits?.[1] ?? Math.max(...values)]).range([height - M.bottom, top]).nice().clamp(true);
   const xs = scaleBand().domain(bars.map((_, i) => `${i}`)).range([M.left, Math.max(M.left + 10, width - M.right)]).paddingInner(bars.length > 30 ? 0.15 : 0.32).paddingOuter(0.2);
   const zero = ys(0);
   // Comparators take the tint family in order (alternatives, related, baseline, ...), so each stays identifiable but none competes with the bar under test.
@@ -68,7 +73,7 @@ function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed 
             const y = ys(b.value);
             const active = hover === i;
             return (
-              <g key={i} onPointerEnter={() => setHover(i)}>
+              <g key={i} opacity={lit && !lit.has(b.label) ? 0.3 : 1} onPointerEnter={() => setHover(i)} onClick={pick ? (e) => pick(b.label, e.shiftKey || e.metaKey) : undefined} style={pick ? { cursor: "pointer" } : undefined}>
                 <rect x={x - off - xs.step() * 0.15} y={top} width={xs.step()} height={height - top - M.bottom} fill="transparent" />
                 <path d={barPath(x, w, y, zero)} fill={color(b)} fillOpacity={(b.muted ? 0.42 : 0.95) * (hover === null || active ? 1 : 0.5)}
                   stroke={b.muted ? color(b) : `color-mix(in oklch, ${color(b)} 70%, var(--text))`} strokeOpacity={hover === null || active ? 1 : 0.45} strokeWidth={1.2} />
@@ -102,7 +107,7 @@ function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed 
         <Readout x={(xs(`${hover}`) ?? 0) + xs.bandwidth() / 2} y={10} width={width} w={210}>
           <ReadoutTitle>{hb.label}</ReadoutTitle>
           <ReadoutRow label="Value" value={format(hb.value)} tone={color(hb)} />
-          {hb.lo !== null && hb.lo !== undefined && hb.hi !== null && hb.hi !== undefined ? <ReadoutRow label="95% CI" value={`${format(hb.lo)} to ${format(hb.hi)}`} /> : null}
+          {hb.lo !== null && hb.lo !== undefined && hb.hi !== null && hb.hi !== undefined ? <ReadoutRow label={rangeLabel} value={`${format(hb.lo)} to ${format(hb.hi)}`} /> : null}
           {hb.detail?.map(([k, v]) => <ReadoutRow key={k} label={k} value={v} />)}
         </Readout>
       ) : null}

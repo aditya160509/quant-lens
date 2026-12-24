@@ -80,9 +80,11 @@
 .va-sides li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 1.45; color: var(--text); }
 .va-sides .va-mark { margin-top: 1px; }
 
-/* Try: dials beside their answer */
-.tr { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); align-items: start; gap: 20px 36px; }
-.tr-dials { display: grid; gap: 10px; }
+/* Scenarios: dials above their answer */
+.tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.tr-dials { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr)); align-items: start; gap: 14px 32px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.tr-dials > :is(.tr-more, .tr-draw) { grid-column: 1 / -1; }
+.tr-dials > .btn { align-self: center; }
 .tr-dials > .btn { justify-self: start; }
 .tr-dial { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; font-size: 12.5px; color: var(--text-2); }
 .tr-dial > .range { grid-column: 1 / -1; grid-row: 2; }
@@ -90,7 +92,7 @@
 .tr-dial .input { width: 58px; height: 24px; padding: 0 6px; text-align: end; color: var(--text); background: transparent; box-shadow: none; border-color: transparent; }
 .tr-dial .input:is(:hover, :focus) { background: var(--panel-2); }
 .tr-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 172px); align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
-.tr-more { display: grid; }
+.tr-more[open] > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr)); gap: 14px 32px; }
 .tr-more > summary { width: max-content; padding: 4px 0; font-size: 12.5px; color: var(--text-3); cursor: pointer; }
 .tr-more > summary:hover { color: var(--text); }
 .tr-more > :not(summary) { margin-top: 10px; }
@@ -109,7 +111,7 @@
 .tr-chip:hover, .tr-chip button + button:hover { color: var(--text); }
 .tr-chip[data-on] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 .tr-chip button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.tr-name { display: inline-flex; gap: 6px; }
+.tr-name { display: inline-flex; align-items: center; gap: 6px; }
 .tr-name .input { width: 210px; max-width: 210px; }
 .tr-share { width: 40%; }
 .tr-share i { display: block; height: 6px; min-width: 2px; border-radius: 3px; }
@@ -139,12 +141,74 @@
 .tr-went i { position: absolute; inset: 0 auto 0 0; min-width: 2px; border-radius: 4px; background: color-mix(in srgb, var(--up) 18%, transparent); }
 .tr-went :is(b, em) { position: relative; padding-inline-start: 8px; font-weight: 550; font-style: normal; }
 .tr-went em { font-weight: 400; color: var(--warn); }
-@media (max-width: 900px) { .tr { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
   .tr-round { grid-template-columns: minmax(0, 1fr) auto auto; }
   .tr-round .tr-span { grid-column: 1 / -1; grid-row: 2; }
-  .tr-round > .input:not(.tr-title) { grid-column: 1 / -1; grid-row: 3; }
+  .tr-round > :is(.tr-needs, .input:not(.tr-title)) { grid-column: 1 / -1; grid-row: 3; }
   .tr-lead { gap: 12px 24px; }
   .tr-lead b { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .tr-out { transition: none; } }
+
+/* Findings: the mark has the colour, the words stay plain */
+.va-say { display: flex; align-items: baseline; gap: 7px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--text); }
+.va-say .va-mark { flex: none; translate: 0 2px; }
+.va-say[data-tone="down"] { color: var(--text); }
+.ch-rows th .va-mark { margin-inline-end: 6px; }
+
+/* Settings of a card, in the menu at its top right */
+.dv-menu:has(.vs-set) { padding: 12px 14px; }
+.vs-set { display: grid; gap: 10px; width: min(272px, calc(100vw - 48px)); }
+.vs-set > .input, .vs-set select { width: 100%; }
+.vs-set :is(.tr-dial, .tr-pick) > span[data-changed]::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-inline-start: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.vs-set .tr-pick .switch { justify-self: end; }
+.vs-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-top: 4px; font-size: 12px; color: var(--text-3); }
+.vs-foot > span { margin-inline-end: auto; }
+
+/* Parts of a card */
+.va-part { align-content: start; }
+.va-part > h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.va-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.va-small { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px 28px; }
+.va-small[data-wide] { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.va-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.va-row .seg { flex: none; margin-block: -5px; }
+.va-row .seg button { flex: none; }
+@media (min-width: 900px) { .rs-tiles.va-six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.va-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 24px 32px; }
+.va-kept td:nth-child(2) { width: 46%; }
+.va-kept td i { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+.va-kept td i[data-lost] { background: var(--down); }
+.va-pm { position: relative; width: 26%; min-width: 80px; }
+.va-pm::before { content: ""; position: absolute; left: 50%; top: 7px; bottom: 7px; width: 1px; background: var(--line-3); }
+.va-pm i { position: absolute; top: calc(50% - 4px); left: 50%; width: var(--w); height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.va-pm i[data-neg] { left: auto; right: 50%; border-radius: 4px 0 0 4px; background: var(--down); }
+
+/* Walk-forward windows on their dates */
+.va-line { display: grid; gap: 6px; font-size: 12px; color: var(--text-3); }
+.va-line > [role="row"] { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px; align-items: center; gap: 10px; }
+.va-line [role="cell"]:not(b) { position: relative; height: 16px; border-radius: 4px; background: var(--hover); }
+.va-line [role="cell"] i { position: absolute; inset-block: 0; border-radius: 4px; background: var(--text-4); opacity: .55; }
+.va-line :is([role="cell"] i, .va-key i)[data-after] { background: var(--accent); opacity: 1; }
+.va-line b { text-align: end; font-weight: 550; color: var(--text); }
+.va-line b[data-tone="down"] { color: var(--down); }
+.va-key { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; }
+.va-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--text-4); opacity: .55; }
+.va-key i[data-after] { margin-inline-start: 10px; }
+.va-years { display: grid; grid-template-columns: 20px minmax(0, 1fr) 40px; gap: 10px; }
+.va-years > div { position: relative; height: 16px; }
+.va-years div span { position: absolute; translate: -50% 0; font-size: 11px; }
+
+/* A shock drawn by hand */
+.tr-draw { display: grid; gap: 8px; max-width: 560px; }
+.tr-draw svg { width: 100%; height: 120px; border-radius: 8px; background: var(--hover); cursor: crosshair; touch-action: none; }
+.tr-draw svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tr-draw > div { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
+.tr-draw .btn { margin-inline-start: auto; }
+
+/* Rules of a round */
+.tr-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.tr-needs .tr-chip { height: 26px; font-size: 12px; }
+.tr-needs .tr-chip button { padding-inline: 10px 6px; }
+.tr-needs .tr-chip button + button { padding-inline: 0 8px; }
+@media (max-width: 760px) { .va-even { grid-template-columns: minmax(0, 1fr); } }

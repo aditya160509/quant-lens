@@ -4,11 +4,13 @@ import { STUDIO_BASE } from "./base";
 import { StudioContext, StrategiesPicker, StrategyPicker } from "./RunHeader";
 import { isNum, pct } from "@/modules/research/format";
 import type { HeroSpec } from "@/modules/research/Hero";
-import { group, registerAlternates, registerViews } from "@/modules/research/outputs/registry";
+import { group, registerAlternates, registerLive, registerViews } from "@/modules/research/outputs/registry";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec, RunRecord } from "@/modules/research/types";
 import type { StudioMeta } from "./types";
+import { studio } from "./api";
 import { lead } from "./leads";
+import { useValidateCard } from "./views/validate/card";
 import { StrategyNav } from "./StrategyNav";
 import { SearchSpace } from "./views/sweep/SearchSpace";
 import { FormulaBox, GoalPicker, LimitRows, MixBuilder } from "./views/sweep/Setup";
@@ -33,13 +35,13 @@ const PAGES: Page[] = [
   { id: "share", label: "Shared", icon: Link2, question: "", features: [], slug: "share", hidden: true },
 ];
 
-type RawFeature = { id: string; name: string; inputs: InputSpec[]; outputs: { key: string; label: string; source: "tables" | "charts"; render: string }[] };
+type RawFeature = { id: string; name: string; inputs: InputSpec[]; outputs: { key: string; label: string; source: "tables" | "charts"; render: string; primary?: boolean; fields?: OutputSpec["fields"] }[] };
 const VIEW: Record<string, string> = { table: "dataTable", lineChart: "lineChart" };
 /** The open draft and the version travel with the strategy picker, not as form fields. */
 const HIDDEN = new Set(["spec", "version"]);
 
 function toSpec(f: RawFeature): FeatureSpec {
-  const outputs: OutputSpec[] = f.outputs.map((o) => ({ key: o.key, title: o.label, source: o.source, render: VIEW[o.render] ?? "dataTable" }));
+  const outputs: OutputSpec[] = f.outputs.map((o) => ({ key: o.key, title: o.label, source: o.source, render: VIEW[o.render] ?? "dataTable", primary: o.primary, fields: o.fields }));
   return { id: f.id, name: f.name, description: "", inputs: f.inputs.filter((i) => !HIDDEN.has(i.key)), outputs };
 }
 
@@ -76,16 +78,22 @@ registerViews({ stTogether: MV.Together, stStyles: MV.Styles, stStates: MV.Marke
 const PV = group(() => import("./views/PortfolioViews") as Promise<Record<string, unknown>>);
 registerViews({ stTree: PV.Tree, stWeightsTime: PV.WeightsOverTime, stFrontier: PV.FrontierView, stPfRisk: PV.RiskStats, stPfBook: PV.DeployBook }, ["stWeightsTime", "stFrontier"]);
 const VV = group(() => import("./views/ValidateViews") as Promise<Record<string, unknown>>);
-registerViews({ stTiles: VV.Tiles, stCertificate: VV.Certificate, stWfMatrix: VV.WfMatrix, stCpcv: VV.Cpcv, stPower: VV.Power, stPboLogits: VV.PboLogits, stPboRanks: VV.PboRanks }, ["stTiles"]);
+registerViews({ stTiles: VV.Tiles }, ["stTiles"]);
 const VA = group(() => import("./views/validate/Verdict") as Promise<Record<string, unknown>>);
-const VE = group(() => import("./views/validate/Evidence") as Promise<Record<string, unknown>>);
+const VE = group(() => import("./views/validate/Edge") as Promise<Record<string, unknown>>);
+const VS = group(() => import("./views/validate/Stress") as Promise<Record<string, unknown>>);
 const VR = group(() => import("./views/validate/Record") as Promise<Record<string, unknown>>);
 const VT = group(() => import("./views/validate/Try") as Promise<Record<string, unknown>>);
 const VC = group(() => import("./views/validate/Compare") as Promise<Record<string, unknown>>);
 registerViews({ stMoney: VT.Money, stShock: VT.Shock, stChallenge: VT.Challenge, stMarkets: VT.Markets, stVersus: VC.Versus, stRounds: VC.Rounds, stSet: VC.StrategySet });
-registerViews({ stVerdict: VA.Verdict, stEdge: VA.EdgeSplit, stBreaking: VA.Breaking, stExpectLive: VA.Expect, stGradeCheck: VA.GradeCheck,
-  stShuffled: VE.Shuffled, stRandomEntries: VE.RandomEntries, stWalk: VE.WalkForward, stSplits: VE.Splits, stLuck: VE.Luck, stHangs: VE.Hangs, stOtherPasts: VE.OtherPasts, stEachSetting: VE.Sensitivity, stExecution: VE.Execution, stTradeLuck: VE.TradeLuck, stMarketStates: VE.States, stCases: VE.Elsewhere, stFaults: VE.DataFaults,
-  stHoldout: VR.Holdout, stValidations: VR.History, stPeers: VR.Peers, stManyValid: VR.Many, stTradeList: VR.TradeList }, ["stVerdict", "stEdge"]);
+const VALIDATE_VIEWS = { stVerdict: VA.Verdict, stEdge: VA.EdgeSplit, stBreaking: VA.Breaking, stExpectLive: VA.Expect, stGradeCheck: VA.GradeCheck,
+  stShuffled: VE.Shuffled, stShuffledP: VE.ShuffledP, stRandomEntries: VE.RandomEntries, stWalk: VE.WalkForward, stWalkBefore: VE.WalkBefore, stWalkTimeline: VE.WalkTimeline, stWfMatrix: VE.WfMatrix, stSplits: VE.Splits, stLuck: VE.Luck, stCpcv: VE.Cpcv, stOverfit: VE.Overfit, stOverfitPairs: VE.OverfitPairs, stPower: VE.Power, stHangs: VE.Hangs,
+  stAltered: VS.Altered, stAlteredDrift: VS.AlteredDrift, stRedrawn: VS.Redrawn, stRedrawnPaths: VS.RedrawnPaths, stEachSetting: VS.Sensitivity, stPairMap: VS.PairMap, stNudged: VS.Nudged, stCombinations: VS.Combinations, stExecution: VS.Execution, stTradeLuck: VS.TradeLuck, stMarketStates: VS.States, stShocks: VS.Shocks, stStarts: VS.Starts, stCases: VS.Elsewhere, stFaults: VS.DataFaults, stLookAhead: VS.LookAhead,
+  stHoldout: VR.Holdout, stCertificate: VR.Certificate, stValidations: VR.History, stPeers: VR.Peers, stManyValid: VR.Many, stTradeList: VR.TradeList };
+registerViews(VALIDATE_VIEWS, Object.keys(VALIDATE_VIEWS).filter((v) => !["stVerdict", "stCertificate", "stPeers", "stFaults", "stLookAhead", "stBreaking"].includes(v)));
+registerLive(["stMoney", "stShock", "stChallenge", "stMarkets", "stVersus", "stRounds", "stSet", "stManyValid", "stValidations", "stTradeList", "stGradeCheck"]);
+registerAlternates({ stShuffled: [{ label: "p value as markets are added", view: "stShuffledP" }], stWalk: [{ label: "Before and after", view: "stWalkBefore" }, { label: "Timeline", view: "stWalkTimeline" }], stOverfit: [{ label: "Each split", view: "stOverfitPairs" }], stAltered: [{ label: "Drift over time", view: "stAlteredDrift" }], stRedrawn: [{ label: "Paths", view: "stRedrawnPaths" }],
+  stEachSetting: [{ label: "Two together, as a map", view: "stPairMap" }, { label: "All nudged", view: "stNudged" }, { label: "Every combination", view: "stCombinations" }] });
 const LV = group(() => import("./views/LiveViews") as Promise<Record<string, unknown>>);
 registerViews({ stOrders: LV.Orders, stPaper: LV.Paper, stAlerts: LV.Alerts, stReconcile: LV.Reconcile }, ["stOrders", "stPaper"]);
 const TS = group(() => import("@/modules/screener/test/TearSheet") as Promise<Record<string, unknown>>);
@@ -176,54 +184,58 @@ export const STUDIO_LAB: LabConfig = {
     },
     st03: {
       bare: true,
-      drop: ["verdict", "search", "luck", "windows", "splits", "folds", "cpcv", "pbo_pairs", "noise_runs", "redrawn", "parameters", "nudge", "cost_sweep", "mc_trades", "years", "unseen", "related", "markets", "stops", "shifted", "sanity", "holdout"],
+      drop: ["verdict", "luck", "splits", "cpcv", "years", "holdout", "tiles", "invariants"],
       sections: [
         { id: "verdict", label: "Verdict", items: [
           { keys: ["tiles"], span: 12, view: "stVerdict", title: "Verdict" },
-          { keys: ["edge"], span: 7, view: "stEdge", title: "Skill and market" },
-          { keys: ["breaking"], span: 5, view: "stBreaking", title: "Breaking points" },
-          { keys: ["tiles"], span: 7, view: "stExpectLive", title: "Expected live performance" },
-          { keys: ["tiles"], span: 5, view: "stGradeCheck", title: "Grade accuracy" },
+          { keys: ["edge"], span: 7, view: "stEdge", title: "Skill and market", always: true, opts: { check: "edge" } },
+          { keys: ["breaking"], span: 5, view: "stBreaking", title: "Breaking points", always: true, opts: { check: "breaking" } },
+          { keys: ["alarm", "expected"], span: 7, view: "stExpectLive", title: "Expected live performance", always: true, opts: { check: "expect" } },
+          { keys: ["accuracy"], span: 5, view: "stGradeCheck", title: "Grade accuracy", always: true },
         ] },
         { id: "edge", label: "Edge", items: [
-          { keys: ["mcpt"], span: 6, view: "stShuffled", title: "Shuffled prices" },
-          { keys: ["vs_random"], span: 6, view: "stRandomEntries", title: "Random entries" },
-          { keys: ["walk_forward"], span: 12, view: "stWalk", title: "Walk-forward" },
-          { keys: ["lottery"], span: 6, view: "stLuck", title: "Luck test" },
-          { keys: ["splits"], span: 6, view: "stSplits", title: "Random out-of-sample" },
-          { keys: ["concentration"], span: 12, view: "stHangs", title: "Concentration and decay" },
-          { keys: ["wf_matrix"], span: 6, view: "stWfMatrix", title: "Walk-forward matrix" },
-          { keys: ["cpcv_paths"], span: 6, view: "stCpcv", title: "Cross-validation paths" },
-          { keys: ["pbo_logits"], span: 6, view: "stPboLogits", title: "Overfitting" },
-          { keys: ["tiles"], span: 6, view: "stPower", title: "Statistical power" },
+          { keys: ["mcpt", "search"], span: 6, view: "stShuffled", title: "Shuffled prices", always: true, opts: { check: "shuffled" } },
+          { keys: ["vs_random"], span: 6, view: "stRandomEntries", title: "Random entries", always: true, opts: { check: "random" } },
+          { keys: ["walk_forward", "windows"], span: 12, view: "stWalk", title: "Walk-forward", always: true, opts: { check: "walk" } },
+          { keys: ["lottery", "luck"], span: 6, view: "stLuck", title: "Luck", always: true, opts: { check: "luck" } },
+          { keys: ["splits", "folds"], span: 6, view: "stSplits", title: "Random out-of-sample", always: true, opts: { check: "splits" } },
+          { keys: ["wf_matrix"], span: 6, view: "stWfMatrix", title: "Walk-forward matrix", always: true, opts: { check: "matrix" } },
+          { keys: ["pbo_pairs"], span: 6, view: "stOverfit", title: "Overfitting", always: true, opts: { check: "pbo" } },
+          { keys: ["cpcv_paths", "cpcv"], span: 6, view: "stCpcv", title: "Cross-validation paths", always: true, opts: { check: "cpcv" } },
+          { keys: ["power_years", "power"], span: 6, view: "stPower", title: "Statistical power", always: true, opts: { check: "power" } },
+          { keys: ["concentration", "skill_years"], span: 12, view: "stHangs", title: "Concentration and decay", always: true, opts: { check: "hangs" } },
         ] },
         { id: "stress", label: "Stress", items: [
-          { keys: ["noise"], span: 12, view: "stOtherPasts", title: "Altered price history" },
-          { keys: ["sensitivity"], span: 12, view: "stEachSetting", title: "Parameter sensitivity" },
-          { keys: ["execution"], span: 12, view: "stExecution", title: "Costs and fills" },
-          { keys: ["exits"], span: 12, view: "stTradeLuck", title: "Trade simulation" },
-          { keys: ["regimes"], span: 6, view: "stMarketStates", title: "Market regimes" },
-          { keys: ["data"], span: 6, view: "stFaults", title: "Data quality" },
-          { keys: ["shocks"], span: 12, view: "stCases", title: "Shocks and other markets" },
+          { keys: ["noise_runs", "noise"], span: 6, view: "stAltered", title: "Altered price history", always: true, opts: { check: "altered" } },
+          { keys: ["redrawn_runs", "redrawn"], span: 6, view: "stRedrawn", title: "Redrawn price history", always: true, opts: { check: "redrawn" } },
+          { keys: ["sensitivity", "pair", "nudge", "parameters"], span: 12, view: "stEachSetting", title: "Parameter sensitivity", always: true, opts: { check: "sensitivity" } },
+          { keys: ["execution", "cost_sweep"], span: 12, view: "stExecution", title: "Costs and fills", always: true, opts: { check: "execution" } },
+          { keys: ["mc_runs", "exits", "stops", "fewer_wins", "mc_trades"], span: 12, view: "stTradeLuck", title: "Trade simulation", always: true, opts: { check: "trades" } },
+          { keys: ["shocks", "shock_lines"], span: 12, view: "stShocks", title: "Shocks", always: true, opts: { check: "shocks" } },
+          { keys: ["regimes", "years"], span: 6, view: "stMarketStates", title: "Market regimes", always: true, opts: { check: "regimes" } },
+          { keys: ["shifted"], span: 6, view: "stStarts", title: "Later starts", always: true, opts: { check: "starts" } },
+          { keys: ["unseen", "related", "other_markets"], span: 4, view: "stCases", title: "Other names", always: true, opts: { check: "names" } },
+          { keys: ["data"], span: 4, view: "stFaults", title: "Data quality", always: true, opts: { check: "data" } },
+          { keys: ["sanity"], span: 4, view: "stLookAhead", title: "Look-ahead", always: true, opts: { check: "trust" } },
         ] },
         { id: "try", label: "Scenarios", items: [
-          { keys: ["tiles"], span: 12, view: "stMoney", title: "Position size and capital" },
-          { keys: ["tiles"], span: 12, view: "stShock", title: "Custom shock" },
-          { keys: ["tiles"], span: 12, view: "stChallenge", title: "Funded-account challenge" },
-          { keys: ["tiles"], span: 12, view: "stMarkets", title: "Other markets" },
+          { keys: ["money", "money_paths", "money_years"], span: 12, view: "stMoney", title: "Position size and capital", always: true },
+          { keys: ["shock", "shock_dates"], span: 12, view: "stShock", title: "Custom shock", always: true },
+          { keys: ["challenge", "challenge_paths", "challenge_ends"], span: 12, view: "stChallenge", title: "Funded-account challenge", always: true },
+          { keys: ["markets", "market_names"], span: 12, view: "stMarkets", title: "Other markets", always: true },
         ] },
         { id: "compare", label: "Compare", items: [
-          { keys: ["tiles"], span: 12, view: "stVersus", title: "Strategy comparison" },
-          { keys: ["tiles"], span: 12, view: "stRounds", title: "Elimination rounds" },
-          { keys: ["tiles"], span: 12, view: "stSet", title: "Combined portfolio" },
-          { keys: ["tiles"], span: 6, view: "stManyValid", title: "Validate other strategies" },
-          { keys: ["peers"], span: 6, view: "stPeers", title: "Similarity to saved strategies" },
+          { keys: ["versus", "versus_lines"], span: 12, view: "stVersus", title: "Strategy comparison", always: true },
+          { keys: ["rounds", "rounds_left"], span: 12, view: "stRounds", title: "Elimination rounds", always: true },
+          { keys: ["set", "set_members", "set_together", "set_tests"], span: 12, view: "stSet", title: "Combined portfolio", always: true },
+          { keys: ["many"], span: 6, view: "stManyValid", title: "Validate other strategies", always: true },
+          { keys: ["peers"], span: 6, view: "stPeers", title: "Similarity to saved strategies", always: true },
         ] },
         { id: "record", label: "History", items: [
-          { keys: ["tiles"], span: 6, view: "stHoldout", title: "Hold-out" },
-          { keys: ["tiles"], span: 6, view: "stCertificate", title: "Certificate" },
-          { keys: ["tiles"], span: 12, view: "stValidations", title: "Validation history" },
-          { keys: ["tiles"], span: 12, view: "stTradeList", title: "Import a trade list" },
+          { keys: ["validations"], span: 12, view: "stValidations", title: "Validation history", always: true },
+          { keys: ["holdout"], span: 6, view: "stHoldout", title: "Hold-out", always: true },
+          { keys: ["certificate"], span: 6, view: "stCertificate", title: "Certificate", always: true },
+          { keys: ["trade_list", "trade_list_tests"], span: 12, view: "stTradeList", title: "Import a trade list", always: true },
         ] },
       ],
     },
@@ -330,6 +342,8 @@ export const STUDIO_LAB: LabConfig = {
   },
   signal: false,
   contextBar: StudioContext,
+  useCard: useValidateCard,
+  script: (jobId, code) => studio("POST", `/jobs/${jobId}/outputs/python`, { code }),
   liveView: LiveSweep,
   navExtra: StrategyNav,
   widgets: { space: SearchSpace, objective: GoalPicker, mix: MixBuilder, limits: LimitRows, custom: FormulaBox, held: StrategiesPicker, strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },

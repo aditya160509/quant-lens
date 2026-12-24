@@ -1,15 +1,16 @@
 "use client";
 
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { API_BASE_URL } from "@/lib/apiBase";
+import { out } from "./format";
 import { lab, owns } from "./lab";
 
 /** Universe and symbol lookups read the shared market data, served by the Research API for every lab. */
 const DATA_BASE = `${API_BASE_URL}/labs/research/v2`;
-import type { FeatureResult, FeatureSpec, Job, RunLogEntry, RunRecord } from "./types";
+import type { FeatureResult, FeatureSpec, Job, Row, RunLogEntry, RunRecord } from "./types";
 
 
 export class ApiError extends Error {
@@ -87,7 +88,7 @@ export function useBackgroundRuns(features: FeatureSpec[] | undefined, activeJob
       if (data.status === "completed" && data.result) {
         const f = features?.find((x) => x.id === rec.featureId);
         const v = f ? verdict(f, data.result) : { headline: null, tone: null };
-        update(rec.jobId, { status: "completed", headline: v.headline ?? undefined, tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
+        update(rec.jobId, { status: "completed", headline: v.headline ?? undefined, name: (data.result.meta as { strategy?: { name?: string } }).strategy?.name, tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
         log(rec.jobId, "Completed in the background", "up");
       } else {
         update(rec.jobId, { status: data.status });
@@ -113,6 +114,22 @@ export function useJob(jobId: string | null) {
     retry: (count, err) => !(err instanceof ApiError) && count < 2,
   });
 }
+
+/** A reader's script on a run's tables. It runs again only when the code or the run changes. */
+export function useScript(jobId: string | undefined, code: string | undefined) {
+  const run = lab().script;
+  return useQuery({ queryKey: [lab().id, "script", jobId, code], enabled: Boolean(run && jobId && jobId !== "draft" && code?.trim()), staleTime: Infinity, retry: false, queryFn: () => run!(jobId!, code!) });
+}
+
+/** One output of other finished runs, each named, to draw beside this one. */
+export function useRunRows(runs: { id: string; name: string; key?: string }[] | undefined, key: string): { rows: { name: string; rows: Row[] }[]; loading: boolean; missing: string[] } {
+  const list = runs ?? NO_RUNS, queries = useQueries({ queries: list.map((r) => ({ queryKey: [lab().id, "job", r.id], queryFn: () => request<Job>(`/jobs/${r.id}`), staleTime: Infinity, retry: false })) });
+  const stamp = queries.map((q) => q.dataUpdatedAt).join(","), ids = list.map((r) => `${r.id}:${r.key ?? ""}:${r.name}`).join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => list.flatMap((r, i) => { const res = queries[i].data?.result, got = res ? out(res, r.key ?? key) : []; return got.length ? [{ name: r.name, rows: got }] : []; }), [stamp, ids, key]);
+  return { rows, loading: queries.some((q) => q.isLoading), missing: list.filter((r, i) => !queries[i].isLoading && !rows.some((x) => x.name === r.name)).map((r) => r.name) };
+}
+const NO_RUNS: { id: string; name: string; key?: string }[] = [];
 
 export function useSubmitJob(featureId: string) {
   return useMutation({

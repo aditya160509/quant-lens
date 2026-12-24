@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type DragEvent } from "react";
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "@/kit/icons";
 import { DUR } from "@/workspace/prefs";
 import { Chip, Dot } from "@/workspace/ui";
-import { latestRun, useJob } from "./api";
-import { cardId, usePins, type Pin } from "./cardPrefs";
-import { layoutFor } from "./layouts";
-import { OutputCard } from "./OutputCard";
+import { latestRun } from "./api";
+import { BoardView } from "./BoardView";
+import { usePins } from "./cardPrefs";
 import { Onboarding } from "./Onboarding";
 import { featureHref, metaFor } from "./catalog";
 import { lab, owns } from "./lab";
@@ -138,53 +136,8 @@ export function Overview({ features, loading, runs }: { features: FeatureSpec[];
   );
 }
 
-/** Pinned outputs from any feature, side by side, each drawn from the run it was pinned from. */
+/** Every pinned output, under the overview. */
 export function Board({ features }: { features: FeatureSpec[] }) {
-  const pins = usePins((s) => s.pins).filter((p) => owns(p.featureId));
-  const move = usePins((s) => s.move);
-  const [drag, setDrag] = useState<Pin | null>(null);
-  if (!pins.length || !features.length) return null;
-  return (
-    <section style={{ marginTop: 26 }}>
-      <div className="ov-stage"><span className="n">★</span><h2>Board</h2></div>
-      <div className="out-grid">
-        {pins.map((p) => (
-          <PinnedCard key={`${p.featureId}:${p.card}`} pin={p} features={features} dragging={drag === p}
-            onDragStart={() => setDrag(p)} onDragEnd={() => setDrag(null)}
-            onDragOver={(e) => { if (drag && drag !== p) { e.preventDefault(); move(drag, p); } }} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-type DragProps = { dragging: boolean; onDragStart: () => void; onDragEnd: () => void; onDragOver: (e: DragEvent) => void };
-function PinnedCard({ pin, features, dragging, ...drag }: { pin: Pin; features: FeatureSpec[] } & DragProps) {
-  // Only the card header drags, so brushing and selecting inside the card still work.
-  const [grab, setGrab] = useState(false);
-  const feature = features.find((f) => f.id === pin.featureId);
-  const job = useJob(pin.jobId);
-  const remove = usePins((s) => s.remove);
-  const item = feature ? layoutFor(feature).sections.flatMap((s) => s.items).find((i) => cardId(i) === pin.card) : undefined;
-  const result = job.data?.status === "completed" ? job.data.result : null;
-  if (!feature || !item) return null;
-  const span = Math.max(6, item.span);
-  if (!result) {
-    return (
-      <div className="card" style={{ gridColumn: `span ${span}`, height: 160 }}>
-        <div className="card-b" style={{ color: "var(--text-3)", fontSize: 12.5, display: "grid", gap: 8 }}>
-          <b style={{ color: "var(--text)" }}>{metaFor(feature.id, feature.name).name}</b>
-          {job.isLoading ? "Loading…" : "This run is no longer on the server. Re-run the feature and pin it again."}
-          <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => remove(pin.card, pin.featureId)}>Remove</button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className={`pin-cell${dragging ? " dragging" : ""}`} style={{ gridColumn: `span ${span}`, minWidth: 0 }} draggable={grab} {...drag}
-      onPointerDown={(e) => setGrab(Boolean((e.target as HTMLElement).closest(".card-h")) && !(e.target as HTMLElement).closest("button"))} onPointerUp={() => setGrab(false)}>
-      <OutputCard item={{ ...item, title: `${metaFor(feature.id, feature.name).name} · ${item.title ?? feature.outputs.find((o) => o.key === item.keys[0])?.title ?? item.keys[0]}` }}
-        feature={feature} result={result} maximized={false} onToggleMax={() => undefined} onHide={() => remove(pin.card, pin.featureId)} scope={`${feature.id}:${pin.jobId}`} />
-    </div>
-  );
+  const some = usePins((s) => s.pins).some((p) => owns(p.featureId));
+  return some && features.length ? <section style={{ marginTop: 26 }}><div className="ov-stage"><h2>Board</h2></div><BoardView features={features} /></section> : null;
 }

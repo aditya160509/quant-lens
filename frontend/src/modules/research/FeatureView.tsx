@@ -7,7 +7,7 @@ import { ChartScope } from "@/charts/ChartScope";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Bookmark, Braces, GitCompareArrows, Check, ChevronDown, Copy, Download, FileText, Hash, Link2, Loader2, Play, Square } from "@/kit/icons";
+import { AlertTriangle, X, Trash2, RotateCcw, Plus, Pencil, LayoutGrid, Eye, Bookmark, Braces, GitCompareArrows, Check, ChevronDown, Copy, Download, FileText, Hash, Link2, Loader2, Play, Square } from "@/kit/icons";
 import { downloadText } from "@/charts/export";
 import toast from "react-hot-toast";
 import { DUR } from "@/workspace/prefs";
@@ -16,13 +16,17 @@ import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { featureHref, metaFor, pageOf } from "./catalog";
 import { lab, runLabel } from "./lab";
 import { LedgerChip } from "./Projects";
-import { useActiveSignal, useJob, useRuns } from "./api";
+import { useActiveSignal, useJob, useManifest, useRuns } from "./api";
 import { isNum, label, num, out } from "./format";
 import { layoutFor, verdictFor, type Item, type Section } from "./layouts";
-import { arrange, cardId, useCardPrefs, useFeaturePrefs } from "./cardPrefs";
+import { BoardView } from "./BoardView";
+import { arrange, boardOf, cardId, isOwn, newOwn, ownItem, placed, useAdded, useCardPrefs, useFeaturePrefs, useLayouts, usePins } from "./cardPrefs";
+import { useCardSync } from "./cardSync";
+import { Cell } from "./Cells";
 import { KpiStrip } from "@/kit/KpiStrip";
 import { useLayout } from "@/workspace/layout";
 import { OutputCard } from "./OutputCard";
+import { useExplore } from "./outputs/explore";
 import type { FeatureRun } from "./ResearchApp";
 import { Control, encodeSettings, toPayload } from "./StudyForm";
 import { Customised } from "./Customised";
@@ -47,9 +51,11 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
   const inspectorOpen = useLayout((s) => s.open.right);
   const [stuck, setStuck] = useState(false);
   const prefs = useFeaturePrefs(feature.id);
-  const setPref = useCardPrefs((st) => st.set);
+  const setPref = useCardPrefs((st) => st.set), added = useAdded(feature.id), addCard = useCardPrefs((st) => st.add), dropCard = useCardPrefs((st) => st.drop), pins = usePins((st) => st.pins), manifest = useManifest().data;
+  useCardSync();
+  const boards = useMemo(() => [...new Set(pins.filter((p) => p.featureId in lab().catalog).map(boardOf))], [pins]);
   // "all": every section; "one": the hero, headline figures and the first section, for a one-page share.
-  const [printing, setPrinting] = useState<false | "all" | "one">(false);
+  const [printing, setPrinting] = useState<false | "all" | "one" | "board">(false);
   const [against, setAgainst] = useState<string | null>(null);
   const [againstMenu, setAgainstMenu] = useState<MenuAt | null>(null);
   const earlier = useRuns((st) => st.runs).filter((r) => r.featureId === feature.id && r.status === "completed" && r.jobId !== run.jobId).slice(0, 12);
@@ -74,11 +80,13 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
     wasRunning.current = running;
   }, [running, run.status]);
   const result = run.result;
-  const visible = (s: Section) => (result ? s.items.filter((i) => (i.when?.(result) ?? true) && i.keys.some((k) => out(result, k).length > 0) && !repeatsKpis(result, i)) : s.items);
+  const placeItems = (s: Section) => [...s.items, ...added.filter((a) => a.section === s.id).map((a) => ownItem(a.id, a.span))];
+  const visible = (s: Section) => (result ? placeItems(s).filter((i) => (i.when?.(result) ?? true) && (i.always || i.keys.some((k) => out(result, k).length > 0)) && !repeatsKpis(result, i)) : s.items);
   const shown = (s: Section) => arrange(visible(s), prefs);
   const hiddenIn = (s: Section) => visible(s).filter((i) => prefs[cardId(i)]?.hidden);
   const sections = result ? layout.sections.filter((s) => visible(s).length) : layout.sections;
-  const active = sections.find((s) => s.id === tab) ?? sections[0];
+  const board = result && tab.startsWith("board:") && boards.includes(tab.slice(6)) ? tab.slice(6) : null, active = sections.find((s) => s.id === tab) ?? sections[0], openTab = board ? `board:${board}` : active?.id ?? "", tabs = [...sections.map((s) => ({ id: s.id, label: s.label })), ...(result ? boards.map((b) => ({ id: `board:${b}`, label: b })) : [])];
+  const addOutput = () => { const id = newOwn(); if (board && run.jobId) usePins.getState().toggle({ featureId: feature.id, card: id, jobId: run.jobId, board, span: 6 }); else if (active) addCard(feature.id, { id, section: active.id, span: 6 }); setTimeout(() => document.getElementById(`out-${id}`)?.scrollIntoView({ block: "center" }), 60); };
 
   useEffect(() => {
     const el = hero.current;
@@ -164,7 +172,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
     for (const x of sections) { if (x.id === secId) return base + k; base += shown(x).length; }
     return base + k;
   };
-  const maxItem = maxKey && active ? active.items.find((i) => i.keys[0] === maxKey) : null;
+  const maxItem = maxKey && active ? placeItems(active).find((i) => i.keys[0] === maxKey) : null;
 
   const share = <ShareMenu feature={feature} result={result} jobId={run.jobId} form={run.form} onReport={(one) => setPrinting(one ? "one" : "all")} onCompare={result && earlier.length ? setAgainstMenu : undefined} />;
   const runButton = (
@@ -216,8 +224,9 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
 
       <div className={`sticky-bar${stuck ? " stuck" : ""}`} inert={stuck}>
         <span className="sticky-title"><Icon size={14} strokeWidth={1.7} style={{ color: "var(--accent)" }} />{meta.name}<span style={{ color: "var(--line-3)" }}>/</span></span>
-        <Tabs value={active?.id ?? ""} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
-          tabs={sections.map((s) => ({ id: s.id, label: s.label }))} />
+        <Tabs value={openTab} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
+          tabs={tabs} />
+        {result ? <Arrange feature={feature} board={board} hidden={active && !board ? hiddenIn(active).map(cardId) : []} onAdd={addOutput} onBoard={(b) => setTab(`board:${b}`)} onLeave={() => setTab(sections[0]?.id ?? "")} onPrint={() => setPrinting("board")} /> : null}
         <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: "auto" }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
       </div>
 
@@ -227,7 +236,8 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
         {result && against && !printing ? <RunCompare feature={feature} result={result} jobId={run.jobId} againstId={against} onClose={() => setAgainst(null)} /> : null}
         {result && printing ? (
           <div className="report">
-            {(printing === "one" ? sections.slice(0, 1) : sections).map((sec) => (
+            {printing === "board" && board ? <section className="report-sec"><h2 className="report-h">{board}</h2><BoardView board={board} features={manifest ?? []} still /></section> : null}
+            {(printing === "board" ? [] : printing === "one" ? sections.slice(0, 1) : sections).map((sec) => (
               <section key={sec.id} className="out-grid report-sec">
                 <h2 className="report-h">{sec.label}</h2>
                 {sec.intro ? <div className="section-h"><p>{sec.intro}</p></div> : null}
@@ -240,7 +250,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
             ))}
             {result.meta.research_caveats?.length && printing === "all" ? <Caveats items={result.meta.research_caveats} /> : null}
           </div>
-        ) : result && active ? (
+        ) : board ? <BoardView board={board} features={manifest ?? []} /> : result && active ? (
           maxItem ? (
             <motion.div key={`max-${maxKey}`} initial={{ opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: DUR.base }}>
               <OutputCard item={{ ...maxItem, span: 12 }} feature={feature} result={result} maximized onToggleMax={() => setMaxKey(null)} scope={scope} />
@@ -248,17 +258,15 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
           ) : (
             <motion.div key={`${active.id}-${run.jobId}`} className="out-grid" initial={false} animate="show" variants={{ show: { transition: { staggerChildren: 0.035 } } }}>
               {active.intro ? <div className="section-h"><p>{active.intro}</p></div> : null}
-              {hiddenIn(active).length ? (
-                <div style={{ gridColumn: "1 / -1" }}><button className="btn sm ghost" onClick={() => hiddenIn(active).forEach((i) => setPref(feature.id, cardId(i), { hidden: false }))}>Show {hiddenIn(active).length} hidden</button></div>
-              ) : null}
               {shown(active).map((item, k) => (
-                <motion.div key={cardId(item)} style={{ gridColumn: `span ${item.span}`, minWidth: 0 }}
-                  variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0, transition: { duration: DUR.base, ease: [0.2, 0, 0, 1] } } }}>
-                  <OutputCard item={item} feature={feature} result={result} maximized={false} onToggleMax={() => setMaxKey(item.keys[0])} onHide={() => { const base = cardId({ ...item, copy: undefined }); if (item.copy && item.copy === prefs[base]?.copies) setPref(feature.id, base, { copies: item.copy - 1 }); else setPref(feature.id, cardId(item), { hidden: true }); }}
-                    onMove={(d) => { const list = shown(active); const i = list.findIndex((x) => cardId(x) === cardId(item)); const j = i + d; if (j < 0 || j >= list.length) return; list.forEach((x, k) => setPref(feature.id, cardId(x), { order: k === i ? j : k === j ? i : k })); }}
+                <Cell key={cardId(item)} id={cardId(item)} span={item.span} onSpan={(span) => setPref(feature.id, cardId(item), { span })}
+                  onPlace={(from, after) => { const list = shown(active), a = list.find((x) => cardId(x) === from); if (a) placed(list, a, item, after).forEach((x, n) => setPref(feature.id, cardId(x), { order: n })); }}>
+                  <OutputCard item={item} feature={feature} result={result} maximized={false} onToggleMax={() => setMaxKey(item.keys[0])}
+                    onHide={() => { const base = cardId({ ...item, copy: undefined }); if (isOwn(item.keys[0])) { dropCard(feature.id, item.keys[0]); useExplore.getState().set(`${feature.id}:${item.keys[0]}:`, null); } else if (item.copy && item.copy === prefs[base]?.copies) setPref(feature.id, base, { copies: item.copy - 1 }); else setPref(feature.id, cardId(item), { hidden: true }); }}
+                    onMove={(d) => { const list = shown(active); const i = list.findIndex((x) => cardId(x) === cardId(item)); const j = i + d; if (j < 0 || j >= list.length) return; list.forEach((x, n) => setPref(feature.id, cardId(x), { order: n === i ? j : n === j ? i : n })); }}
                     onSpan={(span) => setPref(feature.id, cardId(item), { span })}
                     onDuplicate={() => { const base = { ...item, copy: undefined }; setPref(feature.id, cardId(base), { copies: (prefs[cardId(base)]?.copies ?? 0) + 1 }); }} scope={scope} index={exhibitNo(active.id, k)} />
-                </motion.div>
+                </Cell>
               ))}
             </motion.div>
           )
@@ -272,13 +280,34 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
     {/* Once the bar sticks it floats as real glass over the scrolling results. */}
     {stuck ? <GlassSurface radius="capsule" material="clear" tint={glassLook === "dark" ? "#0b0c0f" : "#ffffff"} className="sticky-bar stuck glass-bar">
         <span className="sticky-title"><Icon size={14} strokeWidth={1.7} style={{ color: "var(--accent)" }} />{meta.name}<span style={{ color: "var(--line-3)" }}>/</span></span>
-        <Tabs value={active?.id ?? ""} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
-          tabs={sections.map((s) => ({ id: s.id, label: s.label }))} />
+        <Tabs value={openTab} onChange={(id) => { setTab(id); setMaxKey(null); scroller.current?.scrollTo({ top: Math.min(scroller.current.scrollTop, hero.current?.offsetHeight ?? 0), behavior: "smooth" }); }}
+          tabs={tabs} />
+        {result ? <Arrange feature={feature} board={board} hidden={active && !board ? hiddenIn(active).map(cardId) : []} onAdd={addOutput} onBoard={(b) => setTab(`board:${b}`)} onLeave={() => setTab(sections[0]?.id ?? "")} onPrint={() => setPrinting("board")} /> : null}
         <span style={{ marginLeft: "auto" }}>{share}</span>
         <span className="sticky-run" data-inspector={inspectorOpen ? "open" : undefined} style={{ marginLeft: 0 }} aria-hidden={!stuck} inert={!stuck}>{runButton}</span>
     </GlassSurface> : null}
     </GlassScene>
     </ChartScope>
+  );
+}
+
+/** The arrangement of a tab: outputs to add, layouts kept by name, boards. */
+function Arrange({ feature, board, hidden, onAdd, onBoard, onLeave, onPrint }: { feature: FeatureSpec; board: string | null; hidden: string[]; onAdd: () => void; onBoard: (name: string) => void; onLeave: () => void; onPrint: () => void }) {
+  const [at, setAt] = useState<MenuAt | null>(null), [form, setForm] = useState<{ what: "layout" | "rename"; name: string } | null>(null), kept = useLayouts(feature.id), prefs = useCardPrefs(), names = Object.keys(kept), close = () => { setAt(null); setForm(null); };
+  const done = (e: React.FormEvent) => { e.preventDefault(); const name = form?.name.trim(); if (!name || !form) return; if (form.what === "layout") { prefs.keep(feature.id, name); toast.success("Layout kept"); } else if (board) { usePins.getState().rename(board, name); onBoard(name); } close(); };
+  return (
+    <span className="tabs-end">
+      <button type="button" className="btn sm icon ghost" aria-haspopup="menu" aria-label="Arrange this tab" title="Arrange" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt({ x: r.left, y: r.bottom + 6 }); }}><LayoutGrid size={14} /></button>
+      <PopMenu at={at} onClose={close} width={232} sticky>
+        <MenuItem icon={<Plus size={13} />} onClick={() => { close(); onAdd(); }}>Add an output</MenuItem>
+        {hidden.length ? <MenuItem icon={<Eye size={13} />} onClick={() => { hidden.forEach((id) => prefs.set(feature.id, id, { hidden: false })); close(); }}>Show {hidden.length} hidden</MenuItem> : null}
+        <div className="sep" />
+        {form ? <form className="lay-form" onClick={(e) => e.stopPropagation()} onSubmit={done}><input className="input sm" autoFocus aria-label="Name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /><button className="btn sm" disabled={!form.name.trim()}>{form.what === "layout" ? "Keep" : "Rename"}</button></form>
+          : board ? <><MenuItem icon={<FileText size={13} />} onClick={() => { close(); onPrint(); }}>Print this board</MenuItem><MenuItem icon={<Pencil size={13} />} onClick={() => setForm({ what: "rename", name: board })}>Rename</MenuItem><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { close(); onLeave(); usePins.getState().clear(board); }}>Delete this board</MenuItem></>
+          : <>{names.length ? <div className="hd">Layouts</div> : null}{names.map((n) => <div key={n} className="x-tpl"><MenuItem icon={<LayoutGrid size={13} />} onClick={() => { prefs.use(feature.id, n); close(); }}>{n}</MenuItem><button type="button" className="icon-btn" aria-label={`Remove ${n}`} onClick={() => prefs.forget(feature.id, n)}><X size={11} /></button></div>)}
+            <MenuItem icon={<Bookmark size={13} />} onClick={() => setForm({ what: "layout", name: "" })}>Keep this layout</MenuItem><MenuItem icon={<RotateCcw size={13} />} onClick={() => { prefs.reset(feature.id); close(); }}>Back to the first layout</MenuItem></>}
+      </PopMenu>
+    </span>
   );
 }
 

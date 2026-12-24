@@ -110,7 +110,7 @@ const STATUS: Record<string, [string, "green" | "red" | "amber" | "grey"]> = {
 export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<string, unknown> }) {
   const viewKey = opts?.viewKey as string | undefined;
   // Lead columns (ticker, company) start frozen.
-  // `opts.view` is the arrangement a table opens with and Reset returns to; `opts.labels` names columns whose key says too little.
+  // `opts.view` is the arrangement a table opens with and Reset returns to; `opts.labels` names columns whose key says too little, and `opts.formats` writes their numbers.
   const initial = opts?.view as Partial<TableView> | undefined, labels = opts?.labels as Record<string, string> | undefined;
   const [view, update] = useTableView(viewKey, { tint: opts?.tint === true, pinned: (opts?.freeze as string[] | undefined) ?? (opts?.lead as string[] | undefined) ?? [], ...initial });
   const colLabel = (c: string) => labels?.[c] ?? nameOf(c);
@@ -262,7 +262,8 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
     return m;
   }, [rows, view.fmt]);
   const fixed = useMemo(() => Object.fromEntries(cols.map((c) => [c, fixedFmt(c, rows.map((r) => r[c]))])), [rows, cols]);
-  const numText = (c: string, v: unknown) => (view.num?.[c] && isNum(v) ? writeNum(view.num[c], v) : fixed[c] && isNum(v) ? fixed[c]!(v) : fmtKey(c, v));
+  const formats = opts?.formats as Record<string, (v: number) => string> | undefined;
+  const numText = (c: string, v: unknown) => (!view.num?.[c] && formats?.[c] && isNum(v) ? formats[c](v) : view.num?.[c] && isNum(v) ? writeNum(view.num[c], v) : fixed[c] && isNum(v) ? fixed[c]!(v) : fmtKey(c, v));
   const [hoverCol, setHoverCol] = useState<string | null>(null);
   const toggleCol = (c: string) => {
     const on = cols.includes(c);

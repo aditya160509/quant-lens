@@ -1,14 +1,14 @@
 "use client";
 
 import { area as d3area, curveMonotoneX, curveStepAfter, line as d3line, scaleLinear, scaleTime } from "d3";
-import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Camera, MessageSquarePlus, Minus, RectangleHorizontal, RotateCcw, TrendingUp, X } from "@/kit/icons";
-import { useChartScope } from "./ChartScope";
+import { CardCharts, useChartScope } from "./ChartScope";
 import { useNotes } from "./annotations";
 import { useDataWindow } from "./dataWindow";
 import { copyPng } from "./export";
 import {
-  AxisTag, GridY, Legend, Readout, ReadoutRow, ReadoutTitle, SERIES, Svg, crisp, fmtDate, fmtTick, nearest, parseDate, robustExtent, useCrosshair, useWidth,
+  AxisTag, AxisY, GridY, Legend, Readout, ReadoutRow, ReadoutTitle, SERIES, Svg, crisp, fmtDate, fmtTick, logScale, nearest, parseDate, robustExtent, useCrosshair, useWidth,
 } from "./core";
 
 type Row = Record<string, unknown>;
@@ -22,6 +22,10 @@ export type Series = {
   width?: number;
   /** Faint lines drawn behind the main series, e.g. placebo paths. Excluded from the legend and readout. */
   muted?: boolean;
+  /** Read on its own scale at the left, for a series in another unit. */
+  left?: boolean;
+  /** How this series' values are written, when not as the rest. */
+  format?: (v: number) => string;
 };
 
 export type TimeSeriesProps = {
@@ -51,9 +55,40 @@ export type TimeSeriesProps = {
   toolbar?: ReactNode;
   /** Name each line at its end instead of in a legend, as in a printed figure. */
   directLabels?: boolean;
+  /** Equal steps are equal ratios. Ignored while a value is zero or below. */
+  log?: boolean;
+  /** Fixed ends of the value axis; null leaves an end to the data. */
+  limits?: [number | null, number | null];
+  /** A dot and its value on every point, for short series. */
+  pointLabels?: boolean;
 };
 
 const M = { top: 12, right: 56, bottom: 26, left: 8 };
+const TAG = 19;
+
+/** Pushes tags apart so none covers another, and keeps them inside the plot. */
+export function spread(at: number[], gap: number, top: number, bottom: number): number[] {
+  const order = at.map((y, i) => [y, i] as const).sort((a, b) => a[0] - b[0]), out = [...at];
+  let last = top - gap;
+  for (const [y, i] of order) last = out[i] = Math.max(y, last + gap);
+  let next = bottom + gap;
+  for (const [, i] of order.toReversed()) next = out[i] = Math.min(out[i], next - gap);
+  return out;
+}
+
+/** At most the first, lowest, highest and last point of each pixel, so 10,000 days draw as fast as 500 and no peak is lost. */
+export function thin<T extends { t: number }>(pts: T[], value: (p: T) => number, pixels: number): T[] {
+  if (pts.length <= pixels * 3 || pixels < 1) return pts;
+  const t0 = pts[0].t, step = (pts[pts.length - 1].t - t0) / pixels || 1, out: T[] = [];
+  let i = 0;
+  while (i < pts.length) {
+    const col = Math.floor((pts[i].t - t0) / step), start = i;
+    let lo = i, hi = i;
+    for (; i < pts.length && Math.floor((pts[i].t - t0) / step) === col; i++) { if (value(pts[i]) < value(pts[lo])) lo = i; if (value(pts[i]) > value(pts[hi])) hi = i; }
+    for (const k of [...new Set([start, lo, hi, i - 1])].sort((a, b) => a - b)) out.push(pts[k]);
+  }
+  return out;
+}
 const RIBBON_H = 14;
 
 /**
@@ -63,10 +98,11 @@ const RIBBON_H = 14;
  */
 function TimeSeriesImpl({
   data, x = "date", series: seriesProp, band, refLines = [], markers: suppliedMarkers = [], regions = [], ribbon, highlight, height = 260,
-  format = fmtTick, yLabel, notesKey, legend = true, robust = false, zeroFill = false, bars, toolbar, directLabels = false,
+  format = fmtTick, yLabel, notesKey, legend = true, robust = false, zeroFill = false, bars, toolbar, directLabels = false, log: logGiven = false, limits, pointLabels = false,
 }: TimeSeriesProps) {
   const uid = useId();
-  const chartScope = useChartScope();
+  const chartScope = useChartScope(), card = useContext(CardCharts), log = card.log ?? logGiven, seen = card.seen;
+  useEffect(() => { seen?.(); }, [seen]);
   const markers: NonNullable<TimeSeriesProps["markers"]> = [...new Map([...suppliedMarkers, ...(chartScope?.events ?? [])].map((m) => [`${m.date}|${m.label}`, m])).values()];
   const series = useMemo<Series[]>(() => (bars ? [...seriesProp, { key: bars.key, label: bars.label ?? bars.key, kind: "bars" as const }] : seriesProp), [seriesProp, bars]);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -120,34 +156,47 @@ function TimeSeriesImpl({
 
   const ribbonH = ribbon ? RIBBON_H + 8 : 0;
   const plotH = height - M.top - M.bottom - ribbonH;
-  const x0 = M.left;
+  const lefts = series.filter((s) => s.left && !hidden.has(s.key)), x0 = lefts.length ? 52 : M.left;
   const x1 = Math.max(x0 + 20, width - M.right);
   const tDomain: [number, number] = zoom ?? [times[0] ?? 0, times[times.length - 1] ?? 1];
   const xs = scaleTime().domain(tDomain).range([x0, x1]);
 
+  const least = limits?.[0] ?? null, most = limits?.[1] ?? null;
   const yDomain = useMemo(() => {
     const vals: number[] = [];
     for (const { r } of visible) {
-      for (const s of series) { if (hidden.has(s.key)) continue; const v = r[s.key]; if (typeof v === "number" && Number.isFinite(v)) vals.push(v); }
+      for (const s of series) { if (hidden.has(s.key) || s.left) continue; const v = r[s.key]; if (typeof v === "number" && Number.isFinite(v)) vals.push(v); }
       if (band) for (const k of [band.lo, band.hi]) { const v = r[k]; if (typeof v === "number" && Number.isFinite(v)) vals.push(v); }
     }
     for (const l of refLines) vals.push(l.y);
     if (!vals.length) return [0, 1] as [number, number];
-    if (robust) return robustExtent(vals, 0.06, 0.005);
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
+    if (robust && !log) return robustExtent(vals, 0.06, 0.005);
+    const lo = vals.reduce((a, b) => Math.min(a, b), Infinity), hi = vals.reduce((a, b) => Math.max(a, b), -Infinity);
+    if (log && lo > 0) return [lo / 1.05, hi * 1.05] as [number, number];
     const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
     return [lo - pad, hi + pad] as [number, number];
-  }, [visible, series, band, refLines, robust, hidden]);
-  const ys = scaleLinear().domain(yDomain).range([M.top + plotH, M.top]).nice();
+  }, [visible, series, band, refLines, robust, hidden, log]);
+  const logged = log && yDomain[0] > 0 && (least === null || least > 0), fixed = least !== null || most !== null;
+  const span: [number, number] = [least ?? yDomain[0], most ?? yDomain[1]];
+  const ends = span[1] > span[0] ? span : yDomain, scale = logged ? logScale(ends, [M.top + plotH, M.top]) : scaleLinear().domain(ends).range([M.top + plotH, M.top]);
+  const ys = fixed || logged ? scale : scale.nice();
+  const leftEnds = useMemo(() => {
+    let lo = Infinity, hi = -Infinity;
+    for (const { r } of visible) for (const s of series) { const v = r[s.key]; if (s.left && typeof v === "number" && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
+    return lo <= hi ? [lo - pad, hi + pad] : [0, 1];
+  }, [visible, series]);
+  const yl = scaleLinear().domain(leftEnds).range([M.top + plotH, M.top]).nice();
   const [yMin, yMax] = ys.domain();
   const clampY = (v: number) => Math.max(yMin, Math.min(yMax, v));
 
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const yOf = (s: Series, v: number) => (s.left ? yl(v) : ys(clampY(v)));
   const paths = series.map((s, i) => {
     const color = s.color ?? SERIES[i % SERIES.length];
-    const pts = visible.filter((d) => num(d.r[s.key]) !== null);
-    const gen = d3line<{ r: Row; t: number }>().x((d) => xs(d.t)).y((d) => ys(clampY(num(d.r[s.key]) as number)))
+    const all = visible.filter((d) => num(d.r[s.key]) !== null), whole = all.length === visible.length;
+    const pts = whole ? thin(all, (d) => d.r[s.key] as number, Math.floor(x1 - x0)) : all;
+    const gen = d3line<{ r: Row; t: number }>().x((d) => xs(d.t)).y((d) => yOf(s, num(d.r[s.key]) as number))
       .defined((d) => num(d.r[s.key]) !== null)
       .curve(s.kind === "step" ? curveStepAfter : curveMonotoneX);
     const fill = s.kind === "area" && !zeroFill
@@ -158,11 +207,11 @@ function TimeSeriesImpl({
       ? (sign: 1 | -1) => d3area<{ r: Row; t: number }>().x((d) => xs(d.t)).y0(ys(clampY(0)))
         .y1((d) => ys(clampY(sign * Math.max(0, sign * (num(d.r[s.key]) as number))))).defined((d) => num(d.r[s.key]) !== null).curve(curveMonotoneX)(visible)
       : null;
-    return { s, color, d: gen(visible) ?? "", fill, pts, zUp: zf?.(1) ?? null, zDn: zf?.(-1) ?? null };
+    return { s, color, d: gen(whole ? pts : visible) ?? "", fill, pts, zUp: zf?.(1) ?? null, zDn: zf?.(-1) ?? null };
   });
   const bandPath = band
     ? d3area<{ r: Row; t: number }>().x((d) => xs(d.t)).y0((d) => ys(clampY(num(d.r[band.lo]) as number))).y1((d) => ys(clampY(num(d.r[band.hi]) as number)))
-      .defined((d) => num(d.r[band.lo]) !== null && num(d.r[band.hi]) !== null).curve(curveMonotoneX)(visible)
+      .defined((d) => num(d.r[band.lo]) !== null && num(d.r[band.hi]) !== null).curve(curveMonotoneX)(visible.length > 3 * (x1 - x0) ? visible.filter((_, i) => i % Math.ceil(visible.length / (2 * Math.max(x1 - x0, 1))) === 0 || i === visible.length - 1) : visible)
     : null;
 
   const ticks = xs.ticks(Math.max(2, Math.floor((x1 - x0) / 110)));
@@ -210,8 +259,13 @@ function TimeSeriesImpl({
   const visibleSeries = legendSeries.filter((p) => !hidden.has(p.s.key));
   const lastRow = visible[visible.length - 1];
   const legendItems = legend && (directLabels ? legendSeries.length > 6 : legendSeries.length > 1)
-    ? legendSeries.map((p) => ({ id: p.s.key, hidden: hidden.has(p.s.key), label: p.s.label, color: p.color, dash: p.s.dash, value: (() => { const v = num((hovered ?? lastRow)?.r[p.s.key]); return v === null ? undefined : format(v); })() }))
+    ? legendSeries.map((p) => ({ id: p.s.key, hidden: hidden.has(p.s.key), label: p.s.label, color: p.color, dash: p.s.dash, value: (() => { const v = num((hovered ?? lastRow)?.r[p.s.key]); return v === null ? undefined : (p.s.format ?? format)(v); })() }))
     : null;
+
+  // Where each line ends, written on the axis; past five the numbers would hide each other, so only the first line keeps its own.
+  const ended = visibleSeries.filter((p) => p.s.kind !== "bars" && !p.s.left && p.pts.length), told = ended.length > 5 ? ended.slice(0, 1) : ended;
+  const lasts = told.map((p) => p.pts[p.pts.length - 1].r[p.s.key] as number), at = spread(lasts.map((v) => ys(clampY(v))), TAG, M.top, M.top + plotH);
+  const tags = told.map((p, i) => ({ key: p.s.key, y: at[i], text: (p.s.format ?? format)(lasts[i]), color: p.color }));
 
   const ribbonValues = ribbon ? [...new Set(rows.map((d) => String(d.r[ribbon.key] ?? "")).filter(Boolean))] : [];
   const ribbonColor = (v: string) => ribbon?.colors?.[v] ?? SERIES[ribbonValues.indexOf(v) % SERIES.length];
@@ -221,7 +275,6 @@ function TimeSeriesImpl({
     <div ref={ref} style={{ position: "relative" }}>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: legendItems || notesKey || zoom || toolbar ? 24 : 0, marginBottom: 4 }}>
         {legendItems ? <Legend isolate items={legendItems} onToggle={toggle} /> : null}
-        {chartScope ? <button className="btn sm ghost" aria-pressed={chartScope.linked} onClick={() => { if (chartScope.linked) setLocalZoom(chartScope.range); chartScope.setLinked(!chartScope.linked); }}>Linked zoom</button> : null}
         <span className="ts-tools" style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center" }}>
           {toolbar}
           {zoom ? <button className="btn sm ghost" onClick={() => setZoom(null)}><RotateCcw size={11} />Reset zoom</button> : null}
@@ -235,9 +288,9 @@ function TimeSeriesImpl({
               <RectangleHorizontal size={12} />{tool === "rect" ? (anchor ? "Click corner" : "Click start") : "Box"}
             </button>
           ) : null}
-          <button className="btn sm ghost" aria-label="Copy chart as image" title="Copy chart as PNG" onClick={async () => { if (svgRef.current && await copyPng(svgRef.current, "chart")) { setCopied(true); setTimeout(() => setCopied(false), 1500); } }}>
+          {chartScope ? null : <button className="btn sm ghost" aria-label="Copy chart as image" title="Copy chart as PNG" onClick={async () => { if (svgRef.current && await copyPng(svgRef.current, "chart")) { setCopied(true); setTimeout(() => setCopied(false), 1500); } }}>
             <Camera size={12} />{copied ? "Copied" : ""}
-          </button>
+          </button>}
           {notesKey ? (
             <button className="btn sm ghost" aria-pressed={leveling} onClick={() => { setLeveling((v) => !v); setNoting(false); setTool(null); setAnchor(null); }} style={leveling ? { color: "var(--accent)" } : undefined} title="Draw a horizontal level">
               <Minus size={12} />{leveling ? "Click a level" : "Level"}
@@ -282,7 +335,8 @@ function TimeSeriesImpl({
           })}
 
           <GridY scale={ys} x1={x0} x2={x1} ticks={5} />
-          {ys.ticks(5).map((t) => (
+          {lefts.length ? <AxisY scale={yl} x={x0 - 4} ticks={5} format={lefts[0].format ?? format} /> : null}
+          {ys.ticks(5).filter((t) => !tags.some((g) => Math.abs(g.y - ys(t)) < 13)).map((t) => (
             <text key={t} x={x1 + 8} y={ys(t)} dy="0.32em" fontSize={10.5} fill="var(--text-3)">{format(t)}</text>
           ))}
           {ticks.map((t) => (
@@ -335,11 +389,8 @@ function TimeSeriesImpl({
             }) : null}
           </g>
 
-          {visibleSeries.filter((p) => p.s.kind !== "bars").map((p) => {
-            const lv = [...p.pts].reverse().find((d) => d.t <= tDomain[1]);
-            const v = lv ? num(lv.r[p.s.key]) : null;
-            return v === null ? null : <AxisTag key={`end-${p.s.key}`} x={x1 + 2} y={ys(clampY(v))} text={format(v)} tone={p.color} />;
-          })}
+          {tags.map((g) => <AxisTag key={g.key} x={x1 + 2} y={g.y} text={g.text} tone={g.color} />)}
+          {pointLabels ? visibleSeries.filter((p) => p.s.kind !== "bars" && p.pts.length <= 40).flatMap((p) => p.pts.map((d) => { const v = d.r[p.s.key] as number, y = yOf(p.s, v); return <g key={`${p.s.key}${d.t}`}><circle cx={xs(d.t)} cy={y} r={2.5} fill={p.color} /><text x={xs(d.t)} y={y - 7} textAnchor="middle" fontSize={10} fill="var(--text-2)">{(p.s.format ?? format)(v)}</text></g>; })) : null}
 
           {directLabels ? (() => {
             // End-of-line names, pushed apart so none overlap; the series under test is drawn bold.
@@ -406,12 +457,12 @@ function TimeSeriesImpl({
               <line x1={crisp(xs(hovered.t))} x2={crisp(xs(hovered.t))} y1={M.top} y2={M.top + plotH} stroke="var(--text-3)" strokeDasharray="2 3" />
               {visibleSeries.map((p) => {
                 const v = num(hovered.r[p.s.key]);
-                return v === null ? null : <circle key={p.s.key} cx={xs(hovered.t)} cy={ys(clampY(v))} r={3.5} fill={p.color} stroke="var(--panel)" strokeWidth={1.5} />;
+                return v === null ? null : <circle key={p.s.key} cx={xs(hovered.t)} cy={yOf(p.s, v)} r={3.5} fill={p.color} stroke="var(--panel)" strokeWidth={1.5} />;
               })}
               <AxisTag x={xs(hovered.t)} y={M.top + plotH + 13} text={fmtDate(hovered.t, true)} anchor="middle" tone="var(--text-2)" />
               {(() => {
                 const v = num(hovered.r[visibleSeries[0]?.s.key ?? ""]);
-                return v === null ? null : <AxisTag x={x1 + 2} y={ys(clampY(v))} text={format(v)} tone={visibleSeries[0].color} />;
+                return v === null || visibleSeries[0].s.left ? null : <AxisTag x={x1 + 2} y={ys(clampY(v))} text={(visibleSeries[0].s.format ?? format)(v)} tone={visibleSeries[0].color} />;
               })()}
             </g>
           ) : null}
@@ -427,7 +478,7 @@ function TimeSeriesImpl({
       {hovered && isSource && visibleSeries.length > 0 && !legendItems ? (
         <Readout x={xs(hovered.t)} y={28} width={width} w={200}>
           <ReadoutTitle>{fmtDate(hovered.t, true)}</ReadoutTitle>
-          {[...visibleSeries].sort((a, b) => (num(hovered.r[b.s.key]) ?? -Infinity) - (num(hovered.r[a.s.key]) ?? -Infinity)).map((p) => { const v = num(hovered.r[p.s.key]); return v === null ? null : <ReadoutRow key={p.s.key} label={p.s.label} value={format(v)} swatch={p.color} />; })}
+          {[...visibleSeries].sort((a, b) => (num(hovered.r[b.s.key]) ?? -Infinity) - (num(hovered.r[a.s.key]) ?? -Infinity)).map((p) => { const v = num(hovered.r[p.s.key]); return v === null ? null : <ReadoutRow key={p.s.key} label={p.s.label} value={(p.s.format ?? format)(v)} swatch={p.color} />; })}
           {band && num(hovered.r[band.lo]) !== null ? <ReadoutRow label={band.label ?? "95% band"} value={`${format(num(hovered.r[band.lo]) as number)} to ${format(num(hovered.r[band.hi]) as number)}`} /> : null}
           {ribbon ? <ReadoutRow label={ribbon.label ?? "State"} value={String(hovered.r[ribbon.key] ?? "–")} /> : null}
         </Readout>

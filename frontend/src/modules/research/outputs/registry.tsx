@@ -78,3 +78,7 @@ export const ALT_VIEWS: Record<string, { label: string; view: string }[]> = {};
 export function registerAlternates(alts: Record<string, { label: string; view: string }[]>) {
   Object.assign(ALT_VIEWS, alts);
 }
+
+/** Views that work out their answer on the page. They stay mounted under the reader's own chart, so their controls keep working. */
+export const LIVE_VIEWS = new Set<string>();
+export const registerLive = (views: string[]) => views.forEach((v) => LIVE_VIEWS.add(v));

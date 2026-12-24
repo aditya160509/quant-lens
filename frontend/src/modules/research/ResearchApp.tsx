@@ -290,7 +290,7 @@ function useFeatureRun(feature: FeatureSpec) {
     if (data.status === "completed" && data.result) {
       const v = verdictFor(feature, data.result);
       const secs = ((Date.now() - record.startedAt) / 1000).toFixed(1);
-      updateRun(jobId, { status: "completed", headline: v.headline ?? undefined, tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
+      updateRun(jobId, { status: "completed", headline: v.headline ?? undefined, name: (data.result.meta as { strategy?: { name?: string } }).strategy?.name, tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
       logRun(jobId, `Completed in ${secs}s`, "up");
       for (const c of data.result.meta.research_caveats ?? []) logRun(jobId, c, "warn");
     } else {

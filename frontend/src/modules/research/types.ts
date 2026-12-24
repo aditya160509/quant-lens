@@ -36,6 +36,8 @@ export type OutputSpec = {
   encoding?: Record<string, unknown>;
   type?: string;
   status?: string;
+  /** What each column means: its name, unit and part in a chart. */
+  fields?: Record<string, { label: string; unit: "ratio" | "pct" | "money" | "count" | "days" | "p" | "times" | "year" | "date" | "text" | "bool"; part: "x" | "value" | "low" | "high" | "group" | "was" }>;
 };
 
 export type FeatureSpec = {
@@ -86,6 +88,8 @@ export type RunRecord = {
   startedAt: number;
   status: Job["status"];
   headline?: string;
+  /** What was run, e.g. the strategy. */
+  name?: string;
   tone?: "up" | "down" | "warn";
   signal?: string;
   /** The exact settings submitted, so a past run can be restored into the form. */

@@ -25,6 +25,11 @@ OUTPUTS = [{"key": k, "source": src, "render": "lineChart" if src == "charts" el
                "mc_trades": "Trades reordered", "mc_runs": "Trades reordered, each run", "regimes": "Market regimes", "years": "Years", "unseen": "Halves of the names", "related": "Next names by size", "other_markets": "Your markets", "shocks": "Shocks", "shifted": "Later starts", "breaking": "Breaking points",
                "data": "Data quality", "sanity": "Look-ahead", "alarm": "Expected range", "peers": "Saved strategies", "invariants": "Broken invariants"},
     "charts": {"edge": "Skill and market", "walk_forward": "Walk-forward", "cpcv_paths": "Cross-validation paths", "power_years": "Power by years of history", "noise": "Altered price history", "redrawn": "Redrawn price history", "shock_lines": "Account around each shock", "expected": "Expected live performance", "holdout": "Hold-out"}}.items() for k, label in keys.items()]
+# Worked out on the page, card by card; listed so their columns read the same as the rest.
+OUTPUTS += [{"key": k, "source": "tables", "render": "table", "label": label, "fields": fields.of(k), "on_page": True} for k, label in {
+    "accuracy": "Grade accuracy", "money": "Size and the chance of the fall", "money_paths": "Paths at that size", "money_years": "Falls by year", "shock": "Around the shock", "shock_dates": "Each date tried", "challenge": "Challenge by size", "challenge_ends": "How tries end",
+    "challenge_paths": "Every try", "markets": "Other markets", "market_names": "Each name alone", "versus": "Against each strategy", "versus_lines": "All strategies", "rounds": "Candidates", "rounds_left": "Left after each round", "set": "Combined portfolio", "set_members": "Members",
+    "set_together": "Members move together", "set_tests": "Tests of the set", "many": "Other strategies", "validations": "Validations", "trade_list": "Trade list", "trade_list_tests": "Tests of the list"}.items()]
 
 
 def run(payload: dict[str, Any] | None = None, progress=None) -> dict[str, Any]:

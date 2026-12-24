@@ -2,7 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SVGProps } from "react";
 import { create } from "zustand";
-import type { ScaleLinear } from "d3";
+import { scaleLog, ticks as evenTicks, type ScaleLinear } from "d3";
 import { EyeOff } from "@/kit/icons";
 import "./charts.css";
 
@@ -58,6 +58,18 @@ export const Svg = forwardRef<SVGSVGElement, SvgProps>(function Svg({ width, hei
 });
 
 type Linear = ScaleLinear<number, number>;
+
+/** A log scale with a handful of round ticks (1, 2, 5, 10…) instead of nine a decade on top of each other. */
+export function logScale(domain: [number, number], range: [number, number]): Linear {
+  const s = scaleLog().domain(domain).range(range), decades = Math.log10(domain[1] / domain[0]);
+  const at = (count = 5) => {
+    if (decades < 0.7) return evenTicks(domain[0], domain[1], count);
+    const steps = decades > count ? [1] : decades > count / 2 ? [1, 3] : [1, 2, 5], out: number[] = [];
+    for (let k = Math.floor(Math.log10(domain[0])); k <= Math.ceil(Math.log10(domain[1])); k++) for (const m of steps) { const v = m * 10 ** k; if (v >= domain[0] && v <= domain[1]) out.push(v); }
+    return out;
+  };
+  return Object.assign(s, { ticks: at }) as unknown as Linear;
+}
 
 export function GridY({ scale, x1, x2, ticks = 5, zero = true }: { scale: Linear; x1: number; x2: number; ticks?: number; zero?: boolean }) {
   return (
