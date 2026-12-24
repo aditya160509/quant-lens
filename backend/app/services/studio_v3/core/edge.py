@@ -165,13 +165,17 @@ def reordered(bars, order: np.ndarray, clustered: bool = False, decay: float = 0
     return bars.like(out)
 
 
+def shuffle(n: int, rng, length: int = 1) -> np.ndarray:
+    """Another order for the `n` moves of a history: day by day, or in runs of `length` days."""
+    if length < 2:
+        return 1 + rng.permutation(n)
+    parts = np.array_split(np.arange(n), max(2, round(n / length)))
+    return 1 + np.concatenate([parts[i] for i in rng.permutation(len(parts))])
+
+
 def shuffled(bars, rng, length: int = 1):
     """The same days in random order: same drift, same ranges, names still move together, no pattern in time. In runs of `length` days, patterns shorter than a run stay."""
-    n = len(bars["close"]) - 1
-    if length < 2:
-        return reordered(bars, 1 + rng.permutation(n))
-    parts = np.array_split(np.arange(n), max(2, round(n / length)))
-    return reordered(bars, 1 + np.concatenate([parts[i] for i in rng.permutation(len(parts))]))
+    return reordered(bars, shuffle(len(bars["close"]) - 1, rng, length))
 
 
 def redrawn(bars, rng, length: int = 60):

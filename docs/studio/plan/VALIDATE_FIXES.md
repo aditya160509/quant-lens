@@ -155,7 +155,7 @@ ML goes further in three ways: each output says what its columns mean, so the ri
 - [x] VF-72 Strategy sets use the same bars as one strategy, and their error rate has not been measured
 - [x] VF-73 The bar for strategies that move together (0.50) was chosen, not measured
 - [x] VF-74 Tests that ask the same thing each get a vote. Weigh them by how much new they add
-- [ ] VF-75 Speed: 100 names take 13 seconds on Quick, and four cores save only 2 of 15. Find what still runs on one core
+- [x] VF-75 Speed: Quick on 100 names went from 21.9 to 9.2 seconds on this machine, with every p value equal. The shuffled pasts were made on one core; now each core makes its own and shares indicators inside it
 - [x] VF-76 Daily bars cannot show a loss won back before the close, or whether the stop or the target came first. Use the day's high and low to give the worst case
 - [x] VF-77 Rounds stop at 60 candidates. Lift it once one test can run alone
 - [ ] VF-78 Not yet run on the full market data; only on the 127 names on the build machine

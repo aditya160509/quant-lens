@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from . import compile as C
-from . import edge, engine, goals, paths, store, tryout, verdict
+from . import edge, engine, formula, goals, paths, store, tryout, verdict
 from . import validate as V
 from .backtest import FEW_TRADES, Refusal, _simulate_python, prepare, simulate
 from .spec import Settings, Strategy
@@ -89,6 +89,8 @@ class Case:
         self.spec, self.settings, self.own_world, self.sid, self.given_ledger = spec, settings, prep is None, sid, ledger
         self.walk, self.prof, self.made = {"anchored": False, "purge": 5, "reopt": True, **(walk or {})}, prof or V.PROFILES["quick"], {}
         self.prep = prep or prepare(settings)
+        if self.prep.sig_bars.memo is None:
+            self.prep.sig_bars.memo = formula.Memo()
         self.panel, self.dates, self.cap, self.seed = self.prep.panel, self.prep.panel.dates, settings.capital, settings.seed
         self.sig = None if spec.code.strip() else C.signals(spec, self.prep.sig_bars, self.dates)  # Python trades through its own engine in every test
         self.base = simulate(spec, self.prep, settings, sig=self.sig)
@@ -242,17 +244,18 @@ def _shuffled(c: Case, o: dict) -> Answer:
     cells = c.grid(c.prof["cells"])[0] if o["search"] else []
     searched, runs = len(cells) > 1, max(o["runs"], o["search"])
 
-    def worlds():
-        for i in range(runs):
-            yield i, c.world(edge.shuffled(c.prep.sig_bars, rng, o["length"] if o["how"] == "blocks" else 1))
+    orders = ((i, edge.shuffle(len(c.dates) - 1, rng, o["length"] if o["how"] == "blocks" else 1)) for i in range(runs))  # the draws stay in order; the work goes to every core
 
     def none_there(at) -> tuple[float | None, float | None]:
-        i, world = at
+        i, order = at
+        bars = edge.reordered(c.prep.sig_bars, order)
+        world = c.world(bars)
+        bars.memo = formula.Memo(64 << 20)  # settings share most of their indicators
         m = edge.universe_return(world.panel.close)
         score = lambda **how: c.skill_of(simulate(c.spec, world, c.settings, **how).equity, m)
         return score() if i < o["runs"] else None, max(score(params=p) for p in cells) if searched and i < o["search"] else None
 
-    found = V.cores(none_there, worlds())
+    found = V.cores(none_there, orders)
     alone, best = [x for x, _ in found if x is not None], [x for _, x in found if x is not None]
     beat = sum(x >= c.skill_sharpe for x in alone)
     a.test("mcpt", (1 + beat) / (1 + len(alone)), f"{beat} of {len(alone)} shuffled histories did as well")

@@ -67,7 +67,7 @@ export function SearchSpace({ value, onChange }: { field: InputSpec; value: unkn
         return (
           <div key={l.key}>
             <label title={l.label}><input type="checkbox" checked onChange={() => { const { [l.key]: _, ...rest } = space; void _; onChange(rest); }} />{l.label}</label>
-            {l.choices.length ? <span className="sw-typed sw-choices">{l.choices.map((c, i) => <button key={c} type="button" className="pill" aria-pressed={chosen.includes(i)} disabled={chosen.length <= 2 && chosen.includes(i)} onClick={() => { const next = chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].sort(); set(l.key, { picks: next, values: next.join(", ") }); }}>{c}</button>)}</span>
+            {l.choices.length ? <span className="sw-typed sw-choices">{l.choices.map((c, i) => <button key={c} type="button" className="pill" aria-pressed={chosen.includes(i)} disabled={chosen.length <= 2 && chosen.includes(i)} onClick={() => { const next = chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].sort((a, b) => a - b); set(l.key, { picks: next, values: next.join(", ") }); }}>{c}</button>)}</span>
               : <>{box(l.label, l, "min", "lowest", l.key)}{box(l.label, l, "max", "highest", l.key)}{box(l.label, l, "step", "step", l.key)}</>}
             <span />
           </div>

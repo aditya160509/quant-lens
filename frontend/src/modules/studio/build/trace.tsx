@@ -10,7 +10,7 @@ export function useTrace(spec: { params: unknown }, symbol: string, years: numbe
   const [trace, setTrace] = useState<Trace | null>(null);
   const key = JSON.stringify([symbol, years, spec.params, expressions]);
   useEffect(() => {
-    if (!on || !expressions.length || !symbol.trim()) return void setTrace(null);
+    if (!on || !expressions.length || !symbol.trim()) { setTrace(null); return; }
     const ac = new AbortController();
     const t = setTimeout(() => void studio<Trace>("POST", "/build/trace", { spec: { params: spec.params }, symbol, years, expressions }, ac.signal).then(setTrace, () => undefined), 400);
     return () => { clearTimeout(t); ac.abort(); };

@@ -52,11 +52,12 @@ export function RunBatch({ result }: ViewProps) {
     refetchInterval: (q: { state: { data?: Summary } }) => (["queued", "running"].includes(q.state.data?.status ?? "queued") ? 1000 : false as const) })) });
   const done = jobs.map((j, i) => ({ ...j, ...runs[i]?.data, failed: runs[i]?.error ? (runs[i].error as Error).message : runs[i]?.data?.error }));
   const stats = savedStats().slice(0, 7), ready = done.filter((r) => r.summary);
+  const drawn = ready.map((r) => r.job).join();
   const curves = useMemo(() => {
     const byDate = new Map<string, Record<string, unknown>>();
     ready.slice(0, 8).forEach((r, k) => { const c = r.summary!.curve, b = c[0]?.value || 1; for (const p of c) { const row = byDate.get(p.date) ?? { date: p.date }; row[`r${k}`] = (p.value / b) * 100; byDate.set(p.date, row); } });
     return [...byDate.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  }, [ready.map((r) => r.job).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [drawn]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="rs">
       <div className="rs-bar">

@@ -6,6 +6,7 @@ Every operator at bar t reads bars up to t only. Anything that could read a late
 from __future__ import annotations
 
 import ast
+import contextlib
 import re
 from collections import OrderedDict
 from functools import lru_cache
@@ -46,9 +47,14 @@ def _delay(x, n):
 
 
 def _cross(a, b, up: bool):
+    """a passes b on this row: above (or below) now, and not on the row before. Sliced, so nothing is copied to look one row back."""
     a, b = np.broadcast_arrays(np.asarray(a, dtype=float), np.asarray(b, dtype=float))
-    pa, pb = _delay(a, 1), _delay(b, 1)
-    return ((a > b) & (pa <= pb)) if up else ((a < b) & (pa >= pb))
+    out = np.zeros(a.shape, dtype=bool)
+    if up:
+        np.logical_and(a[1:] > b[1:], a[:-1] <= b[:-1], out=out[1:])
+    else:
+        np.logical_and(a[1:] < b[1:], a[:-1] >= b[:-1], out=out[1:])
+    return out
 
 
 def _rank(x):
@@ -313,7 +319,8 @@ class Memo:
     def get(self, key: tuple) -> np.ndarray | None:
         row = self._rows.get(key)
         if row is not None:
-            self._rows.move_to_end(key)
+            with contextlib.suppress(KeyError):  # another thread may have just let it go
+                self._rows.move_to_end(key)
         return row
 
     def put(self, key: tuple, row: np.ndarray) -> None:

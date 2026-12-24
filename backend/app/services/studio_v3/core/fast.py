@@ -6,7 +6,7 @@ from numba import njit
 from . import ta
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _smooth_rows(out, v, seed, alpha):
     rows, cols = v.shape
     for j in range(cols):
@@ -23,7 +23,7 @@ def _smooth_rows(out, v, seed, alpha):
 ta.smooth_rows = _smooth_rows
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def rolling_mean(x, n):
     """Mean of the last n rows of each column, missing while any of them is; running sums with the rounding error carried (as pandas does), exact where the window is constant."""
     rows, cols = x.shape
@@ -47,7 +47,7 @@ def rolling_mean(x, n):
     return out
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def reorder(close, moves, fields, is_volume, order, clustered, decay):
     """Each column's days taken in `order` (only days it was listed, repeated if too few): new closes and the day's other fields with them."""
     rows, cols = close.shape
