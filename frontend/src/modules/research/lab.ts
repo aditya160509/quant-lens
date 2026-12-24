@@ -40,6 +40,8 @@ export type LabConfig = {
   liveView?: ComponentType<{ feature: FeatureSpec; progress: unknown }>;
   /** Feature ids whose page opens with the inspector shut. */
   inspectorClosed?: string[];
+  /** Where a finished run becomes a report with the reader's own name and sections; replaces the printed page. */
+  report?: (jobId: string) => string;
   /** Special pages that bring their own panels; the study inspector and runs dock stay out of their way. */
   ownPanels?: string[];
   /** Pages with nothing to set ("home" is the root page): full width, no inspector or runs dock. */

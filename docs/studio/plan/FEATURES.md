@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 216 | 0 | 2 | 23 |
 | Chart | 79 | 2 | 4 | 19 |
-| Backtest | 92 | 3 | 1 | 3 |
+| Backtest | 95 | 1 | 0 | 3 |
 | Optimise | 149 | 1 | 0 | 7 |
 | Validate | 80 | 0 | 0 | 2 |
 | Portfolio | 20 | 3 | 4 | 1 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 728 | 72 | 67 | 109 |
+| **Total** | 731 | 70 | 66 | 109 |
 
 ## Next
 
@@ -40,7 +40,7 @@ Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in 
 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
 2. Live: order sheet (L-47), health (L-48), live against test (L-10), sealed record (L-50).
-3. The branded report (K-60, K-37), then the Build items marked "What people pay for".
+3. The Build items marked "What people pay for" (B-164, B-165).
 4. Portfolio merge (OD-20), Library screens, Home.
 5. Every page: phone, keyboard, themes. Then LEAN checks for fills, costs and statistics.
 
@@ -573,7 +573,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 - [x] K-58 Money added or taken out on a schedule, with the return on the money really put in and the safe yearly withdrawal (testfolio Pro, $15 a month)
 - [x] K-59 After fees and tax: yearly fee, performance fee, short and long-term rates typed by the reader, as one more equity line; an estimate, not advice (Portfolio Visualizer, $30 a month). Replaces OD-18
-- [ ] K-60 Report with own name, logo, colours, sections and fine print (Portfolio Visualizer, $30 a month)
+- [x] K-60 Report with own name, logo, colours, sections and fine print (Portfolio Visualizer, $30 a month)
 - [x] K-56 Losing streaks: 95th percentile
 
 ### Backtest, second pass (research of 2026-12-24)
@@ -633,8 +633,8 @@ Read for this: TradingView's strategy report, QuantConnect, AmiBroker, RealTest,
 
 ### Export and customise
 
-- [ ] K-37 Report export: PDF or HTML tear sheet in a fixed order set in Library, with the Properties block **Partly.** Left: section order from Library (print to PDF works, one page or full)
-- [ ] K-40 Customise: KPI set and order (shared with Backtest), tab order, default benchmark, report template, number formats, colour-blind palette **Partly.** Left: colour-blind palette (statistics, cards, default settings and number formats can be changed)
+- [x] K-37 Report export: a paper in the reader's own order, printed or saved as PDF, from templates (Short, Investor, Everything or saved ones)
+- [x] K-40 Customise: KPI set and order (shared with Backtest), tab order, default benchmark, report template, number formats, colour-blind palette
 
 ### Results extras (from DEV_IDEAS and FEATURES_AND_OUTPUTS)
 

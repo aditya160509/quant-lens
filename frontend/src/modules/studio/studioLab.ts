@@ -377,6 +377,7 @@ export const STUDIO_LAB: LabConfig = {
   signal: false,
   contextBar: StudioContext,
   useCard: useStudioCard,
+  report: (jobId) => `/studio/report/${jobId}`,
   script: (jobId, code) => studio("POST", `/jobs/${jobId}/outputs/python`, { code }),
   liveView: LiveSweep,
   navExtra: StrategyNav,

@@ -172,6 +172,8 @@
   text-rendering: optimizeLegibility;
 }
 .ws *, .ws *::before, .ws *::after, .ws-tokens *, .ws-tokens *::before, .ws-tokens *::after { box-sizing: border-box; }
+/* The old terminal pages draw scanlines and a glow over everything; the workspace is plain. */
+body:has(.ws)::before, body:has(.ws)::after { content: none; }
 .ws-tokens { font-family: var(--font); font-variant-numeric: tabular-nums; }
 .ws button, .ws-tokens button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .ws :focus-visible, .ws-tokens :focus-visible { outline: 2px solid color-mix(in oklch, var(--text) 45%, transparent); outline-offset: 1px; border-radius: 6px; }
@@ -511,7 +513,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
   @page { size: A4 landscape; margin: 12mm; }
   html.print-one .results-scroll { page: portrait; }
   .ws-tokens { --bg: #fff; --island: #fff; --panel: #fff; --panel-2: #f6f6f7; --raise: #fff; --text: #111; --text-2: #333; --text-3: #666; --text-4: #888; --line: #ddd; --line-2: #ccc; --line-3: #bbb; --grid: #eee; }
-  html, body, .ws { background: #fff !important; height: auto !important; overflow: visible !important; }
+  html, body, body :has(.ws), .ws { background: #fff !important; height: auto !important; overflow: visible !important; }
   .ws-top, .ws-rail, .sticky-bar, [aria-label="Inspector"], [aria-label="Research features"], [aria-label="Recent activity"], [aria-label="Runs and log"], [data-separator], .card-tools, .btn, .chip-menu { display: none !important; }
   .island, [data-panel], [data-group] { overflow: visible !important; height: auto !important; box-shadow: none !important; flex: none !important; width: 100% !important; }
   .card { break-inside: avoid; box-shadow: inset 0 0 0 1px #ddd !important; }
@@ -535,6 +537,12 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 
 /* Chart style preferences (Settings > Charts). */
 .ws-tokens.pal-colorblind { --s1: #56B4E9; --s2: #E69F00; --s3: #009E73; --s4: #CC79A7; --s5: #D55E00; --s6: #0072B2; }
+/* Gains and losses in blue and orange, told apart by every common kind of colour blindness. */
+.ws-tokens.pal-colorblind:not(.inv) { --up: #56B4E9; --down: #F0863A; }
+.ws-tokens.is-light.pal-colorblind:not(.inv) { --up: #0072B2; --down: #B34700; }
+.ws-tokens.pal-colorblind.inv { --up: #F0863A; --down: #56B4E9; }
+.ws-tokens.is-light.pal-colorblind.inv { --up: #B34700; --down: #0072B2; }
+.ws-tokens.pal-colorblind { --up-soft: color-mix(in oklch, var(--up) 14%, transparent); --down-soft: color-mix(in oklch, var(--down) 14%, transparent); }
 .ws-tokens.pal-vivid { --s1: oklch(0.7 0.21 255); --s2: oklch(0.8 0.18 70); --s3: oklch(0.75 0.2 150); --s4: oklch(0.68 0.24 320); --s5: oklch(0.7 0.22 28); --s6: oklch(0.8 0.15 200); }
 .ws-tokens.pal-mono { --s1: var(--text); --s2: color-mix(in oklch, var(--text) 70%, transparent); --s3: color-mix(in oklch, var(--text) 50%, transparent); --s4: color-mix(in oklch, var(--accent) 90%, transparent); --s5: color-mix(in oklch, var(--text) 35%, transparent); --s6: color-mix(in oklch, var(--text) 25%, transparent); }
 .ws-tokens.no-grid { --grid: transparent; }

@@ -58,6 +58,11 @@ class Note(BaseModel):
     star: bool | None = None
 
 
+@router.get("/jobs/{job_id}/note")
+def note_of(job_id: str) -> dict[str, Any]:
+    return (store.kv_get("run_notes", {}) or {}).get(job_id, {})
+
+
 @router.put("/jobs/{job_id}/note")
 def annotate(job_id: str, note: Note) -> dict[str, Any]:
     """The reader's name, note and star for a run. Fields left out stay; empty ones are cleared."""

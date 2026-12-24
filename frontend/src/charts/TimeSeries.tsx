@@ -157,7 +157,10 @@ function TimeSeriesImpl({
   const ribbonH = ribbon ? RIBBON_H + 8 : 0;
   const plotH = height - M.top - M.bottom - ribbonH;
   const lefts = series.filter((s) => s.left && !hidden.has(s.key)), x0 = lefts.length ? 52 : M.left;
-  const x1 = Math.max(x0 + 20, width - M.right);
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  // Room for the widest number written at the end of a line.
+  const lined = series.filter((s) => !s.muted && !s.left && s.kind !== "bars" && !hidden.has(s.key)), wide = Math.max(0, ...(lined.length > 5 ? lined.slice(0, 1) : lined).map((s) => { const last = visible.findLast((d) => num(d.r[s.key]) !== null); return last ? (s.format ?? format)(num(last.r[s.key])!).length : 0; }));
+  const right = Math.max(M.right, Math.min(104, wide * 6.6 + 16)), x1 = Math.max(x0 + 20, width - right);
   const tDomain: [number, number] = zoom ?? [times[0] ?? 0, times[times.length - 1] ?? 1];
   const xs = scaleTime().domain(tDomain).range([x0, x1]);
 
@@ -190,7 +193,6 @@ function TimeSeriesImpl({
   const [yMin, yMax] = ys.domain();
   const clampY = (v: number) => Math.max(yMin, Math.min(yMax, v));
 
-  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const yOf = (s: Series, v: number) => (s.left ? yl(v) : ys(clampY(v)));
   const paths = series.map((s, i) => {
     const color = s.color ?? SERIES[i % SERIES.length];
@@ -342,7 +344,7 @@ function TimeSeriesImpl({
           {ticks.map((t) => (
             <text key={t.getTime()} x={xs(t)} y={M.top + plotH + 17} textAnchor="middle" fontSize={10.5} fill="var(--text-3)">{tickFmt(t)}</text>
           ))}
-          {yLabel ? <text x={x1 + M.right - 4} y={M.top - 2} textAnchor="end" fontSize={10.5} fill="var(--text-4)" style={{ fontFamily: "var(--font)" }}>{yLabel}</text> : null}
+          {yLabel ? <text x={x1 + right - 4} y={M.top - 2} textAnchor="end" fontSize={10.5} fill="var(--text-4)" style={{ fontFamily: "var(--font)" }}>{yLabel}</text> : null}
 
           <g clipPath={`url(#${uid}-clip)`}>
             {bandPath ? <path d={bandPath} fill={band?.color ?? "var(--band)"} /> : null}

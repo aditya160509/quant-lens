@@ -1,0 +1,37 @@
+/* A run as a paper: settings beside it, the page itself in light colours whatever the theme. */
+.rd { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 20px; align-items: start; }
+.rd-edit { position: sticky; top: 0; max-height: calc(100vh - 150px); overflow-y: auto; display: grid; gap: 10px; padding-inline-end: 8px; font-size: 12.5px; color: var(--text-2); scrollbar-width: thin; }
+.rd-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; }
+form.rd-row { grid-template-columns: minmax(0, 1fr) auto; }
+.rd-row.long { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.rd-row > .input { width: 100%; }
+.rd-row textarea.input { font: inherit; height: auto; min-height: 62px; padding: 6px 8px; resize: vertical; line-height: 1.45; }
+.rd-row > .switch { justify-self: end; }
+.rd-row input[type="color"] { justify-self: end; width: 34px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.rd-row > .ub-seg, .rd-row > [role="radiogroup"] { justify-self: end; }
+.rd-logo { justify-self: end; display: inline-flex; align-items: center; gap: 6px; } .rd-logo img { max-width: 120px; max-height: 28px; padding: 2px 4px; border-radius: 4px; background: #fff; }
+.rd-end { justify-self: end; }
+.rd-edit fieldset { display: grid; gap: 2px; min-width: 0; margin: 6px 0 0; padding: 0; border: 0; }
+.rd-edit legend { padding: 0 0 4px; font-weight: 600; color: var(--text); }
+.rd-edit fieldset label { display: flex; align-items: center; gap: 8px; min-height: 26px; cursor: pointer; }
+.rd .rd-stage { min-width: 0; height: auto; overflow: visible; } /* the name results-scroll is what the print rules look for */
+.rd-paper { margin-inline: auto; padding: 45px; background: #fff; color: var(--text); border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgb(0 0 0 / .18); }
+.rd-top { margin-bottom: 18px; padding-top: 12px; border-top: 3px solid var(--brand); }
+.rd-firm { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; font-size: 13px; } .rd-firm img { max-height: 36px; max-width: 200px; } .rd-firm time { margin-inline-start: auto; color: var(--text-3); }
+.rd-top h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.015em; }
+.rd-line { margin: 6px 0 0; font-size: 13px; color: var(--text-3); }
+.rd-intro { margin: 14px 0 0; max-width: 68ch; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; color: var(--text-2); }
+.rd-paper .out-grid { gap: 0 24px; padding: 0; }
+.rd-paper .card { height: auto; padding: 0; background: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); break-inside: avoid; }
+.rd-paper .card-h { padding: 14px 0 8px; } .rd-paper .card-b { padding: 0 0 18px; }
+/* The page holds what the cards say, not the controls that change them. */
+.rd-paper :is(.rs-bar, .as-pick, .card-b .btn, .card-b .ub-seg, .card-b .seg, .card-b .icon-btn, .card-b .ch-pop, .card-b .dt-bar, .chart-mode-tabs) { display: none; }
+.rd-paper .rs-scroll { max-height: none !important; overflow: visible !important; }
+.rd-paper .card-h .tools { opacity: 0; } .rd-paper .card:is(:hover, :focus-within) .card-h .tools { opacity: 1; }
+.rd-fine { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 10.5px; line-height: 1.5; color: var(--text-3); } .rd-fine p { margin: 0 0 4px; white-space: pre-wrap; }
+@media (max-width: 900px) { .rd { grid-template-columns: minmax(0, 1fr); } .rd-edit { position: static; max-height: none; padding: 0; } .rd-stage { order: -1; } }
+@media print {
+  :root:has(.rd), .rd-stage { color-scheme: light; }
+  .rd-paper { width: auto !important; min-height: 0 !important; zoom: 1 !important; padding: 0; border-radius: 0; box-shadow: none; }
+  .rd-paper .card { box-shadow: none !important; }
+}

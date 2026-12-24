@@ -340,6 +340,8 @@ def test_the_routes_end_to_end(client, run):  # K-92, K-93, K-94
     assert client.post(f"{at}/jobs/{job}/ask/calendar", json={"options": {"by": "moon"}}).status_code == 422
     assert client.put(f"{at}/jobs/{job}/note", json={"name": "Best", "star": True}).json() == {"name": "Best", "star": True}
     assert client.put(f"{at}/jobs/{job}/note", json={"name": ""}).json() == {"star": True}
+    assert client.get(f"{at}/jobs/{job}/note").json() == {"star": True} and client.get(f"{at}/jobs/none/note").json() == {}
+    assert client.put(f"{at}/build/prefs/report", json={"firm": "Mine"}).status_code == 200 and client.get(f"{at}/build/prefs/report").json()["value"] == {"firm": "Mine"}
     listed = client.get(f"{at}/strategies/imported/runs").json()["runs"]
     assert [r["job_id"] for r in listed] == [job] and listed[0]["star"]
     book = client.get(f"{at}/jobs/{job}/workbook.xlsx")

@@ -5,6 +5,7 @@ import { GlassContent, GlassScene, GlassScrollEdges, GlassSurface } from "@glass
 import "@glass-sdk/liquid-glass/styles.css";
 import { ChartScope } from "@/charts/ChartScope";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, X, Trash2, RotateCcw, Plus, Pencil, LayoutGrid, Eye, Bookmark, Braces, GitCompareArrows, Check, ChevronDown, Copy, Download, FileText, Hash, Link2, Loader2, Play, Square } from "@/kit/icons";
@@ -539,7 +540,7 @@ function Limits({ items }: { items: string[] }) {
 /** Report, raw data and the run's identity in one menu. */
 /** Everything that takes a run elsewhere, under one button. */
 function ShareMenu({ feature, result, jobId, form, onReport, onCompare }: { feature: FeatureSpec; result: FeatureResult | null; jobId?: string | null; form: Record<string, unknown>; onReport: (onePage?: boolean) => void; onCompare?: (at: MenuAt) => void }) {
-  const [at, setAt] = useState<MenuAt | null>(null);
+  const [at, setAt] = useState<MenuAt | null>(null), router = useRouter();
   const copy = (text: string, what: string) => void navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`));
   const link = () => { const u = new URL(location.href); u.searchParams.set("s", encodeSettings(form)); u.searchParams.delete("run"); copy(u.toString(), "Link"); };
   const save = () => { const name = window.prompt("Save as")?.trim(); if (name) void lab().save!(name, feature, toPayload(feature, form)).then(() => toast.success(`Saved ${name}`), (e: Error) => toast.error(e.message)); };
@@ -553,8 +554,9 @@ function ShareMenu({ feature, result, jobId, form, onReport, onCompare }: { feat
         {onCompare ? <MenuItem icon={<GitCompareArrows size={14} />} onClick={() => at && onCompare(at)}>Compare with an earlier run</MenuItem> : null}
         {result ? <>
           <div className="sep" />
-          <MenuItem icon={<FileText size={14} />} onClick={() => { setAt(null); onReport(true); }}>One-page PDF</MenuItem>
-          <MenuItem icon={<FileText size={14} />} onClick={() => { setAt(null); onReport(); }}>Full PDF</MenuItem>
+          {lab().report && jobId && jobId !== "draft" ? <MenuItem icon={<FileText size={14} />} onClick={() => router.push(lab().report!(jobId))}>Report</MenuItem> : <>
+            <MenuItem icon={<FileText size={14} />} onClick={() => { setAt(null); onReport(true); }}>One-page PDF</MenuItem>
+            <MenuItem icon={<FileText size={14} />} onClick={() => { setAt(null); onReport(); }}>Full PDF</MenuItem></>}
           <MenuItem icon={<Braces size={13} />} onClick={() => { setAt(null); downloadText(JSON.stringify({ feature: feature.id, run: jobId ?? null, meta: result.meta, summary: result.summary_cards ?? [], tables: result.tables ?? {}, charts: result.charts ?? {} }), `${feature.id}_${jobId ?? "run"}.json`, "application/json"); }}>Every output as JSON</MenuItem>
         </> : null}
       </PopMenu>
