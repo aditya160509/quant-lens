@@ -137,7 +137,7 @@ def _effective(spec: Strategy, settings: Settings, cost_multiple: float = 1.0) -
 
 
 def _simulate_python(spec, prep, settings, *, cost_multiple=1.0, lo=0, mask=None, params=None, exits_override=None,
-                     output=None, repaint_from=None, debug_symbol=None, debug_after=None, debug_event=None, debug_breakpoint=None, debug_loss=None):
+                     output=None, repaint_from=None, debug_symbol=None, debug_after=None, debug_event=None, debug_breakpoint=None, debug_loss=None, orders=None):
     params = {**spec.values(), **(params or {})}
     panel = prep.panel
     symbols = panel.symbols
@@ -177,7 +177,7 @@ def _simulate_python(spec, prep, settings, *, cost_multiple=1.0, lo=0, mask=None
     r = pycode.run_event(
         spec.code, bars, dates, params, list(symbols), engine_settings, output=output, repaint_bars=repaint_bars, signal_bars=signal_bars,
         stop_dist=None if stop_dist is None else np.nan_to_num(stop_dist), size_vol=size_vol, market_filter=market_filter, benchmark=benchmark,
-        files=spec.files, debug_symbol=debug_symbol, debug_after=None if debug_after is None else debug_after + lead, debug_event=debug_event, debug_breakpoint=debug_breakpoint, debug_loss=debug_loss,
+        files=spec.files, debug_symbol=debug_symbol, debug_after=None if debug_after is None else debug_after + lead, debug_event=debug_event, debug_breakpoint=debug_breakpoint, debug_loss=debug_loss, orders=orders,
     )
     return _without_lead(r, lead, output) if lead else r
 

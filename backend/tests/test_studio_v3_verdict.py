@@ -95,7 +95,7 @@ def test_bad_prices_are_seen():  # V-69
     o[:, 1] = p.low[:, 1] + 0.2 * (p.high[:, 1] - p.low[:, 1])
     c[500:510, 2] = c[500, 2]
     bad = {r["check"]: r["worst"] for r in V.data_checks(replace(p, open=o, close=c), np.arange(5)) if not r["ok"]}
-    assert bad["Opens lean to one side of the day"] == p.symbols[1] and bad["Price stuck for a week or more"] == p.symbols[2]
+    assert bad["Opens lean to one side of the day"] == p.symbols[1] and bad["Price stuck for 5 days or more"] == p.symbols[2]
 
 
 def test_the_readers_own_bars():  # V-73
@@ -143,5 +143,5 @@ def test_everything_can_be_taken_out(tmp_path):  # V-79
     import zipfile
 
     text = zipfile.ZipFile(tmp_path / "v.xlsx").read("xl/sharedStrings.xml").decode()
-    assert "Beyond the market" in text and out["meta"]["grade"]["reason"][:20] in text
+    assert "Skill beyond the market" in text and out["meta"]["grade"]["reason"][:20] in text
     assert json.loads(validations.export(stored, "json"))["about"]["version"] == 3

@@ -141,10 +141,17 @@ class Validation:
 
     def ask(self, kind: str, **options: Any) -> dict[str, Any]:
         """A question about this run: "shock", "markets", "money", "challenge" or "versus", e.g. ask("money", fall=0.2, chance=0.05, years=3)."""
+        return self._call(f"/validation/ask/{kind}", options)
+
+    def check(self, key: str, **options: Any) -> dict[str, Any]:
+        """One test again with other settings, e.g. check("altered", size=0.5, runs=200). Studio.call("GET", "/validation/policy")["settings"] lists what each lets you set."""
+        return self._call(f"/validation/check/{key}", options)
+
+    def _call(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
         if self._studio is None:
             raise RuntimeError("This validation was not made by a Studio connection")
         who = self.meta.get("strategy") or {}
         saved = {"strategy_id": who["id"], "version": who["version"]} if who.get("id") else {"spec": self.meta["spec"]}
         costs = dict(self.meta["settings"]["costs"])
         setup = {k: v for k, v in self.meta["settings"].items() if k != "costs"} | {"cost_profile": costs.pop("profile", "Custom"), **costs}
-        return self._studio.call("POST", f"/validation/ask/{kind}", {"payload": {**setup, **saved}, "options": options})
+        return self._studio.call("POST", path, {"payload": {**setup, **saved, "profile": self.meta["profile"]}, "options": options})

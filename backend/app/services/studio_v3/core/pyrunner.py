@@ -7,9 +7,11 @@ import copy
 import importlib
 import importlib.util
 import inspect
+import io
 import json
 import math
 import operator
+import os
 import re
 import resource
 import sys
@@ -1075,7 +1077,7 @@ class PortfolioStrategy:
         if self.end_of_day is not None:
             self.end_of_day(ctx)
         if ctx.t >= self.warmup:
-            for symbol, action, tag in ctx.orders:
+            for symbol, action, tag in ctx.orders if self.changed is None else self.changed.through(ctx.t, ctx.orders, lambda s, c=ctx: engine_ctx.position(c._columns[s])):
                 n = ctx._columns[symbol]
                 qty = engine_ctx.position(n)
                 if action is None:
@@ -1202,7 +1204,7 @@ class EventStrategy:
                 engine_ctx.exit(n)
                 self.submitted[t, n, 1] = 3
             elif can_order:
-                for _, action, tag in ctx.orders:
+                for _, action, tag in ctx.orders if self.changed is None else self.changed.through(t, ctx.orders, lambda _, c=ctx: c.position, n):
                     if tag:
                         engine_ctx._e.tags[(n, t)] = tag
                     if action == 1 and ctx.position <= 0:
@@ -1475,13 +1477,18 @@ def _debug_snapshot(adapter, account, submitted, bars, dates, symbols, n, captur
     }
 
 
-def event_run(z, meta, load_strategy, make_contexts, use_context, values, current_context):
-    # Isolated mode excludes the repository from sys.path.
+def _engine():
+    """Studio's fill engine. Isolated mode leaves the repository out of sys.path."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
     try:
         from app.services.studio_v3.core import engine
     finally:
         sys.path.pop(0)
+    return engine
+
+
+def event_run(z, meta, load_strategy, make_contexts, use_context, values, current_context):
+    engine = _engine()
     bars = {field: z[f"raw_{field}"] for field in ("open", "high", "low", "close", "volume")}
     available = [np.flatnonzero(row).tolist() for row in np.isfinite(bars["close"])]
     shape = bars["close"].shape
@@ -1497,6 +1504,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
             adapter = PortfolioStrategy(cls, PortfolioContext(contexts, bars, values), warmup, use_context, submitted, gate)
         else:
             adapter = EventStrategy(cls, contexts, available, warmup, use_context, gate, submitted)
+        adapter.changed = _Orders(**meta["orders"]) if meta.get("orders") else None
         account = engine.EventEngine({k: v[:end] for k, v in bars.items()}, params, stop_dist=stop_dist, size_vol=size_vol)
         target = meta["debug_symbol"]
         after, event = meta["debug_after"], meta["debug_event"]
@@ -1828,5 +1836,47 @@ def main():
                                 "coverage": logpoints.coverage({"main.py": compiled, **{f"{k}.py": v for k, v in helper_code.items()}}) if logpoints and logpoints.hit is not None else None}))
 
 
+class _Orders:
+    """What a validation does to a strategy's orders between its decision and the engine: each reaches it some sessions late, or a share of those that open or add to a position never does."""
+
+    def __init__(self, late: int, missed: float, seed: int):
+        self.late, self.missed, self.rng, self.waiting = late, missed, np.random.default_rng(seed), {}
+
+    def through(self, t: int, orders: list, held, name=None) -> list:
+        """The orders that arrive at bar t. `held(symbol)` is the signed quantity in the position now; `name` is the symbol of a strategy that runs once for each."""
+        if self.late:
+            self.waiting[t + self.late, name], orders = list(orders), self.waiting.pop((t, name), [])
+        return [o for o in orders if not (self.missed and self._opens(o[1], held(o[0])) and self.rng.random() < self.missed)]
+
+    @staticmethod
+    def _opens(action, quantity: float) -> bool:
+        side = 0 if action is None else math.copysign(1, action[0][0]) if isinstance(action, tuple) else action if action in (1, -1) else 0
+        return bool(side) and side * quantity >= 0
+
+
+def serve():
+    """Waits with the libraries loaded and runs each job in a copy of itself, so a run starts from the same clean state as in a process of its own and without the wait to load.
+    A job is one JSON line: {"in", "out", "said", "code"}. The answer is one line when it is over."""
+    _engine()
+    for line in sys.stdin.buffer:
+        job = json.loads(line)
+        pid = os.fork()
+        if pid == 0:
+            code = 1
+            try:
+                said = os.open(job["said"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                nothing = os.open(os.devnull, os.O_RDONLY)
+                os.dup2(nothing, 0), os.dup2(said, 1), os.dup2(said, 2)  # the copy cannot read the next job or answer for the parent
+                sys.stdin, sys.stdout, sys.argv = io.StringIO(job["code"]), os.fdopen(1, "w"), [sys.argv[0], job["in"], job["out"]]
+                main()
+                sys.stdout.flush()
+                code = 0
+            finally:
+                os._exit(code)
+        os.waitpid(pid, 0)
+        sys.stdout.write("done\n")
+        sys.stdout.flush()
+
+
 if __name__ == "__main__":
-    main()
+    serve() if sys.argv[1:] == ["serve"] else main()

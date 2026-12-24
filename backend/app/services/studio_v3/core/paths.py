@@ -8,14 +8,13 @@ import pandas as pd
 RUIN_LEVELS = (0.1, 0.2, 0.3, 0.4, 0.5)
 
 
-def regimes(bench: np.ndarray, dates: pd.DatetimeIndex) -> np.ndarray:
-    """Label each bar from the benchmark known at that bar's close: trend (vs 200-day mean) × volatility (20-day vs its expanding median)."""
+def regimes(bench: np.ndarray, dates: pd.DatetimeIndex, trend: int = 200, vol: int = 20, cut: float = 0.5) -> np.ndarray:
+    """Label each bar from the benchmark known at that bar's close: trend (against its `trend`-day mean) × volatility (over `vol` days, against its own past at the `cut` quantile)."""
     s = pd.Series(bench, index=dates)
-    trend = np.where(s >= s.rolling(200, min_periods=200).mean(), "trend up", "trend down")
-    vol = s.pct_change().rolling(20, min_periods=20).std()
-    high = vol > vol.expanding(min_periods=60).median()
-    out = np.array([f"{t}, {'high' if h else 'low'} vol" for t, h in zip(trend, high, strict=True)], dtype=object)
-    out[(s.rolling(200, min_periods=200).mean().isna() | vol.expanding(min_periods=60).median().isna()).to_numpy()] = "warm-up"
+    mean, moves = s.rolling(trend, min_periods=trend).mean(), s.pct_change().rolling(vol, min_periods=vol).std()
+    usual = moves.expanding(min_periods=60).quantile(cut)
+    out = np.array([f"{t}, {'high' if h else 'low'} vol" for t, h in zip(np.where(s >= mean, "trend up", "trend down"), moves > usual, strict=True)], dtype=object)
+    out[(mean.isna() | usual.isna()).to_numpy()] = "warm-up"
     return out
 
 

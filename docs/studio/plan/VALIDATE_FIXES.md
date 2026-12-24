@@ -143,21 +143,21 @@ ML goes further in three ways: each output says what its columns mean, so the ri
 
 ## 4. The engine
 
-- [ ] VF-63 Run one test alone. Today any change to a test means running the whole validation
-- [ ] VF-64 Python strategies take about 40 seconds on Quick. Each pass starts a new process (about 0.3 s). Keep one ready and send it many passes
-- [ ] VF-65 Python, missed entries: the trades are taken out of the finished account, so the freed money is not used again. Trade it again instead
-- [ ] VF-66 Python, late entries: the strategy is shown older prices, which is close to a late order and not the same
-- [ ] VF-67 Too few repeats: missed entries use 5 runs on Quick, so 10% missed came out better than none (117% kept). Repeat until the answer is steady, and show its range
-- [ ] VF-68 "Keeps 97%" of a skill near zero says little, so weak strategies pass Stress (9 of 11 for a D). Compare with the noise in the skill, or do not score it
-- [ ] VF-69 Quick uses 19 shuffled markets for the search test, so the best p it can give is 0.05, exactly the pass mark. Use enough for a real answer
-- [ ] VF-70 Names that never died: the verdict only mentions it, and momentum on ten survivors got an A. It should lower the grade
-- [ ] VF-71 The grade was measured on ten names and three rules. Measure it on more names, short strategies, Python and strategy sets, and show the error rate for each
-- [ ] VF-72 Strategy sets use the same bars as one strategy, and their error rate has not been measured
-- [ ] VF-73 The bar for strategies that move together (0.50) was chosen, not measured
-- [ ] VF-74 Tests that ask the same thing each get a vote. Weigh them by how much new they add
+- [x] VF-63 Run one test alone. Today any change to a test means running the whole validation
+- [x] VF-64 Python strategies take about 40 seconds on Quick. Each pass starts a new process (about 0.3 s). Keep one ready and send it many passes
+- [x] VF-65 Python, missed entries: the trades are taken out of the finished account, so the freed money is not used again. Trade it again instead
+- [x] VF-66 Python, late entries: the strategy is shown older prices, which is close to a late order and not the same
+- [x] VF-67 Too few repeats: missed entries use 5 runs on Quick, so 10% missed came out better than none (117% kept). Repeat until the answer is steady, and show its range
+- [x] VF-68 "Keeps 97%" of a skill near zero says little, so weak strategies pass Stress (9 of 11 for a D). Compare with the noise in the skill, or do not score it
+- [x] VF-69 Quick uses 19 shuffled markets for the search test, so the best p it can give is 0.05, exactly the pass mark. Use enough for a real answer
+- [x] VF-70 Names that never died: the verdict only mentions it, and momentum on ten survivors got an A. It should lower the grade
+- [x] VF-71 The grade was measured on ten names and three rules. Measure it on more names, short strategies, Python and strategy sets, and show the error rate for each
+- [x] VF-72 Strategy sets use the same bars as one strategy, and their error rate has not been measured
+- [x] VF-73 The bar for strategies that move together (0.50) was chosen, not measured
+- [x] VF-74 Tests that ask the same thing each get a vote. Weigh them by how much new they add
 - [ ] VF-75 Speed: 100 names take 13 seconds on Quick, and four cores save only 2 of 15. Find what still runs on one core
-- [ ] VF-76 Daily bars cannot show a loss won back before the close, or whether the stop or the target came first. Use the day's high and low to give the worst case
-- [ ] VF-77 Rounds stop at 60 candidates. Lift it once one test can run alone
+- [x] VF-76 Daily bars cannot show a loss won back before the close, or whether the stop or the target came first. Use the day's high and low to give the worst case
+- [x] VF-77 Rounds stop at 60 candidates. Lift it once one test can run alone
 - [ ] VF-78 Not yet run on the full market data; only on the 127 names on the build machine
 - [ ] VF-79 The new alarm line on Live has not been seen on screen
 

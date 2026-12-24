@@ -6,10 +6,14 @@ import pytest
 from app.services.studio_v3.core import (
     booktest,
     edge,
+    engine,
     live,
+    pycode,
     rounds,
     store,
+    suite,
     tryout,
+    validations,
     verdict,
 )
 from app.services.studio_v3.core import validate as V
@@ -55,7 +59,7 @@ def test_kept_shocks_and_markets_run_in_every_validation():  # V-82, V-83
     tryout.keep("shocks", {"name": "Crash", "gap": -0.3, "days": 1})
     tryout.keep("markets", {"name": "Funds", "symbols": "QQQ, DIA IWM"})
     m = V.run_validate(RULE, SET, profile="check", sims=200)
-    assert [r["shock"] for r in m["tables"]["shocks"] if r["mine"]] == ["Crash"] and m["tables"]["markets"][0]["name"] == "Funds"
+    assert [r["shock"] for r in m["tables"]["shocks"] if r["mine"]] == ["Crash"] and m["tables"]["other_markets"][0]["name"] == "Funds"
     tryout.keep("shocks", {"name": "Crash", "gap": -0.5, "days": 1})
     assert [s["gap"] for s in tryout.own("shocks")] == [-0.5] and tryout.forget("shocks", "Crash") == []
     r = tryout.markets(RULE, SET, [{"name": "Funds", "symbols": ["QQQ", "DIA", "IWM"]}, {"name": "Nothing", "symbols": ["NOSUCH"]}], each=True)
@@ -71,8 +75,8 @@ def test_money_meets_the_chance_it_was_asked_for():  # V-86
 
 
 def test_challenge_rules_by_hand():  # V-87
-    def go(r, daily=0.05, total=0.1, trailing=0, days=0, min_days=0, best=0.0, targets=(0.08,), pay=2, horizon=10):
-        return tryout._attempts(np.array(r, float), np.array([0]), len(r), 1.0, np.array(targets), daily, total, trailing, days, min_days, best, 0.8, pay, horizon)[0].tolist()
+    def go(r, daily=0.05, total=0.1, trailing=0, days=0, min_days=0, best=0.0, targets=(0.08,), pay=2, horizon=10, low=None):
+        return tryout._attempts(np.array(r, float), np.array(r if low is None else low, float), np.array([0]), len(r), 1.0, np.array(targets), daily, total, trailing, days, min_days, best, 0.8, pay, horizon)[0].tolist()
 
     assert go([0.04, 0.04])[:2] == [tryout.PASSED, 2] and go([0.04, -0.05])[:2] == [tryout.DAILY, 2]
     assert go([-0.04, -0.04, -0.03])[:2] == [tryout.TOTAL, 3] and go([0.01, 0.01], days=2)[:2] == [tryout.LATE, 2] and go([0.01])[:2] == [tryout.OPEN, 1]
@@ -80,6 +84,10 @@ def test_challenge_rules_by_hand():  # V-87
     assert go([0.07, 0.01, 0.02, 0.04], best=0.5)[:2] == [tryout.PASSED, 4]  # one day may not be most of the profit
     assert go([0.04, 0.04, 0.03, 0.03], targets=(0.08, 0.05))[:2] == [tryout.PASSED, 4]
     assert go([0.08, 0.02, 0.03, -0.06])[2:] == pytest.approx([0.04, 1, 1])  # 80% of 5%, then the funded account is lost
+    assert go([0.04, 0.04], low=[-0.02, -0.06])[:2] == [tryout.DAILY, 2] and go([0.0, 0.0, 0.08], low=[-0.04, -0.11, 0], daily=0)[:2] == [tryout.TOTAL, 2]  # won back by the close, but too late
+    run = tryout.tested(RULE, SET)
+    low = tryout.day_lows(run)
+    assert (low <= run.daily + 1e-12).all() and low.min() < run.daily.min() and tryout.challenge(RULE, SET, {"low": True})["pass"] <= tryout.challenge(RULE, SET, {"low": False})["pass"]
     r = tryout.challenge(RULE, SET, {"target": 0.05})
     assert 0 <= r["pass"] <= 1 and sum(e["share"] for e in r["ends"]) == pytest.approx(1) and r["best_size"] in [x["size"] for x in r["by_size"]]
     with pytest.raises(ValueError):
@@ -158,5 +166,113 @@ def test_python_is_validated_by_its_own_engine():
     prep = V.prepare(few)
     base = V.simulate(spec, prep, few)
     assert m["metrics"]["sharpe"] == pytest.approx(V._sharpe(base.equity)) and next(t for t in m["tiles"] if t["test"] == "lookahead")["status"] == "pass"
-    none = V._without(base, prep.panel.close, np.ones(len(base.trades), bool))
-    assert np.allclose(none[-1], few.capital, rtol=1e-6) and np.allclose(V._without(base, prep.panel.close, np.zeros(len(base.trades), bool)), base.equity)
+    assert np.array_equal(V.played(spec, prep, few, None, 7).equity, base.equity) and V.played(spec, prep, few, None, 7, missed=1.0).equity[-1] == few.capital
+    late = V.played(spec, prep, few, None, 7, late=3)
+    assert (np.sort(late.trades[:, engine.T_ENTRY_BAR])[:3] == np.sort(base.trades[:, engine.T_ENTRY_BAR])[:3] + 3).all()  # each order reaches the market three sessions after it was decided
+
+
+def test_each_run_of_a_warm_child_starts_clean():
+    """The children keep their libraries loaded between runs; nothing a strategy changes may reach the next one."""
+    code = "class Strategy:\n    seen = []\n    def on_bar(self, ctx):\n        Strategy.seen.append(ctx.t)\n        ctx.buy() if len(Strategy.seen) == 3 else None\n"
+    prep = V.prepare(SET.model_copy(update={"symbols": ["SPY"], "start": "2022-01-01"}))
+    runs = [V.simulate(Strategy(code=code), prep, SET) for _ in range(4)]
+    assert all(np.array_equal(r.equity, runs[0].equity) for r in runs) and len(runs[0].trades) == 1
+    with pytest.raises(pycode.CodeError, match="ZeroDivisionError"):
+        V.simulate(Strategy(code=code.replace("Strategy.seen.append(ctx.t)", "1 / 0")), prep, SET)
+    assert np.array_equal(V.simulate(Strategy(code=code), prep, SET).equity, runs[0].equity)  # a run that fails does not take the child with it
+
+
+def test_one_check_alone_gives_what_the_whole_run_gave():  # VF-1, VF-63
+    whole = V.run_validate(RULE, SET, rules={})
+    tiles = {t["test"]: t for t in whole["tables"]["tiles"]}
+    for key in ("random", "shuffled", "walk", "splits", "altered", "execution", "trades", "regimes", "names", "sensitivity", "data"):
+        alone = suite.ask(RULE, SET, key, {}, None, "quick")
+        assert alone["tests"] and all(t["value"] == tiles[t["test"]]["value"] for t in alone["tests"]), key
+
+
+def test_every_setting_can_be_changed_and_kept():  # VF-4, VF-5, VF-9 to VF-26
+    for key, check in suite.CHECKS.items():
+        for o in check.opts:
+            if o.kind in ("number", "share") and o.key not in ("runs", "search", "stop_runs", "least", "most"):
+                assert o.lo <= float(o.read(None, V.PROFILES["quick"])) <= o.hi, (key, o.key)
+                assert o.read(1e9, {}) == o.hi or o.read(1e9, {}) == round(o.hi)
+    a = suite.ask(RULE, SET, "altered", {"size": 2, "runs": 5, "reads": "sharpe"}, None, "quick")
+    assert a["options"]["size"] == 2 and len(a["tables"]["noise_runs"]) == 5 and a["tests"][0]["value"] < suite.ask(RULE, SET, "altered", {"runs": 5, "reads": "sharpe"}, None, "quick")["tests"][0]["value"] + 0.2
+    assert suite.ask(RULE, SET, "altered", {"reads": "formula", "formula": "sharpe - max_drawdown", "runs": 5}, None, "quick")["tests"][0]["value"] is not None
+    verdict.save_options("altered", {"size": 1, "runs": 30})
+    assert verdict.policy()["options"] == {"altered": {"size": 1}}  # only what differs from the start is kept
+    assert V.run_validate(RULE, SET, profile="check")["meta"]["options"]["altered"]["size"] == 1
+    assert verdict.save_options("altered", {})["options"] == {}
+    for bad in (("altered", {"size": "x"}), ("altered", {"nonsense": 1}), ("nothing", {})):
+        with pytest.raises(ValueError):
+            verdict.save_options(*bad)
+
+
+def test_a_small_skill_is_not_said_to_survive():  # VF-68
+    case = suite.Case(RULE, SET)
+    level = case.reader({})(case.base.equity)
+    case.years = 0.25 / level**2  # its error is twice its size
+    assert case.kept([level], {}) == (None, f"the {case.word({})} is smaller than its own error, so a change in it says nothing")
+    case.years = 4 / level**2
+    assert case.kept([level / 2], {})[0] == pytest.approx(0.5)
+
+
+def test_missed_entries_are_repeated_until_steady():  # VF-67
+    rng = np.random.default_rng(0)
+    draws = rng.normal(1, 0.2, 500)
+    got = suite.steady(lambda i: draws[i], 10, 400, 0.02)
+    assert 100 < len(got) < 400 and abs(np.median(got) - 1) < 0.05 and len(suite.steady(lambda i: 1.0, 10, 400, 0.02)) == 10
+
+
+def test_survivors_lower_the_grade():  # VF-70
+    m = V.run_validate(RULE, SET, profile="check", sims=200)["meta"]
+    t = next(t for t in m["tiles"] if t["test"] == "survivors")
+    assert t["status"] == "fail" and t["decides"] and "names that stopped trading" in m["what_would_change"]
+    good = [verdict.answer(k, v[3]) for k, v in verdict.TESTS.items() if k != "survivors"]
+    assert verdict.judge(good, False)["grade"] == "A" and verdict.judge([*good, t], False)["grade"] == "B"
+
+
+def test_a_shock_drawn_by_hand_moves_prices_as_drawn():  # VF-53
+    drawn = [0.95, 0.9, 0.8, 0.85, 0.9]
+    r = tryout.shock(RULE, SET, {"path": drawn, "when": "2020-06-01"})
+    at = next(i for i, x in enumerate(r["line"]) if x["date"] == r["worst"]["on"])
+    ratio = [r["line"][at + i]["price"] / r["line"][at + i]["price_tested"] for i in range(5)]
+    assert ratio == pytest.approx(drawn, abs=1e-9) and r["design"]["days"] == 5 and r["line"][at - 1]["price"] == pytest.approx(r["line"][at - 1]["price_tested"])
+    with pytest.raises(ValueError, match="two days"):
+        tryout.shock_design({"path": [1.0]})
+
+
+def test_strategies_are_compared_by_the_statistic_and_dates_chosen():  # VF-28
+    full = tryout.versus(RULE, SET, [])
+    for read in tryout.READ:
+        row = tryout.versus(RULE, SET, [], read=read)["rows"][0]
+        assert row["low"] <= row["high"] and 0 <= row["better"] <= 1
+    part = tryout.versus(RULE, SET, [], read="return", start="2018-01-01", end="2020-12-31", wrong=0.2)
+    assert part["line"][0]["date"] >= "2017-12-20" and part["line"][-1]["date"] <= "2020-12-31" and part["needed"] == pytest.approx(0.8) and part["result"] != full["result"]
+    with pytest.raises(ValueError):
+        tryout.versus(RULE, SET, [], read="luck")
+
+
+def test_paths_of_a_challenge_end_as_the_rules_say():  # VF-54
+    r = tryout.challenge(RULE, SET, {"target": 0.05, "low": False, "min_days": 0})
+    by = {}
+    for x in r["tried"]:
+        by.setdefault(x["attempt"], []).append(x)
+    assert len(by) > 10
+    for path in by.values():
+        end = path[-1]["balance"]
+        assert {"Passed": end >= 0.05 - 1e-9, "Total loss": end <= -0.1 + 1e-9, "Daily loss": path[-1]["balance"] < path[-2]["balance"]}[path[0]["outcome"]]
+
+
+def test_a_named_set_of_test_settings_and_what_changed_between_two_validations():  # VF-4, VF-62
+    kept = tryout.keep("tests", {"name": "Strict", "policy": {"bars": {"mcpt": [0.01, 0.05]}, "options": {"altered": {"size": 0.5, "runs": 30}}}})
+    assert kept[-1]["policy"]["options"] == {"altered": {"size": 0.5}} and kept[-1]["policy"]["bars"] == {"mcpt": [0.01, 0.05]}
+    tryout.forget("tests", "Strict")
+    sid = store.create(RULE)["id"]
+    a = V.run_validate(RULE, SET, sid, 1, profile="check", sims=200)["meta"]
+    for job, meta in (("one", a), ("two", {**a, "tiles": a["tiles"][:-1]})):
+        validations.remember(job, {**meta, "strategy": {"id": sid, "version": 1}})
+    d = validations.between(sid, "one", "two")
+    assert len(d["rows"]) == len(a["tiles"]) and sum(r["to"][0] is None for r in d["rows"]) == 1
+    with pytest.raises(KeyError):
+        validations.between(sid, "one", "three")

@@ -1,0 +1,167 @@
+{
+ "weights": {
+  "vs_random": 1.0,
+  "search": 0.28,
+  "spa": 0.28,
+  "walk_forward": 0.32,
+  "splits": 0.29,
+  "noise": 0.53,
+  "parameters": 0.26,
+  "delay": 0.54,
+  "costs": 0.29,
+  "fills": 0.46,
+  "exits": 0.45,
+  "skip_trades": 0.28,
+  "regimes": 0.42,
+  "unseen": 0.29,
+  "redrawn": 0.3,
+  "members": 0.94,
+  "data": 1.0,
+  "one_trade": 1.0
+ },
+ "rates": [
+  {
+   "kind": "Long only, 10 names",
+   "edge": "none",
+   "markets": 40,
+   "good": 1,
+   "grades": {
+    "A": 1,
+    "B": 0,
+    "C": 2,
+    "D": 9,
+    "F": 28
+   }
+  },
+  {
+   "kind": "Long only, 10 names",
+   "edge": "small",
+   "markets": 10,
+   "good": 4,
+   "grades": {
+    "A": 4,
+    "B": 0,
+    "C": 4,
+    "D": 2,
+    "F": 0
+   }
+  },
+  {
+   "kind": "Long only, 10 names",
+   "edge": "clear",
+   "markets": 10,
+   "good": 10,
+   "grades": {
+    "A": 10,
+    "B": 0,
+    "C": 0,
+    "D": 0,
+    "F": 0
+   }
+  },
+  {
+   "kind": "Long only, 60 names",
+   "edge": "none",
+   "markets": 40,
+   "good": 1,
+   "grades": {
+    "A": 1,
+    "B": 0,
+    "C": 4,
+    "D": 11,
+    "F": 24
+   }
+  },
+  {
+   "kind": "Long only, 60 names",
+   "edge": "small",
+   "markets": 10,
+   "good": 5,
+   "grades": {
+    "A": 5,
+    "B": 0,
+    "C": 3,
+    "D": 2,
+    "F": 0
+   }
+  },
+  {
+   "kind": "Long only, 60 names",
+   "edge": "clear",
+   "markets": 10,
+   "good": 10,
+   "grades": {
+    "A": 10,
+    "B": 0,
+    "C": 0,
+    "D": 0,
+    "F": 0
+   }
+  },
+  {
+   "kind": "Long and short",
+   "edge": "none",
+   "markets": 40,
+   "good": 0,
+   "grades": {
+    "A": 0,
+    "B": 0,
+    "C": 3,
+    "D": 11,
+    "F": 26
+   }
+  },
+  {
+   "kind": "Long and short",
+   "edge": "small",
+   "markets": 10,
+   "good": 4,
+   "grades": {
+    "A": 3,
+    "B": 1,
+    "C": 4,
+    "D": 2,
+    "F": 0
+   }
+  },
+  {
+   "kind": "Long and short",
+   "edge": "clear",
+   "markets": 10,
+   "good": 10,
+   "grades": {
+    "A": 10,
+    "B": 0,
+    "C": 0,
+    "D": 0,
+    "F": 0
+   }
+  },
+  {
+   "kind": "Python",
+   "edge": "none",
+   "markets": 10,
+   "good": 1,
+   "grades": {
+    "A": 0,
+    "B": 1,
+    "C": 1,
+    "D": 4,
+    "F": 4
+   }
+  },
+  {
+   "kind": "Several strategies together",
+   "edge": "none",
+   "markets": 40,
+   "good": 2,
+   "grades": {
+    "A": 2,
+    "B": 0,
+    "C": 1,
+    "D": 6,
+    "F": 31
+   }
+  }
+ ]
+}

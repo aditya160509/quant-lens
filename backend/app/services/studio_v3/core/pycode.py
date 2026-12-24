@@ -6,16 +6,23 @@ shortcut: subprocess + resource limits + AST allow-list, not a container; switch
 from __future__ import annotations
 
 import ast
+import atexit
+import contextlib
 import datetime as dt
 import inspect
 import io
 import json
 import keyword
 import math
+import os
 import re
+import selectors
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import tokenize
 from dataclasses import asdict
 from functools import lru_cache
@@ -799,7 +806,7 @@ def run_event(code: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, p
               size_vol: np.ndarray | None = None, market_filter: np.ndarray | None = None, repaint_bars: list[int] | None = None,
               benchmark: np.ndarray | None = None, files: dict[str, str] | None = None,
               debug_symbol: str | None = None, debug_after: int | None = None, debug_event: str | None = None, debug_breakpoint: dict | None = None,
-              debug_loss: float | None = None) -> engine.Result:
+              debug_loss: float | None = None, orders: dict | None = None) -> engine.Result:
     extras = {}
     for name, array in (("stop_dist", stop_dist), ("size_vol", size_vol), ("market_filter", market_filter)):
         if array is not None:
@@ -810,13 +817,13 @@ def run_event(code: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, p
         extras["benchmark"] = benchmark
     info = {} if output is None else output
     arrays = _execute(code, signal_bars if signal_bars is not None else bars, dates, params, symbols, None, info,
-                      event_settings=asdict(settings), files=files, debug_symbol=debug_symbol, debug_after=debug_after, debug_event=debug_event, debug_breakpoint=debug_breakpoint, debug_loss=debug_loss, repaint_bars=repaint_bars, extras={**extras, **{f"raw_{k}": v for k, v in bars.items()}})
+                      event_settings=asdict(settings), files=files, debug_symbol=debug_symbol, debug_after=debug_after, debug_event=debug_event, debug_breakpoint=debug_breakpoint, debug_loss=debug_loss, orders=orders, repaint_bars=repaint_bars, extras={**extras, **{f"raw_{k}": v for k, v in bars.items()}})
     return engine.Result(*(arrays[name] for name in (
         "trades", "equity", "gross_equity", "gross_exposure", "net_exposure", "positions", "traded",
     )), unfilled=int(arrays["unfilled"].item()), risk_events=info.get("risk_events") or [], orders=info.get("orders") or [])
 
 
-def _execute(code, bars, dates, params, symbols, cache, output, *, event_settings=None, repaint_bars=None, extras=None, files=None, debug_symbol=None, debug_after=None, debug_event=None, debug_breakpoint=None, debug_loss=None):
+def _execute(code, bars, dates, params, symbols, cache, output, *, event_settings=None, repaint_bars=None, extras=None, files=None, debug_symbol=None, debug_after=None, debug_event=None, debug_breakpoint=None, debug_loss=None, orders=None):
     modules = {name: source for name, source in (files or {}).items() if name.endswith(".py") and name not in ("main.py", "results.py", "objective.py")}
     findings = check_project(code, params, modules)
     if findings:
@@ -826,22 +833,19 @@ def _execute(code, bars, dates, params, symbols, cache, output, *, event_setting
     vals = {f"v{i}": np.asarray(formula.evaluate(e, bars, dates, params, cache), dtype=float) for i, e in enumerate(ex)}
     n = bars["close"].shape[1]
     meta = {"exprs": ex, "params": params, "symbols": symbols or [str(i) for i in range(n)], "dates": [str(d.date()) for d in dates],
-            "event_settings": event_settings, "repaint_bars": repaint_bars or [], "modules": modules, "debug_symbol": debug_symbol, "debug_after": debug_after, "debug_event": debug_event, "debug_breakpoint": debug_breakpoint, "debug_loss": debug_loss,
+            "event_settings": event_settings, "orders": orders, "repaint_bars": repaint_bars or [], "modules": modules, "debug_symbol": debug_symbol, "debug_after": debug_after, "debug_event": debug_event, "debug_breakpoint": debug_breakpoint, "debug_loss": debug_loss,
             "profile": bool(output and output.get("profile") is True), "logpoints": (output or {}).pop("logpoints", None) or [], "coverage": bool((output or {}).pop("coverage", False))}  # a caller asks for the profiler by seeding output["profile"] = True
     with tempfile.TemporaryDirectory() as d:
         src, dst = Path(d) / "in.npz", Path(d) / "out.npz"
         np.savez(src, meta=np.array(json.dumps(meta)), **{f: np.asarray(bars[f], dtype=float) for f in ("open", "high", "low", "close", "volume")}, **vals, **(extras or {}))
+        said = _run_child(code, src, dst, Path(d) / "said.txt").strip().splitlines()
         try:
-            p = subprocess.run(limited(RUNNER, src, dst), check=False, input=code, capture_output=True, text=True, timeout=TIMEOUT_S,
-                               cwd=d, env={"PATH": "/usr/bin:/bin"})
-        except subprocess.TimeoutExpired as e:
-            raise CodeError(f"Stopped after {TIMEOUT_S} s", None) from e
-        try:
-            res = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+            res = json.loads(said[-1]) if said else {}
         except json.JSONDecodeError:
             res = {}
-        if not res.get("ok"):
-            raise CodeError(res.get("error") or (p.stderr.strip().splitlines() or ["the strategy process died"])[-1], res.get("problem"))
+        if not isinstance(res, dict) or not res.get("ok"):
+            res = res if isinstance(res, dict) else {}
+            raise CodeError(res.get("error") or (said or ["the strategy process died"])[-1], res.get("problem"))
         if output is not None:
             output.update({field: res[field] for field in ("logs", "plots", "plot_charts", "draw", "marks", "tables", "risk_events")})
             output["orders"] = res.get("orders") or []
@@ -863,6 +867,76 @@ def _execute(code, bars, dates, params, symbols, cache, output, *, event_setting
                     output[key] = res.get(key) or ([] if key == "order_lines" else None)
         with np.load(dst) as z:
             return dict(z)
+
+
+class _Workers:
+    """Python children that wait with the libraries loaded and run each job in a copy of themselves (pyrunner.serve). At most one a core; one unused for two minutes is let go."""
+
+    def __init__(self) -> None:
+        self._idle: list[tuple[subprocess.Popen, float]] = []
+        self._lock = threading.Lock()
+
+    def take(self) -> subprocess.Popen:
+        with self._lock:
+            while self._idle:
+                child = self._idle.pop()[0]
+                if child.poll() is None:
+                    return child
+        return subprocess.Popen(limited(RUNNER, "serve"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True, env={"PATH": "/usr/bin:/bin", "OPENBLAS_NUM_THREADS": "1"})
+
+    def give(self, child: subprocess.Popen) -> None:
+        now = time.monotonic()
+        with self._lock:
+            old = [c for c, since in self._idle if now - since > 120]
+            self._idle = [(c, since) for c, since in self._idle if now - since <= 120]
+            if len(self._idle) < (os.cpu_count() or 2):
+                self._idle.append((child, now))
+            else:
+                old.append(child)
+        for c in old:
+            self.end(c)
+
+    @staticmethod
+    def end(child: subprocess.Popen) -> None:
+        """Stops the child and any run it has under way."""
+        with contextlib.suppress(OSError):
+            os.killpg(child.pid, signal.SIGKILL)
+        child.wait()
+        for pipe in (child.stdin, child.stdout):
+            with contextlib.suppress(OSError):
+                pipe.close()
+
+    def close(self) -> None:
+        with self._lock:
+            idle, self._idle = self._idle, []
+        for c, _ in idle:
+            self.end(c)
+
+
+_workers = _Workers()
+atexit.register(_workers.close)
+
+
+def _run_child(code: str, src: Path, dst: Path, said: Path) -> str:
+    """Runs one strategy in a child under its limits and gives what it said."""
+    child, line = _workers.take(), json.dumps({"in": str(src), "out": str(dst), "said": str(said), "code": code}).encode() + b"\n"
+    try:
+        child.stdin.write(line)
+        child.stdin.flush()
+        ready = selectors.DefaultSelector()
+        with ready:
+            ready.register(child.stdout, selectors.EVENT_READ)
+            if not ready.select(TIMEOUT_S):
+                raise CodeError(f"Stopped after {TIMEOUT_S} s", None)
+        if child.stdout.readline() != b"done\n":
+            raise CodeError("the strategy process died", None)
+    except BaseException as exc:
+        _workers.end(child)
+        if isinstance(exc, OSError):
+            raise CodeError("the strategy process died", None) from exc
+        raise
+    _workers.give(child)
+    return said.read_text(errors="replace") if said.exists() else ""
 
 
 _START = """import os, resource, sys

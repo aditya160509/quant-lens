@@ -27,7 +27,8 @@ def together(rets: np.ndarray, market: np.ndarray) -> list[dict]:
     return out
 
 
-def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: str = "equal", weights: dict[str, float] | None = None, profile: str = "quick", rules: dict | None = None, progress=None) -> dict:
+def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: str = "equal", weights: dict[str, float] | None = None, profile: str = "quick", rules: dict | None = None, progress=None, limits: dict | None = None) -> dict:
+    """`limits`: max_weight (share of the set one member may have), leverage (times the capital held), every and lookback (days between new weights, and the days they are chosen from)."""
     stage, prof, rules = progress or (lambda *_: None), V.PROFILES.get(profile, V.PROFILES["quick"]), verdict.policy() if rules is None else rules
     stopped = getattr(progress, "cancelled", lambda: False)
     if not 2 <= len(members) <= 12:
@@ -38,17 +39,22 @@ def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: st
     p, dates, cap = prep.panel, prep.panel.dates, settings.capital
     sigs = [None if s.code.strip() else C.signals(s, prep.sig_bars, dates) for _, _, s in members]
     fixed = np.array([max(0.0, float((weights or {}).get(sid, 1))) for sid, _, _ in members])
+    given = {"max_weight": 1.0, "leverage": 1.0, "every": 63, "lookback": 252, **{k: v for k, v in (limits or {}).items() if v is not None}}
+    most, geared, every, lookback = float(given["max_weight"]), float(given["leverage"]), int(given["every"]), int(given["lookback"])
+    if not (1 / len(members) <= most <= 1 and 0.1 <= geared <= 5 and 5 <= every <= 504 and 60 <= lookback <= 1260):
+        raise ValueError(f"The most one may weigh is {1 / len(members):.0%} to 100%, the leverage 0.1 to 5, new weights every 5 to 504 days from the last 60 to 1260")
     if method == "fixed" and fixed.sum() <= 0:
         raise ValueError("Give at least one member a weight above zero")
 
     def weigh(r: np.ndarray) -> np.ndarray:
-        return fixed / fixed.sum() if method == "fixed" else portfolio._weights(pd.DataFrame(r), method)
+        one = fixed / fixed.sum() if method == "fixed" else portfolio._weights(pd.DataFrame(r), method)
+        return geared * (portfolio._cap(one, most) if most < 1 else one)
 
     def each(world=prep, **how) -> np.ndarray:
         return np.stack([V._daily(simulate(s, world, settings, **how).equity) for _, _, s in members], 1)
 
     def changed(**how) -> np.ndarray:
-        return np.stack([V._daily(V.played(s, prep, settings, sigs[k], base[k], rng, **how)) for k, (_, _, s) in enumerate(members)], 1)
+        return np.stack([V._daily(V.played(s, prep, settings, sigs[k], seed, **how).equity) for k, (_, _, s) in enumerate(members)], 1)
 
     base = [simulate(s, prep, settings, sig=sigs[k]) for k, (_, _, s) in enumerate(members)]
     rets = np.stack([V._daily(b.equity) for b in base], 1)
@@ -61,8 +67,9 @@ def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: st
     by_skill, rng = skill_sr > 0, np.random.default_rng(seed)
     level = skill_sr if by_skill else base_sr
     read = lambda d, m=market: edge.sharpe(edge.split(d, m)[0]) if by_skill else edge.sharpe(d)
-    kept = lambda v: float(np.nanmedian(v) / level) if level > 0.05 else None
-    tests, nothing, few = [], "there is no return to lose", False
+    solid = level >= 1 / np.sqrt(len(dates) / 252)  # a skill smaller than its own error moves by chance alone
+    kept = lambda v: float(np.nanmedian(v) / level) if solid else None
+    tests, nothing, few = [], "the skill is smaller than its own error, so a change in it says nothing", False
 
     def add(key: str, value, finding: str = "", reason: str = "", **more) -> None:
         if key not in off:
@@ -88,35 +95,35 @@ def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: st
 
     perm = V.cores(none_there, worlds())
     beat = sum(x >= skill_sr for x in perm)
-    add("mcpt", (1 + beat) / (1 + len(perm)), f"with the days in random order {beat} of {len(perm)} runs showed as much skill")
+    add("mcpt", (1 + beat) / (1 + len(perm)), f"{beat} of {len(perm)} shuffled histories did as well")
 
     stage("luck", 52)
     led = [store.ledger(sid) for sid, _, _ in members]
     tries = {"raw": max(1, sum(x["raw"] for x in led)), "effective": max(1.0, sum(float(x["effective"]) for x in led))}
     lk = V.luck(skill, len(dates) / 252, tries, [x["sharpe"] for one in led for x in one.get("trials", []) if x.get("sharpe") is not None], seed)
     dsr = lk["dsr"]
-    add("dsr", dsr, f"{tries['raw']:,} tries over the members make luck alone reach Sharpe {lk['lottery_p95']:.1f}; the skill here is {lk['sharpe']:.1f}, a {dsr or 0:.0%} chance it is real" if dsr is not None else "", reason="returns too short or flat")
-    if method in portfolio.METHODS and len(rets) > 400:
-        ahead, _ = portfolio.rolling(pd.DataFrame(rets, index=dates[1:], columns=[f"{k}" for k in range(len(members))]), method)
-        a, b = edge.sharpe(edge.split(ahead[252:], market[252:])[0]), edge.sharpe(skill[252:])
+    add("dsr", dsr, f"{dsr or 0:.0%} chance it is real after {tries['raw']:,} tries over the members" if dsr is not None else "", reason="returns too short or flat")
+    if method in portfolio.METHODS and len(rets) > lookback + 150:
+        ahead, _ = portfolio.rolling(pd.DataFrame(rets, index=dates[1:], columns=[f"{k}" for k in range(len(members))]), method, every, lookback)
+        a, b = edge.sharpe(edge.split(ahead[lookback:], market[lookback:])[0]), edge.sharpe(skill[lookback:])
         k = a / b if b > 0.05 else None
-        add("walk_forward", k, f"with weights chosen each quarter from the year before it keeps {max(0, k or 0):.0%} of its skill", reason="there is no skill to keep")
+        add("walk_forward", k, f"keeps {max(0, k or 0):.0%} of its skill with weights chosen from the year before", reason="there is no skill to keep")
     else:
-        add("walk_forward", None, reason="the weights are typed, not chosen from the past" if method == "fixed" else "needs 400 days")
+        add("walk_forward", None, reason="the weights are typed, not chosen from the past" if method == "fixed" else f"needs {lookback + 150} days")
 
     stage("small changes", 60)
     noisy = V.cores(lambda bars: read(each(replace(prep, sig_bars=bars)) @ w), (V._noisy(prep.sig_bars, rng, 0.25) for _ in range(max(5, prof["noise"] // 3))))
     k = kept(noisy)
-    add("noise", k, f"with prices altered a little it keeps {max(0, k or 0):.0%}", reason=nothing, low=float(np.percentile(noisy, 5)), high=float(np.percentile(noisy, 95)))
+    add("noise", k, f"keeps {max(0, k or 0):.0%} on altered prices", reason=nothing, low=float(np.percentile(noisy, 5)), high=float(np.percentile(noisy, 95)))
     k = kept([read(changed(late=1) @ w)])
-    add("delay", k, f"one bar late it keeps {max(0, k or 0):.0%}", reason=nothing)
+    add("delay", k, f"keeps {max(0, k or 0):.0%} one bar late", reason=nothing)
     multiples = (1, 1.5, 2, 3, 5, 8)
     ladder = list(zip(multiples, V.cores(lambda m: read((rets if m == 1 else each(cost_multiple=m)) @ w), multiples), strict=True))
     gone = next((i for i, (_, v) in enumerate(ladder) if v <= 0), None)
     even = 8.0 if gone is None else 1.0 if gone == 0 else round(ladder[gone - 1][0] + (ladder[gone][0] - ladder[gone - 1][0]) * ladder[gone - 1][1] / (ladder[gone - 1][1] - ladder[gone][1]), 1)
     add("costs", even, "still ahead at 8 times the costs" if gone is None else f"{'the skill' if by_skill else 'the profit'} is gone at {even:g} times the costs")
     k = kept([read(changed(missed=0.25) @ w) for _ in range(max(3, prof["fills"]))])
-    add("fills", k, f"with a quarter of entries missed it keeps {max(0, k or 0):.0%}", reason=nothing)
+    add("fills", k, f"keeps {max(0, k or 0):.0%} with a quarter of entries missed", reason=nothing)
 
     stage("members", 80)
     apart, alone = together(rets, market), []
@@ -125,17 +132,18 @@ def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: st
         wr = w[rest] / w[rest].sum() if method == "fixed" and w[rest].sum() > 0 else weigh(rets[:, rest]) if method != "fixed" else np.ones(len(rest)) / len(rest)
         alone.append({"strategy": sid, "name": s.name, "weight": float(w[j]), "sharpe": edge.sharpe(rets[:, j]), "skill": edge.sharpe(edge.split(rets[:, j], market)[0]), "without": read(rets[:, rest] @ wr)})
     worst = min(alone, key=lambda r: r["without"])
-    k = worst["without"] / level if level > 0.05 else None
-    add("members", k, f"without {worst['name']} it keeps {max(0, k or 0):.0%}", reason=nothing)
-    peak = max(apart[1:], key=lambda r: r["correlation"])
-    add("together", peak["correlation"], f"members move together at {apart[0]['correlation']:.2f} on average, and {peak['correlation']:.2f} {'on ' if peak['when'].startswith('The') else 'in the '}{peak['when'][0].lower() + peak['when'][1:]}")
+    k = worst["without"] / level if solid else None
+    add("members", k, f"keeps {max(0, k or 0):.0%} without {worst['name']}", reason=nothing)
+    spread = lambda r: 1 - float((r @ w).std() / max(float(r.std(0) @ w), 1e-12))  # the risk that goes away by holding them at once
+    usual, hard = spread(rets), spread(rets[market <= np.quantile(market, 0.10)])
+    add("together", hard, f"cuts risk by {usual:.0%}, and by {hard:.0%} on the market's worst days")
     if prep.benchmark is None:
         add("regimes", None, reason="needs a benchmark")
     else:
         lab = paths.regimes(pd.Series(prep.benchmark).bfill().to_numpy(), dates)
         reg = [(r["regime"], edge.sharpe(skill[lab[1:] == r["regime"]])) for r in V.regime_tables(daily, lab, dates)[0] if r["judged"]]
         low = min(reg, key=lambda r: r[1], default=None)
-        add("regimes", low[1] if low else None, f"weakest when the market is {low[0]}: skill {low[1]:.2f}" if low else "", reason="no state lasts 60 days")
+        add("regimes", low[1] if low else None, f"skill {low[1]:.2f} at its weakest, {low[0]}" if low else "", reason="no state lasts 60 days")
 
     stage("trust", 93)
     closed = sum(int((b.trades[:, engine.T_REASON] != engine.R_OPEN).sum()) for b in base)
@@ -151,5 +159,5 @@ def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: st
     add("reason", 0 if unsaid else 1, f"no reason is written for {unsaid[0]}" if unsaid else "each member has a written reason")
     step = max(1, len(daily) // 400)
     lines = [edge.curve(daily), edge.curve(beta * market), edge.curve(skill)]
-    return {"grade": verdict.judge(tests, few), "tiles": tests, "members": alone, "together": apart, "method": method, "sharpe": base_sr, "skill": skill_sr, "skill_year": gain, "max_drawdown": float((lines[0] / np.maximum.accumulate(lines[0]) - 1).min()), "return": float(lines[0][-1] - 1), "capital": cap,
+    return {"grade": verdict.judge(tests, few), "tiles": tests, "members": alone, "together": apart, "risk_cut": [usual, hard], "method": method, "limits": given, "sharpe": base_sr, "skill": skill_sr, "skill_year": gain, "max_drawdown": float((lines[0] / np.maximum.accumulate(lines[0]) - 1).min()), "return": float(lines[0][-1] - 1), "capital": cap,
             "line": [{"date": str(dates[i].date()), "set": float(lines[0][i]), "market": float(lines[1][i]), "skill": float(lines[2][i])} for i in range(0, len(daily) + 1, step)], "period": [str(dates[0].date()), str(dates[-1].date())]}

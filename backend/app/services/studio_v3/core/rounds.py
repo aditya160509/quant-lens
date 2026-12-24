@@ -12,10 +12,10 @@ from . import validate as V
 from .backtest import Refusal, prepare, simulate
 from .spec import Settings, Strategy
 
-READY = [{"name": "First look", "from": 0, "to": 50, "needs": "trades >= 20, sharpe > 0.3, max_drawdown > -0.4", "tests": []}, {"name": "Is it skill", "from": 0, "to": 75, "needs": "", "tests": ["skill", "vs_random"]},
-         {"name": "New days", "from": 75, "to": 100, "needs": "sharpe > 0, trades >= 5", "tests": []}, {"name": "Rough handling", "from": 0, "to": 100, "needs": "", "tests": ["noise", "delay", "costs", "fills"]}]
+READY = [{"name": "Screening", "from": 0, "to": 50, "needs": "trades >= 20, sharpe > 0.3, max_drawdown > -0.4", "tests": []}, {"name": "Skill", "from": 0, "to": 75, "needs": "", "tests": ["skill", "vs_random"]},
+         {"name": "Out-of-sample", "from": 75, "to": 100, "needs": "sharpe > 0, trades >= 5", "tests": []}, {"name": "Robustness", "from": 0, "to": 100, "needs": "", "tests": ["noise", "delay", "costs", "fills"]}]
 KNOWN = (*goals.NAMES, "skill")
-MOST = 60
+MOST = 300
 
 
 def checked(plan: list[dict]) -> list[dict]:
@@ -96,12 +96,11 @@ def run(spec: Strategy, settings: Settings, sid: str | None, plan: list[dict], s
                 m = goals.measure(got.equity, closed[:, engine.T_PNL], frame)
                 m["skill"] = edge.sharpe(edge.split(np.diff(got.equity) / got.equity[:-1], market)[0])
                 c.setdefault("marks", []).append({"round": r["name"], "sharpe": m["sharpe"], "skill": m["skill"], "trades": m["trades"], "max_drawdown": m["max_drawdown"]})
-                fell = next((f"{rule}: {_text(m, rule)}" for rule in r["needs"] if not goals.arith(rule, m)), None)
+                fell = next((f"{_text(m, rule)}, needs {rule}" for rule in r["needs"] if not goals.arith(rule, m)), None)
                 if not fell and r["tests"]:
-                    rules = {**verdict.policy(), "off": [t for t in verdict.TESTS if t not in r["tests"]]}
-                    v = V.run_validate(c["spec"], part, profile="check", rules=rules, prep=prep, sims=200, ledger=counted, lean=True)
+                    v = V.run_validate(c["spec"], part, profile="check", prep=prep, sims=200, ledger=counted, only=r["tests"])
                     bad = next((t for t in v["meta"]["tiles"] if t["status"] != "pass"), None)
-                    fell = f"{bad['name']}: {bad['finding'] or bad['reason']}" if bad else None
+                    fell = (f"{bad['name']} {verdict.shown(bad['value'], bad['unit'])}, needs {bad['threshold']}" if bad["value"] is not None else f"{bad['name']} could not run: {bad['reason']}") if bad else None
             except Refusal as exc:
                 fell = exc.reason
             if fell:
@@ -125,9 +124,9 @@ def _by_luck(plan: list[dict], n: int) -> float | None:
 
 
 def _text(m: dict, rule: str) -> str:
-    """What the statistics a rule names really were."""
-    said = [(k, m.get(k)) for k in sorted(KNOWN, key=len, reverse=True) if re.search(rf"\b{k}\b", rule)]
-    return ", ".join("no value" if v is None else f"it was {v:,.0f}" if float(v).is_integer() else f"it was {v:.2f}" for _, v in said) or "not met"
+    """What the statistics a rule names really were: `sharpe 0.21`."""
+    named = [(rule.find(k), k) for k in sorted(KNOWN, key=len, reverse=True) if re.search(rf"\b{k}\b", rule)]
+    return " and ".join(f"{k} " + ("has no value" if (v := m.get(k)) is None else f"{v:,.0f}" if float(v).is_integer() else f"{v:.2f}") for _, k in sorted(named)) or "not met"
 
 
 def kept_plans() -> list[dict]:

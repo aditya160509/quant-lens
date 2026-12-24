@@ -92,12 +92,14 @@ def digest(name: str, as_of: str, today: list[dict], forward: dict | None) -> st
     return "\n".join(lines)
 
 
-def band(daily: np.ndarray, days: int, seed: int, n: int = 2000) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Bootstrap of development-period daily returns: 5th, 50th, 95th percentile of cumulative return after each day."""
+def band(daily: np.ndarray, days: int, seed: int, n: int = 2000, sure: float = 0.9) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Bootstrap of development-period daily returns: the low end, the middle and the high end of the cumulative return after each day, with `sure` of the runs between the ends.
+    Whole years are drawn one after another, so a shorter ask reads the same line as a longer one."""
     rng = np.random.default_rng(seed)
     d = daily[np.isfinite(daily)]
-    paths = np.cumprod(1 + rng.choice(d, size=(n, max(days, 252))), axis=1)[:, :max(days, 1)] - 1  # a year is always drawn, so a shorter ask reads the same line
-    return tuple(np.percentile(paths, q, axis=0) for q in (5, 50, 95))  # type: ignore[return-value]
+    drawn = np.concatenate([rng.choice(d, size=(n, 252)) for _ in range(-(-max(days, 1) // 252))], axis=1)[:, :max(days, 1)]
+    paths = np.cumprod(1 + drawn, axis=1) - 1
+    return tuple(np.percentile(paths, q, axis=0) for q in (50 * (1 - sure), 50, 50 * (1 + sure)))  # type: ignore[return-value]
 
 
 def reconcile(model: list[dict], real: list[dict], tolerance_days: int = 2) -> dict:

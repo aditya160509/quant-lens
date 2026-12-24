@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core import backtest, validate
+from ..core import backtest, fields, validate
 from .inputs import field, parse, shared_inputs
 
 FEATURE_ID = "st03"
@@ -18,13 +18,13 @@ INPUTS = [*shared_inputs(),
           field("volume_cap", "Most of a day's volume", "number", 0.01, "Validation"),
           field("sims", "Simulations", "number", 1000, "Validation", min=1, max=100000),
           field("seed", "Seed", "number", 7, "Validation")]
-OUTPUTS = [{"key": k, "source": src, "render": "lineChart" if src == "charts" else "table", "label": label, **({"primary": True} if k == "tiles" else {})} for k, src, label in (
-    ("tiles", "tables", "Tests"), ("verdict", "tables", "Verdict"), ("edge", "charts", "Skill and market"), ("vs_random", "charts", "Random entries"), ("mcpt", "tables", "Shuffled prices"), ("search", "tables", "Same search on shuffled prices"),
-    ("lottery", "charts", "Luck"), ("luck", "tables", "Luck measures"), ("walk_forward", "charts", "Walk-forward"), ("windows", "tables", "Windows"), ("wf_matrix", "tables", "Walk-forward matrix"), ("splits", "tables", "Random unseen parts"), ("folds", "tables", "Folds"),
-    ("cpcv", "tables", "Recombined paths"), ("cpcv_paths", "charts", "Recombined paths, equity"), ("pbo_logits", "charts", "Overfitting"), ("pbo_pairs", "tables", "Winner before and after"),
-    ("noise", "charts", "Altered prices"), ("noise_runs", "tables", "Altered prices, runs"), ("redrawn", "charts", "Redrawn history"), ("parameters", "tables", "Nearby settings"), ("nudge", "tables", "Settings nudged"), ("sensitivity", "tables", "One setting at a time"), ("cost_sweep", "tables", "Costs"), ("execution", "tables", "Execution"),
-    ("exits", "tables", "Exits moved"), ("mc_trades", "tables", "Trades reordered"), ("regimes", "tables", "Market states"), ("years", "tables", "Years"), ("unseen", "tables", "Halves of the names"), ("related", "tables", "Other names"), ("markets", "tables", "Your markets"), ("shocks", "tables", "Shocks"), ("shifted", "tables", "Later starts"),
-    ("breaking", "tables", "What breaks it"), ("concentration", "tables", "What it hangs on"), ("data", "tables", "Price data"), ("sanity", "tables", "Look-ahead"), ("peers", "tables", "Saved strategies"), ("holdout", "charts", "Hold-out"))]
+OUTPUTS = [{"key": k, "source": src, "render": "lineChart" if src == "charts" else "table", "label": label, "fields": fields.of(k), **({"primary": True} if k == "tiles" else {})} for src, keys in {
+    "tables": {"tiles": "Tests", "verdict": "Verdict", "mcpt": "Shuffled prices", "search": "Shuffled prices, whole search", "vs_random": "Random entries", "lottery": "Best Sharpe by luck", "luck": "Luck measures", "windows": "Walk-forward windows", "wf_matrix": "Walk-forward matrix",
+               "splits": "Random out-of-sample", "folds": "Each fifth held back", "cpcv": "Cross-validation Sharpes", "pbo_pairs": "Winner before and after", "power": "Statistical power", "concentration": "Concentration", "skill_years": "Skill by year", "noise_runs": "Altered prices, each run",
+               "redrawn_runs": "Redrawn history, each run", "parameters": "Every combination", "nudge": "Parameters nudged", "sensitivity": "One parameter at a time", "pair": "Two parameters together", "cost_sweep": "Costs", "execution": "Fills", "exits": "Exits moved", "stops": "Stops moved", "fewer_wins": "Fewer wins",
+               "mc_trades": "Trades reordered", "mc_runs": "Trades reordered, each run", "regimes": "Market regimes", "years": "Years", "unseen": "Halves of the names", "related": "Next names by size", "other_markets": "Your markets", "shocks": "Shocks", "shifted": "Later starts", "breaking": "Breaking points",
+               "data": "Data quality", "sanity": "Look-ahead", "alarm": "Expected range", "peers": "Saved strategies", "invariants": "Broken invariants"},
+    "charts": {"edge": "Skill and market", "walk_forward": "Walk-forward", "cpcv_paths": "Cross-validation paths", "power_years": "Power by years of history", "noise": "Altered price history", "redrawn": "Redrawn price history", "shock_lines": "Account around each shock", "expected": "Expected live performance", "holdout": "Hold-out"}}.items() for k, label in keys.items()]
 
 
 def run(payload: dict[str, Any] | None = None, progress=None) -> dict[str, Any]:

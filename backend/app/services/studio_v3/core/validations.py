@@ -41,6 +41,16 @@ def listing(sid: str) -> dict:
     return {"validations": out[::-1], "version": now, "signed": store.kv_get(f"signed:{sid}", [])}
 
 
+def between(sid: str, first: str, second: str) -> dict:
+    """What differs between any two validations of a strategy: every test in both, and the two setups."""
+    kept = {v["job_id"]: v for v in store.kv_get(f"validations:{sid}", [])}
+    if first not in kept or second not in kept:
+        raise KeyError("Unknown validation")
+    a, b = kept[first], kept[second]
+    rows = [{"test": verdict.NAMES.get(k, k), "unit": verdict.TESTS[k][6] if k in verdict.TESTS else "num", "from": a["tests"].get(k, [None, None]), "to": b["tests"].get(k, [None, None])} for k in dict.fromkeys([*verdict.TESTS, *a["tests"], *b["tests"]]) if k in a["tests"] or k in b["tests"]]
+    return {"a": {k: v for k, v in a.items() if k != "tests"}, "b": {k: v for k, v in b.items() if k != "tests"}, "rows": rows}
+
+
 def sign(sid: str, version: int, name: str, note: str, actor: str) -> dict:
     if actor.startswith("agent"):
         raise ValueError("A sign-off needs a person")

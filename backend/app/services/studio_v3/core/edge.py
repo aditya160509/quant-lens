@@ -54,8 +54,10 @@ def p_above_zero(r: np.ndarray, lags: int | None = None) -> tuple[float, float]:
 
 
 def said(who: str, gain: float, p: float) -> str:
-    """The skill in a sentence: what was earned beyond holding the same names in the same size, and how easily luck explains it."""
-    return f"{who} lost {-gain:.1%} a year against holding the same names in the same size" if gain < 0 else f"{who} earned {gain:.1%} a year beyond holding the same names in the same size{', which luck explains easily' if p > 0.15 else ', which could be luck' if p > 0.05 else ''} (p {p:.2f})"
+    """The skill in a few words: what is left beyond holding the same names in the same size, and how easily luck explains it."""
+    if gain < 0:
+        return f"{who} earns {-gain:.1%} a year less than holding the same names in the same size"
+    return f"only {gain:.1%} a year is skill, and luck explains that easily" if p > 0.15 else f"{gain:.1%} a year is skill, which could still be luck" if p > 0.05 else f"{gain:.1%} a year is skill, and luck does not explain it"
 
 
 def _blocks(rng, n: int, runs: int, length: int, days: int | None = None) -> np.ndarray:
@@ -119,33 +121,34 @@ def random_splits(skills: np.ndarray, seed: int, runs: int = 500, share: float =
     return {"unseen": rows, "above_zero": float(np.mean(np.array(rows) > 0)), "folds": folds}
 
 
-def concentration(skill: np.ndarray, years: np.ndarray, pnl: np.ndarray, names: np.ndarray, symbols) -> list[dict]:
-    """How much of the result hangs on a few days, one year or one name: the total without them."""
-    total = float(skill.sum())
-    best = np.sort(skill)[::-1]
-    rows = [{"without": f"the best {n} days", "left": float(total - best[:n].sum()), "of": total, "unit": "return"} for n in (5, 10)]
+def concentration(skill: np.ndarray, years: np.ndarray, pnl: np.ndarray, names: np.ndarray, symbols, days: tuple[int, ...] = (5, 10), others: int = 1) -> list[dict]:
+    """How much of the result hangs on a few days, years or names: the share of the total left without them."""
+    def row(kind: str, without: str, left: float, of: float, unit: str) -> dict:
+        return {"kind": kind, "without": without, "left": left, "of": of, "kept": left / of if of > 0 else None, "unit": unit}
+
+    total, best = float(skill.sum()), np.sort(skill)[::-1]
+    rows = [row("days", f"the best {n} days", float(total - best[:n].sum()), total, "return") for n in days]
     by = {int(y): float(skill[years == y].sum()) for y in np.unique(years)}
-    if len(by) > 1:
-        top = max(by, key=by.get)
-        rows.append({"without": str(top), "left": total - by[top], "of": total, "unit": "return"})
-    ids = np.unique(names)
-    if len(ids) > 1:
-        each = {int(i): float(pnl[names == i].sum()) for i in ids}
-        top = max(each, key=each.get)
-        rows.append({"without": symbols[top], "left": float(pnl.sum() - each[top]), "of": float(pnl.sum()), "unit": "money"})
+    if len(by) > others:
+        top = sorted(by, key=by.get, reverse=True)[:others]
+        rows.append(row("years", ", ".join(str(y) for y in sorted(top)), total - sum(by[y] for y in top), total, "return"))
+    each = {int(i): float(pnl[names == i].sum()) for i in np.unique(names)}
+    if len(each) > others:
+        top = sorted(each, key=each.get, reverse=True)[:others]
+        rows.append(row("names", ", ".join(symbols[i] for i in top), float(pnl.sum()) - sum(each[i] for i in top), float(pnl.sum()), "money"))
     return rows
 
 
-def fading(skill: np.ndarray, dates) -> dict | None:
-    """Skill by year, and whether the second half is weaker than the first by more than chance."""
+def fading(skill: np.ndarray, dates, cut: float = 0.5) -> dict | None:
+    """Skill by year, and whether the later part is weaker than the earlier one by more than chance."""
     n = len(skill)
     if n < 500:
         return None
-    a, b = skill[: n // 2], skill[n // 2:]
+    a, b = skill[: int(n * cut)], skill[int(n * cut):]
     gap = a.mean() - b.mean()
     t = float(gap / math.sqrt(a.var(ddof=1) / len(a) + b.var(ddof=1) / len(b)))
     year = dates[1:].year.to_numpy()
-    return {"first": sharpe(a), "second": sharpe(b), "p": float(st.norm.sf(t)), "years": [{"year": int(y), "skill": float(skill[year == y].sum())} for y in np.unique(year)]}
+    return {"first": sharpe(a), "second": sharpe(b), "p": float(st.norm.sf(t)), "cut": str(dates[int(n * cut)].date()), "years": [{"year": int(y), "skill": float(skill[year == y].sum())} for y in np.unique(year)]}
 
 
 def reordered(bars, order: np.ndarray, clustered: bool = False, decay: float = 0.94):
@@ -162,9 +165,13 @@ def reordered(bars, order: np.ndarray, clustered: bool = False, decay: float = 0
     return bars.like(out)
 
 
-def shuffled(bars, rng):
-    """The same days in random order: same drift, same ranges, names still move together, no pattern in time."""
-    return reordered(bars, 1 + rng.permutation(len(bars["close"]) - 1))
+def shuffled(bars, rng, length: int = 1):
+    """The same days in random order: same drift, same ranges, names still move together, no pattern in time. In runs of `length` days, patterns shorter than a run stay."""
+    n = len(bars["close"]) - 1
+    if length < 2:
+        return reordered(bars, 1 + rng.permutation(n))
+    parts = np.array_split(np.arange(n), max(2, round(n / length)))
+    return reordered(bars, 1 + np.concatenate([parts[i] for i in rng.permutation(len(parts))]))
 
 
 def redrawn(bars, rng, length: int = 60):
