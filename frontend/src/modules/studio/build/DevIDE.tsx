@@ -1236,7 +1236,7 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
   const rightPanel = (
       <Panel id="right" minSize={0}>
       <aside className="dv-side" inert={!chartOpen}>
-        {chartSeen.current ? <div className="dv-chartpane" hidden={!chartOpen}><PaneBoundary name="Chart"><DevChart onMark={markToCode} onNote={openBarThread} notes={[...new Set(cmts.filter((c) => c.date && !c.resolved && (!c.symbol || c.symbol === (dbg?.symbol ?? symbol).toUpperCase())).map((c) => c.date!))]} symbol={dbg?.symbol ?? symbol} drawKey={strategyId ?? "new"} prev={prev} pausedAt={dbg?.date ?? null} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={replayGo} max={maxChart} onMax={() => setMaxChart((x) => !x)} onAddIndicator={addIndicator} /></PaneBoundary></div> : null}
+        {chartSeen.current ? <div className="dv-chartpane" hidden={!chartOpen}><PaneBoundary name="Chart"><DevChart onMark={markToCode} onNote={openBarThread} notes={[...new Set(cmts.filter((c) => c.date && !c.resolved && (!c.symbol || c.symbol === (dbg?.symbol ?? symbol).toUpperCase())).map((c) => c.date!))]} symbol={dbg?.symbol ?? symbol} drawKey={strategyId ?? "new"} prev={prev} pausedAt={dbg?.date ?? null} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed} onGo={replayGo} max={maxChart} onMax={() => setMaxChart((x) => !x)} onAddIndicator={addIndicator} onExit={() => { setPlaying(false); setDbg(null); onPause?.(null); }} /></PaneBoundary></div> : null}
       </aside>
       </Panel>
   );
@@ -1306,7 +1306,6 @@ export function DevIDE({ tools, settings, spec, edit, symbol, prev, side, canRun
         <span style={{ flex: 1 }} />
         {quick && ["queued", "running"].includes(quick.status) ? <span className="dv-runchip">{quick.progress?.partial ? `bar ${quick.progress.partial.bars?.toLocaleString() ?? "…"} · ${quick.progress.partial.symbols ?? "…"} symbols · ${quick.progress.partial.elapsed_seconds?.toFixed(1) ?? "0"} s of ${quick.progress.partial.budget_seconds ?? "…"} s` : `${quick.level} run ${quick.progress?.percent ?? 0}%`}</span> : null}
         {trial}
-        {open_.chart ? <a href="https://www.vela.dev" target="_blank" rel="noreferrer">Vela™</a> : null}
         <span title={[lastPreview ? `Preview ran at ${lastPreview}` : "", prev?.usage ? `${prev.usage.seconds} s of ${prev.usage.seconds_limit} s, ${Math.round(prev.usage.memory_mb)} MB of ${(prev.usage.memory_limit_mb / 1024).toFixed(0)} GB` : ""].filter(Boolean).join("\n") || undefined}>{prev ? (prev.status === "ok" ? `${symbol}${prev.bars?.length ? ` · data to ${prev.bars.at(-1)!.date}` : ""}` : prev.status) : "no preview"}</span><NotifyBell />
       </footer>
 

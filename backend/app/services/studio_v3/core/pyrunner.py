@@ -466,6 +466,39 @@ class Ctx:
         if self._plots is not None and color and len(self._draw["bg"]) < 50_000:
             self._draw["bg"].append({"date": self.date, "color": _color(color)})
 
+    def barcolor(self, color):
+        """Colour the current candle, e.g. ctx.barcolor("orange") on a signal bar."""
+        if self._plots is not None and color and len(self._draw["bars"]) < 50_000:
+            self._draw["bars"].append({"date": self.date, "symbol": self.symbol, "color": _color(color)})
+
+    def line(self, x1, y1, x2=None, y2=None, color=None, width=1, key=None):
+        """Draw a line between two dates and prices; x2 defaults to this bar and y2 to y1. Drawing again with the same key moves it."""
+        self._shape("line", key, x1, y1, x2, y1 if y2 is None else y2, color, "", width)
+
+    def box(self, x1, top, x2=None, bottom=None, color=None, text="", key=None):
+        """Draw a shaded box between two dates and two prices; x2 defaults to this bar. The same key moves it."""
+        self._shape("box", key, x1, top, x2, top if bottom is None else bottom, color, text)
+
+    def label(self, y, text, x=None, color=None, key=None):
+        """Write text at a price on this bar, or on the date x. The same key moves it."""
+        self._shape("label", key, x, y, x, y, color, text)
+
+    def _shape(self, kind, key, x1, y1, x2, y2, color, text, width=1):
+        if self._plots is None:
+            return
+        first, last = (str(x if x is not None else self.date)[:10] for x in (x1, x2))
+        date.fromisoformat(first), date.fromisoformat(last)
+        if not (math.isfinite(float(y1)) and math.isfinite(float(y2))):
+            return
+        shape = {"kind": kind, "key": None if key is None else str(key)[:64], "symbol": self.symbol, "x1": first, "y1": float(y1), "x2": last, "y2": float(y2),
+                 "color": _color(color), "text": str(text)[:128], "width": max(1, min(int(width or 1), 6))}
+        shapes = self._draw["shapes"]
+        at = next((i for i, old in enumerate(shapes) if key is not None and (old["kind"], old["key"], old["symbol"]) == (kind, shape["key"], self.symbol)), None)
+        if at is not None:
+            shapes[at] = shape
+        elif len(shapes) < 500:
+            shapes.append(shape)
+
     def mark(self, symbol, label):
         """Attach a labeled marker to a symbol on the current bar."""
         if symbol not in self._symbols:
@@ -1630,7 +1663,7 @@ def main():
     benchmark = z.get("benchmark")
     T, N = fields["close"].shape
     logs, plots, plot_charts, marks, tables = [], {}, {}, [], {}
-    draw = {"styles": {}, "hlines": [], "fills": [], "bg": []}
+    draw = {"styles": {}, "hlines": [], "fills": [], "bg": [], "bars": [], "shapes": []}
     order_lines = {}
     invariants = {"count": 0, "rows": []}
     ctx = None

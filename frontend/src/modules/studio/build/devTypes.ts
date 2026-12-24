@@ -2,7 +2,9 @@
 export type Log = { date: string; symbol: string | null; line: number; text: string; level: string; fields?: Record<string, unknown> | null };
 export type Point = { date: string; symbol: string | null; value: number | null };
 export type Frame = { file: string; line: number; column: number; function: string };
-export type Draw = { styles: Record<string, { color: string | null; width: number; style: string }>; hlines: { value: number; chart: string; color: string | null; name: string }[]; fills: { a: string; b: string; color: string | null }[]; bg: { date: string; color: string }[] };
+export type Draw = { styles: Record<string, { color: string | null; width: number; style: string }>; hlines: { value: number; chart: string; color: string | null; name: string }[]; fills: { a: string; b: string; color: string | null }[]; bg: { date: string; color: string }[]; bars?: { date: string; symbol: string | null; color: string }[]; shapes?: DrawShape[] };
+/** A line, box or label placed by the strategy code (ctx.line, ctx.box, ctx.label). */
+export type DrawShape = { kind: "line" | "box" | "label"; key: string | null; symbol: string | null; x1: string; y1: number; x2: string; y2: number; color: string | null; text: string; width: number };
 export type DevPreview = {
   status: string; reason?: string; line?: number | null;
   problem?: { file?: string | null; line?: number | null; column?: number | null; exception_type?: string | null; traceback?: Frame[] | null } | null;

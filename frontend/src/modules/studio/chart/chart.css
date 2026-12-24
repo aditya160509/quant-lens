@@ -1,0 +1,89 @@
+/* Build's chart: one bar above, one below, panels beside the plot. */
+.ch { position: relative; height: 100%; min-width: 0; min-height: 0; display: grid; grid-template: "bar" 36px "main" minmax(0, 1fr) "foot" 34px / minmax(0, 1fr); container: chart / inline-size; font-size: 12.5px; }
+.ch[data-max] { grid-template: "watch bar" 36px "watch main" minmax(0, 1fr) "watch foot" 34px / 208px minmax(0, 1fr); }
+.ch-bar, .ch-foot { display: flex; align-items: center; gap: 2px; padding: 0 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ch-bar { grid-area: bar; border-bottom: 1px solid var(--line); }
+.ch-foot { grid-area: foot; border-top: 1px solid var(--line); }
+.ch-gap { flex: 1; }
+.ch-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; white-space: nowrap; cursor: pointer; }
+.ch-btn:hover:not(:disabled), .ch-pop[open] > .ch-btn { background: color-mix(in oklab, var(--text) 7%, transparent); color: var(--text); }
+.ch-btn[aria-pressed="true"], .ch-btn[data-on] { background: color-mix(in oklab, var(--text) 10%, transparent); color: var(--text); }
+.ch-btn:disabled { opacity: .35; cursor: default; }
+.ch-btn > svg:last-child:not(:first-child) { color: var(--text-4); }
+.ch-sym { padding: 0 8px; } .ch-sym b { font-size: 13px; font-weight: 600; color: var(--text); } .ch-sym svg { color: var(--text-3); }
+.ch-pop > summary.ch-btn { padding: 0 6px; gap: 5px; font-size: inherit; }
+.ch-pop .dv-menu { position: fixed; right: auto; overflow: auto; min-width: 176px; }
+.ch-pop .dv-menu button { justify-content: flex-start; gap: 10px; }
+.ch-pop .dv-menu button[aria-checked="true"]::after { margin-left: auto; }
+.ch-seg { flex: none; display: inline-flex; gap: 1px; }
+.ch-seg button { height: 28px; min-width: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: none; color: var(--text-3); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.ch-seg button:hover { color: var(--text); background: color-mix(in oklab, var(--text) 6%, transparent); }
+.ch-seg button[aria-pressed="true"] { color: var(--text); background: color-mix(in oklab, var(--text) 10%, transparent); }
+.ch-select, .ch-date { flex: none; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; color-scheme: inherit; }
+.ch-select option { background: var(--panel); color: var(--text); }
+.ch-select:hover, .ch-date:hover { background: color-mix(in oklab, var(--text) 6%, transparent); color: var(--text); }
+.ch-date { width: 118px; }
+.ch-foot input[type="range"] { flex: 1 1 120px; min-width: 60px; margin: 0 8px; accent-color: var(--text-2); }
+.ch-trades { flex: none; display: inline-flex; align-items: center; gap: 1px; } .ch-trades output { min-width: 30px; padding: 0 4px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ch-vela { flex: none; padding: 6px; color: var(--text-4); font-size: 11px; text-decoration: none; } .ch-vela:hover { color: var(--text); }
+.ch-warn { color: var(--warn); }
+.ch :is(button, summary, select, input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.ch-main { grid-area: main; display: flex; min-width: 0; min-height: 0; }
+.ch-plot { position: relative; flex: 1; min-width: 0; min-height: 0; } .ch-plot[hidden] { display: none; }
+.ch-canvas { position: absolute; inset: 0; overflow: hidden; }
+.ch-legend { position: absolute; top: 6px; left: 6px; max-width: calc(100% - 84px); padding: 0 6px; border-radius: 4px; background: color-mix(in oklab, var(--island) 66%, transparent); z-index: 5; display: flex; gap: 10px; overflow: hidden; white-space: nowrap; font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.ch-canvas[data-rail] ~ .ch-legend { left: 50px; max-width: calc(100% - 128px); }
+.ch-legend i, .ch-legend em { font-style: normal; color: var(--text-3); margin-right: 4px; } .ch-legend em { margin: 0 0 0 5px; } .ch-legend b { font-weight: 500; color: var(--text); }
+.ch .up { color: var(--up); } .ch .down { color: var(--down); }
+.ch-ramp { display: inline-flex; align-items: center; } .ch-ramp u { width: 72px; height: 6px; border-radius: 2px; }
+.ch-msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--text-3); } .ch-msg p { margin: 0; }
+.ch-dw { position: absolute; top: 34px; right: 76px; z-index: 6; max-height: calc(100% - 60px); overflow: auto; padding: 8px 10px; border-radius: 8px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.ch-dw dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 4px 0 0; } .ch-dw dt { color: var(--text-2); } .ch-dw dd { margin: 0; text-align: right; }
+.ch-grid { flex: 1; min-width: 0; min-height: 0; } .ch:has(.ch-grid) { grid-template-rows: 36px minmax(0, 1fr) 0; } .ch-foot[hidden] { display: none; }
+.ch-grid .vela-ws-grid[data-multi="1"] .vela-cell[data-active="1"]::after { border-color: var(--line-2) !important; border-width: 1px !important; box-shadow: none !important; }
+
+.ch-panel { flex: none; width: min(300px, 60%); display: grid; grid-template-rows: 34px minmax(0, 1fr); border-left: 1px solid var(--line); min-height: 0; }
+.ch-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 5px 0 12px; } .ch-panel > header b { font-weight: 500; }
+.ch-panel .icon-btn, .ch-watch .icon-btn { width: 24px; height: 24px; color: var(--text-3); } .ch-panel .icon-btn:hover, .ch-watch .icon-btn:hover { color: var(--text); }
+.ch-panel-body { overflow: auto; padding: 0 4px 10px; overscroll-behavior: contain; }
+.ch-tabs { display: flex; gap: 2px; margin-left: -8px; } .ch-tabs button { height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--text-3); font: inherit; cursor: pointer; } .ch-tabs button:hover { color: var(--text); } .ch-tabs button[aria-selected="true"] { color: var(--text); background: color-mix(in oklab, var(--text) 9%, transparent); }
+.ch-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ch-table th { position: sticky; top: 0; z-index: 1; padding: 4px 6px; background: var(--island); color: var(--text-3); font-weight: 400; text-align: right; } .ch-table td { height: 26px; padding: 0 6px; text-align: right; color: var(--text-2); }
+.ch-table :is(th, td):first-child { text-align: left; padding-left: 8px; } .ch-table td:first-child { color: var(--text); } .ch-table td button { all: unset; cursor: pointer; }
+.ch-table td:has(svg) { width: 60px; } .ch-table svg { display: block; }
+.ch-table tbody tr:hover { background: color-mix(in oklab, var(--text) 4%, transparent); } .ch-table tr[aria-selected="true"] { background: color-mix(in oklab, var(--text) 8%, transparent); }
+.ch-table td.up { color: var(--up); } .ch-table td.down { color: var(--down); }
+.ch-season td:nth-child(3) { width: 45%; } .ch-season td > span { position: relative; display: block; height: 10px; } .ch-season u { position: absolute; top: 0; bottom: 0; border-radius: 1px; background: currentColor; }
+.ch-panel h5, .ch-watch h5 { display: flex; align-items: center; justify-content: space-between; height: 28px; margin: 6px 0 0; padding: 0 0 0 8px; font-size: 12px; font-weight: 400; color: var(--text-3); } .ch-panel h5 span { display: flex; }
+.ch-obj { display: flex; align-items: center; height: 28px; padding: 0 0 0 8px; border-radius: 6px; } .ch-obj:hover { background: color-mix(in oklab, var(--text) 5%, transparent); } .ch-obj[data-on] { background: color-mix(in oklab, var(--text) 9%, transparent); }
+.ch-obj-name { flex: 1; min-width: 0; overflow: hidden; border: 0; padding: 0; background: none; color: var(--text); font: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.ch-obj[data-off] .ch-obj-name { color: var(--text-4); } .ch-obj output { padding: 0 6px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ch-obj .icon-btn:not([aria-pressed="true"]) { opacity: 0; } .ch-obj:is(:hover, :focus-within, [data-off]) .icon-btn { opacity: 1; }
+.ch-obj input[type="color"] { flex: none; width: 14px; height: 14px; margin-right: 8px; padding: 0; border: 0; border-radius: 3px; background: none; cursor: pointer; } .ch-obj input::-webkit-color-swatch-wrapper { padding: 0; } .ch-obj input::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.ch-none { margin: 0; padding: 24px 12px; text-align: center; color: var(--text-3); }
+
+.ch-watch { grid-area: watch; display: grid; grid-template-rows: 36px minmax(0, 1fr); min-height: 0; border-right: 1px solid var(--line); }
+.ch-watch form { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; border-bottom: 1px solid var(--line); } .ch-watch form .input { flex: 1; min-width: 0; height: 26px; border: 0; background: none; box-shadow: none; }
+.ch-watch > div { overflow: auto; padding: 4px; }
+.ch-watch-row { display: flex; align-items: center; height: 28px; border-radius: 6px; } .ch-watch-row:hover { background: color-mix(in oklab, var(--text) 5%, transparent); } .ch-watch-row[aria-selected="true"] { background: color-mix(in oklab, var(--text) 9%, transparent); }
+.ch-watch-row > button:first-child { flex: 1; display: grid; grid-template-columns: 1fr auto 58px; gap: 6px; height: 100%; align-items: center; padding: 0 6px; border: 0; background: none; color: var(--text-2); font: inherit; font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; } .ch-watch-row b { font-weight: 500; color: var(--text); text-align: left; }
+.ch-watch-row .icon-btn { display: none; } .ch-watch-row:is(:hover, :focus-within) .icon-btn { display: grid; }
+
+.ch-search { width: min(480px, calc(100vw - 24px)); max-height: 60vh; margin: 12vh auto auto; padding: 0; border: 0; border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2), 0 8px 24px oklch(0 0 0 / .25), 0 24px 64px oklch(0 0 0 / .35); overflow: hidden; }
+.ch-search[open] { display: grid; grid-template-rows: 48px minmax(0, 1fr); } .ch-search::backdrop { background: oklch(0 0 0 / .45); }
+.ch .ch-search input:focus-visible { outline: 0; }
+.ch-search label { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--text-3); } .ch-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: 500 15px var(--font); }
+.ch-search-list { overflow: auto; padding: 6px; } .ch-search-list > div { display: flex; align-items: center; height: 34px; padding-right: 4px; border-radius: 6px; } .ch-search-list > div[aria-selected="true"] { background: color-mix(in oklab, var(--text) 8%, transparent); }
+.ch-search-list > div > button:first-child { flex: 1; display: flex; gap: 12px; height: 100%; align-items: center; padding: 0 10px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 13px; cursor: pointer; } .ch-search-list b { min-width: 64px; font-weight: 500; color: var(--text); text-align: left; }
+.ch-search-list .icon-btn { width: 28px; height: 28px; opacity: 0; color: var(--text-3); } .ch-search-list > div:is([aria-selected="true"], :hover) .icon-btn, .ch-search-list .icon-btn[aria-pressed="true"] { opacity: 1; } .ch-search-list .icon-btn[aria-pressed="true"] { color: var(--text); }
+.ch-search-list p { margin: 0; padding: 20px; text-align: center; color: var(--text-3); }
+
+@container chart (max-width: 820px) { .ch-main { position: relative; } .ch-panel { position: absolute; inset: 0 0 0 auto; z-index: 25; width: min(300px, 100%); background: var(--island); box-shadow: -12px 0 32px oklch(0 0 0 / .28); } }
+@container chart (max-width: 620px) { .ch-wide, .ch-opt, .ch-legend .ch-ramp { display: none; } .ch-ranges { display: none; } }
+@container chart (max-width: 440px) { .ch-date { display: none; } }
+@media (max-width: 760px) { .ch[data-max] { grid-template: "bar" 44px "main" minmax(0, 1fr) "foot" 44px / minmax(0, 1fr); } .ch-watch { display: none; } .ch { grid-template-rows: 44px minmax(0, 1fr) 44px; } .ch-btn, .ch-seg button { min-width: 36px; height: 36px; } .ch-search input { font-size: 16px; } }
+/* Vela's own parts: its legend starts under ours, and the bar's pencil hides the drawing rail, so its second switch goes. */
+.ch-canvas > div > div:first-child > div[style*="flex-direction: column"][style*="top: 8px"] { margin-top: 20px; }
+.ch-canvas .vela-dtb-collapse { display: none; }
+.ch-dialogs { position: fixed; inset: 0; z-index: 300; pointer-events: none; } .ch-dialogs > * { pointer-events: auto; } .ch-dialogs * { text-transform: none !important; letter-spacing: normal !important; }

@@ -1,133 +1,77 @@
 "use client";
 
-import { Blocks, CandlestickChart, ChartArea, ChartBarBig, ChartCandlestick, ChartColumn, ChartColumnIncreasing, ChartColumnStacked, ChartLine, ChartNoAxesColumn, ChartScatter, ChevronDown, ChevronLeft, ChevronRight, Columns3, Download, Eye, GitCompareArrows, ArrowLeft, Bookmark, Grid3x3, List, Maximize2, Minimize2, Pause, Play, Plus, Settings2, SlidersHorizontal, SquareFunction, TrendingUpDown, Waves, X, type LucideIcon } from "lucide-react";
+import { Blocks, CandlestickChart, ChartArea, ChartBarBig, ChartCandlestick, ChartColumn, ChartColumnIncreasing, ChartColumnStacked, ChartLine, ChartNoAxesColumn, ChartScatter, ChevronLeft, ChevronRight, Columns3, Flame, Grid2x2, Grid3x3, Layers, Maximize2, Minimize2, Pause, Pencil, Play, Redo2, Search, Settings2, SquareFunction, Table2, TrendingUpDown, Undo2, Waves, X, type LucideIcon } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import toast from "react-hot-toast";
 import type { Vela as VelaChart } from "@luxalgo/vela";
 import { studio } from "../api";
-import { ChartGrid } from "./ChartGrid";
-import { minMax } from "./devStats";
-import { DERIVED, transformBars } from "../chart/bars";
+import { DERIVED, type Ohlcv, transformBars } from "../chart/bars";
+import { ObjectsPanel, type PlotRow, StatsPanel, type SymRow, Watchlist } from "../chart/ChartPanels";
+import { ChartSettings, type SettingsPage } from "../chart/ChartSettings";
 import { toCsv } from "../chart/csv";
+import { paint, type TradeMark } from "../chart/layers";
+import { Legend } from "../chart/Legend";
+import { Pop } from "../chart/Pop";
+import { SymbolSearch } from "../chart/SymbolSearch";
+import { boot, cv, feed, groupType, push, tint } from "../chart/vela";
+import { decodeLink, encodeLink, load, pullChart, readView, saveView, type Spread, store, TFS, TOOL_GROUPS, TOOL_KEYS, type View, VIEW0 } from "../chart/view";
+import { closeShare, firstAt, relativeVolume } from "../chart/volume";
+import "../chart/chart.css";
+import { ChartGrid } from "./ChartGrid";
+import type { DevPreview } from "./devTypes";
 import { type IndicatorInfo, IndicatorPicker } from "./IndicatorPicker";
-import type { DevPreview, Draw } from "./devTypes";
 
 type Bar = { time: string; open: number; high: number; low: number; close: number; volume: number };
-
-type Pt = { time: number; value: number | null };
-/** What the Vela natives read: ctx.plot series, held spans, the paused bar. Written by DevChart, read by the one chart on screen. */
-const feed = { tradeLines: [] as { price: number; color: string; title: string; from: number; to: number }[], plots: {} as Record<string, Pt[]>, colors: {} as Record<string, string>, draw: null as Draw | null, own: {} as Record<string, boolean>, groups: {} as Record<string, string[]>, hidden: new Set<string>(), over: {} as Record<string, string>, bg: [] as { from: number; to: number; color: string }[], spans: [] as { from: number; to: number; color: string }[], subs: new Set<() => void>() };
-const push = () => feed.subs.forEach((f) => f());
-let probe: CanvasRenderingContext2D | null = null;
-/** A theme token as #rrggbb (tokens resolve to lab() in the browser; Vela wants hex). Read on the chart's own element, where the tokens live. */
-const cv = (n: string, el: Element = document.body) => {
-  probe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  const v = getComputedStyle(el).getPropertyValue(n).trim(); if (!probe || !v) return "";
-  probe.clearRect(0, 0, 1, 1); probe.fillStyle = v; probe.fillRect(0, 0, 1, 1);
-  const [r, g, b] = probe.getImageData(0, 0, 1, 1).data; return `#${[r, g, b].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
-};
-const tint = (c: string, a: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c + a : c);
-let booted: ReturnType<typeof boot> | null = null;
-/** Five flyouts instead of a column of single tools (TradingView-style groups). */
-const TOOL_GROUPS: { id: string; label: string; tools: import("@luxalgo/vela").DrawingTypeKey[] }[] = [
-  { id: "lines", label: "Lines", tools: ["trendline", "ray", "extendedline", "hline", "hray", "vline", "crossline", "parallelchannel", "regressionchannel"] },
-  { id: "fib", label: "Fibonacci and Gann", tools: ["fibretracement", "fibextension", "fibfan", "fibtimezones", "pitchfork", "gannfan", "gannbox"] },
-  { id: "shapes", label: "Shapes", tools: ["box", "ellipse", "triangle", "polyline", "freehand", "highlighter", "arrow"] },
-  { id: "text", label: "Text and marks", tools: ["text", "note", "callout", "pricelabel", "flagmark", "arrowmarkup", "arrowmarkdown"] },
-  { id: "measure", label: "Measure", tools: ["datepricerange", "position", "anchoredvwap", "fixedrangevp"] },
-];
-const known = new Set<string>();
-let groupType: ((group: string, title: string, paneHint: "price" | "new") => string) | null = null;
-/** Vela loads in the browser only; the native indicators that paint our plots and spans register here. */
-function boot() {
-  return Promise.all([import("@luxalgo/vela"), import("@luxalgo/vela/plugin")]).then(([{ Vela, createTheme }, { registerNativeIndicator, stableSeriesId }]) => {
-    // One type per plot group, registered on first use, so each legend reads the indicator's own name ("RSI(14)").
-    groupType = (group, title, paneHint) => { const type = `atlas.g.${group}`; if (!known.has(type)) { known.add(type); register(type, title, paneHint); } return type; };
-    const register = (type: string, title: string, paneHint: "price" | "new") => registerNativeIndicator({
-      type, title, paneHint, overlay: paneHint === "price", multiInstance: true,
-      inputsSchema: () => [{ key: "name", title: "Name", type: "string", defval: "" }], defaultInputs: () => ({ name: "" }),
-      create: () => {
-        let ctx: import("@luxalgo/vela/plugin").NativeIndicatorContext | null = null, name = "", off = () => {};
-        // One instance per group: every output of one indicator (`RSI(14).rsi`, ...) shares its pane, fills and level lines, as on TradingView.
-        const run = () => {
-          const names = feed.groups[name]; if (!ctx || !names) return;
-          const d = feed.draw, bars = ctx.bars(), sid = (n: string) => stableSeriesId({ instanceId: "atlas.plot", kind: "line", title: n, ordinal: 0 });
-          const own = feed.own[names[0]!], prefix = name.split("|")[0]!, groups = Object.keys(feed.groups);
-          const firstOwn = groups.find((g) => feed.own[feed.groups[g]![0]!]) === name, owned = (h: { name: string }) => groups.some((g) => h.name.startsWith(`${g.split("|")[0]} `));
-          ctx.emit({
-            series: names.filter((n) => !feed.hidden.has(n)).map((n) => {
-              const by = new Map((feed.plots[n] ?? []).map((p) => [p.time, p.value])), st = d?.styles[n];
-              const kind = ({ step: "step", histogram: "histogram", area: "area", dots: "circles" } as const)[st?.style as "step"] ?? "line";
-              return { id: sid(n), title: n, paneId: "", kind, points: bars.map((b) => ({ time: b.time, value: by.get(b.time) ?? null })), style: { color: feed.over[n] ?? st?.color ?? feed.colors[n], width: st?.width ?? 1.5, lineStyle: "solid" as const } };
-            }),
-            fills: (d?.fills ?? []).filter((f) => names.includes(f.a) && names.includes(f.b) && f.a !== f.b && !feed.hidden.has(f.a) && !feed.hidden.has(f.b)).map((f, i) => ({ id: `fill${i}`, paneId: "", fromSeriesId: sid(f.a), toSeriesId: sid(f.b), color: f.color ?? tint(feed.colors[f.a]!, "1f") })),
-            priceLines: own ? (d?.hlines ?? []).filter((h) => h.chart === "own" && (h.name.startsWith(`${prefix} `) || (firstOwn && !owned(h)))).map((h, i) => ({ id: `h${i}`, paneId: "", price: h.value, color: h.color ?? "#787b86", lineStyle: "dashed" as const, width: 1, title: h.name.startsWith(`${prefix} `) ? h.name.slice(prefix.length + 1) : h.name })) : [],
-          });
-        };
-        return { start: (c, i) => { ctx = c; name = String(i.name ?? ""); off = (feed.subs.add(run), () => feed.subs.delete(run)); run(); }, onBars: run, onViewport: () => {}, setInputs: (i) => { name = String(i.name ?? ""); run(); }, suspend: () => {}, resume: run, stop: () => { off(); ctx = null; } };
-      },
-    });
-    registerNativeIndicator({
-      type: "atlas.spans", title: "Trades", paneHint: "price", overlay: true, legend: false,
-      inputsSchema: () => [], defaultInputs: () => ({}),
-      create: () => {
-        let ctx: import("@luxalgo/vela/plugin").NativeIndicatorContext | null = null, off = () => {};
-        const run = () => ctx?.emit({
-          backgrounds: [...feed.spans, ...feed.bg].map((x, i) => ({ id: `span${i}`, paneId: "", from: x.from, to: x.to, color: x.color, overlay: true })),
-          priceLines: [...(feed.draw?.hlines ?? []).filter((h) => h.chart === "main").map((h, i) => ({ id: `h${i}`, paneId: "", price: h.value, color: h.color ?? "#888888", lineStyle: "dashed" as const, width: 1, title: h.name })),],
-          // The trade under the cursor: entry, exit, MAE, MFE, stop and target levels drawn across its holding span.
-          lines: feed.tradeLines.map((l, i) => ({ id: `t${i}`, paneId: "", xloc: "bar_time" as const, x1: l.from, y1: l.price, x2: l.to, y2: l.price, extend: "none" as const, color: l.color, invisible: false, width: 1, style: "dashed" as const, arrowLeft: false, arrowRight: false, overlay: true })),
-          labels: feed.tradeLines.map((l, i) => ({ id: `tl${i}`, paneId: "", xloc: "bar_time" as const, x: l.from, y: l.price, yloc: "price" as const, text: l.title, style: "label_left" as const, color: "#00000000", textColor: l.color, size: "small" as const, textAlign: "left" as const, fontFamily: "default" as const, noFill: true })),
-        });
-        return { start: (c) => { ctx = c; off = (feed.subs.add(run), () => feed.subs.delete(run)); run(); }, onBars: run, onViewport: () => {}, setInputs: () => {}, suspend: () => {}, resume: run, stop: () => { off(); ctx = null; } };
-      },
-    });
-    return { Vela, createTheme };
-  });
-}
+type Pts = { date: string; symbol?: string | null; value: number | null }[];
 const ms = (d: string) => Date.parse(d);
+/** Typical time between bars, for the empty space kept after the last one. */
+const gap = (d: Ohlcv[]) => (d.length > 1 ? (d.at(-1)!.time - d[Math.max(0, d.length - 21)]!.time) / Math.min(20, d.length - 1) : 864e5);
+const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 export const SPEEDS = [1, 2, 5, 10, 20, 50];
-const RANGES = ["1M", "3M", "6M", "1Y", "5Y", "YTD", "ALL"] as const;
-const STYLES = [["candles", "Candles"], ["hollow", "Hollow candles"], ["bars", "OHLC bars"], ["heikinashi", "Heikin-Ashi"], ["line", "Line"], ["linemarkers", "Line with markers"], ["stepline", "Step line"], ["area", "Area"], ["baseline", "Baseline"], ["columns", "Columns"], ["renko", "Renko (ATR 14 box)"], ["linebreak", "Line break (3)"], ["kagi", "Kagi (ATR 14)"], ["pnf", "Point and figure (ATR 14, 3 box)"], ["range", "Range bars (ATR 14)"]] as const;
-const STYLE_ICON: Record<string, LucideIcon> = { candles: ChartCandlestick, hollow: CandlestickChart, bars: ChartNoAxesColumn, heikinashi: ChartColumnStacked, line: ChartLine, linemarkers: ChartScatter, stepline: ChartColumnIncreasing, area: ChartArea, baseline: Waves, columns: ChartColumn, renko: Blocks, linebreak: Columns3, kagi: TrendingUpDown, pnf: Grid3x3, range: ChartBarBig };
+const RANGES = ["1M", "3M", "6M", "1Y", "5Y", "ALL"] as const;
+const STYLES: Record<string, [string, LucideIcon]> = { candles: ["Candles", ChartCandlestick], hollow: ["Hollow candles", CandlestickChart], bars: ["OHLC bars", ChartNoAxesColumn], heikinashi: ["Heikin-Ashi", ChartColumnStacked], line: ["Line", ChartLine], linemarkers: ["Line with markers", ChartScatter], stepline: ["Step line", ChartColumnIncreasing], area: ["Area", ChartArea], baseline: ["Baseline", Waves], columns: ["Columns", ChartColumn], renko: ["Renko", Blocks], linebreak: ["Line break", Columns3], kagi: ["Kagi", TrendingUpDown], pnf: ["Point and figure", Grid3x3], range: ["Range bars", ChartBarBig] };
 const STYLE_GROUPS = [["Bars", ["candles", "hollow", "bars", "heikinashi"]], ["Lines and areas", ["line", "linemarkers", "stepline", "area", "baseline", "columns"]], ["Price only", ["renko", "linebreak", "kagi", "pnf", "range"]]] as const;
-const WATCH_KEY = "studio:chart:watch";
 const SCALES = [["price", "Linear"], ["log", "Log"], ["percent", "Percent"], ["indexed", "Indexed to 100"]] as const;
-type View = { style: string; scale: string; dw: boolean; blind: boolean; eq?: boolean; regime?: boolean };
-const VIEW_KEY = "studio:chart:view";
-// Drawings, view, templates, watchlist and colours mirror to the server, so they follow the user to any browser.
-const CHART_KEYS = /^studio:(drawings|chart):/;
-let chartPull: Promise<void> | null = null;
-const pullChart = () => (chartPull ??= studio<{ value: Record<string, string> | null }>("GET", "/build/prefs/chart").then((r) => { try { for (const [k, v] of Object.entries(r.value ?? {})) if (CHART_KEYS.test(k)) localStorage.setItem(k, v); } catch { /* blocked */ } }, () => undefined));
-let pushTimer: ReturnType<typeof setTimeout> | undefined;
-const pushChart = () => { clearTimeout(pushTimer); pushTimer = setTimeout(() => {
-  const out: Record<string, string> = {};
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (CHART_KEYS.test(k)) out[k] = localStorage.getItem(k)!; } } catch { return; }
-  void studio("PUT", "/build/prefs/chart", out).catch(() => undefined);
-}, 1200); };
-const readView = (): View => { try { return { style: "candles", scale: "price", dw: false, blind: false, ...JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}") }; } catch { return { style: "candles", scale: "price", dw: false, blind: false }; } };
+const TPL_KEY = "studio:chart:templates", WATCH_KEY = "studio:chart:watch", PREFS = "studio:drawings:prefs";
+const NO_NOTES: string[] = [], NO_BARS: Record<string, Bar[]> = {}, NONE: Ohlcv[] = [];
 const download = (name: string, href: string) => { const a = document.createElement("a"); a.href = href; a.download = name; a.click(); if (href.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(href)); };
+/** The view a shared link asked for (`?chart=`), read once per page load. */
+const linked = typeof window === "undefined" ? null : decodeLink(new URLSearchParams(window.location.search).get("chart"));
 
-/** The Chart page's engine over the preview window: trades, ctx.plot series, the paused bar, and replay controls that drive the debugger. */
-const NO_NOTES: string[] = [];
-const NO_BARS: Record<string, Bar[]> = {};
-const TF = "1d";
-const ck = (s: string) => `${s}|${TF}`;
-export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing, speed, onPlay, onSpeed, onGo, onMark, onNote, notes = NO_NOTES, drawKey, max, onMax, onAddIndicator }: {
+type Snap = { view: View; compare: string[]; spread: Spread | null };
+type Panel = "stats" | "objects" | null;
+
+/** Build's chart: price with the strategy's trades, plots and drawings, volume at price, and replay controls that drive the debugger. */
+export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing, speed, onPlay, onSpeed, onGo, onExit, onMark, onNote, notes = NO_NOTES, drawKey, max, onMax, onAddIndicator }: {
   symbol: string; prev: DevPreview | null; drawKey: string; pausedAt: string | null; playing: boolean; speed: number;
-  onPlay: (on: boolean) => void; onSpeed: (s: number) => void; onGo: (date: string | null, step?: 1 | -1) => void; onMark?: (date: string) => void; onNote?: (date: string) => void; notes?: string[]; max?: boolean; onMax?: () => void; onAddIndicator?: (ind: IndicatorInfo) => void;
+  onPlay: (on: boolean) => void; onSpeed: (s: number) => void; onGo: (date: string | null, step?: 1 | -1) => void; onExit?: () => void; onMark?: (date: string) => void; onNote?: (date: string) => void; notes?: string[]; max?: boolean; onMax?: () => void; onAddIndicator?: (ind: IndicatorInfo) => void;
 }) {
-  const [all, setAll] = useState<Bar[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<VelaChart | null>(null);
-  const handles = useRef(new Map<string, { h: { setVisible: (v: boolean) => void; moveTo: (t: "price" | { newPane: true }) => void; remove: () => void }; own: boolean; sig?: string }>());
-  // Symbol picker over the run's symbols (`,` and `.` step through them); the prop (debugger's paused symbol) wins when it changes.
-  const [pick, setPick] = useState<string | null>(null);
-  useEffect(() => setPick(null), [symbol]);
+  const [snap, setSnap] = useState<Snap>(() => (linked ? { view: linked.view, compare: linked.compare, spread: linked.spread } : { view: readView(), compare: [], spread: null }));
+  const { view, compare, spread } = snap;
+  // One history for view changes and drawings, newest last: a view step holds both sides, a drawing step points at Vela's own history.
+  const past = useRef<("draw" | { from: Snap; to: Snap })[]>([]), next = useRef<typeof past.current>([]), [, histTick] = useState(0);
+  const note = (step: (typeof past.current)[number]) => { past.current = [...past.current, step].slice(-100); next.current = []; histTick((n) => n + 1); };
+  const snapRef = useRef(snap); snapRef.current = snap;
+  const change = useCallback((p: Partial<Snap>) => { const from = snapRef.current, to = { ...from, ...p }; snapRef.current = to; note({ from, to }); setSnap(to); saveView(to.view); }, []);
+  const setV = useCallback((p: Partial<View>) => change({ view: { ...snapRef.current.view, ...p } }), [change]);
+  const setCompare = (c: string[]) => { if (c.join() !== compare.join()) change({ compare: c.slice(0, 6), ...(c.length && view.scale === "price" ? { view: { ...view, scale: "percent" } } : {}) }); };
+  const travel = useCallback((back: boolean) => {
+    const [a, b] = back ? [past, next] : [next, past], step = a.current.at(-1); if (!step) return;
+    a.current = a.current.slice(0, -1); b.current = [...b.current, step];
+    if (step === "draw") chart?.drawings[back ? "undo" : "redo"](); else { const s = back ? step.from : step.to; setSnap(s); saveView(s.view); }
+    histTick((n) => n + 1);
+  }, [chart]);
+
+  // Symbol: the search or the run's symbols (`,` and `.` step through them); the debugger's paused symbol wins when it changes.
+  const [pick, setPick] = useState<string | null>(linked?.sym ?? null), first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setPick(null); }, [symbol]);
   const sym = (pick ?? symbol).trim().toUpperCase();
+  const [seed, setSeed] = useState<string | null>(null);
   const perSym = useMemo(() => {
-    const m = new Map<string, { n: number; pnl: number; wins: number; dd: number; peak: number; curve: number[] }>();
+    const m = new Map<string, SymRow>();
     for (const t of [...(prev?.trades ?? [])].sort((a, b) => String(a.exit_date).localeCompare(String(b.exit_date)))) {
       const k = String(t.symbol ?? symbol).toUpperCase(), r = m.get(k) ?? { n: 0, pnl: 0, wins: 0, dd: 0, peak: 0, curve: [0] };
       r.n++; r.pnl += Number(t.pnl) || 0; if (Number(t.pnl) > 0) r.wins++;
@@ -137,281 +81,276 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     for (const r of prev?.symbol_stats ?? []) { const x = m.get(r.symbol) ?? { n: 0, pnl: 0, wins: 0, dd: 0, peak: 0, curve: [0] }; m.set(r.symbol, { ...x, n: r.trades, pnl: r.pnl, wins: r.wins, dd: r.max_dd }); }
     return [...m].sort((a, b) => b[1].n - a[1].n);
   }, [prev?.trades, prev?.symbol_stats, symbol]);
-  const [view, setView] = useState<View>(readView);
-  const setV = (p: Partial<View>) => setView((v) => { const n = { ...v, ...p }; try { localStorage.setItem(VIEW_KEY, JSON.stringify(n)); pushChart(); } catch { /* private mode */ } return n; });
-  const [compare, setCompare] = useState<string[]>([]);
-  // Compare and spread bars, keyed symbol|timeframe and dropped when the main chart's date range changes.
-  const [cmpCache, setCmpCache] = useState<{ range: string; bars: Record<string, Bar[]> }>({ range: "", bars: {} });
-  // Spread or ratio against one other symbol, with its rolling 60-day return correlation.
-  const [spread, setSpread] = useState<{ sym: string; mode: "ratio" | "diff" } | null>(null);
-  const [grid, setGrid] = useState(false);
+
+  const [grid, setGrid] = useState(false), [panel, setPanel] = useState<Panel>(null), [settings, setSettings] = useState<SettingsPage | null>(null), [picker, setPicker] = useState(false);
   // A run's trades pinned as a baseline layer: the next preview's entries diff against it.
   const [baseline, setBaseline] = useState<{ sym: string; dates: string[] } | null>(null);
-  const TPL_KEY = "studio:chart:templates";
-  const [templates, setTemplates] = useState<Record<string, View & { compare: string[] }>>(() => { try { return JSON.parse(localStorage.getItem(TPL_KEY) ?? "{}"); } catch { return {}; } });
-  const saveTemplates = (t: typeof templates) => { setTemplates(t); try { localStorage.setItem(TPL_KEY, JSON.stringify(t)); pushChart(); } catch { /* private mode */ } };
-  // The server copy lands in storage first; then view, templates and watchlist re-read it and the chart reloads drawings.
+  const [templates, setTemplates] = useState<Record<string, View & { compare: string[] }>>(() => load(TPL_KEY, {}));
+  const saveTemplates = (t: typeof templates) => { setTemplates(t); store(TPL_KEY, t); };
+  const [watch, setWatch] = useState<string[]>(() => load(WATCH_KEY, []));
+  const saveWatch = (w: string[]) => { setWatch(w); store(WATCH_KEY, w); };
+  // The server copy lands in storage first; then view, templates and watchlist re-read it and the chart loads drawings.
   const [synced, setSynced] = useState(false);
-  useEffect(() => { void pullChart().then(() => {
-    setSynced(true); setView(readView());
-    try { setTemplates(JSON.parse(localStorage.getItem(TPL_KEY) ?? "{}")); setWatch(JSON.parse(localStorage.getItem(WATCH_KEY) ?? "[]")); } catch { /* blocked */ }
-  }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [settingsOpen, setSettingsOpen] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<null | "symbols" | "months" | "regimes">(null);
-  const [picker, setPicker] = useState(false);
-  // Watchlist beside the full-page chart: the run's symbols plus ones the user adds, each with its last close and day change.
-  const [watch, setWatch] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(WATCH_KEY) ?? "[]"); } catch { return []; } });
-  const saveWatch = (w: string[]) => { setWatch(w); try { localStorage.setItem(WATCH_KEY, JSON.stringify(w)); pushChart(); } catch { /* blocked */ } };
+  useEffect(() => { void pullChart().then(() => { setSynced(true); if (!linked) setSnap((s) => ({ ...s, view: readView() })); setTemplates(load(TPL_KEY, {})); setWatch(load(WATCH_KEY, [])); }); }, []);
   const [quotes, setQuotes] = useState<Record<string, { last: number; chg: number }>>({});
   useEffect(() => {
-    const want = watch.filter((w) => !quotes[w]); if (!max || !want.length) return;
+    const want = watch.filter((w) => !quotes[w]).slice(0, 8); if (!max || !want.length) return;
     void studio<{ bars: Record<string, Bar[]> }>("GET", `/bars?symbols=${encodeURIComponent(want.join(","))}&tf=1d`).then((d) => setQuotes((q) => {
-      const next = { ...q }; for (const [k, b] of Object.entries(d.bars)) { const a = b.at(-1), z = b.at(-2); if (a) next[k] = { last: a.close, chg: z ? a.close / z.close - 1 : 0 }; } return next;
+      const out = { ...q }; for (const [k, b] of Object.entries(d.bars)) { const a = b.at(-1), z = b.at(-2); if (a) out[k] = { last: a.close, chg: z ? a.close / z.close - 1 : 0 }; } return out;
     }), () => undefined);
-  }, [max, watch]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Per-output colours picked in the Plots menu, kept per strategy.
+  }, [max, watch, quotes]);
+  // Per-output colours, kept per strategy.
   const colorKey = `studio:chart:colors:${drawKey}`;
   const [colors, setColors] = useState<Record<string, string>>({});
-  useEffect(() => { try { setColors(JSON.parse(localStorage.getItem(colorKey) ?? "{}")); } catch { setColors({}); } }, [colorKey]);
-  const setColor = (n: string, c: string) => setColors((x) => { const next = { ...x, [n]: c }; try { localStorage.setItem(colorKey, JSON.stringify(next)); pushChart(); } catch { /* blocked */ } return next; });
-  // Symbol × month heatmap: summed trade return by exit month.
-  const months = useMemo(() => {
-    if (drawer !== "months") return null;
-    const cols = [...new Set((prev?.trades ?? []).map((t) => String(t.exit_date).slice(0, 7)))].sort();
-    const cell = new Map<string, number>();
-    for (const t of prev?.trades ?? []) { const k = `${String(t.symbol ?? symbol).toUpperCase()}|${String(t.exit_date).slice(0, 7)}`; cell.set(k, (cell.get(k) ?? 0) + (Number(t.return) || 0)); }
-    const max = Math.max(1e-9, minMax([...cell.values()].map(Math.abs))[1]);
-    return { cols, cell, max, rows: perSym.slice(0, 40).map(([k]) => k) };
-  }, [drawer, prev?.trades, perSym, symbol]);
-  const [readout, setReadout] = useState<import("@luxalgo/vela").DataWindowReadout | null>(null);
+  useEffect(() => setColors(load(colorKey, {})), [colorKey]);
+  const setColor = (n: string, c: string) => setColors((x) => { const out = { ...x, [n]: c }; store(colorKey, out); return out; });
+  const [hidden, setHidden] = useState<string[]>([]), [own, setOwn] = useState<Record<string, boolean>>({}), [filter, setFilter] = useState<"all" | "win" | "loss">("all");
+
+  // Bars for one symbol and timeframe. History before the preview stays; bars after its last date are the hold-out and are never shown.
+  const [got, setGot] = useState<{ key: string; bars: Bar[]; error?: string } | null>(null);
+  const want = `${sym}|${view.tf}`;
   useEffect(() => {
     if (!sym) return;
-    setError(null);
     const request = new AbortController();
-    void studio<{ bars: Record<string, Bar[]> }>("GET", `/bars?symbols=${encodeURIComponent(sym)}&tf=1d`, undefined, request.signal).then((d) => { if (!request.signal.aborted) setAll(d.bars[sym] ?? []); }, (e: Error) => { if (!request.signal.aborted) { setAll([]); setError(e.message); } });
+    void studio<{ bars: Record<string, Bar[]> }>("GET", `/bars?symbols=${encodeURIComponent(sym)}&tf=${view.tf}`, undefined, request.signal).then(
+      (d) => { if (!request.signal.aborted) setGot(d.bars[sym]?.length ? { key: want, bars: d.bars[sym] } : { key: want, bars: [], error: `No bars for ${sym}` }); },
+      (e: Error) => { if (!request.signal.aborted) setGot({ key: want, bars: [], error: e.message }); });
     return () => request.abort();
-  }, [sym]);
-
+  }, [sym, view.tf, want]);
   const from = prev?.bars?.[0]?.date, to = prev?.bars?.at(-1)?.date;
-  const bars = useMemo(() => all.filter((b) => (!from || b.time >= from) && (!to || b.time <= to)), [all, from, to]);
-  const range = `${bars[0]?.time}:${bars.at(-1)?.time}`;
-  const cmpBars = cmpCache.range === range ? cmpCache.bars : NO_BARS;
+  const bars = useMemo(() => (got?.bars ?? []).filter((b) => !to || b.time <= to), [got, to]);
+  const derived = DERIVED.has(view.style) ? view.style : "";
+  const data = useMemo(() => transformBars(bars.map((b) => ({ time: ms(b.time), open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume })), derived), [bars, derived]);
+  /** The bar a date belongs to: weekly and monthly bars are dated at their end. */
+  const snapTo = useCallback((d: string) => data[Math.min(data.length - 1, firstAt(data, ms(d)))]?.time ?? ms(d), [data]);
+  // Compare and spread bars, keyed symbol|timeframe.
+  const [cmpBars, setCmpBars] = useState<Record<string, Bar[]>>(NO_BARS);
+  const ck = useCallback((s: string) => `${s}|${view.tf}`, [view.tf]);
   useEffect(() => {
-    const want = [...compare, ...(spread ? [spread.sym] : [])].filter((c) => !cmpBars[ck(c)]); if (!want.length) return;
+    const need = [...compare, ...(spread ? [spread.sym] : [])].filter((c) => !cmpBars[ck(c)]); if (!need.length) return;
     const request = new AbortController();
-    void studio<{ bars: Record<string, Bar[]> }>("GET", `/bars?symbols=${encodeURIComponent(want.join(","))}&tf=${TF}`, undefined, request.signal).then((d) => {
-      if (!request.signal.aborted) setCmpCache((x) => ({ range, bars: { ...(x.range === range ? x.bars : {}), ...Object.fromEntries(Object.entries(d.bars).map(([k, v]) => [ck(k), v])) } }));
+    void studio<{ bars: Record<string, Bar[]> }>("GET", `/bars?symbols=${encodeURIComponent(need.join(","))}&tf=${view.tf}`, undefined, request.signal).then((d) => {
+      if (!request.signal.aborted) setCmpBars((x) => ({ ...x, ...Object.fromEntries(need.map((k) => [ck(k), d.bars[k] ?? []])) }));
     }, () => undefined);
     return () => request.abort();
-  }, [compare, spread?.sym, range]); // eslint-disable-line react-hooks/exhaustive-deps
-  const at = pausedAt ? bars.findIndex((b) => b.time >= pausedAt) : -1;
-  const [hidden, setHidden] = useState<string[]>([]);
-  const [own, setOwn] = useState<Record<string, boolean>>({});
-  const [filter, setFilter] = useState<"all" | "win" | "loss">("all");
-  // Rebuild the chart when the workspace switches theme (.is-light on its root), so its colours follow.
-  const [light, setLight] = useState(false);
+  }, [compare, spread, ck, view.tf]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [light, setLight] = useState<boolean | null>(null);
   useEffect(() => {
-    const root = box.current?.closest(".ws"); if (!root) return;
-    const sync = () => setLight(root.classList.contains("is-light")); sync();
-    const obs = new MutationObserver(sync); obs.observe(root, { attributes: true, attributeFilter: ["class"] });
+    const ws = root.current?.closest(".ws"), sync = () => setLight(!!ws?.classList.contains("is-light")); sync();
+    if (!ws) return;
+    const obs = new MutationObserver(sync); obs.observe(ws, { attributes: true, attributeFilter: ["class"] });
     return () => obs.disconnect();
-  }, [bars.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => (prev?.trades ?? []).filter((t) => !t.symbol || t.symbol === sym), [prev?.trades, sym]);
-  // Equity, drawdown and exposure of this symbol's trades on the price time axis (marked to the close while open).
-  const gridSyms = useMemo(() => [...new Set([sym, ...compare, ...perSym.map(([k]) => k)])].slice(0, 8), [sym, compare, perSym]);
-  const gridTheme = useMemo(() => { const el = box.current ?? undefined; return { background: cv("--island", el), accent: cv("--s1", el), up: cv("--up", el), down: cv("--down", el) }; }, [grid, light]); // eslint-disable-line react-hooks/exhaustive-deps
-  const eqPlots = useMemo(() => {
-    if (!view.eq || !rows.length) return null;
-    const eq: { date: string; symbol: null; value: number }[] = [], dd: typeof eq = [], ex: typeof eq = [];
-    let peak = 0;
-    for (const b of bars) {
-      let v = 0, pos = 0;
-      for (const t of rows) {
-        const dir = String(t.side).toLowerCase() === "short" ? -1 : 1, en = String(t.entry_date), xd = String(t.exit_date);
-        if (xd <= b.time) v += Number(t.pnl) || 0;
-        else if (en <= b.time) { v += (b.close - Number(t.entry)) * Number(t.shares) * dir; pos += dir * Number(t.shares) * b.close; }
-      }
-      peak = Math.max(peak, v); eq.push({ date: b.time, symbol: null, value: v }); dd.push({ date: b.time, symbol: null, value: v - peak }); ex.push({ date: b.time, symbol: null, value: pos });
-    }
-    return { Equity: eq, Drawdown: dd, Exposure: ex };
-  }, [view.eq, rows, bars]);
+  }, []);
+  const rows = useMemo(() => (prev?.trades ?? []).filter((t) => !t.symbol || String(t.symbol).toUpperCase() === sym), [prev?.trades, sym]);
   const shown = useMemo(() => rows.filter((r) => filter === "all" || (filter === "win" ? Number(r.pnl) > 0 : Number(r.pnl) <= 0)), [rows, filter]);
   const currentTrade = pausedAt ? shown.findLastIndex((r) => String(r.entry_date) <= pausedAt) : -1;
   const hop = useCallback((d: 1 | -1) => {
-    const next = shown[pausedAt ? (d > 0 ? shown.findIndex((r) => String(r.entry_date) > pausedAt) : shown.findLastIndex((r) => String(r.entry_date) < pausedAt)) : d > 0 ? 0 : shown.length - 1];
-    if (next) onGo(String(next.entry_date));
+    const t = shown[pausedAt ? (d > 0 ? shown.findIndex((r) => String(r.entry_date) > pausedAt) : shown.findLastIndex((r) => String(r.entry_date) < pausedAt)) : d > 0 ? 0 : shown.length - 1];
+    if (t) onGo(String(t.entry_date));
   }, [shown, pausedAt, onGo]);
+
+  // Panes worked out here: this symbol's P&L marked to the close, names held across the run, accumulation and distribution.
+  const extra = useMemo(() => {
+    const out: Record<string, Pts> = {};
+    if (view.eq && rows.length) {
+      const eq: Pts = [], dd: Pts = [], ex: Pts = [];
+      let peak = 0;
+      for (const b of bars) {
+        if (from && b.time < from) continue;
+        let v = 0, pos = 0;
+        for (const t of rows) {
+          const dir = String(t.side).toLowerCase() === "short" ? -1 : 1;
+          if (String(t.exit_date) <= b.time) v += Number(t.pnl) || 0;
+          else if (String(t.entry_date) <= b.time) { v += (b.close - Number(t.entry)) * Number(t.shares) * dir; pos += dir * Number(t.shares) * b.close; }
+        }
+        peak = Math.max(peak, v); eq.push({ date: b.time, value: v }); dd.push({ date: b.time, value: v - peak }); ex.push({ date: b.time, value: pos });
+      }
+      Object.assign(out, { Equity: eq, Drawdown: dd, Exposure: ex });
+      if (perSym.length > 1) out["Names held"] = ex.map((p) => ({ date: p.date, value: new Set((prev?.trades ?? []).filter((t) => String(t.entry_date) <= p.date && String(t.exit_date) > p.date).map((t) => t.symbol)).size }));
+    }
+    if (view.ad) { let sum = 0; out["Accumulation and distribution"] = bars.map((b) => ({ date: b.time, value: (sum += (2 * closeShare({ ...b, time: 0 }) - 1) * b.volume) })); }
+    return out;
+  }, [view.eq, view.ad, rows, bars, from, perSym.length, prev?.trades]);
+
+  // The chart is made once per theme; symbol, timeframe and bar type then swap its data in place, so zoom, panes and drawings stay.
+  const drawn = useRef<Ohlcv[]>(NONE), handles = useRef(new Map<string, { h: { setVisible: (v: boolean) => void; remove: () => void }; own: boolean; sig: string }>()), looks = `studio:chart:looks:${light ? "light" : "dark"}`, looking = useRef(false);
+  const ready = data.length > 0 && light !== null && synced;
+  const shownBars = useRef(90), dataRef = useRef(data), tfRef = useRef(view.tf); dataRef.current = data; tfRef.current = view.tf;
   useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      const t = e.target instanceof Element ? e.target : null;
-      if (e.metaKey || e.ctrlKey || t?.closest("input, textarea, select, .monaco-editor")) return;
-      if (e.key === "]" || e.key === "[") { e.preventDefault(); hop(e.key === "]" ? 1 : -1); }
-      if ((e.key === "," || e.key === ".") && perSym.length > 1) { e.preventDefault(); const i = perSym.findIndex(([k]) => k === sym); setPick(perSym[(i + (e.key === "." ? 1 : -1) + perSym.length) % perSym.length]![0]); }
-    };
-    window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
-  }, [hop, perSym, sym]);
-  const valueAt = (name: string) => { const pts = prev?.plots?.[name]?.filter((p) => !p.symbol || p.symbol === sym) ?? []; const hit = pausedAt ? pts.findLast((p) => p.date <= pausedAt) : pts.at(-1); return hit?.value == null ? "—" : +hit.value.toFixed(4); };
-  const plots = prev?.plots;
-  const derived = DERIVED.has(view.style) ? view.style : "";
-  const barsKey = `${sym}:${bars.length}:${bars[0]?.time}:${bars.at(-1)?.time}:${derived}`;
-  const chartData = useMemo(() => transformBars(bars.map((b) => ({ time: ms(b.time), open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume })), derived), [bars, derived]);
-  useEffect(() => {
-    const el = box.current; if (!el || !bars.length) return;
+    const el = box.current; if (!el || !ready) return;
     let dead = false, c: VelaChart | null = null;
-    void (booted ??= boot()).then(({ Vela, createTheme }) => {
+    const host = Object.assign(document.createElement("div"), { className: "ch-dialogs" }); (el.closest(".ws") ?? document.body).append(host);
+    void boot().then(({ Vela, createTheme }) => {
       if (dead) return;
-      const up = cv("--up", el), down = cv("--down", el);
-      c = new Vela(el, { data: chartData, timeframe: "1d", theme: createTheme({ colors: { background: cv("--island", el), accent: cv("--s1", el) } }), upColor: up, downColor: down, height: el.clientHeight, drawings: { groups: TOOL_GROUPS } });
-      void c.ready().then(() => { if (dead) return; c!.renderer.set("attribution", false); handles.current.clear(); c!.addNativeIndicator("atlas.spans"); setChart(c); });
+      const d = dataRef.current, up = cv("--up", el), down = cv("--down", el), n = Math.max(40, Math.round(el.clientWidth / 7)), range = linked?.range ?? { from: d[Math.max(0, d.length - n)]!.time, to: d.at(-1)!.time + 5 * gap(d) };
+      drawn.current = d; shownBars.current = n;
+      c = new Vela(el, { data: d, timeframe: tfRef.current, theme: createTheme({ colors: { background: cv("--island", el), accent: cv("--accent", el) } }), upColor: up, downColor: down, height: el.clientHeight, visibleRange: range, volume: false, animations: { intro: false }, drawings: { groups: TOOL_GROUPS },
+        // The last-price tag covers the axis label under it, so that label steps aside.
+        priceAxis: { ticks: ({ pane, defaults, priceToY }) => { const last = dataRef.current.at(-1)?.close; return pane.kind !== "price" || last == null ? null : defaults.map((t) => (Math.abs(priceToY(t.price) - priceToY(last)) < 15 ? { ...t, label: "" } : t)); } } });
+      void c.ready().then(() => {
+        if (dead) return;
+        // Vela mounts its dialogs in the chart; a narrow pane would clip them, so they get the window, with the chart's theme.
+        host.dataset.velaTheme = el.querySelector<HTMLElement>("[data-vela-theme]")?.dataset.velaTheme ?? "";
+        // The mark on the canvas is replaced by the Vela link in the chart's footer (NOTICE asks for one of them).
+        c!.renderer.set({ attribution: false, historyChords: false, countdown: false, dialogHost: host });
+        const saved = load<unknown>(looks, null); if (saved) c!.renderer.applyConfig(saved as Parameters<VelaChart["renderer"]["applyConfig"]>[0]);
+        c!.renderer.onConfigChanged(() => { if (looking.current) store(looks, c!.renderer.getConfig()); });
+        c!.drawings.setToolShortcuts(Object.fromEntries(Object.entries(TOOL_KEYS).map(([k, t]) => [t, `Alt+${k.slice(3)}`])));
+        handles.current.clear(); c!.addNativeIndicator("atlas.spans"); c!.addNativeIndicator("atlas.trades"); setChart(c);
+      });
     });
-    let frame = 0;
-    let width = 0;
-    let height = 0;
+    let frame = 0, width = 0, height = 0;
     const ro = new ResizeObserver(() => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         if (!c || !el.clientWidth || !el.clientHeight || (width === el.clientWidth && height === el.clientHeight)) return;
-        width = el.clientWidth;
-        height = el.clientHeight;
-        c.resize();
+        width = el.clientWidth; height = el.clientHeight; c.resize();
       });
     });
     ro.observe(el);
-    return () => { dead = true; ro.disconnect(); cancelAnimationFrame(frame); setChart(null); c?.destroy(); };
-  }, [barsKey, light]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Plots: one native per ctx.plot name, moved to its own pane or onto price, hidden from the Plots menu.
+    return () => { dead = true; ro.disconnect(); cancelAnimationFrame(frame); setChart(null); c?.destroy(); host.remove(); };
+  }, [ready, light]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!chart) return;
-    // Compare symbols ride on the price pane as plain series; the Percent or Indexed scale rebases them with price.
-    const cmp = Object.fromEntries(compare.filter((c) => cmpBars[ck(c)]).map((c) => [c, cmpBars[ck(c)]!.map((b) => ({ date: b.time, symbol: null, value: b.close }))]));
-    const sp: Record<string, { date: string; symbol: null; value: number | null }[]> = {};
+    if (!chart || !data.length || drawn.current === data) return;
+    drawn.current = data;
+    // Keep the dates on screen, at least 40 bars of them; past the end of the new bars, keep the zoom.
+    const r = chart.getVisibleRange(), n = data.length - 1, end = Math.min(n, firstAt(data, r?.to ?? data[n]!.time)), wide = r ? Math.max(40, r.to > data[n]!.time ? shownBars.current : end - firstAt(data, r.from)) : shownBars.current;
+    shownBars.current = wide;
+    void chart.setMarket({ data, timeframe: view.tf, visibleRange: { from: data[Math.max(0, end - wide)]!.time, to: data[end]!.time + (end === n ? 5 * gap(data) : 0) } });
+  }, [chart, data, view.tf]);
+
+  const plots = prev?.plots;
+  useEffect(() => {
+    if (!chart || !data.length) return;
+    const closes = (b: Bar[]) => b.map((x) => ({ date: x.time, value: x.close }));
+    const cmp = Object.fromEntries(compare.filter((c) => cmpBars[ck(c)]?.length).map((c) => [c, closes(cmpBars[ck(c)]!)])) as Record<string, Pts>, sp: Record<string, Pts> = {};
     if (spread && cmpBars[ck(spread.sym)]) {
       const b = new Map(cmpBars[ck(spread.sym)]!.map((x) => [x.time, x.close])), pts = bars.filter((x) => b.has(x.time));
-      sp[`${sym}${spread.mode === "ratio" ? "/" : "−"}${spread.sym}`] = pts.map((x) => ({ date: x.time, symbol: null, value: spread.mode === "ratio" ? x.close / b.get(x.time)! : x.close - b.get(x.time)! }));
+      sp[`${sym}${spread.mode === "ratio" ? "/" : "−"}${spread.sym}`] = pts.map((x) => ({ date: x.time, value: spread.mode === "ratio" ? x.close / b.get(x.time)! : x.close - b.get(x.time)! }));
       const ra = pts.map((x, i) => (i ? x.close / pts[i - 1]!.close - 1 : 0)), rb = pts.map((x, i) => (i ? b.get(x.time)! / b.get(pts[i - 1]!.time)! - 1 : 0));
-      sp[`Corr 60d ${spread.sym}`] = pts.map((x, i) => {
-        if (i < 60) return { date: x.time, symbol: null, value: null };
+      sp[`Corr 60 ${spread.sym}`] = pts.map((x, i) => {
+        if (i < 60) return { date: x.time, value: null };
         const a = ra.slice(i - 59, i + 1), c = rb.slice(i - 59, i + 1), ma = a.reduce((p, v) => p + v, 0) / 60, mc = c.reduce((p, v) => p + v, 0) / 60;
         let cov = 0, va = 0, vc = 0; for (let k = 0; k < 60; k++) { cov += (a[k]! - ma) * (c[k]! - mc); va += (a[k]! - ma) ** 2; vc += (c[k]! - mc) ** 2; }
-        return { date: x.time, symbol: null, value: va && vc ? cov / Math.sqrt(va * vc) : null };
+        return { date: x.time, value: va && vc ? cov / Math.sqrt(va * vc) : null };
       });
     }
-    const src = { ...plots, ...cmp, ...eqPlots, ...sp };
-    const names = Object.keys(src);
-    // Group outputs by indicator: `Name(args).key` plots share one pane or overlay; plain plots on the price chart share one group so fills between them work.
+    // A run on other symbols has nothing to draw here, so its plots stay off this chart.
+    const mine = Object.fromEntries(Object.entries(plots ?? {}).filter(([, p]) => !p.length || p.some((x) => !x.symbol || x.symbol === sym)));
+    const src: Record<string, Pts> = { ...mine, ...cmp, ...extra, ...sp };
+    // Each bar shows the last value dated inside it, so daily plots also sit right on weekly, monthly and price-only bars.
+    const align = (pts: Pts) => { const p = pts.filter((x) => !x.symbol || x.symbol === sym); let k = 0; return data.map((b) => { let v: number | null = null; while (k < p.length && ms(p[k]!.date) <= b.time) v = p[k++]!.value; return { time: b.time, value: v }; }); };
+    // `Name(args).key` plots share one pane or overlay; plain plots on the price chart share one group so fills between them work.
     const groups: Record<string, string[]> = {};
-    names.forEach((n, i) => {
-      feed.plots[n] = (src[n] ?? []).filter((p) => !p.symbol || p.symbol === sym).map((p) => ({ time: ms(p.date), value: p.value }));
-      feed.colors[n] = cv(`--s${(i % 6) + 1}`, box.current ?? undefined);
-      const wantOwn = n in sp ? true : n in cmp ? false : own[n] ?? prev?.plot_charts?.[n] !== "main";
+    Object.keys(src).forEach((n, i) => {
+      feed.plots[n] = align(src[n] ?? []);
+      feed.colors[n] = n === "Drawdown" ? cv("--down", box.current ?? undefined) : cv(`--s${(i % 6) + 1}`, box.current ?? undefined);
+      const wantOwn = n in sp || n in extra ? own[n] ?? true : n in cmp ? false : own[n] ?? prev?.plot_charts?.[n] !== "main";
       feed.own[n] = wantOwn;
-      const g = `${/^(.+\))\.[^.]+$/.exec(n)?.[1] ?? (wantOwn ? n : "main")}|${wantOwn ? "own" : "main"}`;
-      (groups[g] ??= []).push(n);
+      (groups[`${/^(.+\))\.[^.]+$/.exec(n)?.[1] ?? (wantOwn ? n : "main")}|${wantOwn ? "own" : "main"}`] ??= []).push(n);
     });
-    feed.groups = groups;
-    feed.hidden = new Set(hidden);
-    feed.over = colors;
+    Object.assign(feed, { groups, hidden: new Set(hidden), over: colors, draw: prev?.draw ?? null });
     Object.entries(groups).forEach(([g, list]) => {
-      const wantOwn = feed.own[list[0]!]!;
+      const wantOwn = feed.own[list[0]!]!, prefix = g.split("|")[0]!, sig = list.map((n) => colors[n] ?? "").join();
       let e = handles.current.get(g);
-      const prefix = g.split("|")[0]!, title = prefix === "main" ? "Plots" : prefix, sig = list.map((n) => colors[n] ?? "").join();
       if (e && e.sig !== sig) { e.h.remove(); handles.current.delete(g); e = undefined; } // Vela keeps a running instance's styles, so a new colour gets a new instance
-      if (!e) { e = { h: chart.addNativeIndicator(groupType!(g, title, wantOwn ? "new" : "price"), { inputs: { name: g } }), own: wantOwn, sig }; handles.current.set(g, e); }
+      if (!e) { e = { h: chart.addNativeIndicator(groupType!(g, prefix === "main" ? "Plots" : prefix, wantOwn ? "new" : "price"), { inputs: { name: g } }), own: wantOwn, sig }; handles.current.set(g, e); }
       e.h.setVisible(list.some((n) => !hidden.includes(n)));
     });
     handles.current.forEach((e, g) => { if (!(g in groups)) { e.h.remove(); handles.current.delete(g); } });
-    feed.draw = prev?.draw ?? null;
-    feed.bg = (prev?.draw?.bg ?? []).map((b) => ({ from: ms(b.date), to: ms(b.date) + 864e5, color: b.color }));
-    // Market regime ribbon: green above SPY's 200-day mean, red below; stronger in high volatility.
-    if (view.regime) for (const r of prev?.regimes ?? []) if (r.regime !== "warm-up") feed.bg.push({ from: ms(r.from), to: ms(r.to), color: tint(cv(r.regime.startsWith("trend up") ? "--up" : "--down", box.current ?? undefined), r.regime.endsWith("high vol") ? "22" : "0e") });
+    const el = box.current ?? undefined, bar = (d: string) => { const i = Math.min(data.length - 1, firstAt(data, ms(d))); return { from: data[i]!.time, to: data[i + 1]?.time ?? data[i]!.time + 864e5 }; };
+    feed.bg = (prev?.draw?.bg ?? []).map((b) => ({ ...bar(b.date), color: b.color }));
+    // Green above SPY's 200-day mean, red below; stronger in high volatility.
+    if (view.regime) for (const r of prev?.regimes ?? []) if (r.regime !== "warm-up") feed.bg.push({ from: ms(r.from), to: ms(r.to), color: tint(cv(r.regime.startsWith("trend up") ? "--up" : "--down", el), r.regime.endsWith("high vol") ? "22" : "0e") });
+    feed.shapes = (prev?.draw?.shapes ?? []).filter((s) => !s.symbol || s.symbol === sym).map((s) => ({ ...s, x1: snapTo(s.x1), x2: snapTo(s.x2), color: s.color ?? cv("--s1", el) }));
     push();
-  }, [chart, plots, hidden, own, sym, prev?.plot_charts, prev?.draw, compare, cmpBars, eqPlots, spread, view.regime, prev?.regimes, colors]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chart, data, plots, hidden, own, sym, prev?.plot_charts, prev?.draw, compare, cmpBars, extra, spread, view.regime, prev?.regimes, colors, light]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Trades as markers on the lane, held spans and the paused bar as shading, the view follows the paused bar.
+  // Canvas layers: volume at price, bubbles, profile, bar colours and the higher timeframe behind price.
   useEffect(() => {
     if (!chart) return;
-    const up = cv("--up", box.current ?? undefined), down = cv("--down", box.current ?? undefined), trades = (prev?.trades ?? []).filter((t) => !t.symbol || t.symbol === sym);
-    chart.marks.defineGroup({ id: "trades", label: "Trades" });
-    chart.marks.defineGroup({ id: "notes", label: "Comments" });
-    chart.marks.defineGroup({ id: "baseline", label: "Baseline entries" });
-    const now = new Set(trades.map((t) => String(t.entry_date))), base = baseline?.sym === sym ? baseline.dates : [];
-    chart.marks.set([...trades.flatMap((t, i) => {
-      const long = String(t.side).toLowerCase() !== "short", win = Number(t.pnl) >= 0, ret = `${(Number(t.return) * 100).toFixed(1)}%`;
-      return [
-        { id: `in${i}`, time: ms(String(t.entry_date)), group: "trades", title: `${long ? "Long" : "Short"} entry`, tooltip: `${long ? "Long" : "Short"} ${String(t.entry_date)}`, glyph: { shape: "diamond" as const, color: long ? up : down, letter: long ? "B" : "S" } },
-        { id: `out${i}`, time: ms(String(t.exit_date)), group: "trades", title: `Exit ${ret}`, tooltip: `${t.tag ? `${String(t.tag)} · ` : ""}Exit ${ret} · ${String(t.exit_reason ?? "")} · ${Number(t.bars) || 0} bars · MAE ${(Number(t.mae) * 100).toFixed(1)}% · MFE ${(Number(t.mfe) * 100).toFixed(1)}%`, glyph: { shape: "square" as const, color: win ? up : down, letter: "X" } },
-      ];
-    }), ...base.map((d) => ({ id: `base${d}`, time: ms(d), group: "baseline", title: now.has(d) ? "Baseline entry (kept)" : "Baseline entry (gone now)", tooltip: `Baseline entry ${d}${now.has(d) ? "" : " · not in this run"}`, glyph: { shape: "circle" as const, color: now.has(d) ? "#8a8f98" : down, letter: "b" } })), ...notes.map((d) => ({ id: `note${d}`, time: ms(d), group: "notes", title: "Comment", tooltip: `Comment on ${d} (Shift+click the bar to open)`, glyph: { shape: "circle" as const, color: cv("--accent", box.current ?? undefined), letter: "C" } }))]);
-    feed.spans = [
-      ...trades.map((t) => ({ from: ms(String(t.entry_date)), to: ms(String(t.exit_date)), color: tint(Number(t.pnl) >= 0 ? up : down, "14") })),
-      ...(pausedAt ? [{ from: ms(pausedAt), to: ms(pausedAt) + 864e5, color: tint(cv("--s1", box.current ?? undefined), "55") }] : []),
-    ];
-    const cur = pausedAt ? trades.find((t) => String(t.entry_date) <= pausedAt && pausedAt <= String(t.exit_date)) : undefined;
-    const dir = String(cur?.side).toLowerCase() === "short" ? -1 : 1, en = Number(cur?.entry);
-    const span = cur ? { from: ms(String(cur.entry_date)), to: ms(String(cur.exit_date)) } : { from: 0, to: 0 };
-    feed.tradeLines = cur ? [
-      { price: en, color: "#8a8f98", title: "Entry" , ...span },
-      { price: Number(cur.exit), color: Number(cur.pnl) >= 0 ? up : down, title: `Exit · ${String(cur.exit_reason ?? "")}` , ...span },
-      ...(Number.isFinite(Number(cur.mae)) ? [{ price: en * (1 + dir * Number(cur.mae)), color: down, title: "MAE" , ...span }] : []),
-      ...(Number.isFinite(Number(cur.mfe)) ? [{ price: en * (1 + dir * Number(cur.mfe)), color: up, title: "MFE" , ...span }] : []),
-      ...(cur.stop != null ? [{ price: Number(cur.stop), color: down, title: "Stop", ...span }] : []),
-      ...(cur.target != null ? [{ price: Number(cur.target), color: up, title: "Target", ...span }] : []),
-    ] : [];
+    const el = box.current ?? undefined, up = cv("--up", el), down = cv("--down", el);
+    Object.assign(paint, { volume: !!view.vol, heat: !!view.heat, bubbles: !!view.bubbles, profile: !!view.profile, htf: view.htf ?? "", half: view.half ?? 40, light: !!light, up, down, text: cv("--text", el), muted: cv("--text-3", el), panel: cv("--panel", el), font: getComputedStyle(el ?? document.body).fontFamily });
+    paint.bars = new Map((prev?.draw?.bars ?? []).filter((b) => !b.symbol || b.symbol === sym).map((b) => [snapTo(b.date), b.color]));
+    if (view.tint) { const rel = relativeVolume(data); data.forEach((b, i) => { if (!paint.bars.has(b.time)) paint.bars.set(b.time, `color-mix(in oklab, ${b.close >= b.open ? up : down} ${Math.round(Math.min(100, 18 + 40 * rel[i]!))}%, ${cv("--island", el)})`); }); }
     push();
-    if (pausedAt) { const r = chart.getVisibleRange(), t = ms(pausedAt); if (r && (t < r.from || t > r.to)) { const w = r.to - r.from; chart.setVisibleRange({ from: t - w / 2, to: t + w / 2 }); } }
-  }, [chart, prev?.trades, sym, pausedAt, notes, baseline]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Click a trade marker: the debugger pauses on that bar, so the rule values that fired show in Debug.
-  useEffect(() => chart?.on("mark:click", (e) => { if (/^(in|out)\d+$/.test(e.id)) onGo(new Date(e.time).toISOString().slice(0, 10)); }), [chart, onGo]);
-  // Synced cursor date: the bar under the crosshair is broadcast; the editor lights the lines that placed orders that day.
+  }, [chart, view.vol, view.heat, view.bubbles, view.profile, view.htf, view.half, view.tint, light, data, prev?.draw, sym, snapTo]);
+  // Trades on price, held spans and the paused bar as shading; the view follows the paused bar.
+  useEffect(() => {
+    if (!chart || !data.length) return;
+    const el = box.current ?? undefined, up = cv("--up", el), down = cv("--down", el), pct = (v: unknown) => `${Number(v) >= 0 ? "+" : "−"}${Math.abs(Number(v) * 100).toFixed(1)}%`;
+    // Blind replay also hides trades that have not happened yet and the exit of the one still open.
+    const cut = view.blind && pausedAt ? pausedAt : null, trades = cut ? shown.filter((t) => String(t.entry_date) <= cut) : shown;
+    paint.trades = trades.map((t): TradeMark => {
+      const long = String(t.side).toLowerCase() !== "short", open = !!cut && String(t.exit_date) > cut, a = String(t.entry_date), z = String(t.exit_date), end = open ? cut : z;
+      return { from: snapTo(a), to: snapTo(end), entry: Number(t.entry), exit: open ? data[Math.min(data.length - 1, firstAt(data, ms(end)))]!.close : Number(t.exit), long, open, win: open || Number(t.pnl) >= 0, label: pct(t.return), date: a,
+        lines: open ? [long ? "Long, open" : "Short, open", `${a} at ${Number(t.entry).toFixed(2)}`] : [`${long ? "Long" : "Short"} ${pct(t.return)}`, `${a} at ${Number(t.entry).toFixed(2)}`, `${z} at ${Number(t.exit).toFixed(2)}`, ...(t.exit_reason ? [`${t.tag ? `${String(t.tag)}, ` : ""}${String(t.exit_reason)}, ${Number(t.bars) || 0} bars`] : []), `Worst ${pct(t.mae)}, best ${pct(t.mfe)}`] };
+    });
+    chart.marks.defineGroup({ id: "marks", label: "Marks" }); chart.marks.defineGroup({ id: "notes", label: "Comments" }); chart.marks.defineGroup({ id: "baseline", label: "Baseline entries" });
+    const now = new Set(shown.map((t) => String(t.entry_date))), base = baseline?.sym === sym ? baseline.dates : [];
+    chart.marks.set([
+      ...(prev?.marks ?? []).filter((m) => m.symbol === sym && (!cut || m.date <= cut)).slice(-2000).map((m, i) => ({ id: `m${i}`, time: snapTo(m.date), group: "marks", title: m.label, tooltip: `${m.label}, ${m.date}`, glyph: { shape: "circle" as const, color: cv("--s1", el), letter: m.label.slice(0, 1).toUpperCase() } })),
+      ...base.map((d) => ({ id: `base${d}`, time: snapTo(d), group: "baseline", title: now.has(d) ? "Baseline entry (kept)" : "Baseline entry (gone now)", tooltip: `Baseline entry ${d}${now.has(d) ? "" : ", not in this run"}`, glyph: { shape: "circle" as const, color: now.has(d) ? cv("--text-3", el) : down, letter: "b" } })),
+      ...notes.map((d) => ({ id: `note${d}`, time: snapTo(d), group: "notes", title: "Comment", tooltip: `Comment on ${d}`, glyph: { shape: "circle" as const, color: cv("--accent", el), letter: "C" } })),
+    ]);
+    const at = pausedAt ? snapTo(pausedAt) : 0, after = pausedAt ? data[firstAt(data, at) + 1]?.time ?? at + 864e5 : 0;
+    feed.spans = [...(trades.length <= 400 && !view.heat ? paint.trades.map((t) => ({ from: t.from, to: t.to, color: tint(t.win ? up : down, "09") })) : []), ...(pausedAt ? [{ from: at, to: after, color: tint(cv("--s1", el), "55") }] : [])];
+    const cur = pausedAt ? trades.find((t) => String(t.entry_date) <= pausedAt && pausedAt <= String(t.exit_date)) : undefined;
+    if (cur) {
+      const dir = String(cur.side).toLowerCase() === "short" ? -1 : 1, en = Number(cur.entry), span = { from: snapTo(String(cur.entry_date)), to: snapTo(String(cur.exit_date)) };
+      feed.tradeLines = [
+        ...(cur.stop != null ? [{ price: Number(cur.stop), color: down, title: "Stop", ...span }] : []), ...(cur.target != null ? [{ price: Number(cur.target), color: up, title: "Target", ...span }] : []),
+        ...(cut ? [] : [...(Number.isFinite(Number(cur.mae)) ? [{ price: en * (1 + dir * Number(cur.mae)), color: down, title: "Worst", ...span }] : []), ...(Number.isFinite(Number(cur.mfe)) ? [{ price: en * (1 + dir * Number(cur.mfe)), color: up, title: "Best", ...span }] : [])]),
+      ];
+    } else feed.tradeLines = [];
+    push();
+    if (pausedAt) { const r = chart.getVisibleRange(); if (r && (at < r.from || at > r.to)) { const w = r.to - r.from; chart.setVisibleRange({ from: at - w / 2, to: at + w / 2 }); } }
+  }, [chart, data, shown, prev?.marks, sym, pausedAt, notes, baseline, view.blind, view.heat, light]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The crosshair's date is broadcast; the editor lights the lines that placed orders that day.
   useEffect(() => {
     if (!chart) return;
     let last = "";
-    return chart.renderer.onCrosshairMove((e) => {
-      const d = e.time == null ? "" : new Date(e.time).toISOString().slice(0, 10);
-      if (d !== last) { last = d; window.dispatchEvent(new CustomEvent("studio:cursor-date", { detail: d })); }
-    });
+    return chart.renderer.onCrosshairMove((e) => { const d = e.time == null ? "" : day(e.time); if (d !== last) { last = d; window.dispatchEvent(new CustomEvent("studio:cursor-date", { detail: d })); } });
   }, [chart]);
-  // Alt+click a bar with an order: open the line that placed it.
-  const alt = useRef(false), shift = useRef(false); // Shift+click a bar: comment on it
+  // Click a trade: the debugger pauses on its entry. Alt+click a bar opens the line that placed its order; Shift+click comments on it.
+  const keys = useRef({ alt: false, shift: false });
   useEffect(() => {
     const el = box.current; if (!chart || !el) return;
-    const down = (e: PointerEvent) => { alt.current = e.altKey; shift.current = e.shiftKey; };
+    const down = (e: PointerEvent) => { keys.current = { alt: e.altKey, shift: e.shiftKey }; };
     el.addEventListener("pointerdown", down, true);
-    const off = chart.renderer.onClick((e) => { if (e.time == null) return; const d = new Date(e.time).toISOString().slice(0, 10); if (alt.current) onMark?.(d); else if (shift.current) onNote?.(d); });
+    const off = chart.renderer.onClick((e) => {
+      if (keys.current.alt) { if (e.time != null) onMark?.(day(e.time)); } else if (keys.current.shift) { if (e.time != null) onNote?.(day(e.time)); } else if (paint.hover) onGo(paint.hover.date);
+    });
     return () => { el.removeEventListener("pointerdown", down, true); off(); };
-  }, [chart, onMark, onNote]);
+  }, [chart, onMark, onNote, onGo]);
 
-
-  // Drawings belong to the strategy and symbol (W-7); tool defaults and favourites follow the user everywhere (synced through /build/prefs/chart).
+  // Drawings belong to the strategy and symbol; tool defaults, saved styles and favourites follow the user everywhere.
   useEffect(() => {
     if (!chart || !synced) return;
-    const key = `studio:drawings:${drawKey}:${sym}`, PREFS = "studio:drawings:prefs";
-    const read = (k: string) => { try { return JSON.parse(localStorage.getItem(k) ?? "null"); } catch { return null; } };
-    const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); pushChart(); } catch { /* blocked or full */ } };
-    const d = chart.drawings, doc = read(key), prefs = read(PREFS);
-    if (doc) d.fromJSON(doc);
+    const key = `studio:drawings:${drawKey}:${sym}`, d = chart.drawings, prefs = load<{ defaults?: Parameters<typeof d.setToolDefaults>[0]; favorites?: Parameters<typeof d.setFavorites>[0]; templates?: Parameters<typeof d.setToolTemplates>[0] } | null>(PREFS, null);
+    d.fromJSON(load(key, {}) as Parameters<typeof d.fromJSON>[0]);
     if (prefs?.defaults) d.setToolDefaults(prefs.defaults);
+    if (prefs?.templates) d.setToolTemplates(prefs.templates);
     if (prefs?.favorites) d.setFavorites(prefs.favorites);
-    const save = () => write(key, d.toJSON());
-    const savePrefs = () => write(PREFS, { defaults: d.toolDefaults(), favorites: d.favorites() });
+    past.current = past.current.filter((x) => x !== "draw"); next.current = next.current.filter((x) => x !== "draw");
     const offs = [
-      ...(["drawing:created", "drawing:edited", "drawing:removed", "drawing:replaced", "drawing:history"] as const).map((e) => chart.on(e, save)),
-      ...(["drawing:defaults", "drawing:favorites"] as const).map((e) => chart.on(e, savePrefs)),
+      ...(["drawing:created", "drawing:edited", "drawing:removed"] as const).map((e) => chart.on(e, () => { store(key, d.toJSON()); note("draw"); })),
+      chart.on("drawing:history", () => store(key, d.toJSON())),
+      ...(["drawing:defaults", "drawing:favorites", "drawing:templates"] as const).map((e) => chart.on(e, () => store(PREFS, { defaults: d.toolDefaults(), favorites: d.favorites(), templates: d.toolTemplates() }))),
     ];
     return () => offs.forEach((off) => off());
   }, [chart, drawKey, sym, synced]);
 
-  // Chart type and price scale (Vela renderer features).
   useEffect(() => {
     if (!chart) return;
-    const hollow = view.style === "hollow";
+    const hollow = view.style === "hollow", el = box.current ?? undefined;
     chart.renderer.set({ priceStyle: hollow || derived ? "candles" : view.style, logScale: view.scale === "log", scaleMode: view.scale === "log" ? "price" : view.scale });
-    if (hollow) chart.renderer.set("upColor", cv("--island", box.current ?? undefined)); // shortcut: hollow = up candles filled with the background; Vela has no hollow style
-    else chart.renderer.set("upColor", cv("--up", box.current ?? undefined));
-  }, [chart, view.style, view.scale]);
-  // Data window: the readout of every series at the crosshair.
+    if (hollow || !load(looks, null)) chart.renderer.applyConfig({ candles: { bodyVisible: !hollow, borderVisible: hollow }, line: { color: cv("--text", el), width: 1.5 } } as Parameters<VelaChart["renderer"]["applyConfig"]>[0]);
+    chart.drawings.showToolbar(view.rail);
+  }, [chart, view.style, view.scale, view.rail, derived, looks]);
+  const [readout, setReadout] = useState<import("@luxalgo/vela").DataWindowReadout | null>(null);
   useEffect(() => {
     if (!chart || !view.dw) return setReadout(null);
     setReadout(chart.renderer.dataWindowReadout());
@@ -420,173 +359,134 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
   // Blind replay: bars after the paused one stay hidden.
   useEffect(() => {
     if (!chart) return;
-    if (view.blind && pausedAt) void chart.replay.start({ from: ms(pausedAt) });
+    if (view.blind && pausedAt) void chart.replay.start({ from: snapTo(pausedAt) });
     else if (chart.replay.state.active) chart.replay.stop();
-  }, [chart, view.blind, pausedAt]);
-  const exportCsv = () => {
-    const names = Object.keys(plots ?? {}), by = names.map((n) => new Map((plots?.[n] ?? []).filter((p) => !p.symbol || p.symbol === sym).map((p) => [p.date, p.value])));
-    const rowsOut = bars.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume, ...by.map((m) => m.get(b.time))]);
-    download(`${sym}.csv`, URL.createObjectURL(new Blob([toCsv([["date", "open", "high", "low", "close", "volume", ...names], ...rowsOut])], { type: "text/csv" })));
-  };
-  const exportPng = () => { const url = chart?.renderer.screenshot(); if (url) download(`${sym}.png`, url); };
-
+  }, [chart, view.blind, pausedAt, snapTo]);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => onGo(null, 1), 600 / speed);
     return () => clearInterval(t);
   }, [playing, speed, onGo]);
 
-  if (error || !bars.length) return <div className="dv-empty">{error ? `No bars: ${error}` : prev ? "Loading bars" : "Run a preview to chart it"}</div>;
+  // Keys while the chart has the pointer or focus: letters open the symbol search, Alt+letter arms a tool, ⌘Z undoes.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const t = e.target instanceof Element ? e.target : null, el = root.current;
+      if (!el || !el.offsetParent || t?.closest("input, textarea, select, .monaco-editor, [role=dialog], dialog")) return;
+      const mine = el.contains(t) || (t === document.body && el.matches(":hover")), mod = e.metaKey || e.ctrlKey;
+      if (mod && mine && e.key.toLowerCase() === "z") { e.preventDefault(); e.stopPropagation(); travel(!e.shiftKey); return; }
+      if (mod) return;
+      if (e.altKey) { const tool = TOOL_KEYS[e.code]; if (mine && tool) { e.preventDefault(); chart?.drawings.setTool(tool); } return; }
+      if (e.key === "]" || e.key === "[") { e.preventDefault(); hop(e.key === "]" ? 1 : -1); }
+      else if ((e.key === "," || e.key === ".") && perSym.length > 1) { e.preventDefault(); const i = perSym.findIndex(([k]) => k === sym); setPick(perSym[(i + (e.key === "." ? 1 : -1) + perSym.length) % perSym.length]![0]); }
+      else if (mine && e.key === "/" && onAddIndicator) { e.preventDefault(); setPicker(true); }
+      else if (mine && /^[a-z]$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); setSeed(e.key.toUpperCase()); }
+    };
+    window.addEventListener("keydown", on, true); return () => window.removeEventListener("keydown", on, true);
+  }, [hop, perSym, sym, chart, travel, onAddIndicator]);
+
+  const exportCsv = () => {
+    const names = Object.keys(plots ?? {}), by = names.map((n) => new Map((plots?.[n] ?? []).filter((p) => !p.symbol || p.symbol === sym).map((p) => [p.date, p.value])));
+    download(`${sym}.csv`, URL.createObjectURL(new Blob([toCsv([["date", "open", "high", "low", "close", "volume", ...names], ...bars.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume, ...by.map((m) => m.get(b.time))])])], { type: "text/csv" })));
+  };
+  const exportPng = () => {
+    // Every canvas of the chart in the order it is stacked, so the volume layers and drawings are in the picture too.
+    const el = box.current; if (!el) return;
+    const r = el.getBoundingClientRect(), k = devicePixelRatio, out = document.createElement("canvas"); out.width = r.width * k; out.height = r.height * k;
+    const g = out.getContext("2d")!; g.fillStyle = cv("--island", el); g.fillRect(0, 0, out.width, out.height);
+    chart?.renderer.screenshot();
+    el.querySelectorAll("canvas").forEach((c) => { const b = c.getBoundingClientRect(); if (b.width && getComputedStyle(c).visibility !== "hidden") g.drawImage(c, (b.left - r.left) * k, (b.top - r.top) * k, b.width * k, b.height * k); });
+    download(`${sym}.png`, out.toDataURL());
+  };
+  const copyLink = () => { const u = new URL(window.location.href); u.searchParams.set("chart", encodeLink({ sym, view, compare, spread, range: chart?.getVisibleRange() ?? null })); void navigator.clipboard.writeText(u.toString()).then(() => toast.success("Link copied"), () => toast.error("The browser blocked the clipboard")); };
+
+  const plotRows = useMemo((): PlotRow[] => Object.keys({ ...plots, ...extra }).map((n) => {
+    const pts = plots?.[n]?.filter((p) => !p.symbol || p.symbol === sym) ?? extra[n] ?? [], hit = pausedAt ? pts.findLast((p) => p.date <= pausedAt) : pts.at(-1);
+    return { name: n, value: hit?.value == null ? "" : hit.value.toLocaleString("en-US", { maximumSignificantDigits: 6, notation: Math.abs(hit.value) >= 1e6 ? "compact" : "standard" }), color: colors[n] ?? (/^#[0-9a-f]{6}$/i.test(prev?.draw?.styles[n]?.color ?? "") ? prev!.draw!.styles[n]!.color! : feed.colors[n]) ?? "#888888", hidden: hidden.includes(n), own: n in extra ? own[n] ?? true : own[n] ?? prev?.plot_charts?.[n] !== "main" };
+  }), [plots, extra, sym, pausedAt, colors, hidden, own, prev, chart]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gridSyms = useMemo(() => [...new Set([sym, ...compare, ...perSym.map(([k]) => k), ...watch])].slice(0, 16), [sym, compare, perSym, watch]);
+  const at = pausedAt ? bars.findIndex((b) => b.time >= pausedAt) : -1, replaying = !!pausedAt || playing;
+  const [styleName, StyleIcon] = STYLES[view.style] ?? STYLES.candles!;
+  const flow = !!(view.heat || view.bubbles || view.profile), error = got?.key === want ? got.error : null;
+  const same = baseline?.sym === sym ? (() => { const now = new Set(rows.map((t) => String(t.entry_date))), was = new Set(baseline.dates); return { added: [...now].filter((d) => !was.has(d)).length, gone: [...was].filter((d) => !now.has(d)).length, kept: [...now].filter((d) => was.has(d)).length }; })() : null;
+  const check = (label: string, on: boolean, run: () => void) => <button type="button" role="menuitemcheckbox" aria-checked={on} onClick={run}>{label}</button>;
   return (
-    <div className="dv-chart" data-watch={max || undefined} data-idle={!prev || undefined}>
-      {max ? <aside className="dv-watch" aria-label="Watchlist">
-        <form onSubmit={(e) => { e.preventDefault(); const i = e.currentTarget.elements.namedItem("sym") as HTMLInputElement; const v = i.value.trim().toUpperCase(); if (v && !watch.includes(v)) saveWatch([...watch, v]); i.value = ""; }}>
-          <b>Watchlist</b><input name="sym" className="input sm" placeholder="Add symbol" aria-label="Add symbol" /><button className="icon-btn" aria-label="Add to watchlist"><Plus size={14} /></button>
-        </form>
-        <div className="dv-watch-list">
-          {watch.map((k) => { const q = quotes[k]; return (
-            <div key={k} className="dv-watch-row" aria-selected={k === sym}>
-              <button type="button" onClick={() => setPick(k)}><b>{k}</b><span>{q ? q.last.toFixed(2) : ""}</span><span className={q ? (q.chg >= 0 ? "up" : "down") : ""}>{q ? `${q.chg >= 0 ? "+" : ""}${(q.chg * 100).toFixed(2)}%` : ""}</span></button>
-              <button type="button" className="icon-btn" aria-label={`Remove ${k}`} onClick={() => saveWatch(watch.filter((w) => w !== k))}><X size={12} /></button>
-            </div>); })}
-          {perSym.length ? <><div className="hd">This run · {perSym.length}</div>
-            {perSym.map(([k, r]) => (
-              <div key={k} className="dv-watch-row" aria-selected={k === sym}>
-                <button type="button" onClick={() => setPick(k)}><b>{k}</b><span>{r.n} trades</span><span className={r.pnl >= 0 ? "up" : "down"}>{r.pnl >= 0 ? "+" : ""}{r.pnl.toFixed(0)}</span></button>
-              </div>))}</> : null}
-        </div>
-      </aside> : null}
-      <div className="dv-chartbar" onDoubleClick={(e) => { if (e.target === e.currentTarget) onMax?.(); }}>
-        {perSym.length > 1 ? <select className="input sm" aria-label="Symbol" title="Symbol ( , and . step)" value={sym} onChange={(e) => setPick(e.target.value)}>
-          {perSym.map(([k, r]) => <option key={k} value={k}>{k} · {r.n} trades · {r.pnl >= 0 ? "+" : ""}{r.pnl.toFixed(0)} · {Math.round((r.wins / r.n) * 100)}% win</option>)}
-        </select> : <b>{sym}</b>}
-        <select className="input sm dv-rng-sel" aria-label="Range" value="" onChange={(e) => e.target.value && chart?.setVisibleRangePreset(e.target.value as (typeof RANGES)[number])}><option value="">Range</option>{RANGES.map((r) => <option key={r} value={r}>{r === "ALL" ? "All" : r}</option>)}</select>
-        <span className="seg dv-rng" role="group" aria-label="Range">{RANGES.map((r) => <button key={r} type="button" onClick={() => chart?.setVisibleRangePreset(r)}>{r === "ALL" ? "All" : r}</button>)}</span>
-        <details className="dv-view dv-types" onToggle={(e) => { const d = e.currentTarget, r = d.getBoundingClientRect(), m = d.querySelector<HTMLElement>(".dv-menu"); if (d.open && m) { m.style.top = `${r.bottom + 6}px`; m.style.left = `${r.left}px`; } }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
-          {(() => { const I = STYLE_ICON[view.style] ?? ChartCandlestick; return <summary className="btn sm ghost" aria-label={`Chart type: ${STYLES.find(([v]) => v === view.style)?.[1] ?? view.style}`} title="Chart type"><I size={15} /><ChevronDown size={11} /></summary>; })()}
-          <div className="dv-menu" role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
-            {STYLE_GROUPS.map(([g, list]) => <Fragment key={g}><div className="hd">{g}</div>{list.map((v) => { const I = STYLE_ICON[v]!; return <button key={v} type="button" role="menuitemradio" aria-checked={view.style === v} onClick={() => setV({ style: v })}><I size={16} />{STYLES.find(([x]) => x === v)?.[1]}</button>; })}</Fragment>)}
-          </div>
-        </details>
-        {onAddIndicator ? <button type="button" className="btn sm ghost dv-ind-btn" aria-pressed={picker} title="Indicators (/)" onClick={() => setPicker((x) => !x)}><SquareFunction size={15} />Indicators</button> : null}
-        {chartData.invalid ? <span className="dv-count" role="status">{chartData.invalid}</span> : null}
-        <span className="dv-chartbar-gap" />
-        {rows.length || perSym.length ? <button type="button" className="icon-btn" aria-label="Symbols, months and regimes" aria-pressed={!!drawer} title="Symbols, months and regimes" onClick={() => setDrawer((d) => (d ? null : "symbols"))}><List size={15} /></button> : null}
-        <button type="button" className="icon-btn" aria-label="Chart settings" title="Chart settings" aria-pressed={settingsOpen !== null} onClick={() => setSettingsOpen("Display")}><Settings2 size={15} /></button>
-        {onMax ? <button type="button" className="icon-btn" aria-label={max ? "Restore chart" : "Maximise chart"} title={max ? "Restore (Esc)" : "Maximise chart (⌘⇧E)"} onClick={onMax}>{max ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button> : null}
+    <div className="ch" ref={root} data-max={max || undefined}>
+      {max ? <Watchlist watch={watch} quotes={quotes} perSym={perSym} current={sym} onPick={setPick} onChange={saveWatch} /> : null}
+      <div className="ch-bar" role="toolbar" aria-label="Chart" onDoubleClick={(e) => { if (e.target === e.currentTarget) onMax?.(); }}>
+{grid ? null : <>
+        <button type="button" className="ch-btn ch-sym" title="Change symbol (type anywhere on the chart)" onClick={() => setSeed("")}><Search size={13} aria-hidden /><b>{sym}</b></button>
+        <span className="ch-seg" role="group" aria-label="Timeframe">{TFS.map(([v, l, t]) => <button key={v} type="button" title={t} aria-label={t} aria-pressed={view.tf === v} onClick={() => setV({ tf: v })}>{l}</button>)}</span>
+        <Pop label={`Chart type: ${styleName}`} icon={<StyleIcon size={16} />}>
+          {STYLE_GROUPS.map(([g, list]) => <Fragment key={g}><div className="hd">{g}</div>{list.map((v) => { const [n, I] = STYLES[v]!; return <button key={v} type="button" role="menuitemradio" aria-checked={view.style === v} onClick={() => setV({ style: v })}><I size={16} />{n}</button>; })}</Fragment>)}
+          <div className="hd">Scale</div>{SCALES.map(([v, l]) => <button key={v} type="button" role="menuitemradio" aria-checked={view.scale === v} onClick={() => setV({ scale: v })}>{l}</button>)}
+        </Pop>
+        </>}
+        <Pop label="Volume at price" icon={<Flame size={16} />} text={<span className="ch-wide">Volume</span>} on={flow}>
+          {check("Heatmap", !!view.heat, () => setV({ heat: !view.heat }))}
+          {check("Bubbles", !!view.bubbles, () => setV({ bubbles: !view.bubbles }))}
+          {check("Profile", !!view.profile, () => setV({ profile: !view.profile }))}
+          <hr />
+          <button type="button" onClick={() => setV(flow ? { heat: false, bubbles: false, profile: false, style: view.style === "line" ? "candles" : view.style } : { heat: true, bubbles: true, profile: true, style: "line" })}>{flow ? "Turn off" : "All three on a price line"}</button>
+        </Pop>
+{grid ? null : <>
+        {onAddIndicator ? <button type="button" className="ch-btn" aria-pressed={picker} title="Indicators (/)" aria-label="Indicators" onClick={() => setPicker((x) => !x)}><SquareFunction size={16} /><span className="ch-wide">Indicators</span></button> : null}
+        <button type="button" className="ch-btn" aria-pressed={view.rail} title="Drawing tools" aria-label="Drawing tools" onClick={() => setV({ rail: !view.rail })}><Pencil size={15} /></button>
+        </>}
+        <span className="ch-gap" />
+        {data.length && "invalid" in data && data.invalid ? <span className="ch-warn" role="status">{data.invalid}</span> : null}
+{grid ? null : <>
+        <button type="button" className="ch-btn ch-opt" title="Undo (⌘Z)" aria-label="Undo" disabled={!past.current.length} onClick={() => travel(true)}><Undo2 size={15} /></button>
+        <button type="button" className="ch-btn ch-opt" title="Redo (⇧⌘Z)" aria-label="Redo" disabled={!next.current.length} onClick={() => travel(false)}><Redo2 size={15} /></button>
+        </>}
+        <button type="button" className="ch-btn ch-opt" title="Several charts" aria-label="Several charts" aria-pressed={grid} onClick={() => setGrid((g) => !g)}><Grid2x2 size={15} /></button>
+        <button type="button" className="ch-btn" title="Statistics" aria-label="Statistics" aria-pressed={panel === "stats"} onClick={() => setPanel((p) => (p === "stats" ? null : "stats"))}><Table2 size={15} /></button>
+        <button type="button" className="ch-btn" title="Objects" aria-label="Objects" disabled={grid} aria-pressed={panel === "objects"} onClick={() => setPanel((p) => (p === "objects" ? null : "objects"))}><Layers size={15} /></button>
+        <button type="button" className="ch-btn" title="Chart settings" aria-label="Chart settings" onClick={() => setSettings("Display")}><Settings2 size={15} /></button>
+        {onMax ? <button type="button" className="ch-btn" aria-label={max ? "Restore chart" : "Maximise chart"} title={max ? "Restore (Esc)" : "Maximise (⇧⌘E)"} onClick={onMax}>{max ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button> : null}
       </div>
-      <div className="dv-chartbox" ref={box} />
-      {settingsOpen !== null ? <dialog className="sh-import bd-set is-sm" aria-label="Chart settings" ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={() => setSettingsOpen(null)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
-        <nav className="bd-set-nav" aria-label="Chart settings pages">
-          {([["Display", <Eye key="d" size={16} />], ["Compare", <GitCompareArrows key="c" size={16} />], ["Templates", <Bookmark key="t" size={16} />], ["Export", <Download key="e" size={16} />]] as const).map(([n, icon]) => <button key={n} type="button" aria-current={settingsOpen === n ? "page" : undefined} onClick={() => setSettingsOpen(n)}>{icon}{n}</button>)}
-          <span style={{ flex: 1 }} />
-          <button type="button" onClick={(e) => e.currentTarget.closest("dialog")?.close()}><ArrowLeft size={16} />Back</button>
-        </nav>
-        <div className="bd-set-main">
-          <div className="bd-set-hd"><span className="bd-set-crumb">Chart <i>/</i> <b>{settingsOpen}</b></span><span className="bd-set-crumb" style={{ flex: "none" }}>{sym}</span></div>
-          <div className="bd-set-body"><div className="bd-set-col">
-            {settingsOpen === "Display" ? <>
-              <h3>Scale</h3>
-              <div className="bd-nums">
-                <label className="bd-num"><span>Price scale</span><select className="input" value={view.scale} onChange={(e) => setV({ scale: e.target.value })}>{SCALES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                <label className="bd-num"><span>Go to date</span><input className="input" type="date" min={bars[0]?.time} max={bars.at(-1)?.time} onChange={(e) => e.target.value && onGo(e.target.value)} /></label>
-              </div>
-              <h3>Panes</h3>
-              <div className="bd-nums">
-                <label className="bd-num"><span>Data window</span><input type="checkbox" checked={view.dw} onChange={(e) => setV({ dw: e.target.checked })} /></label>
-                <label className="bd-num"><span>Equity, drawdown and exposure</span><input type="checkbox" checked={!!view.eq} onChange={(e) => setV({ eq: e.target.checked })} /></label>
-                <label className="bd-num"><span>Regime ribbon</span><input type="checkbox" checked={!!view.regime} onChange={(e) => setV({ regime: e.target.checked })} /></label>
-                <label className="bd-num"><span>Blind replay</span><input type="checkbox" checked={view.blind} onChange={(e) => setV({ blind: e.target.checked })} /></label>
-                <label className="bd-num"><span>Grid of symbols</span><input type="checkbox" checked={grid} disabled={gridSyms.length < 2} title={gridSyms.length < 2 ? "Add Compare symbols or run on several" : undefined} onChange={(e) => setGrid(e.target.checked)} /></label>
-              </div>
-            </> : null}
-            {settingsOpen === "Compare" ? <>
-              <h3>Overlay</h3>
-              <div className="bd-nums">
-                <label className="bd-num"><span>Compare with</span><input className="input" placeholder="QQQ, IWM" defaultValue={compare.join(", ")} onBlur={(e) => { const next = e.currentTarget.value.split(",").map((x) => x.trim().toUpperCase()).filter((x) => x && x !== sym); if (next.join() === compare.join()) return; setCompare(next); if (next.length && view.scale === "price") setV({ scale: "percent" }); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>
-                <label className="bd-num"><span>Spread against</span><input className="input" placeholder="QQQ" defaultValue={spread?.sym ?? ""} onBlur={(e) => { const v = e.currentTarget.value.trim().toUpperCase(); setSpread(v && v !== sym ? { sym: v, mode: spread?.mode ?? "ratio" } : null); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>
-                <label className="bd-num"><span>Spread type</span><select className="input" value={spread?.mode ?? "ratio"} disabled={!spread} onChange={(e) => spread && setSpread({ ...spread, mode: e.target.value as "ratio" | "diff" })}><option value="ratio">Ratio A/B</option><option value="diff">Difference A−B</option></select></label>
-              </div>
-              <h3>Baseline</h3>
-              <div className="bd-nums">
-                <div className="bd-num"><span>{baseline ? `Pinned ${baseline.dates.length} entries on ${baseline.sym}` : "Pin this run's trades to diff the next run"}{baseline?.sym === sym ? (() => { const now = new Set(rows.map((t) => String(t.entry_date))), was = new Set(baseline.dates); const added = [...now].filter((d) => !was.has(d)).length, gone = [...was].filter((d) => !now.has(d)).length; return <em className="dv-base-diff"> · {added} new, {gone} gone, {now.size - added} same</em>; })() : null}</span>
-                  <button type="button" className="btn sm" onClick={() => setBaseline(baseline ? null : { sym, dates: rows.map((t) => String(t.entry_date)) })}>{baseline ? "Clear" : "Pin"}</button></div>
-              </div>
-            </> : null}
-            {settingsOpen === "Templates" ? <>
-              <h3>Saved views</h3>
-              <div className="bd-nums">
-                {Object.keys(templates).map((n) => <div key={n} className="bd-num"><span>{n}</span><span className="bd-row-acts">
-                  <button type="button" className="btn sm" onClick={() => { const { compare: c, ...v } = templates[n]!; setV(v); setCompare(c); }}>Apply</button>
-                  <button type="button" className="icon-btn" aria-label={`Delete ${n}`} onClick={() => { const { [n]: _, ...rest } = templates; saveTemplates(rest); }}><X size={14} /></button></span></div>)}
-                <form className="bd-num" onSubmit={(e) => { e.preventDefault(); const i = e.currentTarget.elements.namedItem("tpl") as HTMLInputElement, n = i.value.trim(); if (n) { saveTemplates({ ...templates, [n]: { ...view, compare } }); i.value = ""; } }}>
-                  <input name="tpl" className="input" placeholder="Name this view" aria-label="Template name" /><button className="btn sm primary">Save current view</button></form>
-              </div>
-            </> : null}
-            {settingsOpen === "Export" ? <>
-              <h3>Export</h3>
-              <div className="bd-nums">
-                <div className="bd-num"><span>Chart image (PNG)</span><button type="button" className="btn sm" onClick={exportPng}><Download size={13} />PNG</button></div>
-                <div className="bd-num"><span>Bars, plots and trades (CSV)</span><button type="button" className="btn sm" onClick={exportCsv}><Download size={13} />CSV</button></div>
-              </div>
-            </> : null}
-          </div></div>
+      <div className="ch-main">
+        {grid ? <ChartGrid symbols={gridSyms} tf={view.tf} until={to} saveKey={drawKey} light={!!light} /> : null}
+        <div className="ch-plot" hidden={grid}>
+          <div className="ch-canvas" ref={box} data-rail={view.rail || undefined} />
+          {chart && data.length ? <Legend chart={chart} bars={data} heat={!!view.heat} light={!!light} /> : null}
+          {error ? <div className="ch-msg" role="alert"><p>{error}</p><button type="button" className="btn sm" onClick={() => setSeed("")}>Change symbol</button></div> : null}
+          {readout?.date ? <div className="ch-dw" aria-label="Data window"><b>{readout.date}</b>{readout.groups.map((g) => <dl key={g.name}>{g.rows.map((r) => <Fragment key={r.label}><dt style={{ color: r.color }}>{r.label}</dt><dd>{r.value}</dd></Fragment>)}</dl>)}</div> : null}
         </div>
-      </dialog> : null}
-      {grid && gridSyms.length > 1 ? <div className="dv-grid-over"><ChartGrid symbols={gridSyms} theme={gridTheme} /></div> : null}
+        {panel === "stats" ? <StatsPanel perSym={perSym} prev={prev} symbol={symbol} current={sym} bars={data} onPick={setPick} onGo={onGo} onClose={() => setPanel(null)} /> : null}
+        {panel === "objects" && chart && !grid ? <ObjectsPanel chart={chart} nameKey={`studio:chart:names:${drawKey}:${sym}`} plots={plotRows} onColor={setColor} onHide={(n) => setHidden((h) => (h.includes(n) ? h.filter((x) => x !== n) : [...h, n]))} onOwn={(n) => setOwn((o) => ({ ...o, [n]: !feed.own[n] }))} onClose={() => setPanel(null)} /> : null}
+      </div>
+      <div className="ch-foot" hidden={grid}>
+        <span className="ch-seg ch-ranges" role="group" aria-label="Range">{RANGES.map((r) => <button key={r} type="button" onClick={() => chart?.setVisibleRangePreset(r)}>{r === "ALL" ? "All" : r}</button>)}</span>
+        {!replaying ? <button type="button" className="ch-btn" title="Replay the strategy bar by bar" disabled={!prev || !bars.length} onClick={() => onGo(from ?? bars[0]!.time)}><Play size={14} />Replay</button> : <>
+          <button type="button" className="ch-btn" aria-label="Back one bar" title="Back one bar" onClick={() => onGo(null, -1)}><ChevronLeft size={15} /></button>
+          <button type="button" className="ch-btn" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} onClick={() => onPlay(!playing)}>{playing ? <Pause size={15} /> : <Play size={15} />}</button>
+          <button type="button" className="ch-btn" aria-label="Forward one bar" title="Forward one bar (F10)" onClick={() => onGo(null, 1)}><ChevronRight size={15} /></button>
+          <input type="range" min={Math.max(0, bars.findIndex((b) => !from || b.time >= from))} max={bars.length - 1} value={Math.max(at, 0)} aria-label="Replay position" onChange={(e) => { onPlay(false); onGo(bars[Number(e.target.value)]!.time); }} />
+          <select className="ch-select" aria-label="Replay speed" title="Speed" value={speed} onChange={(e) => onSpeed(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}</select>
+          <button type="button" className="ch-btn" aria-pressed={view.blind} title="Hide the bars and trades that have not happened yet" onClick={() => setV({ blind: !view.blind })}>Blind</button>
+          {onExit ? <button type="button" className="ch-btn" aria-label="Stop replay" title="Stop replay" onClick={onExit}><X size={15} /></button> : null}
+        </>}
+        <input type="date" className="ch-date" aria-label="Go to date" title="Go to date" min={bars[0]?.time} max={bars.at(-1)?.time} value={pausedAt ?? ""} onChange={(e) => {
+          const d = e.target.value; if (!d) return; if (replaying) { onGo(d); return; }
+          const r = chart?.getVisibleRange(), t = ms(d); if (r) { const w = (r.to - r.from) / 2; chart!.setVisibleRange({ from: t - w, to: t + w }); }
+        }} />
+        <span className="ch-gap" />
+        {rows.length ? <span className="ch-trades">
+          <select className="ch-select" aria-label="Trades shown" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}><option value="all">All trades</option><option value="win">Winners</option><option value="loss">Losers</option></select>
+          <output>{currentTrade >= 0 ? `${currentTrade + 1} / ` : ""}{shown.length}</output>
+          <button type="button" className="ch-btn" aria-label="Previous trade" title="Previous trade ([)" onClick={() => hop(-1)}><ChevronLeft size={15} /></button>
+          <button type="button" className="ch-btn" aria-label="Next trade" title="Next trade (])" onClick={() => hop(1)}><ChevronRight size={15} /></button>
+        </span> : null}
+        <a className="ch-vela" href="https://velacharts.dev" target="_blank" rel="noreferrer" title="Chart by Vela">Vela</a>
+      </div>
+      {seed !== null ? <SymbolSearch seed={seed} current={sym} held={perSym.map(([k]) => k)} watch={watch} compare={compare} onPick={(s) => setPick(s)} onCompare={(s) => setCompare(compare.includes(s) ? compare.filter((c) => c !== s) : [...compare, s])} onWatch={(s) => saveWatch(watch.includes(s) ? watch.filter((w) => w !== s) : [...watch, s])} onClose={() => { setSeed(null); chart?.renderer.focus(); }} /> : null}
+      {settings ? <ChartSettings page={settings} onPage={setSettings} onClose={() => setSettings(null)} sym={sym} view={view} setV={setV} onLooks={() => { looking.current = true; chart?.renderer.openSettings(); }}
+        compare={compare} onCompare={setCompare} spread={spread} onSpread={(s) => { if (JSON.stringify(s) !== JSON.stringify(spread)) change({ spread: s }); }}
+        baseline={{ pinned: !!baseline, text: !baseline ? "Pin this run's entries and mark what the next run changes" : same ? `Against the pinned run: ${same.added} new, ${same.gone} gone, ${same.kept} same` : `Pinned ${baseline.dates.length} entries on ${baseline.sym}`, toggle: () => setBaseline(baseline ? null : { sym, dates: rows.map((t) => String(t.entry_date)) }) }}
+        templates={Object.keys(templates)} onApply={(n) => { const { compare: c, ...v } = templates[n]!; change({ view: { ...VIEW0, ...v }, compare: c }); }} onSaveTemplate={(n) => saveTemplates({ ...templates, [n]: { ...view, compare } })} onDeleteTemplate={(n) => { const { [n]: _gone, ...rest } = templates; saveTemplates(rest); }}
+        onPng={exportPng} onCsv={exportCsv} onLink={copyLink} /> : null}
       {picker && onAddIndicator ? <IndicatorPicker onClose={() => setPicker(false)} onPick={(ind) => { onAddIndicator(ind); setPicker(false); }} /> : null}
-      {drawer ? <div className="dv-symdrawer" role="dialog" aria-label="Symbols">
-        <header><span className="seg" role="group">{(["symbols", "months", "regimes"] as const).map((d) => <button key={d} type="button" aria-pressed={drawer === d} onClick={() => setDrawer(d)}>{d[0]!.toUpperCase() + d.slice(1)}</button>)}</span>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={() => setDrawer(null)}><X size={14} /></button></header>
-        {drawer === "symbols" ? <table className="dv-symtable"><thead><tr><th>Symbol</th><th>Trades</th><th>P&L</th><th>Win</th><th>Max DD</th><th aria-label="Curve" /></tr></thead>
-          <tbody>{perSym.map(([k, r]) => { const [lo, hi] = minMax(r.curve), span = hi - lo || 1; return (
-            <tr key={k} aria-selected={k === sym} onClick={() => setPick(k)}><td>{k}</td><td>{r.n}</td><td className={r.pnl >= 0 ? "up" : "down"}>{r.pnl.toFixed(0)}</td><td>{Math.round((r.wins / r.n) * 100)}%</td><td className="down">{r.dd.toFixed(0)}</td>
-              <td><svg viewBox="0 0 60 16" width="60" height="16" aria-hidden><polyline fill="none" stroke="currentColor" strokeWidth="1.2" points={r.curve.map((v, i) => `${(i / Math.max(1, r.curve.length - 1)) * 60},${16 - ((v - lo) / span) * 16}`).join(" ")} /></svg></td></tr>); })}</tbody></table>
-        : drawer === "months" && months ? <div className="dv-heat" style={{ gridTemplateColumns: `56px repeat(${months.cols.length}, minmax(8px, 22px))` }}>
-          <span />{months.cols.map((c) => <span key={c} className="dv-heat-col">{c.endsWith("-01") ? c.slice(0, 4) : ""}</span>)}
-          {months.rows.map((k) => <Fragment key={k}><b>{k}</b>{months.cols.map((c) => { const v = months.cell.get(`${k}|${c}`); return <button key={c} type="button" title={`${k} ${c}: ${v == null ? "no trades" : `${(v * 100).toFixed(1)}%`}`} style={v == null ? undefined : { background: `color-mix(in oklab, var(${v >= 0 ? "--up" : "--down"}) ${Math.round(20 + 80 * Math.abs(v) / months.max)}%, transparent)` }} onClick={() => { setPick(k); const t = (prev?.trades ?? []).find((x) => String(x.symbol ?? symbol).toUpperCase() === k && String(x.exit_date).startsWith(c)); if (t) onGo(String(t.entry_date)); setDrawer(null); }} />; })}</Fragment>)}
-        </div> : null}
-        {drawer === "regimes" ? <table className="dv-symtable"><thead><tr><th>Regime at entry</th><th>Trades</th><th>P&L</th><th>Win</th><th>Days</th></tr></thead>
-          <tbody>{(prev?.regime_pnl ?? []).map((r) => <tr key={r.regime}><td>{r.regime}</td><td>{r.trades}</td><td className={r.pnl >= 0 ? "up" : "down"}>{r.pnl.toFixed(0)}</td><td>{Math.round(r.win_rate * 100)}%</td><td>{r.days}</td></tr>)}</tbody></table> : null}
-      </div> : null}
-      {readout?.date ? <div className="dv-dw" aria-label="Data window">
-        <b>{readout.date}</b>
-        {readout.ohlc ? <dl><dt>O</dt><dd>{readout.ohlc.o}</dd><dt>H</dt><dd>{readout.ohlc.h}</dd><dt>L</dt><dd>{readout.ohlc.l}</dd><dt>C</dt><dd>{readout.ohlc.c}</dd>{readout.ohlc.vol ? <><dt>Vol</dt><dd>{readout.ohlc.vol}</dd></> : null}</dl> : null}
-        {readout.groups.map((g) => <dl key={g.name}>{g.rows.map((r) => <Fragment key={r.label}><dt style={{ color: r.color }}>{r.label}</dt><dd>{r.value}</dd></Fragment>)}</dl>)}
-      </div> : null}
-      <div className="dv-replay">
-        <button className="icon-btn" aria-label="Back one bar" title="Back one bar" onClick={() => onGo(null, -1)}><ChevronLeft size={15} /></button>
-        <button className="icon-btn" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} onClick={() => onPlay(!playing)}>{playing ? <Pause size={15} /> : <Play size={15} />}</button>
-        <button className="icon-btn" aria-label="Forward one bar" title="Forward one bar" onClick={() => onGo(null, 1)}><ChevronRight size={15} /></button>
-        <input type="range" min={0} max={bars.length - 1} value={Math.max(at, 0)} aria-label="Replay position" onChange={(e) => { onPlay(false); onGo(bars[Number(e.target.value)].time); }} />
-        <span className="seg" role="group" aria-label="Speed">{SPEEDS.map((s) => <button key={s} type="button" aria-pressed={speed === s} onClick={() => onSpeed(s)}>{s}x</button>)}</span>
-        <time>{pausedAt ?? bars.at(-1)?.time}</time>
-        {/* One chart footer (TradingView range bar): replay on the left, trade navigator on the right. */}
-        {rows.length || Object.keys(prev?.plots ?? {}).length ? <>
-          <span className="dv-fsep" aria-hidden />
-          <div className="dv-navbar">
-            <b>Trades<span>{currentTrade >= 0 ? `${currentTrade + 1} / ` : ""}{shown.length}</span></b>
-            <select className="input sm" aria-label="Filter trades" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}><option value="all">All</option><option value="win">Winners</option><option value="loss">Losers</option></select>
-            <button className="icon-btn" aria-label="Previous trade" title="Previous trade [" onClick={() => hop(-1)}><ChevronLeft size={14} /></button>
-            <button className="icon-btn" aria-label="Next trade" title="Next trade ]" onClick={() => hop(1)}><ChevronRight size={14} /></button>
-            {Object.keys(prev?.plots ?? {}).length ? (
-              <details className="dv-view" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
-                <summary className="btn sm ghost" aria-label="Plots"><SlidersHorizontal size={13} />Plots</summary>
-                <div className="dv-menu dv-plots" role="menu">
-                  {Object.keys(prev?.plots ?? {}).map((n) => (
-                    <div key={n} role="group">
-                      <label><input type="checkbox" checked={!hidden.includes(n)} onChange={() => setHidden((h) => (h.includes(n) ? h.filter((x) => x !== n) : [...h, n]))} />{n}</label>
-                      <output>{valueAt(n)}</output>
-                      <input type="color" aria-label={`${n} colour`} value={colors[n] ?? prev?.draw?.styles[n]?.color ?? feed.colors[n] ?? "#888888"} onChange={(e) => setColor(n, e.target.value)} />
-                      <button type="button" className="btn sm ghost" aria-pressed={own[n] ?? prev?.plot_charts?.[n] !== "main"} onClick={() => setOwn((o) => ({ ...o, [n]: !(o[n] ?? prev?.plot_charts?.[n] !== "main") }))}>Own pane</button>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            ) : null}
-          </div>
-        </> : null}
-      </div>
     </div>
   );
 });

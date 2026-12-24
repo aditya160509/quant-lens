@@ -620,8 +620,13 @@ def test_python_preview_returns_chart_markers_and_structured_tables(studio):
             ctx.hline(70, color="red")
             ctx.fill("price", "price")
             ctx.bgcolor("#00ff0022")
+            ctx.barcolor("orange")
+            ctx.line("2015-01-01", 10, key="trend")
+            ctx.label(12, "high")
             ctx.mark(ctx.symbol, "review")
             ctx.table("signals", {"count": 2, "confirmed": True})
+        if ctx.bar == 2:
+            ctx.line("2015-01-01", 10, y2=11, key="trend")
 """
     result = studio.post("/api/studio-v3/preview", json={"symbol": "SPY", "spec": {"code": code}}).json()
     assert result["status"] == "ok"
@@ -631,6 +636,11 @@ def test_python_preview_returns_chart_markers_and_structured_tables(studio):
         "hlines": [{"value": 70.0, "chart": "own", "color": "red", "name": ""}],
         "fills": [{"a": "price", "b": "price", "color": None}],
         "bg": [{"date": "2015-01-02", "color": "#00ff0022"}],
+        "bars": [{"date": "2015-01-02", "symbol": "SPY", "color": "orange"}],
+        "shapes": [  # the second ctx.line with the same key moved the first
+            {"kind": "line", "key": "trend", "symbol": "SPY", "x1": "2015-01-01", "y1": 10.0, "x2": "2015-01-05", "y2": 11.0, "color": None, "text": "", "width": 1},
+            {"kind": "label", "key": None, "symbol": "SPY", "x1": "2015-01-02", "y1": 12.0, "x2": "2015-01-02", "y2": 12.0, "color": None, "text": "high", "width": 1},
+        ],
     }
     assert result["marks"] == [{"date": "2015-01-02", "symbol": "SPY", "label": "review"}]
     assert result["tables"]["signals"] == [

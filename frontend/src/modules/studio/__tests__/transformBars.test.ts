@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { causalBox, MAX_BRICKS, transformBars } from "../chart/bars";
 import { csvCell, toCsv } from "../chart/csv";
+import { decodeLink, encodeLink, VIEW0 } from "../chart/view";
+import { firstAt, volumeMap, volumeProfile } from "../chart/volume";
 
 const bar = (i: number, close: number) => ({ time: i * 864e5, open: close, high: close + 1, low: close - 1, close, volume: 100 });
 
@@ -78,5 +80,37 @@ describe("toCsv", () => {
     expect(csvCell("-2")).toBe("'-2");
     expect(csvCell(-2)).toBe("-2");
     expect(csvCell(NaN)).toBe("");
+  });
+});
+
+describe("volume at price", () => {
+  const bar = (time: number, low: number, high: number, volume: number, up = true) => ({ time, open: up ? low : high, high, low, close: up ? high : low, volume });
+  const row = (p: number) => 10 - p; // row 0 holds 9 to 10, row 9 holds 0 to 1
+  it("spreads a bar's volume over its range, halves it on schedule and never reads later bars", () => {
+    const bars = [bar(0, 4, 6, 100), bar(1, 4, 6, 0), bar(2, 0, 1, 50)];
+    const first = volumeMap(bars, 0, 0, 10, 1, row), all = volumeMap(bars, 0, 2, 10, 1, row);
+    expect([...first]).toEqual([0, 0, 0, 0, 50, 50, 0, 0, 0, 0]);
+    expect([...all.slice(0, 10)]).toEqual([...first]);
+    expect(all[10 + 4]).toBeCloseTo(25);
+    expect(all[20 + 9]).toBeCloseTo(50);
+  });
+  it("drops the part of a bar outside the grid instead of squeezing it in", () => {
+    expect([...volumeMap([bar(0, 8, 12, 100)], 0, 0, 10, 1, row)].slice(0, 3)).toEqual([25, 25, 0]);
+  });
+  it("finds the busiest price and the rows around it that hold 70% of the volume", () => {
+    const p = volumeProfile([bar(0, 4, 5, 60), bar(1, 5, 6, 30, false), bar(2, 0, 1, 10)], 0, 2, 10, row);
+    expect([p.poc, p.va, p.up[5], p.down[4]]).toEqual([5, [4, 5], 60, 30]);
+  });
+  it("puts a date on the bar that holds it", () => {
+    expect([firstAt([{ time: 5 }, { time: 10 }], 6), firstAt([{ time: 5 }], 9)]).toEqual([1, 1]);
+  });
+});
+
+describe("chart link", () => {
+  it("round-trips a view and refuses anything else", () => {
+    const l = { sym: "BRK-B", view: { ...VIEW0, tf: "1w" as const, heat: true }, compare: ["SPY"], spread: null, range: { from: 1, to: 2 } };
+    expect(decodeLink(encodeLink(l))).toEqual(l);
+    expect(decodeLink("not a link")).toBeNull();
+    expect(decodeLink(btoa(JSON.stringify({ sym: "<b>" })))).toBeNull();
   });
 });
