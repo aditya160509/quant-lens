@@ -28,8 +28,6 @@ PROFILES = {"check": {"noise": 8, "mcpt": 39, "search": 39, "random": 300, "wind
             "quick": {"noise": 30, "mcpt": 99, "search": 39, "random": 500, "windows": 4, "cells": 16, "splits": 300, "nudge": 30, "fills": 10, "steady": 60, "redrawn": 40, "stops": 20, "halves": 5},
             "standard": {"noise": 100, "mcpt": 199, "search": 99, "random": 1000, "windows": 6, "cells": 25, "splits": 1000, "nudge": 100, "fills": 15, "steady": 120, "redrawn": 100, "stops": 60, "halves": 10},
             "full": {"noise": 300, "mcpt": 499, "search": 199, "random": 5000, "windows": 8, "cells": 49, "splits": 2000, "nudge": 200, "fills": 30, "steady": 300, "redrawn": 200, "stops": 120, "halves": 25}}
-WEIGHTS = {"walk_forward": 3, "vs_random": 2, "noise": 2, "mcpt": 2, "delay": 1, "costs": 2, "parameters": 2, "dsr": 3, "pbo": 2,
-           "mc_trades": 1, "skip_trades": 2, "regimes": 2, "sanity": 2, "unseen": 1, "invariants": 3}
 NAMES = {"walk_forward": "Walk-forward", "vs_random": "Vs random entries", "noise": "Price noise", "mcpt": "Permutation (MCPT)", "delay": "Delay 1 bar",
          "costs": "Costs 2×", "parameters": "Nearby settings", "dsr": "Deflated Sharpe", "pbo": "Overfitting (PBO)",
          "mc_trades": "Trade Monte Carlo", "skip_trades": "Skipped trades and slippage", "regimes": "Every regime", "sanity": "Look-ahead and one-trade", "unseen": "Unseen symbols", "invariants": "Strategy invariants"}
@@ -44,10 +42,6 @@ def _daily(eq: np.ndarray) -> np.ndarray:
 def _sharpe(eq: np.ndarray) -> float:
     s = M.sharpe(_daily(eq)) if len(eq) > 3 else float("nan")
     return float(s) if s is not None and math.isfinite(s) else float("nan")
-
-
-def _tile(key: str, status: str, value=None, threshold: str = "", finding: str = "", reason: str = "") -> dict:
-    return {"test": key, "name": NAMES.get(key, key), "status": status, "value": value, "threshold": threshold, "finding": finding, "reason": reason, "weight": WEIGHTS.get(key, 1)}
 
 
 def _shift(sig: C.Signals, k: int) -> C.Signals:
@@ -173,23 +167,6 @@ def _noisy(bars: History, rng, scale: float) -> History:
     vol = pd.DataFrame(c).pct_change().rolling(20, min_periods=5).std().bfill().to_numpy()
     z = 1 + scale * np.nan_to_num(vol) * rng.standard_normal(c.shape)
     return bars.like({k: (v * z if k != "volume" else v) for k, v in bars.items()})
-
-
-def _permuted(bars: History, rng) -> History:
-    """Shuffle each name's daily log returns (open, high, low kept relative to close): same distribution, no order."""
-    c = bars["close"]
-    lr = np.diff(np.log(c), axis=0)
-    out = np.empty_like(c)
-    out[0] = c[0]
-    for j in range(c.shape[1]):
-        col = lr[:, j]
-        ok = np.isfinite(col)
-        col = col.copy()
-        col[ok] = rng.permutation(col[ok])
-        out[1:, j] = c[0, j] * np.exp(np.nancumsum(np.where(np.isfinite(col), col, 0.0)))
-        out[1:, j][~np.isfinite(c[1:, j])] = np.nan
-    ratio = out / c
-    return bars.like({k: (v * ratio if k != "volume" else v) for k, v in bars.items()})
 
 
 def trade_mc(pnl: np.ndarray, costs: np.ndarray, cap: float, mode: str, sims: int, seed: int, years: float, skip: float = 0.10) -> dict[str, np.ndarray]:

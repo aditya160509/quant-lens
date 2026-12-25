@@ -3,7 +3,7 @@
 Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Test, Exposure, Risk model, Combine and Hidden factors are live at `/factors`.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
-- This is the only Factors tracker. It replaces the November checklist (now in `archive/`), whose open items are all carried over; old ids are in brackets: `H1` to `H41` from the [PCA review](../reviews/product/PCA_V2_PRODUCT_REVIEW.md), `F01` to `F14` from the [Factors review](../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md).
+- This is the only Factors tracker. It replaces the November checklist (now in `archive/`), whose open items are all carried over; old ids are in brackets: `H1` to `H41` from the PCA review, `F01` to `F14` from the Factors review.
 - **Top** marks what matters most.
 - What an item needs: `[built]` an engine exists in `factors_v2` or `pca_v2` and wants a screen and its fixes. `[prices]` our prices are enough. `[fund]` needs the statements file. `[files]` needs the factor files. `[free]` needs a free download. No mark: needs nothing new.
 

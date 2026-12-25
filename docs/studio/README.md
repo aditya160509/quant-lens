@@ -24,11 +24,4 @@ Build a trading strategy (blocks, formula, Python or plain English), test it unt
 | File | Holds |
 |---|---|
 | [LEAN_PARITY.md](research/LEAN_PARITY.md) | Plan to prove every engine number against QuantConnect LEAN |
-| [LEAN_REUSE.md](research/LEAN_REUSE.md) | LEAN formulas to port |
-| [COMPETITORS.md](research/COMPETITORS.md) | 23 products compared |
-| [OPEN_SOURCE.md](research/OPEN_SOURCE.md) | 32 projects, licences |
-| [REUSE.md](research/REUSE.md) | What to lift from Screener, Research, ML, the chart engine |
 
-## archive/
-
-Old checklist, page specs and feature research, replaced by FEATURES.md on 2026-12-24. Read them for detail; do not tick or update them.

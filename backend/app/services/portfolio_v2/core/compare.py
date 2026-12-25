@@ -16,7 +16,7 @@ from .aims import Aim
 from .construction import Limits, weights
 from .covariance import covariance, expected
 from .methods import Extra
-from .simulate import Rules, Run, calendar, period_length, simulate
+from .simulate import Rules, Run, calendar, simulate
 
 
 @dataclass(frozen=True)
@@ -127,14 +127,6 @@ def summaries(x: np.ndarray, cash: np.ndarray) -> dict[str, np.ndarray]:
         "yearly": np.maximum(value[-1], 0) ** (252 / len(x)) - 1, "volatility": x.std(axis=0, ddof=1) * math.sqrt(252),
         "sharpe": over.mean(axis=0) / over.std(axis=0, ddof=1) * math.sqrt(252), "fall": (value / np.maximum(np.maximum.accumulate(value, axis=0), 1.0)).min(axis=0) - 1,
     }
-
-
-def timing_luck(returns: np.ndarray, dates: pd.DatetimeIndex, w: np.ndarray, rules: Rules, cash: np.ndarray | None = None) -> np.ndarray:
-    """The yearly return for each possible rebalance day of the period (Hoffstein, Faber and Braun 2020)."""
-    from dataclasses import replace
-
-    n = period_length(rules.every)
-    return np.array([summary(simulate(returns, w, dates, replace(rules, offset=k), cash=cash).returns)["yearly"] for k in range(n)], float)
 
 
 def start_end(r: np.ndarray, dates: pd.DatetimeIndex) -> list[dict]:

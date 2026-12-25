@@ -177,8 +177,3 @@ def twin(key: str) -> Series | None:
     return series(f"{group}:{column}") if t is not None and column in t else None
 
 
-def risk_free(dates: pd.DatetimeIndex) -> np.ndarray:
-    """Return of treasury bills each day, zero where it is not known."""
-    if (t := table("french")) is None:
-        return np.zeros(len(dates))
-    return t["RF"].reindex(dates).ffill(limit=5).fillna(0).to_numpy()

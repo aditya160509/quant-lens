@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, X, Trash2, RotateCcw, Plus, Pencil, LayoutGrid, Eye, Bookmark, Braces, GitCompareArrows, Check, ChevronDown, Copy, Download, FileText, Hash, Link2, Loader2, Play, Square } from "@/kit/icons";
+import { AlertTriangle, X, Trash2, RotateCcw, Plus, Pencil, LayoutGrid, Eye, Bookmark, Braces, GitCompareArrows, Check, ChevronDown, Copy,  FileText, Hash, Link2, Loader2, Play, Square } from "@/kit/icons";
 import { downloadText } from "@/charts/export";
 import toast from "react-hot-toast";
 import { DUR } from "@/workspace/prefs";

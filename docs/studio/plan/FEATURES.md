@@ -5,7 +5,6 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 - `[x]` built. `[ ]` not finished.
 - **Partly**: some of it works; "Left" says what does not. **Backend only**: works on the server with no screen (counted as Partly). **Blocked**: waits on data. **Later** and **Dropped**: owner decisions.
 - This is the only Studio tracker. Tick items here and nowhere else.
-- Ids match the old files in [archive/](../archive), which hold the longer specs: page specs in [PAGES.md](../archive/PAGES.md), IDE and results in [DEV_IDEAS.md](../archive/DEV_IDEAS.md). Statuses there are out of date. `EX` items had no id before; they come from DEV_IDEAS, CHART_RESEARCH and FEATURES_AND_OUTPUTS.
 - Statuses started from the old checklist and, for `EX` items, from DEV_IDEAS and CHART_RESEARCH. Items whose status looked wrong or conflicted were looked up in the code, and the code won. Build, Backtest, Chart and Optimise have since been used in a browser; ticks on the other pages have not been re-tested.
 
 ## Rules
@@ -397,7 +396,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] CH-21 Type menu for what Vela has: hollow, OHLC bars, Heikin-Ashi, line, area, baseline, step
 - [x] CH-22 Renko, three-line break, Kagi, point and figure and range bars, sized by ATR 14
 - [ ] CH-45 Speed: 10 years plus 3 indicators first paint under 400 ms; 100k bars pan at 60 fps; replay 20× at 60 fps
-- [ ] CH-47 Vela on every page (Backtest, Live, Library), then retire chart_engine once watchlist, trading, landing and security move
+- [x] CH-47 chart_engine retired: the pages that used it are gone (2026-12-25)
 - [x] CH-48 Spread and ratio charts (A/B, A−B) with a correlation pane
 - [x] CH-44 Export chart data as CSV and the chart as PNG
 
@@ -635,7 +634,7 @@ Read for this: TradingView's strategy report, QuantConnect, AmiBroker, RealTest,
 
 ### Backtest, third pass (research of 2026-12-25)
 
-Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalytics, SEI Novus, Arcana and SkillMetrics (what funds pay for), Bloomberg BQuant, FactSet Alpha Testing, RealTest, AmiBroker, Build Alpha, QuantAnalyzer, QuantConnect, Portfolio123, Composer, Trade Ideas, FinzData, TextToQuant, Etalon and FactorBench, the request boards of Portfolio123 and Wealth-Lab, allocator checklists (SBAI, Qlumina) and papers of 2026. Sources and prices are in [COMPETITORS.md](../research/COMPETITORS.md), sixth pass. Items already here were left out. **Top** marks the ten worth most.
+Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalytics, SEI Novus, Arcana and SkillMetrics (what funds pay for), Bloomberg BQuant, FactSet Alpha Testing, RealTest, AmiBroker, Build Alpha, QuantAnalyzer, QuantConnect, Portfolio123, Composer, Trade Ideas, FinzData, TextToQuant, Etalon and FactorBench, the request boards of Portfolio123 and Wealth-Lab, allocator checklists (SBAI, Qlumina) and papers of 2026. Sources and prices are in COMPETITORS.md, sixth pass. Items already here were left out. **Top** marks the ten worth most.
 
 #### Which decisions made the money
 
@@ -1040,7 +1039,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] V-88 Chance that one strategy is really better than another on the same days, with the range of the difference (AlgoChef)
 - [x] V-89 Python strategies are validated by their own engine in every test, not turned into signals first (most of them failed before)
 - [x] V-90 The verdict says when no name in the test ever stopped trading, so past losers are missing
-- [x] V-91 Every card at its best look, every test with its own settings, any output drawn any way, and a stronger engine. 98 of 99 points in [VALIDATE_FIXES.md](../archive/VALIDATE_FIXES.md); the last one is V-92
+- [x] V-91 Every card at its best look, every test with its own settings, any output drawn any way, and a stronger engine. 98 of 99 points in VALIDATE_FIXES.md; the last one is V-92
 - [ ] V-92 A Full validation on the whole market file, for speed and for the error rate with dead companies in it **Blocked.** the market file is not on the build machine
 
 ## Portfolio
@@ -1258,7 +1257,7 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] X-31 Editor ready under 1.0 s; keystroke to diagnostics under 300 ms; quick run (50 symbols, 5 years) under 8 s; full run (500 symbols, 10 years, portfolio) under 30 s; debugger step under 100 ms; 50k log rows at 60 fps
 - [ ] X-57 Studio route /studio/[[...slug]] and nav (Home · Build · Test · Portfolio · Live · Chart · Library) **Partly.** Left: Library in the nav; not checked in a browser
 - [x] X-58 Old Studio code removed (commit e778120); chart_engine kept
-- [ ] X-7 Old route /trade redirects to Chart; old Studio routes redirect to the nearest new page **Later.** redirect of /trade (OD-5)
+- [x] X-7 Old route /trade removed 2026-12-25
 
 ### Rules we hold ourselves to
 
@@ -1419,7 +1418,7 @@ Tests and screenshots, not features. An open box means the check is not recorded
 - [ ] OD-1 Pyodide (MPL-2.0) for an in-browser Python preview: default no **Dropped.** Not used; Python runs on the server
 - [ ] OD-2 OpenBB licence conflict (Apache vs AGPL): default not used **Dropped.** OpenBB is not used
 - [ ] OD-3 arch licence file missing on GitHub: check before relying on it beyond the existing install
-- [ ] OD-5 /trade: keep as its own multi-tab page, or redirect to Chart (X-7)
+- [x] OD-5 /trade removed (owner, 2026-12-25)
 - [x] OD-8 Live when data is stale: it refuses to run and says why (decided 2026-12-24; the code still has to follow, L-37 and L-1)
 - [ ] OD-9 Public sharing and a public gallery (REVIEW G4 not in v3); pass A §13 wants publish: private, team, link, public **Dropped.** Links only; no public gallery
 - [ ] OD-12 Options (pass A §C). REVIEW §3 says not in v3 **Dropped.** Options stay out

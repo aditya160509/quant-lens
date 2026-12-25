@@ -183,14 +183,15 @@ def _ols(y: np.ndarray, x: np.ndarray, lags: int = 5) -> tuple[np.ndarray, np.nd
 
 def drivers(result: dict) -> dict:
     """Return by factor (five Fama-French factors and momentum) and by sector. Either part says why when its data file is missing."""
-    from app.services.factors_v2.core import data_loader
+    from app.services.portfolio_v2.core import data_loader
+    from app.services.shared import french
 
     out: dict = {"factors": [], "alpha": None, "alpha_t": None, "r2": None, "rolling": [], "factor_reason": None, "sectors": [], "sector_weights": [], "sector_reason": None}
     curve = result["charts"]["equity_curve"]
     dates = pd.DatetimeIndex([r["date"] for r in curve])
     equity = pd.Series([r["strategy"] for r in curve], index=dates, dtype=float)
     try:
-        table = data_loader.load_factor_returns("ff5_mom")
+        table = french.factor_returns()
         names = [c for c in ("Mkt-RF", "SMB", "HML", "RMW", "CMA", "Mom") if c in table]
         both = pd.concat([equity.pct_change().rename("y"), table], axis=1, join="inner").dropna(subset=["y", *names])
         if len(both) < 60:
@@ -205,7 +206,7 @@ def drivers(result: dict) -> dict:
     except (OSError, ValueError, KeyError):
         out["factor_reason"] = "the factor return files are not in the data folder"
     try:
-        sector = data_loader.load_sector_maps()["sector"]
+        sector = data_loader.sectors()
     except (OSError, ValueError):
         sector = {}
     trades = result["tables"]["trades"]

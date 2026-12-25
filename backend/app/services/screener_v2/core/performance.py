@@ -239,24 +239,3 @@ def cached_fundamental_history(symbol: str) -> pd.DataFrame:
     return _fundamental_history_versioned(normalized, _fundamentals_version())
 
 
-def clear_performance_caches() -> None:
-    _subset_cached.cache_clear()
-    _cached_close_matrix_versioned.cache_clear()
-    _cached_volume_matrix_versioned.cache_clear()
-    _cached_returns_matrix_versioned.cache_clear()
-    _fundamentals_frame.cache_clear()
-    _fundamentals_positions.cache_clear()
-    from .academic import _PIOTROSKI_DIR, _piotroski_row
-
-    _piotroski_row.cache_clear()
-    for stale in _PIOTROSKI_DIR.glob("*.parquet"):
-        stale.unlink()
-
-
-def performance_cache_info() -> dict[str, object]:
-    return {
-        "close_matrix": _cached_close_matrix_versioned.cache_info()._asdict(),
-        "volume_matrix": _cached_volume_matrix_versioned.cache_info()._asdict(),
-        "returns_matrix": _cached_returns_matrix_versioned.cache_info()._asdict(),
-        "fundamentals_frame": _fundamentals_frame.cache_info()._asdict(),
-    }

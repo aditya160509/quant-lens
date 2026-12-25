@@ -6,7 +6,7 @@ import json
 import re
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from functools import cached_property
 from pathlib import Path
 from threading import Lock
@@ -225,4 +225,3 @@ def about(key: str) -> dict[str, Any]:
     return {"key": key, "name": s.name, "theme": s.theme, "says": s.says, "formula": "", "paper": s.paper, "year": s.year, "sample": list(s.sample), "ours": False, "source": s.source, "downloaded": s.downloaded, "twin": None, "twin_key": None}
 
 
-Headline = Callable[[Ctx, dict], str]

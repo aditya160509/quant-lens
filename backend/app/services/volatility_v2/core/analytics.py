@@ -53,7 +53,6 @@ DEFAULT_ASSETS = [
     "BTC_USD",
     "ETH_USD",
 ]
-DISTRIBUTIONS = ["Gaussian", "Student-t", "GED", "Skew-t"]
 ARCH_DISTS = {"Gaussian": "normal", "Student-t": "t", "GED": "ged", "Skew-t": "skewt"}
 ARCH_SPECS = {
     "GARCH": {"vol": "GARCH", "p": 1, "o": 0, "q": 1},

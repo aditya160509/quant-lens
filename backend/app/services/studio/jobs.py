@@ -18,9 +18,8 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
-JobStatus = Literal["queued", "running", "completed", "failed", "cancelling", "cancelled", "partial"]
 
 TERMINAL = {"completed", "failed", "cancelled", "partial"}
 
@@ -155,37 +154,6 @@ class JobStore:
             job = self._jobs.get(job_id)
             return self._copy(job) if job else None
 
-    def append_audit(self, job_id: str, record: dict[str, Any]) -> dict[str, Any]:
-        """Append a tamper-evident immutable decision record to a terminal job."""
-        with _LOCK, _process_lock(self.path):
-            self._load()
-            job = self._jobs.get(job_id)
-            if not job:
-                raise KeyError(job_id)
-            if job["type"] != "walk-forward" or job["status"] != "completed":
-                raise ValueError("promotion decisions require a completed walk-forward job")
-            prior = self._audits.get(job_id, [])
-            previous_hash = prior[-1]["record_hash"] if prior else None
-            entry = {
-                **record,
-                "audit_id": uuid.uuid4().hex,
-                "job_id": job_id,
-                "created_at": _now_iso(),
-                "previous_hash": previous_hash,
-            }
-            entry["record_hash"] = hashlib.sha256(
-                json.dumps(entry, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
-            ).hexdigest()
-            self._audits.setdefault(job_id, []).append(entry)
-            self._persist()
-            return self._copy(entry)
-
-    def get_audit(self, job_id: str) -> list[dict[str, Any]]:
-        with _LOCK, _process_lock(self.path):
-            self._load()
-            if job_id not in self._jobs:
-                raise KeyError(job_id)
-            return self._copy(self._audits.get(job_id, []))
 
     def update(self, job_id: str, **patch: Any) -> dict[str, Any] | None:
         with _LOCK, _process_lock(self.path):

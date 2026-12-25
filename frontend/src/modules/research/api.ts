@@ -42,10 +42,6 @@ export function useManifest() {
   });
 }
 
-export function searchSymbols(q: string) {
-  return request<{ results: { ticker: string; sector?: string | null }[] }>(`/symbols?q=${encodeURIComponent(q)}&limit=12`, undefined, DATA_BASE).then((d) => d.results);
-}
-
 export type UniverseSymbol = { ticker: string; sector: string | null; rank: number };
 
 /** Every US common equity with its sector, in data-coverage order. Fetched once per session. */
@@ -173,7 +169,7 @@ export function latestRun(runs: RunRecord[], featureId: string) {
   return runs.find((r) => r.featureId === featureId && r.status === "completed");
 }
 
-// ---------------------------------------------------------------- signals, projects, reports (docs/RESEARCH_V3_CONTRACTS.md)
+// ---------------------------------------------------------------- signals, projects, reports
 
 export type Operator = { name: string; args: string[]; doc: string; example: string; category: string };
 export type Field = { name: string; source: string; doc: string; coverage: number };

@@ -90,18 +90,6 @@ class Panel:
             market_cap=self.market_cap.loc[keep],
         )
 
-    def subset_symbols(self, symbols: list[str]) -> "Panel":
-        cols = [s for s in symbols if s in self.signal.columns]
-        return replace(
-            self,
-            symbols=cols,
-            returns=self.returns[cols],
-            signal=self.signal[cols],
-            dependent=self.dependent[cols],
-            controls={k: v[cols] for k, v in self.controls.items()},
-            weights=self.weights[cols],
-            market_cap=self.market_cap[cols],
-        )
 
     def stacked(self, control_names: list[str] | None = None) -> pd.DataFrame:
         """Long (date, ticker) frame: dependent, signal and controls."""

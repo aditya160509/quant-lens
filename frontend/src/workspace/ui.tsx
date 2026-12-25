@@ -78,10 +78,6 @@ export function Tabs<T extends string>({ value, tabs, onChange }: { value: T; ta
   );
 }
 
-export function Skeleton({ w = "100%", h = 12, style }: { w?: number | string; h?: number | string; style?: React.CSSProperties }) {
-  return <div className="skel" style={{ width: w, height: h, ...style }} />;
-}
-
 export type MenuAt = { x: number; y: number };
 
 // Where the last press landed, so a menu knows which control opened it.

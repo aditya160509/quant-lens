@@ -90,7 +90,6 @@ DERIVED_FIELDS = {
     "sector": "Sector label (group key for neutralize / group_rank)",
     "industry": "Industry label (group key for neutralize / group_rank)",
 }
-DERIVED_FIELDS_SET = set(DERIVED_FIELDS)
 
 
 def field_names() -> list[str]:

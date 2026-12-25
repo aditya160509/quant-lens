@@ -1,8 +1,8 @@
 # Screener checklist
 
-Open-source picks for every batch: [Screener open source](../references/2026-11-screener-open-source.md).
+Open-source picks for every batch: Screener open source.
 
-Tick Screener items here only. Spec: [product review](../reviews/product/SCREENER_V2_PRODUCT_REVIEW.md). Stages: [PLAN step 2](PLAN.md). Numbers in brackets are parity rows; U numbers are our own features.
+Tick Screener items here only. Spec: product review. Stages: [PLAN step 2](PLAN.md). Numbers in brackets are parity rows; U numbers are our own features.
 
 This is the one list of everything to build. The review stays the spec and has no ticks.
 
@@ -10,7 +10,7 @@ Tags: `E` easy, up to a few hours. `M` medium, about a session. `H` hard, severa
 
 ## Rules for every batch
 
-- Finish matches [the finish target](../reviews/design/ML_UI_ISSUES.md); none of the 23 logged issues appear here
+- Finish matches the finish target; none of the 23 logged issues appear here
 - Competitors teach features only. Screener.in, Tickertape and others set what to include, never how it looks
 - Every number is real. Unknown is shown as unknown, never zero or blank
 - Every result prints its limits: 90-day statement lag, survivorship, 2021+ fundamentals

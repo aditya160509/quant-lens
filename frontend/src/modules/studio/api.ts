@@ -37,4 +37,3 @@ export const useHome = () => useQuery({ queryKey: ["studio", "home"], queryFn: (
 const templatesQuery = { queryKey: ["studio", "templates"], queryFn: () => studio<{ templates: Template[]; python_templates: Template[] }>("GET", "/templates"), staleTime: Infinity };
 export const useTemplates = () => useQuery({ ...templatesQuery, select: (d) => d.templates });
 export const usePyTemplates = () => useQuery({ ...templatesQuery, select: (d) => d.python_templates });
-export const useLimits = () => useQuery({ queryKey: ["studio", "limits"], queryFn: () => studio<{ freshness: Freshness; data: Record<string, unknown> }>("GET", "/limits"), staleTime: 300_000 });

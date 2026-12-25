@@ -297,7 +297,7 @@ def before_after(c: Case, o: dict, _result) -> Answer:
 
 def limits(c: Case, o: dict, _result) -> Answer:
     """How close the run came to the reader's limits, and every stretch it spent past one."""
-    from app.services.factors_v2.core import data_loader
+    from app.services.portfolio_v2.core import data_loader
 
     from .why import _daily_profit
 
@@ -307,7 +307,7 @@ def limits(c: Case, o: dict, _result) -> Answer:
     top, who = each.max(axis=1), each.argmax(axis=1)
     lines = {"gross": c.base.gross_exposure, "name": top, "fall": 1 - eq / np.maximum.accumulate(eq), "day": np.concatenate([[0.0], np.maximum(-c.daily, 0)])}
     try:
-        of = data_loader.load_sector_maps()["sector"]
+        of = data_loader.sectors()
     except (OSError, ValueError):
         of = {}
     names = np.array([of.get(s) or "" for s in c.panel.symbols])

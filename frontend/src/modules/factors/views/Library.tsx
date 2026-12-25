@@ -3,7 +3,7 @@
 import { Dumbbell } from "@/charts/Dumbbell";
 import { XYPlot } from "@/charts/XYPlot";
 import { useOptions } from "@/modules/portfolio/card";
-import { Card, f2, found, Grid, odds, pct, Pick, signed } from "@/modules/portfolio/views/parts";
+import { Card, f2,  Grid, odds, pct, Pick, signed } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { useOpenFactor } from "../FactorPick";
 

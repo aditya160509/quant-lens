@@ -7,8 +7,6 @@ from typing import Any
 
 from . import pages
 
-NEWS = {"line": "crossed a line of yours"}
-
 
 def today(payload: Mapping[str, Any]) -> str:
     """The Overview in plain text."""

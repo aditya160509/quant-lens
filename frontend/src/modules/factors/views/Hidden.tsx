@@ -4,7 +4,7 @@ import { Bars } from "@/charts/Bars";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
-import { metaOf, useOptions } from "@/modules/portfolio/card";
+import { metaOf } from "@/modules/portfolio/card";
 import { Card, day, f2, found, Grid, Leads, odds, Pairs, pct, Say, shades, signed, tone, type Row } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { useKeep } from "../api";

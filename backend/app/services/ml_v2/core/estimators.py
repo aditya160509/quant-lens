@@ -110,6 +110,3 @@ def high_low_amihud(ohlcv: pd.DataFrame, window: int = 21) -> pd.Series:
     return (hl_range / dollar).rolling(window).mean() * 1e8
 
 
-def bipower_variation(returns: pd.Series, window: int = 21) -> pd.Series:
-    """Bi-power variation for jump component decomposition."""
-    return (returns.abs() * returns.abs().shift(1)).rolling(window).mean() * math.pi / 2

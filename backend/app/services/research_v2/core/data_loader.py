@@ -256,13 +256,6 @@ def volume_matrix(symbols: Iterable[str], lookback_days: int = 2520, frequency: 
     return mat.tail(max(30, int(lookback_days)))
 
 
-def returns_matrix(symbols: Iterable[str], lookback_days: int = 2520, frequency: str = "monthly") -> pd.DataFrame:
-    prices = close_matrix(symbols, lookback_days=lookback_days, frequency=frequency)
-    if prices.empty:
-        return pd.DataFrame()
-    return np.log(prices).diff().replace([np.inf, -np.inf], np.nan).dropna(how="all")
-
-
 UPLOAD_DIR = BACKEND_DATA / "research_v2" / "uploads"
 
 
@@ -401,7 +394,6 @@ def static_sectors() -> pd.Series:
 
 # Balance-sheet items are stocks (any report type is valid at its date);
 # income-statement items are flows and are only comparable across annual reports.
-STOCK_FIELDS = {"Total Assets", "Stockholders Equity", "Common Stock Equity", "Total Debt", "Ordinary Shares Number", "Share Issued"}
 FLOW_FIELDS = {"Net Income", "Net Income Common Stockholders", "Gross Profit", "Operating Income", "Total Revenue"}
 
 

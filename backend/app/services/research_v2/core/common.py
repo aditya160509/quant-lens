@@ -105,8 +105,3 @@ def latex_table(caption: str, df: pd.DataFrame, float_format: str = "{:.4f}") ->
     return "\n".join(lines)
 
 
-def verdict_color(p: float, good_when_small: bool = True) -> str:
-    if not np.isfinite(p):
-        return "grey"
-    significant = p < 0.05
-    return "green" if significant == good_when_small else "red"

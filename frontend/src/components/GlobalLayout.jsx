@@ -3,17 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 import ThemeToggle from './ui/ThemeToggle';
 import { ModuleSwitcher } from '@/workspace/ModuleSwitcher';
 import '@/workspace/workspace.css';
-
-// Register GSAP plugins
-if (typeof window !== 'undefined') {
-    gsap.registerPlugin(ScrollTrigger);
-}
 
 export default function GlobalLayout({ children }) {
     const pathname = usePathname();
@@ -31,7 +24,6 @@ export default function GlobalLayout({ children }) {
 
     const navItems = [
         { name: "Home", path: "/" },
-        { name: "Trade", path: "/trade" },
     ];
 
     // Workspace modules render their own full-screen chrome and command palette
@@ -76,7 +68,6 @@ export default function GlobalLayout({ children }) {
                 {children}
             </main>
 
-            {/* Terminal Overlay - Global, triggered by ⌘K */}
         </div>
     );
 }

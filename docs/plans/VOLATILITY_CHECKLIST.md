@@ -2,9 +2,9 @@
 
 Checked against the redone review (2026-11-09, feature rule in PLAN section 1b). Code checks: hero literals and the stale output keys are gone from `backend/app`; `connectedness_at_risk` duplicate, `regime_probability_input` and the bootstrap RNG issue are still open. Frontend controls were not read in that pass.
 
-Open-source picks for every batch: [Open source stack](../references/2026-11-open-source.md).
+Open-source picks for every batch: Open source stack.
 
-Tick Volatility items here only. Spec: [product review](../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md). Stages: [PLAN step 4](PLAN.md). Merge decisions: [merge map section 8](../architecture/CROSS_MODULE_MERGE_MAP.md). V numbers are the review's features; "step" numbers are its section 13 build order. Items marked "reuse" use a Screener or kit piece that already exists.
+Tick Volatility items here only. Spec: [product review](../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md). Stages: [PLAN step 4](PLAN.md). Merge decisions: merge map section 8. V numbers are the review's features; "step" numbers are its section 13 build order. Items marked "reuse" use a Screener or kit piece that already exists.
 
 This is the one list of everything to build. The review stays the spec and has no ticks.
 
@@ -12,7 +12,7 @@ Tags: `E` easy, the review's size S. `M` medium, size M. `H` hard, size L. Items
 
 ## Rules for every batch
 
-- Finish matches [the finish target](../reviews/design/ML_UI_ISSUES.md); none of the 23 logged issues appear here
+- Finish matches the finish target; none of the 23 logged issues appear here
 - Competitors teach features only. V-Lab, Koyfin and Bloomberg set what to include, never how it looks
 - Every number is real. Unknown is shown as unknown, never zero or blank; the IV surface page says "no observed options surface"
 - Every result prints its limits: ETF history 2015 to January 2026, FX to February 2026, hourly 2023+ for 272 tickers, VIX term legs from 2016, source of the price files unrecorded

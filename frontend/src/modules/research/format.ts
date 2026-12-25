@@ -54,11 +54,6 @@ export function pTone(p: unknown): "up" | "warn" | "neutral" {
 export const toneVar = (t: string | null | undefined) =>
   t === "up" ? "var(--up)" : t === "warn" ? "var(--warn)" : t === "down" ? "var(--down)" : t === "accent" ? "var(--accent)" : undefined;
 
-export function stars(p: unknown): string {
-  if (!isNum(p)) return "";
-  return p < 0.01 ? "***" : p < 0.05 ? "**" : p < 0.1 ? "*" : "";
-}
-
 export function rowsOf(v: unknown): Row[] {
   if (Array.isArray(v)) return v.filter((r): r is Row => Boolean(r) && typeof r === "object");
   if (v && typeof v === "object") return [v as Row];
@@ -127,10 +122,4 @@ export function specTitle(spec: unknown): string {
     const [dim, value = ""] = part.trim().split("=");
     return `${label(dim)}: ${choiceLabel(dim, value)}`;
   }).join(" · ");
-}
-
-/** Signed significance tone for an estimate with a p-value. */
-export function sigTone(estimate: unknown, p: unknown): "up" | "down" | null {
-  if (!isNum(estimate) || !isNum(p) || p >= 0.05) return null;
-  return estimate > 0 ? "up" : "down";
 }

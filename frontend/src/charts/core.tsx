@@ -6,8 +6,6 @@ import { scaleLog, ticks as evenTicks, type ScaleLinear } from "d3";
 import { EyeOff } from "@/kit/icons";
 import "./charts.css";
 
-export type Margin = { top: number; right: number; bottom: number; left: number };
-
 /** Categorical series colours, theme-aware through CSS variables. */
 export const SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
 

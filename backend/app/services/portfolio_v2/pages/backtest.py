@@ -15,7 +15,7 @@ from app.services.shared import metrics as M
 from ..core import compare, evidence, panel, store
 from ..core.construction import METHODS, Limits
 from ..core.ledger import money_weighted
-from ..core.simulate import EVERY, LOTS, Rules, Run, calendar, simulate
+from ..core.simulate import EVERY, LOTS, Rules, Run, calendar, period_length, simulate
 from .base import (
     COUNT,
     DATE,
@@ -326,7 +326,7 @@ def timing(c: Ctx, o: dict) -> Answer:
     a, t = Answer(), test(c)
     if t.walk is not None or c.p["every"] in ("never", "day"):
         raise ValueError("Choose a calendar rule: a week, a month, a quarter, half a year or a year")
-    n = compare.period_length(c.p["every"])
+    n = period_length(c.p["every"])
     got = np.array([compare.summary(t.run(replace(t.rules, offset=k)).returns)["yearly"] for k in range(n)], float)
     a.tables["bt_timing"] = [{"offset": k, "yearly": v} for k, v in enumerate(got)]
     a.detail = {"spread": float(np.ptp(got)), "low": float(got.min()), "high": float(got.max()), "used": float(got[0]), "place": float((got < got[0]).mean()), "days": n, "money": float((1 + got.max()) ** (len(t.dates) / 252) - (1 + got.min()) ** (len(t.dates) / 252))}
