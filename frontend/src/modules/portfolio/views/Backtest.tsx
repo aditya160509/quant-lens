@@ -1,5 +1,6 @@
 "use client";
 
+import { Streams } from "./Streams";
 import { Bars } from "@/charts/Bars";
 import { Forest } from "@/charts/Forest";
 import { Heatmap } from "@/charts/Heatmap";
@@ -80,6 +81,7 @@ export function MoneyView({ rows, result }: ViewProps) {
   const [o, set] = useOptions("money", result), d = found<Money>(result, "money");
   return <Card result={result} card="money">{() => d ? <>
     <div className="pf-row"><Amount label="Start with" value={Number(o.start)} onChange={(start) => set({ start })} /><Amount label="Each month" value={Number(o.monthly)} least={-1e6} onChange={(monthly) => set({ monthly })} /></div>
+    <Streams value={o.streams} onChange={(streams) => set({ streams })} />
     <Leads items={[[dollars(d.end), d.ran_out ? `Ran out on ${day(d.ran_out)}` : "At the end", d.ran_out ? "down" : undefined], [dollars(d.paid), "Put in, less taken out"], [dollars(d.benchmark_end), `In ${d.benchmark}`], [signed(d.rate, 1), "A year on that money"]]} />
     <TimeSeries data={rows} height={240} format={dollars} directLabels series={[{ key: "paid", label: "Put in", color: "var(--text-4)", dash: true }, { key: "benchmark", label: d.benchmark, color: "var(--text-3)" }, { key: "portfolio", label: "Portfolio", color: "var(--s1)", width: 2 }]} />
   </> : null}</Card>;

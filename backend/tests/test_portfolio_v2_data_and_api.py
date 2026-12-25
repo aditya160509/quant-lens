@@ -97,7 +97,7 @@ def test_every_page_answers_every_card(client, page):
         time.sleep(0.1)
     assert got["status"] == "completed", got["error"]
     result = got["result"]
-    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors", "trade_skill", "sizes", "income", "check", "accounts", "sale", "conduct"}  # trades, strategies, or a file
+    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors", "trade_skill", "sizes", "income", "check", "accounts", "sale", "conduct", "contest"}  # trades, strategies, or a file
     assert set(result["meta"]["refused"]) <= needs, result["meta"]["refused"]
     assert result["meta"]["headline"]
     spec = next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == f"pf{page}")
@@ -527,6 +527,41 @@ def test_orders_are_checked_cut_and_spread_over_accounts(client):  # PF-220, PF-
     pid = client.post(f"{BASE}/portfolios", json={"name": "Quick", "benchmark": "SPY", "trades": [deal("2019-03-01", "buy", 10), deal("2019-03-15", "sell", 4)]}).json()["id"]
     rule = ask("conduct", "performance", hold=90, size=0, chase=0, panic=0, often=0)["tables"]["conduct"]
     assert len(rule) == 1 and rule[0]["broken"] == 1 and rule[0]["of"] == 1 and rule[0]["last"] == "2019-03-15"
+
+
+def test_money_by_date_and_portfolios_against_each_other(client):  # PF-243, PF-246 to PF-249, PF-254, PF-256
+    pid = _make(client)["id"]
+    ask = lambda card, more=None, **o: client.post(f"{BASE}/ask/{card}", json={"page": "backtest", "payload": {"portfolio_id": pid, "cost": 0, "every": "day", **(more or {})}, "options": o}).json()
+    p = panel.prices(["AAA", "SPY"])
+    day = str(p.index[200].date())
+    text = f"date,AAA,SPY\n{p.index[100].date()},1,0\n{day},0,1"
+    got = ask("result", {"hold": "file", "file": text})
+    line = got["tables"]["bt_growth"]
+    want = p["AAA"].iloc[201] / p["AAA"].iloc[101] * p["SPY"].iloc[-1] / p["SPY"].iloc[201]  # known at the close of a day, traded at the next
+    assert line[0]["date"] == str(p.index[102].date()) and line[-1]["portfolio"] == pytest.approx(want, rel=1e-6)
+    assert "No prices" in ask("result", {"hold": "file", "file": "date,NOPE\n2020-01-02,1"})["detail"]
+    flat = {"hold": "file", "file": f"date,SPY\n{p.index[100].date()},1"}
+    ways = {r["way"]: r for r in ask("spread", flat, years=1, own=1, dip=0.5, wait=1)["tables"]["bt_spread"]}
+    v = p["SPY"].to_numpy()[101:]
+    assert ways["All at once"]["middle"] == pytest.approx(np.median(v[252:] / v[:-252]) - 1, abs=2e-2) and ways["Over 1 month"]["middle"] == pytest.approx(ways["All at once"]["middle"], abs=1e-9)
+    drawn = ask("money", start=1000, monthly=0, streams='[{"amount": -12, "kind": "share", "every": "month"}]')
+    whole = drawn["detail"]["money"]
+    plain = ask("money", start=1000, monthly=0, streams='[{"amount": 1e-9}]')["detail"]["money"]
+    months = len(pd.period_range(drawn["tables"]["bt_money"][0]["date"], p.index[-1], freq="M"))
+    assert whole["end"] / plain["end"] == pytest.approx(0.99**months, rel=0.03)  # one per cent of it leaves each month
+    into = ask("into", start=1000, monthly=100, one="AAA")["tables"]["bt_into"]
+    assert min(into, key=lambda r: r["off"])["way"] == "To what is furthest from its target" and all(r["end"] > 0 for r in into)
+    same = ask("beats", other=pid, shrink=0)
+    assert all(r["chance"] == 0 and abs(r["middle"]) < 1e-12 for r in same["tables"]["bt_beats"])  # never ahead of itself
+    other = client.post(f"{BASE}/portfolios", json={"name": "Bonds", "benchmark": "SPY", "value": 1000, "holdings": [{"ref": "AGG", "weight": 1}]}).json()["id"]
+    table = ask("contest", which=other)["tables"]["bt_contest"]
+    assert [r["place"] for r in table] == [1, 2] and {r["id"] for r in table} == {pid, other} and all(r["after"] <= r["yearly"] + 1e-9 for r in table if r["yearly"] > 0)
+    made = client.post(f"{BASE}/series/made", json={"ref": "AAA", "times": 2, "borrow": 0, "name": "Twice", "save": True}).json()
+    x = panel.prices([f"x:{made['id']}", "AAA"]).pct_change().iloc[5:50]
+    cash = panel.cash_returns(p.index)[5:50]
+    assert x.iloc[:, 0].to_numpy() == pytest.approx(2 * x.iloc[:, 1].to_numpy() - cash, abs=1e-9)
+    joined = client.post(f"{BASE}/series/made", json={"ref": "AAA", "before": "SPY"}).json()
+    assert -1 <= joined["fit"]["correlation"] <= 1 and joined["fit"]["days"] > 60
 
 
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291

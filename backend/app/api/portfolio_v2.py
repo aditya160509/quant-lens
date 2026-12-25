@@ -361,6 +361,31 @@ async def add_series(body: Series) -> dict[str, Any]:
     return await _do(store.add_series, body.name, body.dates, body.returns)
 
 
+class Made(BaseModel):
+    ref: str = Field(min_length=1, max_length=80)
+    name: str = Field("", max_length=80)
+    times: float = Field(1, ge=-5, le=10)
+    fee: float = Field(0, ge=0, le=0.2)
+    borrow: float = Field(0.015, ge=0, le=0.2)
+    most: float | None = Field(None, gt=0, le=1)
+    least: float | None = Field(None, lt=0, ge=-1)
+    lag: int = Field(0, ge=0, le=252)
+    before: str = Field("", max_length=80)
+    save: bool = False
+
+
+@router.post("/series/made")
+async def make_series(body: Made) -> dict[str, Any]:
+    """A line changed before use. Without `save` it only says what would come out."""
+
+    def make() -> dict[str, Any]:
+        got = service.made_line(body.ref, times=body.times, fee=body.fee, borrow=body.borrow, most=body.most, least=body.least, lag=body.lag, before=body.before)
+        dates, returns = got.pop("dates"), got.pop("returns")
+        return got | (store.add_series(body.name.strip() or f"{panel.label(body.ref)}, changed", dates, returns) if body.save else {})
+
+    return await _do(make)
+
+
 class Scenario(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     shocks: dict[str, float] = Field(min_length=1, max_length=100)

@@ -374,6 +374,36 @@ def search(q: str, limit: int = 25) -> list[dict[str, Any]]:
     return [{"symbol": s, "name": panel.label(s)} for s in found[:limit]]
 
 
+def made_line(ref: str, *, times: float = 1.0, fee: float = 0.0, borrow: float = 0.015, most: float | None = None, least: float | None = None, lag: int = 0, before: str = "") -> dict[str, Any]:
+    """A return line changed before use: multiplied, with a fee, capped, read days later, or with a stand-in for the time before it began. Says how well the stand-in fits where both exist."""
+    refs = [r for r in dict.fromkeys((ref, before)) if r]
+    x = panel.prices(refs).pct_change(fill_method=None)
+    own = x[ref].dropna()
+    if len(own) < 20:
+        raise ValueError("That line has less than 20 days")
+    out: dict[str, Any] = {"from": str(own.index[0].date())}
+    if before:
+        other = x[before].dropna()
+        both = pd.concat([own, other], axis=1, join="inner").dropna().to_numpy()
+        if len(both) < 60:
+            raise ValueError("The stand-in and the line share less than 60 days")
+        earlier = other[other.index < own.index[0]]
+        gap = both[:, 0] - both[:, 1]
+        out["fit"] = {"days": len(both), "correlation": float(np.corrcoef(both.T)[0, 1]), "beta": float(np.cov(both.T)[0, 1] / both[:, 1].var(ddof=1)), "apart": float(gap.std(ddof=1) * np.sqrt(252)), "lead": float(gap.mean() * 252), "added": len(earlier)}
+        own = pd.concat([earlier, own])
+    r = own.to_numpy(float)
+    if most is not None or least is not None:
+        r = np.clip(r, -1.0 if least is None else least, np.inf if most is None else most)
+    cash = panel.cash_returns(own.index)
+    r = times * r - (times - 1) * (cash + (borrow / 252 if times > 1 else 0.0)) - fee / 252
+    if lag:
+        r = np.r_[np.zeros(lag), r[:-lag]]
+    r = np.maximum(r, -0.9999)
+    v = np.cumprod(1 + r)
+    out |= {"dates": [str(d.date()) for d in own.index], "returns": [float(q) for q in r], "yearly": float(v[-1] ** (252 / len(v)) - 1), "volatility": float(r.std(ddof=1) * np.sqrt(252)), "fall": float((v / np.maximum.accumulate(np.maximum(v, 1.0)) - 1).min())}
+    return out
+
+
 def set_view(pid: str, ref: str, view: store.View | None) -> dict[str, Any]:
     """Write down, change or forget what the reader expects of a holding. The day and the price are the last ones known here."""
     doc = Portfolio(**store.get(pid))

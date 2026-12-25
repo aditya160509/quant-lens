@@ -57,3 +57,9 @@ export function CodeField({ value, onChange }: { value: unknown; onChange: (v: u
     onChange(t.value);
   }} />;
 }
+
+/** Weights by date, pasted or from a file. */
+export function FileField({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+  return <div className="pf-paste"><textarea className="input pf-code" rows={7} spellCheck={false} aria-label="Weights by date" placeholder={"date,SPY,TLT\n2020-01-31,60,40\n2020-02-28,40,60"} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
+    <input type="file" accept=".csv,.tsv,.txt" aria-label="A file of weights by date" onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(onChange); e.target.value = ""; }} /></div>;
+}

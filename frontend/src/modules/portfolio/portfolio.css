@@ -332,3 +332,7 @@ h1.pf-name:hover { background: none; }
 .pf-state[data-state="fine"] { color: var(--text-3); }
 .pf-acct + .pf-acct { margin-top: 16px; }
 .pf-acct h4 { display: flex; justify-content: space-between; margin: 0 0 4px; font-size: 13px; font-weight: 550; }
+.pf-streams { display: grid; justify-items: start; gap: 6px; }
+.pf-streams .btn.ghost { margin-inline-start: -8px; }
+.pf-paste { display: grid; gap: 8px; }
+.pf-paste input[type="file"] { font-size: 12px; color: var(--text-3); }

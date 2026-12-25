@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Sigma, ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
+import { Sigma, SlidersHorizontal, ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
 import { ChartScope } from "@/charts/ChartScope";
 import { KpiStrip } from "@/kit/KpiStrip";
 import { useCardSync } from "@/modules/research/cardSync";
@@ -49,6 +49,7 @@ function One({ features }: { features: FeatureSpec[] }) {
         {card?.parent ? null : <MenuItem icon={<Copy size={13} />} onClick={() => { if (id && card) void act.copy(id, `${card.name} copy`.slice(0, 80)); }}>Make a copy</MenuItem>}
         <MenuItem icon={<Download size={13} />} onClick={() => location.assign(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
         <MenuItem icon={<Sigma size={13} />} onClick={() => open({ kind: "measures" })}>Your measures</MenuItem>
+        <MenuItem icon={<SlidersHorizontal size={13} />} onClick={() => open({ kind: "line" })}>Change a line before use</MenuItem>
         {card?.parent ? null : <><div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => wholeOf(c.id) !== id)?.id ?? null); }}>Delete</MenuItem></>}
       </PopMenu>
       {overview.error && id ? <div className="pf-none"><p className="pf-why" role="alert">{(overview.error as Error).message}</p><button type="button" className="btn sm" onClick={() => open({ kind: "edit", id })}>Edit holdings</button></div> : null}

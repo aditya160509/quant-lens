@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 69 | 3 | 28 | 7 |
+| Second pass | 77 | 2 | 21 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 191 | 7 | 28 | 21 |
+| **Total** | 199 | 6 | 21 | 21 |
 
 ## Next
 
@@ -280,7 +280,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-226 Why this weight: each holding's weight split between the aim and every limit that moved it (Axioma constraint attribution. PF-83 shows only what a limit costs)
 - [x] PF-227 Limits on risk itself: market beta between two values, a group's share of the risk, no exposure to a chosen driver (Venn, Axioma, Riskfolio-Lib)
 - [x] PF-228 Built against a benchmark: least distance from it, most return for that distance, limits on over and underweights (Bloomberg PORT, Barra)
-- [ ] PF-229 Long and short: neutral in money or in beta, each side with its own limits and borrowing cost (Barra, Axioma. Shorts and the longs plus shorts limit exist) **Partly** Left: the cost of borrowing shares, each side's own limits come from the total and the cash
+- [x] PF-229 Long and short: neutral in money or in beta, each side with its own limits and borrowing cost (Barra, Axioma. Shorts and the longs plus shorts limit exist)
 - [x] PF-230 Trading costs and tax inside the choice, so a small gain is not bought with a large sale (Axioma, cvxportfolio)
 - [ ] PF-231 Several steps ahead: the path of trades when a view fades and trading costs money (cvxportfolio, free. Try after the item above; keep only if it wins on unseen years)
 - [x] PF-232 Views of any kind: on return, swings, correlation or order (A above B), with your trust in each (skfolio and fortitudo.tech, entropy pooling. PF-84 takes views on return)
@@ -297,20 +297,20 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 ### Backtest
 
 - [x] PF-242 **Top** Weights by your own rules without code: conditions on a price, a fall, swings or a month, then move all or part into cash, a name or another portfolio, drawn as you edit (testfolio Tactical; portfolio-lab.net. PF-109 has three fixed rules. Reuse Build's rule editor)
-- [ ] PF-243 Weights or on and off signals from your own file, by date, with the day they were known (portfolio-lab.net)
+- [x] PF-243 Weights or on and off signals from your own file, by date, with the day they were known (portfolio-lab.net)
 - [x] PF-244 **Top** Real borrowing: a multiple or a fixed loan, its own rate, the level of a margin call and the day it would have come; the multiple that would have been best and how badly it can go (portfolio-lab.net; testfolio Optimal Leverage; ArthaPilot)
 - [x] PF-245 Every change of weights in a list: before, after, turnover, cost and what it earned until the next one (portfolio-lab.net)
-- [ ] PF-246 Many streams of money: start, end, sum or share, growing with prices (testfolio. PF-106 has one)
-- [ ] PF-247 Where new money goes and where withdrawals come from: towards the targets, one name, or an order you set (testfolio Pro)
-- [ ] PF-248 All at once or spread out, over every start day and any spread, and buying only on falls with a longest wait (testfolio Pro+ $25 a month)
-- [ ] PF-249 The chance that one portfolio beats another over 1 to 20 years (ArthaPilot)
+- [x] PF-246 Many streams of money: start, end, sum or share, growing with prices (testfolio. PF-106 has one)
+- [x] PF-247 Where new money goes and where withdrawals come from: towards the targets, one name, or an order you set (testfolio Pro)
+- [x] PF-248 All at once or spread out, over every start day and any spread, and buying only on falls with a longest wait (testfolio Pro+ $25 a month)
+- [x] PF-249 The chance that one portfolio beats another over 1 to 20 years (ArthaPilot)
 - [x] PF-250 **Top** Against random portfolios: a thousand drawn from the same names under the same limits, and where yours falls (skfolio has random mixes; no tool read shows the comparison)
 - [x] PF-251 Each holding's year ranked in colour, year by year (testfolio Returns Quilt)
 - [x] PF-252 Each holding's figures beside the whole, over the same days (testfolio Asset Stats, Pro)
 - [x] PF-253 How long you had to wait: worst, middle and best for each length of holding, and the length that never lost (portfolio-lab.net Entry timing. PF-103 has the map of years)
-- [ ] PF-254 Any line changed before use: borrowed, with a fee, capped, delayed, or joined to a stand-in you choose, with how well the stand-in fits (testfolio ticker modifiers)
+- [x] PF-254 Any line changed before use: borrowed, with a fee, capped, delayed, or joined to a stand-in you choose, with how well the stand-in fits (testfolio ticker modifiers)
 - [ ] PF-255 A portfolio as a symbol in Build, Chart and every benchmark box (testfolio Pro)
-- [ ] PF-256 Up to ten portfolios in one ranked table, with the after-tax winner named first (testfolio My Leaderboard, Pro; ArthaPilot. PF-173 has two)
+- [x] PF-256 Up to ten portfolios in one ranked table, with the after-tax winner named first (testfolio My Leaderboard, Pro; ArthaPilot. PF-173 has two)
 
 ### Risk and stress
 

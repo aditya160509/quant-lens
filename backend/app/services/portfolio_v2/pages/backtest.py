@@ -35,11 +35,12 @@ from .base import (
     out,
 )
 
-HOLD = (("target", "Its targets"), ("now", "What is held now"), ("chosen", "Weights chosen again by a method"))
+HOLD = (("target", "Its targets"), ("now", "What is held now"), ("chosen", "Weights chosen again by a method"), ("file", "Weights by date, from you"))
 EARLY = (("wait", "Start when all of them trade"), ("spread", "Share their money among the rest"), ("estimate", "Estimate them from the market"))
 INPUTS["backtest"] = (
     inp("Portfolio", "portfolio_id", "Portfolio", ""), inp("Portfolio", "hold", "Weights", "target", kind="choice", choices=HOLD),
     inp("Portfolio", "method", "Method", "risk_parity", kind="choice", choices=tuple(METHODS.items()), needs=("hold", "chosen")), inp("Portfolio", "window", "Past days it learns from", 756, 120, 2520, unit="days", needs=("hold", "chosen")), inp("Portfolio", "most", "Most in one holding", 1.0, 0.02, 1, 0.01, kind="share", needs=("hold", "chosen")),
+    inp("Portfolio", "file", "Weights by date", "", kind="text", needs=("hold", "file"), help="A first column of dates, then a column for each ticker with its weight, or 1 and 0 for in and out. Each row counts from the next trading day."),
     inp("Portfolio", "against", "Beside portfolio", "", kind="text"),
     inp("Period", "start", "From", "", kind="text", type="date"), inp("Period", "end", "To", "", kind="text", type="date"), inp("Period", "early", "Holdings with no prices yet", "wait", kind="choice", choices=EARLY),
     inp("Rebalancing", "every", "On a calendar", "quarter", kind="choice", choices=tuple(EVERY.items())), inp("Rebalancing", "band", "When a weight is off by", 0.0, 0, 1, 0.005, kind="share", help="0 is off"), inp("Rebalancing", "relative", "Measured as a share of the target", False, kind="switch"), inp("Rebalancing", "to_edge", "Trade only back to the edge", False, kind="switch"),
@@ -47,15 +48,55 @@ INPUTS["backtest"] = (
 )
 
 
+def by_date(b: panel.Book, text: str) -> tuple[panel.Book, np.ndarray, np.ndarray]:
+    """The reader's own weights by date: what they are about, one row for each date, and the row in force after each day. A row dated on a day is known at its close and traded on the next."""
+    from ..core import importer
+
+    if not text.strip():
+        raise ValueError("Paste your weights: a column of dates, then one for each ticker")
+    rows = importer.cells(text)
+    head, body = rows[0], rows[1:]
+    if len(head) < 2 or not body:
+        raise ValueError("The first line names the columns: a date, then tickers")
+    refs = [panel.data_loader.normalize_symbol(str(x).strip().upper().replace("-", "_")) for x in head[1:]]
+    if strange := [h for h, r in zip(head[1:], refs, strict=True) if r not in panel.known()]:
+        raise ValueError(f"No prices for {', '.join(map(str, strange[:3]))}")
+    if len(set(refs)) < len(refs):
+        raise ValueError("A ticker is there twice")
+    days = importer._dates([r[0] for r in body])
+    table = pd.DataFrame([[importer.number(r[j]) if j < len(r) else 0.0 for j in range(1, len(head))] for r in body], index=pd.to_datetime(days), columns=refs).astype(float)
+    if table.index.isna().any():
+        raise ValueError(f"Could not read the date {body[int(np.argmax(table.index.isna()))][0]}")
+    table = table.fillna(0.0).sort_index()
+    table = table[~table.index.duplicated(keep="last")]
+    w = table.to_numpy()
+    size = np.abs(w).sum(axis=1)
+    if np.nanmax(np.abs(w)) > 1.5 or ("%" in text):
+        w = w / 100
+    elif set(np.unique(w)) <= {-1.0, 0.0, 1.0} and size.max() > 1:  # in and out: what is in shares the money
+        w = w / np.maximum(size, 1)[:, None]
+    if np.abs(w).sum(axis=1).max() > 5:
+        raise ValueError("The weights of a day add up to more than 5 times the money")
+    prices = panel.prices([*refs, b.doc.benchmark])
+    r = prices[refs].pct_change(fill_method=None).to_numpy()[1:]
+    dates = prices.index[1:]
+    bench = np.nan_to_num(prices[b.doc.benchmark].pct_change(fill_method=None).to_numpy()[1:])
+    book = panel.Book(b.id, b.doc, refs, [panel.label(x) for x in refs], [""] * len(refs), w[-1], b.value, prices[refs], r, dates, bench, panel.cash_returns(prices.index)[1:], b.updated)
+    return book, w, np.searchsorted(table.index, dates, side="left") - 1  # in force after the close of the day after its date
+
+
 class Test:
     """The days, weights and rules of one backtest."""
 
     def __init__(self, c: Ctx, book: panel.Book | None = None):
         p, b = c.p, book or c.book
+        dated_ = by_date(b, p["file"]) if p["hold"] == "file" and book is None else None
+        if dated_:
+            b = dated_[0]
         w = b.targets if p["hold"] == "target" and b.targets is not None else b.weights
         self.used_targets = bool(p["hold"] == "target" and b.targets is not None)
         ok = np.isfinite(b.returns)
-        held = np.abs(w) > 1e-9
+        held = np.abs(w) > 1e-9 if not dated_ else np.abs(dated_[1]).sum(axis=0) > 1e-9
         if not held.any():
             raise ValueError("Nothing is held")
         ready = ok[:, held].all(axis=1)
@@ -80,6 +121,9 @@ class Test:
             again = p["every"] if p["every"] in ("month", "quarter", "half", "year") else "quarter"
             self.walk = compare.walk(r[:hi], b.dates[:hi], [p["method"]], Limits.free(len(b.refs), p["most"]), recipe, again, b.cash[:hi], lo)[p["method"]]
             targets, which = self.walk.targets, self.walk.which[lo:hi]
+        elif dated_:
+            lo = max(lo, int(np.argmax(dated_[2] >= 0)) + 1)  # bought at the close of the first day it is in force, so it earns from the day after
+            targets, which = dated_[1], dated_[2][lo:hi]
         elif p["early"] == "spread" and not ready[max(lo, 0) : hi].all():
             on = ok[lo:hi]
             sets, which = np.unique(on & held, axis=0, return_inverse=True)
@@ -338,16 +382,26 @@ def after_tax(c: Ctx, o: dict) -> Answer:
 
 
 @card("backtest", "money", {"bt_money": out("Money in and out", "pfMoney", date=("Date", DATE, "x"), portfolio=("Portfolio", MONEY, "value"), benchmark=("Same money in the benchmark", MONEY, "was"), paid=("Money put in", MONEY, "was"))},
-      (Opt("start", "Start with", 10_000, 0, 1e9, 100, unit="$"), Opt("monthly", "Each month", 500, -1e6, 1e6, 50, unit="$"), Opt("grows", "Growing each year by", 0.02, 0, 0.2, 0.005, kind="share")))
+      (Opt("start", "Start with", 10_000, 0, 1e9, 100, unit="$"), Opt("monthly", "Each month", 500, -1e6, 1e6, 50, unit="$"), Opt("grows", "Growing each year by", 0.02, 0, 0.2, 0.005, kind="share"), Opt("streams", "More money in and out", "", kind="text")))
 def money(c: Ctx, o: dict) -> Answer:
     a, t = Answer(), test(c)
-    if o["start"] <= 0 and o["monthly"] <= 0:
+    from .contest import flow, streams
+
+    more = streams(o["streams"], t.dates)
+    if o["start"] <= 0 and o["monthly"] <= 0 and not more:
         raise ValueError("Start with some money, or pay some in")
     start = max(o["start"], 1.0)
     when = np.flatnonzero(calendar(t.dates, "month"))
     flows = np.zeros(len(t.dates))
     flows[when] = o["monthly"] * (1 + o["grows"]) ** (np.arange(len(when)) // 12)
-    run = t.run(start=start, flows=flows)
+    fixed = flows
+    run = t.run(start=start, flows=(flows := fixed + flow(more, t.dates)))
+    if any(q["share"] for q in more):  # a share of the value needs the value, which needs the share: a few rounds settle it
+        for _ in range(12):
+            again = fixed + flow(more, t.dates, run.value[1:])
+            if np.abs(again - flows).max() < 0.01:
+                break
+            run = t.run(start=start, flows=(flows := again))
     bench = np.empty(len(flows))
     v = start
     for i, (r, f) in enumerate(zip(t.bench, flows)):
