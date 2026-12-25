@@ -1,44 +1,9 @@
-/** A wind tunnel drawn as solids in one isometric camera. The far mouth takes in air, the idea hangs in the glass, the fan is nearest. */
-type V = [number, number, number];
+/** A wind tunnel drawn with the solids of iso.ts. The far mouth takes in air, the idea hangs in the glass, the fan is nearest. */
+import { at, box, CZ, face, grey, ground, poly, rim, screw, slab, trace, tube, turned, type Pen } from "./iso";
+
 export type Air = { wind: number; fall: number };
-type Pen = CanvasRenderingContext2D;
-
-const C = Math.cos(Math.PI / 6), CZ = 118, GLASS = [176, 440] as const, HALF = 60, HOLD = 292, LIT = "#ffb45e";
-export const at = (x: number, y: number, z: number): [number, number] => [(y - x) * C, (x + y) * 0.5 - z];
-const grey = (v: number, a = 1) => { const g = Math.max(4, Math.min(255, v)); return `rgba(${g | 0},${(g * 1.01) | 0},${(g * 1.045) | 0},${a})`; };
-/** How bright a face is by the way it points: light comes from above and a little from the right. */
-const lit = (n: V, base: number) => base * (0.34 + 1.0 * Math.max(0, n[0] * 0.18 + n[1] * 0.5 + n[2] * 0.85)) + 5;
-
-function poly(c: Pen, pts: [number, number][], fill?: string, line?: string, width = 0.8) {
-  c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
-  if (fill) { c.fillStyle = fill; c.fill(); }
-  if (line) { c.strokeStyle = line; c.lineWidth = width; c.stroke(); }
-}
-function trace(c: Pen, pts: V[], line: string, width = 0.8) { c.beginPath(); pts.forEach((p, i) => { const q = at(...p); if (i) c.lineTo(...q); else c.moveTo(...q); }); c.strokeStyle = line; c.lineWidth = width; c.stroke(); }
-function box(c: Pen, [x0, x1]: [number, number], [y0, y1]: [number, number], [z0, z1]: [number, number], base = 46) {
-  poly(c, [at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)], grey(lit([0, 1, 0], base)));
-  poly(c, [at(x1, y0, z0), at(x1, y1, z0), at(x1, y1, z1), at(x1, y0, z1)], grey(lit([1, 0, 0], base)));
-  poly(c, [at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1), at(x0, y1, z1)], grey(lit([0, 0, 1], base)));
-  trace(c, [[x0, y1, z1], [x1, y1, z1], [x1, y0, z1]], grey(base * 2.6, 0.75));
-  trace(c, [[x1, y1, z1], [x1, y1, z0]], grey(base * 1.8, 0.5));
-}
-const rim = (x: number, r: number, n = 72, y = 0, z = CZ): V[] => Array.from({ length: n + 1 }, (_, i) => [x, y + r * Math.cos((i / n) * 2 * Math.PI), z + r * Math.sin((i / n) * 2 * Math.PI)]);
-/** A turned shell through (x, radius) stations, strip by strip. */
-function turned(c: Pen, stations: [number, number][], base = 58, y = 0, z = CZ, n = 96) {
-  for (let s = 1; s < stations.length; s++) {
-    const [x0, r0] = stations[s - 1]!, [x1, r1] = stations[s]!, slope = Math.atan2(r0 - r1, x1 - x0), nx = Math.sin(slope), k = Math.cos(slope);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * 2 * Math.PI, b = ((i + 1.15) / n) * 2 * Math.PI, m = (a + b) / 2, ny = k * Math.cos(m), nz = k * Math.sin(m);
-      if (nx + ny + nz * 0.82 <= 0) continue;
-      const shine = Math.pow(Math.max(0, ny * 0.45 + nz * 0.89), 26) * 84;
-      poly(c, [at(x0, y + r0 * Math.cos(a), z + r0 * Math.sin(a)), at(x1, y + r1 * Math.cos(a), z + r1 * Math.sin(a)), at(x1, y + r1 * Math.cos(b), z + r1 * Math.sin(b)), at(x0, y + r0 * Math.cos(b), z + r0 * Math.sin(b))], grey(lit([nx, ny, nz], base) + shine), grey(lit([nx, ny, nz], base) + shine), 0.6);
-    }
-  }
-}
-function face(c: Pen, x: number, outer: number, inner: number, base = 60, y = 0, z = CZ) {
-  c.beginPath(); for (const r of inner ? [outer, inner] : [outer]) rim(x, r, 72, y, z).forEach((p, i) => { const q = at(...p); if (i) c.lineTo(...q); else c.moveTo(...q); });
-  c.fillStyle = grey(lit([1, 0, 0], base)); c.fill("evenodd"); trace(c, rim(x, outer, 72, y, z), grey(base * 2.5, 0.6)); if (inner) trace(c, rim(x, inner, 72, y, z), grey(base * 1.7, 0.6));
-}
+type V = [number, number, number];
+const GLASS = [176, 440] as const, HALF = 60, HOLD = 292, LIT = "#ffb45e";
 function flange(c: Pen, x: number, r: number) {
   turned(c, [[x, r + 9], [x + 9, r + 9]], 48); face(c, x + 9, r + 9, 0, 46);
   for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * Math.PI, p = at(x + 9, (r + 4.6) * Math.cos(a), CZ + (r + 4.6) * Math.sin(a)); c.beginPath(); c.arc(p[0], p[1], 1.15, 0, 7); c.fillStyle = grey(170, 0.8); c.fill(); }
@@ -49,7 +14,8 @@ const plate = (c: Pen, x: number, thick: number) => { box(c, [x, x + thick], [-H
 export function back(c: Pen) {
   const glow = c.createRadialGradient(-240, 330, 20, -240, 330, 560); glow.addColorStop(0, "rgba(255,255,255,0.05)"); glow.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = glow; c.fillRect(-900, -400, 1500, 1200);
   for (const [x, y] of [[0, 132], [320, 132], [646, 132], [646, -96]] as const) box(c, [x, x + 34], [y, y + 26], [-66, -30], 30);
-  box(c, [-30, 708], [-118, 172], [-32, -12], 20); box(c, [-24, 702], [-112, 166], [-12, 0], 25);
+  slab(c, [-30, 708], [-118, 176], [-34, -12], 18, 22); slab(c, [-24, 702], [-112, 170], [-12, 0], 16, 32);
+  for (const x of [-10, 340, 688]) for (const y of [-98, 156]) screw(c, at(x, y, 0), 2.1);
   for (let x = -6; x < 700; x += 20) for (let y = -96; y < 160; y += 20) { const p = at(x, y, 0); c.beginPath(); c.ellipse(p[0], p[1], 1.9, 1.1, 0, 0, 7); c.fillStyle = "rgba(6,7,8,0.9)"; c.fill(); }
   for (const y of [-52, 52]) box(c, [-10, 690], [y - 5, y + 5], [0, 7], 44);
   for (const x of [30, 128, 488, 634]) { box(c, [x, x + 20], [-58, 58], [7, 20], 34); box(c, [x + 4, x + 16], [-44, 44], [20, x === 128 || x === 488 ? 58 : 40], 28); }
@@ -74,7 +40,15 @@ export function front(c: Pen) {
   turned(c, [[461, 56], [476, 59], [494, 65], [514, 72.5], [534, 80], [552, 86], [568, 90]], 40); flange(c, 568, 90);
   turned(c, [[577, 96], [579, 100], [584, 103], [644, 103], [649, 101], [652, 98]], 48); trace(c, rim(600, 103.4), grey(16, 0.9), 2.4); trace(c, rim(628, 103.4), grey(16, 0.9), 2.4); face(c, 652, 98, 88, 62);
   c.beginPath(); rim(651, 88).forEach((p, i) => { const q = at(...p); if (i) c.lineTo(...q); else c.moveTo(...q); }); const well = c.createLinearGradient(...at(651, 88, CZ), ...at(651, -88, CZ)); well.addColorStop(0, grey(6)); well.addColorStop(1, grey(26)); c.fillStyle = well; c.fill();
-  box(c, [212, 372], [104, 152], [0, 26], 36); poly(c, [at(212, 152, 5), at(372, 152, 5), at(372, 152, 21), at(212, 152, 21)], "rgba(0,0,0,0.28)"); box(c, [226, 306], [121, 131], [26, 28], 20);
+  tube(c, [[372, 128, 12], [410, 128, 5], [672, 128, 5]], 3, 58); slab(c, [664, 684], [118, 138], [0, 14], 4, 60); screw(c, at(674, 128, 14), 1.8); for (const x of [456, 530]) { slab(c, [x, x + 9], [121, 135], [0, 9], 2, 54); }
+  ground(c, [206, 376], [100, 156]); slab(c, [206, 376], [100, 156], [0, 26], 9, 46); for (const x of [213, 369]) for (const y of [107, 149]) screw(c, at(x, y, 26), 1.3);
+  for (let i = 0; i < 17; i++) trace(c, [[230 + i * 4.6, 118, 26], [230 + i * 4.6, i % 4 ? 115 : 112, 26]], grey(i % 4 ? 110 : 190, 0.9), 0.8);
+  slab(c, [66, 150], [118, 146], [0, 3], 4, 48); for (const x of [72, 144]) screw(c, at(x, 132, 3), 1.1); for (let i = 0; i < 3; i++) trace(c, [[82, 126 + i * 6, 3], [134 - i * 14, 126 + i * 6, 3]], grey(125, 0.7), 0.9);
+  // A probe through the lid reads the air before it reaches the idea.
+  turned(c, [[206, 0]], 0); slab(c, [204, 222], [-9, 9], [hi, hi + 7], 4, 70); trace(c, [[213, 0, hi - 26], [213, 0, hi + 44]], grey(40), 4.4); trace(c, [[213, 0, hi - 26], [213, 0, hi + 44]], grey(190), 2); slab(c, [203, 223], [-10, 10], [hi + 40, hi + 52], 5, 84); tube(c, [[213, 0, hi + 52], [213, 0, hi + 66], [170, 0, hi + 66], [170, 0, hi + 12]], 1.7, 70);
+  // Ribs that cool the motor, and hinges on the glass.
+  for (let k = 0; k < 9; k++) { const q = 0.55 + k * 0.17; trace(c, [[606, 103.6 * Math.cos(q), CZ + 103.6 * Math.sin(q)], [622, 103.6 * Math.cos(q), CZ + 103.6 * Math.sin(q)]], grey(12, 0.9), 2.6); }
+  for (const x of [204, 398]) slab(c, [x, x + 16], [HALF - 3, HALF + 5], [hi - 3, hi + 4], 2, 82); box(c, [226, 306], [121, 131], [26, 28], 20);
 }
 const GAUGE = [342, 128, 26] as const;
 /** What moves: the fan, its guard, the lever and the needle. */
@@ -109,7 +83,7 @@ const reach = (x: number) => (x < 160 ? 1.05 + Math.pow(Math.max(0, 160 - x) / 1
 export function smoke(c: Pen, list: Puff[], from: number, to: number, t: number, { wind, fall }: Air) {
   const long = 46 + wind * 150, bad = Math.max(0, fall); c.lineCap = "round";
   for (const p of list) {
-    const parts = 16;
+    const parts = 11;
     for (let k = 0; k < parts; k++) {
       const x0 = p.x - (k / parts) * long, x1 = p.x - ((k + 1) / parts) * long; if (x0 > to || x1 < from) continue;
       const spot = (x: number): [number, number] => { const r = reach(x), near = Math.exp(-(((x - HOLD) / 58) ** 2)), core = Math.exp(-((p.y * p.y + p.z * p.z) / 900)), wake = x > HOLD + 20 ? Math.min((x - HOLD - 20) / 70, 1) * wind * (0.12 + bad) * core * (x > 640 ? 0.35 : 1) : 0; return at(x, p.y * r + (p.y >= 0 ? 1 : -1) * near * core * 11 + Math.sin(x * 0.045 - t * 5 + p.s) * wake * 25, CZ + p.z * r + (p.z >= 0 ? 1 : -1) * near * core * 15 + Math.cos(x * 0.055 - t * 6 + p.s * 2) * wake * 25); };
