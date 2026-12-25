@@ -224,7 +224,7 @@ def _said(ticker: str) -> tuple[str, str | None, float | None]:
             x = yf.Ticker(ticker.replace("_", "-")).info
             cost = x.get("netExpenseRatio")
             return ticker, x.get("industry"), cost / 100 if cost is not None else None
-        except Exception:  # noqa: S112 - the library raises many kinds; the name stays without them
+        except Exception:  # noqa: BLE001, S112 - the library raises many kinds; the name stays without them
             continue
     return ticker, None, None
 
