@@ -28,6 +28,10 @@ export const useFactor = create<{ id: string; set: (id: string) => void }>()(per
 /** Every factor that can be opened, ours first. */
 export const useFactors = (where: "usa" | "india", on = true) => useQuery({ queryKey: ["factors", where], enabled: on, staleTime: Infinity, queryFn: () => ask<{ factors: Listed[] }>("GET", `/factors?where=${where}`).then((r) => r.factors) });
 
+const today = () => new Date().toISOString().slice(0, 10);
+/** The day of the visit before this one. A new visit begins on another day. */
+export const useVisit = create<{ now: string; before: string; come: () => void }>()(persist((set) => ({ now: "", before: "", come: () => set((s) => (s.now === today() ? s : { now: today(), before: s.now })) }), { name: "factors-visit", storage: createJSONStorage(() => localStorage) }));
+
 export type Payload = Record<string, unknown>;
 export type Change = { key: string; was: unknown; now: unknown };
 /** A factor of the reader's own. `frozen` is when it began to be followed. */

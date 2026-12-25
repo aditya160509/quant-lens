@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..core import ideas
-from . import (  # noqa: F401  holdings adds its cards to Exposure
+from . import (  # noqa: F401  holdings and watch add their cards to Exposure and Overview
     bets,
     holdings,
     mixing,
@@ -16,6 +16,7 @@ from . import (  # noqa: F401  holdings adds its cards to Exposure
     shelf,
     trial,
     unnamed,
+    watch,
 )
 from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, published
 

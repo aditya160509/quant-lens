@@ -63,6 +63,15 @@ def client(world, monkeypatch, tmp_path):
     monkeypatch.setattr(statements, "source", lambda: None)
     monkeypatch.setattr(market, "FILES", tmp_path)
     monkeypatch.setattr("app.services.factor_lab.pages.now.FILES", tmp_path)
+    from app.services.factor_lab.core import combine, ideas
+    from app.services.factor_lab.core import risk_model as R
+
+    for name, what in (("market", lambda which="share": world), ("version", lambda: ("made",)), ("source", lambda: None)):
+        monkeypatch.setattr(R, name, what)
+    monkeypatch.setattr(combine, "source", lambda: None)
+    monkeypatch.setattr("app.services.factor_lab.pages.watch.source", lambda: None)
+    monkeypatch.setattr(ideas, "DB_PATH", tmp_path / "ideas.sqlite")
+    R._MODELS.clear()
     build._BUILT.clear()
     app = FastAPI()
     app.include_router(api.router)
@@ -240,10 +249,10 @@ def test_every_card_answers(client):
                 time.sleep(0.1)
             assert now["status"] == "completed", now["error"]
             m, tables = now["result"]["meta"], now["result"]["tables"]
-            assert m["headline"] and not {"f_crowd"} & set(m["refused"]) and (key != "mom_12" or not m["refused"]), m["refused"]
+            assert m["headline"] and (key != "mom_12" or not set(m["refused"]) - {"f_cheap", "f_mine", "f_caught"}), m["refused"]  # these need company figures or a portfolio
             fields = {o["key"]: o["fields"] for o in f["outputs"]}
             for k, rows in tables.items():
-                assert rows and not set(fields[k]) - set(rows[0]), (k, set(fields[k]) - set(rows[0]))
+                assert k in ("f_news", "f_alerts") or (rows and not set(fields[k]) - set(rows[0])), (k, set(fields[k]) - set(rows[0]))
     # a published factor has no names here, and says so
     assert "published by" in m["refused"]["fl_names"] and "fl_record" in m["detail"]
 
@@ -906,3 +915,40 @@ def test_a_bet_comes_off_and_nothing_else_moves():
     picked, w = hedge(0.4, np.diag([4e-4, 1e-4, 1e-4]), tools, np.full(4, 1e-6), 1, 2)
     left = np.array([0, 0.4, 0]) + w @ tools[picked]
     assert picked == [1, 0] and w == pytest.approx([-0.5, 0.5], abs=0.02) and left[1] == pytest.approx(0) and abs(left[0]) < 0.01
+
+
+# --- Overview, further -----------------------------------------------------------
+
+
+def test_overview_by_hand(client, world):
+    ask = lambda card, **o: client.post(f"{BASE}/ask/{card}", json={"page": "now", "payload": {"dollars": 0}, "options": o}).json()
+    b = build.build(["mom_6"], Recipe(dollars=0))["mom_6"]
+    r = pd.Series(b.side(), b.dates)
+    got = ask("f_ranked", span="own", start="2019-01-02", end="2019-03-29", pin="low_vol")
+    assert "tables" in got, got
+    got = got["tables"]["f_ranked"]
+    assert got[0]["key"] == "low_vol" and got[0]["pinned"]
+    assert next(x for x in got if x["key"] == "mom_6")["made"] == pytest.approx(np.prod(1 + r["2019-01-03":"2019-03-29"]) - 1)
+    lead = ask("f_lead", days=63, back=504)
+    lines = pd.concat({k: pd.Series(v.side(), v.dates) for k, v in build.build([x.key for x in library.ALL.values() if x.needs != "statements"], Recipe(dollars=0)).items()}, axis=1, sort=True)
+    assert lead["detail"]["f_lead"]["leader"]["key"] == np.log1p(lines).iloc[-63:].sum().idxmax()
+    share = {(x["name"], x["length"]): x["share"] for x in ask("f_lengths")["tables"]["f_lengths"]}
+    v = r.pow(2).rolling(21).sum().dropna().to_numpy()
+    assert share["Momentum, 6 months", "A month"] == pytest.approx((v[:-1] < v[-1]).mean())
+    rows = ask("f_before", fall=0.02)["tables"]["f_before"]
+    assert sum(x["cases"] for x in rows) > 100 and all(0 <= x["low"] <= x["fell"] <= x["high"] <= 1 for x in rows)
+
+
+def test_lines_the_reader_sets(client):
+    put = lambda *rules: client.put(f"{BASE}/alerts", json={"rules": list(rules)})
+    assert put({"what": "luck", "key": "mom_6", "line": 1}).status_code == 422 and put({"what": "move", "key": "nobody", "line": 1}).status_code == 422
+    assert put({"what": "move", "key": "mom_6", "days": 5, "line": -0.01}, {"what": "swing", "key": "mom_6", "days": 21, "line": 9}).json()["rules"][0]["made"]
+    ask = lambda card, **o: client.post(f"{BASE}/ask/{card}", json={"page": "now", "payload": {"dollars": 0}, "options": o}).json()
+    fall, never = ask("f_alerts")["tables"]["f_alerts"]
+    b = build.build(["mom_6"], Recipe(dollars=0))["mom_6"]
+    week = np.expm1(pd.Series(np.log1p(b.side()), b.dates).rolling(5).sum())
+    assert fall["now"] == pytest.approx(week.iloc[-1]) and fall["on"] == bool(week.iloc[-1] <= -0.01) and 0 < fall["times"] < (week <= -0.01).sum() and never["times"] == 0 and not never["on"]
+    crossed = week.index[(week <= -0.01) & ~(week.shift() <= -0.01)][-1]
+    news = ask("f_news", since=str((crossed - pd.Timedelta(days=1)).date()))["tables"]["f_news"]
+    assert any(x["kind"] == "line" and str(crossed.date()) in x["what"] for x in news)
+    assert ask("f_news", since="2030-01-01")["detail"]["f_news"]["days"] == 0

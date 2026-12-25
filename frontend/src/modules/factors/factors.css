@@ -102,3 +102,19 @@
 .fa-share-is { display: grid; font-size: 14px; } .fa-share-is b { font-weight: 550; } .fa-share-is span { font-size: 12.5px; color: var(--text-3); }
 .fa-ticker { width: 110px; } .fa-to { width: 72px; text-align: right; }
 @media (max-width: 760px) { .fa-bets input { width: 22px; height: 22px; } .fa-bets :is(th, td) { padding-block: 9px; } .fa-ticker, .fa-to { font-size: 16px; } }
+.fa-pin { display: inline-grid; place-items: center; width: 28px; height: 24px; border: 0; border-radius: 5px; background: none; color: var(--text-4); cursor: pointer; }
+.fa-pin[aria-pressed="true"] { color: var(--accent); }
+.fa-pin:hover { background: var(--fill-2); color: var(--text); }
+.fa-spells, .fa-news { margin: 0; padding: 0; list-style: none; }
+.fa-spells button, .fa-news button { display: grid; align-items: center; gap: 12px; width: 100%; min-height: 32px; padding: 0; border: 0; border-top: 1px solid var(--line-2); background: none; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+.fa-spells li:first-child button, .fa-news li:first-child button { border-top: 0; }
+.fa-spells button { grid-template-columns: 200px minmax(0, 1fr) 100px 72px 64px; }
+.fa-news button { grid-template-columns: minmax(0, 1fr) auto; padding-block: 6px; }
+.fa-spells button:hover, .fa-news button:hover { background: var(--fill); }
+.fa-spells i { height: 8px; border-radius: 3px; background: var(--s1); }
+.fa-spells span.num { color: var(--text-3); text-align: right; }
+:is(.fa-spells, .fa-news) b { font-weight: 500; text-align: right; }
+:is(.fa-spells, .fa-news) b[data-tone="up"] { color: var(--up); } :is(.fa-spells, .fa-news) b[data-tone="down"] { color: var(--down); }
+.fa-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.fa-inline input { width: 60px; text-align: right; }
+@media (max-width: 760px) { .fa-spells button { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 44px; } .fa-spells i, .fa-spells button > span.num:nth-of-type(2) { display: none; } .fa-news button { min-height: 44px; } .fa-inline input { font-size: 16px; } }

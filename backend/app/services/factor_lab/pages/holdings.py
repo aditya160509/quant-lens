@@ -516,8 +516,8 @@ def several(c: Ctx, o_: dict) -> Answer:
 @card("exposure", "fe_goal", {"fe_goal": out("Reach a wanted exposure", "faGoal", name=("Name", TEXT, "group"), now=("Now", PCT, "was"), then=("Then", PCT, "value"), change=("Change", PCT, "value")), "fe_goal_left": out("Every exposure before and after", "faGoalLeft", name=("Factor", TEXT, "group"), before=("Before", RATIO, "was"), after=("After", RATIO, "value"), wanted=("Wanted", RATIO, "value"))},
       (Opt("want", "Wanted", "", kind="text"), Opt("most", "Most in one name", 0.2, 0.01, 1, 0.01, kind="share"), Opt("add", "New names looked at", 60, 0, 300, 10), Opt("hold", "Other styles may move", 0.15, 0, 2, 0.05)))
 def goal(c: Ctx, o_: dict) -> Answer:
-    """The smallest change of weights that brings the styles you name to where you want them against the market, with the other styles held near where they are. New names are the largest ones, and none is sold short."""
-    from app.services.portfolio_v2.core.construction import Infeasible, Limits, quad
+    """The least money moved that brings the styles you name to where you want them against the market, with the other styles held near where they are. New names are the largest ones, and none is sold short."""
+    from scipy.optimize import linprog
 
     a, h = Answer(), held(c)
     o, fc, s = today(c)
@@ -546,10 +546,14 @@ def goal(c: Ctx, o_: dict) -> Answer:
         elif k == "style":
             lines[o.names[i]] = (x[:, i], here - o_["hold"], here + o_["hold"])
     most = np.maximum(np.full(len(w0), o_["most"] * whole), w0)
-    try:
-        w = quad(2 * np.eye(len(w0)), 2 * w0, Limits(np.zeros(len(w0)), most, whole, lines=lines))
-    except Infeasible:
-        raise ValueError("No mix of these names gets there within the limits. Allow more new names, or let the other styles move further") from None
+    # bought and sold are two sets of unknowns, so that the money moved is a plain sum and few names carry it
+    n = len(w0)
+    rows = np.vstack([v for q, lo, hi in lines.values() for v in (np.r_[q, -q], np.r_[-q, q])])
+    ends = np.array([e for q, lo, hi in lines.values() for e in (hi - w0 @ q, w0 @ q - lo)])
+    got = linprog(np.ones(2 * n), A_ub=rows, b_ub=ends, A_eq=np.r_[np.ones(n), -np.ones(n)][None], b_eq=[0.0], bounds=[*((0, v) for v in most - w0), *((0, v) for v in w0)], method="highs")
+    if not got.success:
+        raise ValueError("No mix of these names gets there within the limits. Allow more new names, or let the other styles move further")
+    w = w0 + got.x[:n] - got.x[n:]
     names = [*(label(o.m.names[j]) for j in its), *names_of(c)[len(h.at) :]]
     d = np.where(np.abs(w - w0) < 5e-5, 0, w - w0)
     a.tables["fe_goal"] = [{"name": names[j], "now": float(w0[j]), "then": float(w[j]), "change": float(d[j])} for j in np.argsort(-np.abs(d)) if d[j]]

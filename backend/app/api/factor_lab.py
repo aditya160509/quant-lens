@@ -234,6 +234,18 @@ async def model_table(what: str, body: Idea) -> PlainTextResponse:
     return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{what}.csv"'})
 
 
+class Lines(BaseModel):
+    rules: list[dict[str, Any]] = Field(max_length=50)
+
+
+@router.put("/alerts")
+async def set_alerts(body: Lines) -> dict[str, Any]:
+    """The lines the reader wants to hear about."""
+    from app.services.factor_lab.pages import watch
+
+    return {"rules": await _do(lambda: ideas.kv("alerts", watch.checked(body.rules)))}
+
+
 class Send(BaseModel):
     to: str = Field(pattern="^(portfolio|screener|studio|research)$")
     name: str = Field("", max_length=80)

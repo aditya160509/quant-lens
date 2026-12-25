@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -101,6 +102,28 @@ def corners(index: pd.DatetimeIndex, lag: int = 2) -> pd.Series | None:
 CORNERS = {2: "Growth up, prices calm", 3: "Growth up, prices up", 0: "Growth down, prices calm", 1: "Growth down, prices up"}
 
 
+@lru_cache(maxsize=4)
+def _cheap(version: tuple, days: bytes) -> tuple[np.ndarray, np.ndarray]:
+    m, at = market.market(), np.frombuffer(days, np.int64)
+    with np.errstate(all="ignore"):
+        x = np.asarray(library.ALL["cheap"].make(None, Statements(m, at)), float)
+    inside = np.full_like(x, np.nan)
+    for g in range(len(m.sector_names)):
+        inside[:, m.sectors == g] = ranks(x[:, m.sectors == g])
+    return ranks(x), inside
+
+
+def cheap(at: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each name's place on the four value measures on some days, among all names and inside its sector. Kept, since most factors change on the same days."""
+    at = np.asarray(at, np.int64)
+    every = B.changes(market.market().dates, "month").astype(np.int64)  # months once for all factors, which begin at different ones
+    if np.isin(at, every).all():
+        among, inside = _cheap(market.version(), every.tobytes())
+        rows = np.searchsorted(every, at)
+        return among[rows], inside[rows]
+    return _cheap(market.version(), at.tobytes())
+
+
 def dearness(key: str) -> pd.Series | None:
     """How dear what a factor buys is against what it sells: the gap in average place on the four value measures, at each change. Above zero is dear. None where no figures are here."""
     k = twin_of(key)
@@ -108,12 +131,7 @@ def dearness(key: str) -> pd.Series | None:
         return None
     b, m = B.one(k, B.Recipe()), market.market()
     at = b.starts + len(m.dates) - len(b.dates) - b.recipe.delay
-    with np.errstate(all="ignore"):
-        cheap = ranks(np.asarray(library.ALL["cheap"].make(None, Statements(m, at)), float))
-    g = b.group[: len(at)]
-    side = lambda i: np.array([np.nanmean(np.where(row == i, c, np.nan)) if (np.isfinite(c) & (row == i)).sum() >= 10 else np.nan for row, c in zip(g, cheap, strict=True)])
-    gap = side(0) - side(b.recipe.groups - 1)
-    s = pd.Series(gap, m.dates[at]).dropna()
+    s = pd.Series(-cheaper(cheap(at)[0], b), m.dates[at]).dropna()
     return s if len(s) >= 36 else None
 
 
@@ -173,6 +191,14 @@ def tilts(p: Panel, rule: str) -> tuple[np.ndarray, list[str]]:
     else:
         raise ValueError(f"A way to time is one of {', '.join(RULES)}")
     return out, gaps
+
+
+def cheaper(place: np.ndarray, b: B.Built) -> np.ndarray:
+    """How much cheaper what a factor buys is than what it sells at each change, in average place. None with fewer than ten names a side."""
+    g, ok, y = b.group[: len(place)], np.isfinite(place), np.nan_to_num(place)
+    top, low = ok & (g == b.recipe.groups - 1), ok & (g == 0)
+    n, q = top.sum(1), low.sum(1)
+    return np.where((n >= 10) & (q >= 10), (y * top).sum(1) / np.maximum(n, 1) - (y * low).sum(1) / np.maximum(q, 1), np.nan)
 
 
 @dataclass(frozen=True)

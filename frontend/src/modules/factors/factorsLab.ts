@@ -23,6 +23,7 @@ const CATALOG: Record<string, FeatureMeta> = {
 };
 const page = (id: string): Page => ({ id, label: CATALOG[`fa${id}`].name, icon: CATALOG[`fa${id}`].icon, question: CATALOG[`fa${id}`].question, features: [`fa${id}`] });
 
+const W = group(() => import("./views/Watch") as Promise<Record<string, unknown>>);
 const K = group(() => import("./views/Holdings") as Promise<Record<string, unknown>>);
 const C = group(() => import("./views/Combine") as Promise<Record<string, unknown>>);
 const R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>);
@@ -34,6 +35,7 @@ registerViews({
   faGrowth: F.GrowthView, faRecord: F.RecordView, faRecordTable: F.RecordTable, faGroups: F.GroupsView, faSides: F.SidesView, faNames: F.NamesView, faCame: F.CameView, faWays: F.WaysView, faChoice: F.ChoiceView,
   faFading: F.FadingView, faTrading: F.TradingView, faLess: F.LessView, faWhere: F.WhereView, faAdds: F.AddsView, faTwin: F.TwinView, faTwinYears: F.TwinYears, faAlike: F.AlikeView, faThemes: F.ThemesView,
   faStrength: H.StrengthView, faWhat: H.WhatView, faSectors: H.SectorsView, faNamesMap: H.NamesMap, faFew: H.FewView, faGrip: H.GripView, faStretched: H.StretchedView, faTraded: H.TradedView, faTradedYears: H.TradedYears, faLeftPairs: H.LeftPairs,
+  faLeads: W.LeadsView, faLengths: W.LengthsView, faCheap: W.CheapView, faCheapLine: W.CheapLine, faMine: W.MineView, faNews: W.NewsView, faAlerts: W.AlertsView, faBefore: W.BeforeView, faBeforeEach: W.BeforeEach, faCaught: W.CaughtView,
   faLedger: K.LedgerView, faLedgerLine: K.LedgerLine, faRiskNames: K.RiskNames, faFrom: K.FromView, faWithin: K.WithinView, faBets: K.BetsView, faOff: K.OffView, faOffLeft: K.OffLeft, faOffLine: K.OffLine, faMoved: K.MovedView, faFunds: K.FundsView, faShare: K.ShareView, faShareLine: K.ShareLine,
   faDry: K.DryView, faBaskets: K.BasketsView, faSeveral: K.SeveralView, faSeveralRisk: K.SeveralRisk, faGoal: K.GoalView, faGoalLeft: K.GoalLeft,
   faMix: C.MixView, faFixed: C.FixedView, faMixNow: C.MixNow, faTiming: C.TimingView, faTimingTable: C.TimingTable, faLead: C.LeadView, faTiltNow: C.TiltNow, faScaling: C.ScalingView, faScale: C.ScaleView, faStates: C.StatesView, faChance: C.ChanceView, faSpells: C.SpellsView,
@@ -43,9 +45,9 @@ registerViews({
   faVerdict: T.VerdictView, faTestGroups: T.TestGroups, faSteps: T.StepsView, faTestGrowth: T.TestGrowth, faTestYears: T.TestYears, faTestRolling: T.TestRolling, faRandom: T.RandomView, faDayLuck: T.DaysView, faTestAlike: T.TestAlike, faTestAdds: T.TestAdds, faTestBeside: T.BesideView,
   faAgree: T.AgreeView, faAgreeKinds: T.KindsView, faTwoWay: T.TwoView, faTestNames: T.TestNames, faSmooth: T.SmoothView, faMixes: T.MixesView, faMixWeights: T.MixWeights, faMany: T.ManyView, faSince: T.SinceView,
   faExposure: E.ExposureView, faStyles: E.StylesView, faHolds: E.HoldsView, faBoth: E.BothView, faSplit: E.SplitView, faSplitLine: E.SplitLine, faExposureTime: E.ExposureTime, faMacro: E.MacroView,
-}, ["faLedgerLine", "faFrom", "faWithin", "faOffLine", "faShareLine", "faDry", "faSeveral", "faMix", "faTiming", "faLead", "faScale", "faChance", "faEvents", "faOrder", "faMoney", "faRiskRight", "faRiskCheck", "faRiskYears", "faRiskCrises", "faRiskExplains", "faRiskSaid", "faRiskAfter", "faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
+}, ["faLengths", "faCheapLine", "faBefore", "faLedgerLine", "faFrom", "faWithin", "faOffLine", "faShareLine", "faDry", "faSeveral", "faMix", "faTiming", "faLead", "faScale", "faChance", "faEvents", "faOrder", "faMoney", "faRiskRight", "faRiskCheck", "faRiskYears", "faRiskCrises", "faRiskExplains", "faRiskSaid", "faRiskAfter", "faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
 registerAlternates({ faTiming: [{ label: "Every figure", view: "faTimingTable" }], faRecord: [{ label: "Every figure", view: "faRecordTable" }] });
-Object.assign(INSIDE, { fe_ledger: ["span"], fe_bets: ["meant"], fe_off: ["factor"], fe_share: ["name"], fe_baskets: ["baskets"], fe_goal: ["want"], fc_hold: ["mode"], fc_events: ["what", "factor", "dates"], fr_shock: ["moves"], fr_budget: ["budget"], ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
+Object.assign(INSIDE, { fe_ledger: ["span"], fe_bets: ["meant"], fe_off: ["factor"], fe_share: ["name"], fe_baskets: ["baskets"], fe_goal: ["want"], fc_hold: ["mode"], fc_events: ["what", "factor", "dates"], fr_shock: ["moves"], fr_budget: ["budget"], ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span", "start", "end", "pin"], f_cheap: ["factor"], f_mine: ["portfolio", "days"], f_news: ["since"], f_alerts: ["kept"], f_caught: ["portfolio"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
 ASK.factors = ask;
 
 /** One output in its place. `card` is the question that answers it. It stays on the page when there are no rows, to say why. */
@@ -60,10 +62,14 @@ const mixed = { when: (r: FeatureResult) => !(r.meta as { refused?: Record<strin
 const IN_BAR = new Set(["idea", "parts", "formula", "file", "mix", "factors", "fixed"]);
 const LAYOUTS: Record<string, FeatureLayout> = {
   fanow: { sections: [
-    { id: "now", label: "Now", items: [put("f_ranked", 12), put("f_quilt", 12)] },
-    { id: "risk", label: "Risk", items: [put("f_swings", 6), put("f_room", 6), put("f_crowd", 12)] },
+    { id: "now", label: "Now", items: [put("f_ranked", 12), put("f_mine", 6), put("f_news", 6), put("f_quilt", 12)] },
+    { id: "lead", label: "Leaders", items: [put("f_lead", 12)] },
+    { id: "cheap", label: "Cheap or dear", items: [put("f_cheap", 7), also("f_cheap_line", "f_cheap", 5)] },
+    { id: "risk", label: "Risk", items: [put("f_swings", 6), put("f_room", 6), put("f_lengths", 12)] },
+    { id: "crowd", label: "Crowding", items: [put("f_crowd", 12), put("f_before", 5), also("f_before_each", "f_before", 7), put("f_caught", 12)] },
     { id: "links", label: "Links", items: [put("f_links", 12), also("f_turned", "f_links", 12)] },
     { id: "season", label: "Months", items: [put("f_season", 12)] },
+    { id: "lines", label: "My lines", items: [put("f_alerts", 12)] },
   ] },
   falibrary: { sections: [{ id: "all", label: "List", items: [put("fl_all", 12)] }, { id: "after", label: "After publication", items: [also("fl_map", "fl_all", 7), also("fl_themes_all", "fl_all", 5)] }] },
   fatest: { sections: [

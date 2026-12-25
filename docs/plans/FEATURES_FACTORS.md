@@ -54,20 +54,20 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 |---|---|---|---|---|---|
 | Fix first | 32 | 4 | 8 | 0 | 24 |
 | Data | 19 | 3 | 6 | 6 | 0 |
-| Overview | 15 | 3 | 6 | 4 | 0 |
+| Overview | 15 | 3 | 14 | 1 | 0 |
 | Library | 22 | 6 | 8 | 9 | 0 |
 | Test | 25 | 6 | 22 | 3 | 0 |
 | Exposure | 25 | 8 | 24 | 1 | 0 |
 | Risk model | 17 | 6 | 14 | 3 | 0 |
 | Hidden factors (PCA) | 20 | 4 | 6 | 7 | 0 |
 | Combine | 12 | 2 | 12 | 0 | 0 |
-| Crowding | 9 | 1 | 4 | 1 | 0 |
-| Every page | 16 | 4 | 2 | 2 | 0 |
+| Crowding | 9 | 1 | 8 | 0 | 0 |
+| Every page | 16 | 4 | 3 | 2 | 0 |
 | Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
 | Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
-| **Total** | 235 | 47 | 112 | 36 | 36 |
+| **Total** | 235 | 47 | 125 | 32 | 36 |
 
-199 to build: 112 done, 36 partly, 51 not started.
+199 to build: 125 done, 32 partly, 42 not started.
 
 ## Order of work
 
@@ -144,21 +144,21 @@ What each factor can honestly be built from. The build machine has prices for 12
 
 Question: which factors are working, and is that unusual? Chart that answers it: every factor's return over the chosen span, ranked, against its own history.
 
-- [ ] FA-52 **Top** `[prices]` Every factor ranked over a day, week, month, quarter, year to date, year or own dates (Bloomberg FTW, Piper Sandler, Factor Watch). **Partly**: no own dates yet
+- [x] FA-52 **Top** `[prices]` Every factor ranked over a day, week, month, quarter, year to date, year or own dates (Bloomberg FTW, Piper Sandler, Factor Watch)
 - [x] FA-53 **Top** `[prices]` How unusual the move is: its place among all such moves in its history ("second worst week since 2010"), with the standard score beside it. The place leads, since returns have fat tails and a score of -5 misleads
 - [x] FA-54 **Top** `[prices]` Quilt of months or years, best to worst, one colour per factor, any factor followed across it (Invesco, S&P, Finominal's Factor Olympics)
-- [ ] FA-55 `[prices]` Leaders and laggards now: who leads, for how many days, who led before
+- [x] FA-55 `[prices]` Leaders and laggards now: who leads, for how many days, who led before
 - [x] FA-56 `[prices]` Long side, short side or the difference; against the market or in full
-- [ ] FA-57 `[prices]` Swings of each factor now against its own past: 5, 20, 60 and 252 days, with the range each length has had. **Partly**: any one length at a time
+- [x] FA-57 `[prices]` Swings of each factor now against its own past: 5, 20, 60 and 252 days, with the range each length has had
 - [x] FA-58 `[prices]` Correlation between factors now, a year ago, and the pairs that changed most
-- [ ] FA-59 `[fund]` How cheap each factor is: value of its long side against its short side, against its own history, inside sectors as well as across them (JP Morgan, AQR, Research Affiliates)
+- [x] FA-59 `[fund]` How cheap each factor is: value of its long side against its short side, against its own history, inside sectors as well as across them (JP Morgan, AQR, Research Affiliates)
 - [x] FA-60 `[prices]` How far apart the best and worst names are: the room a factor has to work with (JP Morgan)
 - [x] FA-61 `[prices]` Breadth: share of a factor's names that are taking part
-- [ ] FA-62 `[files]` Month of the year: average, middle and hit rate for each factor since 1927 or 1963, with the current month marked and the number of years shown. **Partly**: hit rate and years are in the table view only
-- [ ] FA-63 `[prices]` The same page for one sector, one size group or one country. **Partly**: one sector or size group, not another country
-- [ ] FA-64 `[prices]` What changed since last visit: new extremes, a new leader, a factor that crossed a line the reader set
-- [ ] FA-65 `[prices]` One factor or a few pinned to the top
-- [ ] FA-66 `[prices]` Notes on the reader's own portfolio: "momentum fell 4% this week; you hold 0.6 of it"
+- [x] FA-62 `[files]` Month of the year: average, middle and hit rate for each factor since 1927 or 1963, with the current month marked and the number of years shown
+- [ ] FA-63 `[prices]` The same page for one sector, one size group or one country. **Partly**: one sector, size group or India's published factors; no names of other countries are here
+- [x] FA-64 `[prices]` What changed since last visit: new extremes, a new leader, a factor that crossed a line the reader set
+- [x] FA-65 `[prices]` One factor or a few pinned to the top
+- [x] FA-66 `[prices]` Notes on the reader's own portfolio: "momentum fell 4% this week; you hold 0.6 of it"
 
 ## Library: every factor on its own page
 
@@ -315,15 +315,15 @@ Question: which mix, and should it change? Chart: the reader's mix against an eq
 
 Question: is everyone in it? Built as MSCI builds it, in five parts, each shown alone and only when its data is here.
 
-- [ ] FA-188 `[fund]` How dear the long side has become against the short
+- [x] FA-188 `[fund]` How dear the long side has become against the short
 - [x] FA-189 `[free]` Shorts: how much more the short side is shorted than the long side (FINRA)
-- [ ] FA-190 `[prices]` How closely each side moves together once the market, size and beta are out. **Partly**: once the market is out; size and beta are not
+- [x] FA-190 `[prices]` How closely each side moves together once the market, size and beta are out
 - [x] FA-191 `[prices]` Swings of the factor against the market's
 - [x] FA-192 `[prices]` Return over the past three years
 - [ ] FA-193 `[free]` Large managers: how many hold each side, and how fast that changes. Known 45 days late, and said so
 - [x] FA-194 **Top** `[prices]` One score from the parts that are here, naming those that are not. Never called crowding when only price parts are in it
-- [ ] FA-195 `[prices]` Did high scores come before falls? Shown on our own data, by factor, with the count of cases. In MSCI's own test, 2007 to 2017, a fall of 5% or more followed within a year 23% of the time above a score of 1 and 3% of the time at low scores
-- [ ] FA-196 `[prices]` The reader's holdings that sit in crowded factors, and days to sell if others sell too
+- [x] FA-195 `[prices]` Did high scores come before falls? Shown on our own data, by factor, with the count of cases. In MSCI's own test, 2007 to 2017, a fall of 5% or more followed within a year 23% of the time above a score of 1 and 3% of the time at low scores
+- [x] FA-196 `[prices]` The reader's holdings that sit in crowded factors, and days to sell if others sell too
 
 ## Every page
 
@@ -337,7 +337,7 @@ What makes it feel like one instrument. Built from the parts Portfolio and Studi
 - [ ] FA-202 Kept views: factors, dates, universe, columns and grouping under a name, with a key
 - [ ] FA-203 Any figure searched from the search box: factor, share, page, action
 - [ ] FA-204 Two runs side by side with what differs marked
-- [ ] FA-205 Alerts the reader sets: a factor's move, a crossing, an exposure past a limit, a score that decayed; each scored later on whether it was right
+- [x] FA-205 Alerts the reader sets: a factor's move, a crossing, an exposure past a limit, a score that decayed; each scored later on whether it was right
 - [ ] FA-206 A short report: what moved, what it did to me, what is unusual; as a page, PDF or text for an assistant
 - [ ] FA-207 Phone: every page readable at 390 px, tables as rows that open
 - [ ] FA-208 Keys for the main actions, light and dark, readable without colour
