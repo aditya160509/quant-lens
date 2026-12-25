@@ -15,14 +15,13 @@ export const ask = caller(VOL_BASE);
 
 /** How every page measures a day and writes volatility, and what it can say about the reader's own money. */
 export type Common = { measure?: string; unit?: string; hold?: number; portfolio?: string };
-type Store = { name: string; common: Common; open: boolean; setName: (name: string) => void; set: (common: Common) => void; setOpen: (open: boolean) => void };
-export const useVol = create<Store>()(persist((set) => ({ name: "SPY", common: {}, open: false, setName: (name) => set({ name }), set: (common) => set({ common }), setOpen: (open) => set({ open }) }), { name: "volatility", storage: createJSONStorage(() => localStorage), partialize: ({ name, common }) => ({ name, common }) }));
+type Store = { name: string; chain: string; common: Common; setChain: (chain: string) => void; open: boolean; setName: (name: string) => void; set: (common: Common) => void; setOpen: (open: boolean) => void };
+export const useVol = create<Store>()(persist((set) => ({ name: "SPY", chain: "NIFTY", setChain: (chain) => set({ chain }), common: {}, open: false, setName: (name) => set({ name }), set: (common) => set({ common }), setOpen: (open) => set({ open }) }), { name: "volatility", storage: createJSONStorage(() => localStorage), partialize: ({ name, chain, common }) => ({ name, chain, common }) }));
 syncPart("volatility_common", { get: () => useVol.getState().common, set: (common: never) => useVol.setState({ common }), subscribe: useVol.subscribe, empty: (v: Common) => !Object.keys(v ?? {}).length });
 
 /** Pages about one name. The others have cards that take it too, and are run again when it changes. */
-export const ONE = new Set(["voname", "voforecast", "vosize"]);
-export const keyOf = (feature: string) => { const s = useVol.getState(); return JSON.stringify([ONE.has(feature) ? s.name : "", s.common]); };
-export const payloadOf = (form: Record<string, unknown>) => { const s = useVol.getState(); return { ...form, name: s.name, common: s.common }; };
+export const ONE = new Set(["voname", "voforecast", "voevents", "vosize"]);
+export const payloadOf = (form: Record<string, unknown>) => { const s = useVol.getState(); return { ...form, name: s.name, chain: s.chain, common: s.common }; };
 
 export type Subject = { name: string; label: string; family: string; sector: string; currency: string; from: string; price: number; text: string };
 export type VolMeta = Meta & { subject: Subject | null; headline: string };
@@ -32,6 +31,9 @@ export type Found = { name: string; said: string; family: string };
 export const useNames = (q: string, on = true) => useQuery({ queryKey: ["volatility", "names", q], enabled: on, staleTime: Infinity, queryFn: () => ask<{ names: Found[] }>("GET", `/names?q=${encodeURIComponent(q)}`).then((r) => r.names) });
 /** What can be chosen for every page, filled when the pages are read. */
 export const CHOICES: { measures: [string, string][]; units: [string, string][] } = { measures: [], units: [] };
+
+export type Chain = { key: string; name: string; group: string };
+export const useChains = (on: boolean) => useQuery({ queryKey: ["volatility", "chains"], enabled: on, staleTime: 300_000, queryFn: () => ask<{ chains: Chain[] }>("GET", "/chains").then((r) => r.chains) });
 
 /** Opens the Name page on a name. */
 export function useOpenName() {

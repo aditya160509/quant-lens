@@ -8,13 +8,13 @@ from concurrent.futures import TimeoutError as Waited
 from threading import Lock, Thread
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.services.studio.jobs import JobStore
 from app.services.vol_lab import pages
-from app.services.vol_lab.core import files, forecast, panel
+from app.services.vol_lab.core import chains, files, forecast, panel
 
 router = APIRouter(prefix="/labs/volatility/v3", tags=["volatility"])
 JOBS = JobStore(path=files.KEPT / "jobs.json")
@@ -41,6 +41,11 @@ def _warm() -> None:
                     forecast.forecasts(f)
                 except ValueError:
                     pass  # not downloaded: the pages say so
+            for page in ("now", "forecast"):  # the slowest models of the pages people open first
+                try:
+                    pages.run(page, {})
+                except ValueError:
+                    pass
         finally:
             _WARM.release()
 
@@ -74,6 +79,27 @@ async def names(q: str = Query("", max_length=80), limit: int = Query(30, ge=1, 
     return {"names": await _do(look)}
 
 
+@router.get("/chains")
+async def chain_list() -> dict[str, Any]:
+    """Every name with options here, and the reader's own files."""
+    return {"chains": await _do(chains.listing)}
+
+
+@router.post("/chains")
+async def bring(file: UploadFile) -> dict[str, Any]:
+    """Keeps a chain from a CSV or Excel file and says which rows could not be used."""
+    raw = await file.read(20_000_001)
+    if len(raw) > 20_000_000:
+        raise HTTPException(413, "The file is larger than 20 MB")
+    return await _do(chains.bring, raw, file.filename or "options")
+
+
+@router.delete("/chains/{key}")
+async def drop(key: str) -> dict[str, str]:
+    await _do(chains.drop, key)
+    return {"key": key}
+
+
 @router.get("/files")
 def downloads() -> dict[str, Any]:
     return {"files": files.log()}
@@ -104,7 +130,7 @@ async def create_job(feature_id: str, request: dict[str, Any]) -> dict[str, Any]
     def start() -> dict[str, Any]:
         page = pages.page_of(feature_id)
         c = pages.Ctx(page, payload)
-        if page in ("name", "size"):
+        if page in ("name", "size", "events"):
             _ = c.s  # a name that is not here is said before anything runs
         job = JOBS.create(job_type=feature_id, params={"feature_id": feature_id, "payload": payload})
         try:

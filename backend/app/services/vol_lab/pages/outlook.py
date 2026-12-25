@@ -402,8 +402,8 @@ def far(c: Ctx, o: dict) -> Answer:
         p = forecast.forecasts(fam).panel
         base = board.past_mean(p.v, 756)[max(len(p.dates) - c.p["last"], 0) :]
         ok = np.isfinite(y) & (f["ours"] > 0) & (f["last"] > 0) & (base > 0)
-        miss = lambda g: float(np.var(np.log(y[ok] / g[ok])))
-        res = {k: 1 - miss(f[k]) / miss(base) for k in ("ours", "last")}
+        miss = {k: float(np.var(np.log(y[ok] / g[ok]))) for k, g in (("ours", f["ours"]), ("last", f["last"]), ("base", base))}  # one level for all is not a miss
+        res = {k: 1 - miss[k] / miss["base"] for k in ("ours", "last")}
         rows.append({"days": h, **res, "none": 0.0})
     put(a, "vw_direct", rows, curve("days", ("ours", "Ours"), ("last", "Last month carried on"), fmt="pct0", x_said="Days ahead", log_x=True, refs=[ref(0, "No forecast")]))
     tell(a, (pc(rows[1]["ours"], 0), "Less wrong than its usual level, a week ahead"), (pc(rows[-1]["ours"], 0), "Half a year ahead"))

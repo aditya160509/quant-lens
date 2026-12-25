@@ -260,6 +260,32 @@ def held(family: str, h: int, last: int = LAST) -> tuple[Panel, slice, np.ndarra
     return p, rows, _ALL[key]["wide"][rows], _ALL[key]["half"][rows]
 
 
+_SIZE: dict[tuple, np.ndarray] = {}
+
+
+def size() -> np.ndarray:
+    """The market value of each US share on each day, from the shares each company last reported, or dollars traded over a quarter where company figures are not on this computer."""
+    from app.services.factor_lab.core import statements
+
+    p = panel("share")
+    key = (p.dates[-1], len(p.names))
+    if key not in _SIZE:
+        out = past_mean(p.dollars, 63)
+        if statements.source():
+            t = statements.table()[["ticker", "known", "shares"]].dropna()
+            shares = np.full(p.close.shape, np.nan, np.float32)
+            for n, g in t.sort_values("known").groupby("ticker"):
+                if n in p.at:
+                    at = np.searchsorted(g["known"].to_numpy(), p.dates.to_numpy(), side="right") - 1
+                    shares[:, p.at[n]] = np.where(at >= 0, g["shares"].to_numpy()[np.maximum(at, 0)], np.nan)
+            cap = shares * p.close
+            if np.isfinite(cap[-1]).sum() > 300:
+                out = cap
+        _SIZE.clear()
+        _SIZE[key] = out
+    return _SIZE[key]
+
+
 # --- trees: trained by the download script, read here --------------------------
 
 TREES = (1, 5, 21)

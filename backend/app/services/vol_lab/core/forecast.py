@@ -291,7 +291,7 @@ def forecasts(family: str) -> Forecasts:
         if family in _DONE and _DONE[family][0] == now:
             return _DONE[family][1]
         p = panel(family)
-        code = hashlib.sha256(repr((now, files.stamp("earnings") if family == "share" else 0, "2", HORIZONS)).encode()).hexdigest()[:16]
+        code = hashlib.sha256(repr((now, files.stamp("earnings") if family == "share" else 0, "3", HORIZONS)).encode()).hexdigest()[:16]
         home = files.KEPT / f"forecast-{family}-{code}"
         try:
             json.loads((home / "whole.json").read_text())
