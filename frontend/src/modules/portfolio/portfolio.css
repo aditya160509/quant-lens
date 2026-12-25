@@ -327,3 +327,8 @@ h1.pf-name:hover { background: none; }
 .pf-setname { padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
 .pf-setname:hover, .pf-setname[aria-expanded="true"] { background: var(--hover); color: var(--text); }
 .pf-own { display: inline-flex; align-items: center; gap: 6px; }
+.pf-state[data-state="broken"] { color: var(--down); }
+.pf-state[data-state="near"] { color: var(--warn); }
+.pf-state[data-state="fine"] { color: var(--text-3); }
+.pf-acct + .pf-acct { margin-top: 16px; }
+.pf-acct h4 { display: flex; justify-content: space-between; margin: 0 0 4px; font-size: 13px; font-weight: 550; }

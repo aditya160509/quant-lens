@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 60 | 3 | 37 | 7 |
+| Second pass | 69 | 3 | 28 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 182 | 7 | 37 | 21 |
+| **Total** | 191 | 7 | 28 | 21 |
 
 ## Next
 
@@ -268,7 +268,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-217 Views that went stale: the age of each, and how much of the money rests on old ones (Alpha Theory: targets under 90 days old went with better results)
 - [x] PF-218 The reason for each holding, what would prove it wrong as a rule that is checked, and a day to look again (asked for on r/ValueInvesting and r/investing in 2026)
 - [x] PF-219 A record of decisions: what you decided and why, the portfolio on that day, and what followed (ArthaPilot Household Review)
-- [ ] PF-220 Your own rules of conduct, and how often you broke them and what that cost (Ghostfolio issue 6601)
+- [x] PF-220 Your own rules of conduct, and how often you broke them and what that cost (Ghostfolio issue 6601)
 - [x] PF-221 **Top** Skill in your real trades: names, days bought and sold, sizes, sold too early, each in money with the chance it is luck (SEI Novus, Essentia, FactSet Cabot. Reuse Backtest's K-98 to K-101)
 
 ### Construct
@@ -320,7 +320,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-260 **Top** Risk rules tried on the past: cut by half after one fall, stop after another, come back when; what they saved and cost (reported for multi-manager funds, 5% and 7.5%, second-hand. PF-109 has one throttle)
 - [x] PF-261 Risk through time: swings, beta, bets and shares of risk, for the portfolio as it was or for today's holdings (Capitally Historical allocation)
 - [x] PF-262 Each measure on its own scale beside the benchmark, with your own marks for good and bad (Capitally Risk Report. Its single score is left out: one number hides the cause)
-- [ ] PF-263 How much can be sold in 1, 5 and 20 days, as volume dries up (Bloomberg PORT, Risk Shell. PF-61 has the days for each holding)
+- [x] PF-263 How much can be sold in 1, 5 and 20 days, as volume dries up (Bloomberg PORT, Risk Shell. PF-61 has the days for each holding)
 - [x] PF-264 Two holdings together through time, with the normal range and the days they broke it (OutputLens, testfolio)
 - [x] PF-265 A loss explained: between two dates, by holding and by driver, adding up to it (Bloomberg PORT, FactSet)
 - [x] PF-266 **Top** Scenario builder: moves for the market, drivers, groups or names, with swings, correlation, length and way back; the whole range of results and not one figure (Komaris Pro $19.99 a month; Orion $275 a month)
@@ -332,13 +332,13 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 - [x] PF-270 **Top** Four ways to the target side by side: today, over months, with new money only, within a yearly limit on gains; tax, distance and risk of each (ArthaPilot Pro; Orion Custom Indexing; Quorus)
 - [x] PF-271 **Top** One holding grown too large: brought down within a limit on gains, with the rest built round it meanwhile (Vise, Frec, Parametric)
-- [ ] PF-272 One set of targets across accounts, orders for each account, taxable sales last, and names an account cannot hold (Passiv, ArthaPilot, Orion; a constant request at Bogleheads)
-- [ ] PF-273 Which holding belongs in which account, at your own rates for each (ArthaPilot Pro)
-- [ ] PF-274 Plan a sale: which lots, the tax as each is added, and other choices beside it (AllInvestView; ArthaPilot Sale Tax Planner)
-- [ ] PF-275 Own list of replacements for losses taken, and a calendar of when each may be bought back (ArthaPilot; Capitally)
-- [ ] PF-276 Holdings marked never sell, only sell, do not buy or leave alone (Venn lock; Axioma)
-- [ ] PF-277 Your limits checked on the orders before they go out, broken and nearly broken first (MantaRisk 7.5; Bloomberg PORT)
-- [ ] PF-278 Large orders cut over days by the volume you accept (Axioma, FactSet. Uses PF-61)
+- [x] PF-272 One set of targets across accounts, orders for each account, taxable sales last, and names an account cannot hold (Passiv, ArthaPilot, Orion; a constant request at Bogleheads)
+- [x] PF-273 Which holding belongs in which account, at your own rates for each (ArthaPilot Pro)
+- [x] PF-274 Plan a sale: which lots, the tax as each is added, and other choices beside it (AllInvestView; ArthaPilot Sale Tax Planner)
+- [x] PF-275 Own list of replacements for losses taken, and a calendar of when each may be bought back (ArthaPilot; Capitally)
+- [x] PF-276 Holdings marked never sell, only sell, do not buy or leave alone (Venn lock; Axioma)
+- [x] PF-277 Your limits checked on the orders before they go out, broken and nearly broken first (MantaRisk 7.5; Bloomberg PORT)
+- [x] PF-278 Large orders cut over days by the volume you accept (Axioma, FactSet. Uses PF-61)
 
 ### Performance and records
 

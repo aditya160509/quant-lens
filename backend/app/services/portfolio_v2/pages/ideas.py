@@ -140,6 +140,42 @@ def trade_skill(c: Ctx, o: dict) -> Answer:
     return a
 
 
+@card("performance", "conduct", {"conduct": out("Your own rules, kept and broken", "pfConduct", rule=("Rule", TEXT, "group"), broken=("Broken", COUNT, "value"), of=("Of", COUNT, "was"), cost=("Those trades made, beyond the market", MONEY, "value"), kept=("The others made", MONEY, "value"), last=("Last broken", DATE, "x"))},
+      (Opt("hold", "Hold at least", 90, 0, 3650, 1, unit="days"), Opt("size", "One purchase at most, of the portfolio", 0.1, 0, 1, 0.01, kind="share"), Opt("chase", "Do not buy after a rise in 21 days of", 0.2, 0, 3, 0.01, kind="share"), Opt("panic", "Do not sell after a fall in 21 days of", 0.15, 0, 1, 0.01, kind="share"), Opt("often", "Trades in a month at most", 5, 0, 500, 1)))
+def conduct(c: Ctx, o: dict) -> Answer:
+    """Each rule on every trade it speaks of. What the broken ones made is their gain beyond the benchmark over the same days; 0 turns a rule off."""
+    a, (t, lots) = Answer(), _lots(c)
+    r, at = t.replay, {x: i for i, x in enumerate(t.replay.refs)}
+    line, market = np.vstack([np.ones(len(r.refs)), np.cumprod(1 + r.moves, axis=0)]), np.r_[1.0, np.cumprod(1 + t.benchmark)]
+    last = len(r.dates) - 1
+    day = lambda d: int(np.clip(r.dates.searchsorted(d), 0, last))
+    made = []
+    for x in lots:
+        i, k, j = day(x.bought), day(x.sold) if x.sold is not None else last, at[x.ref]
+        before = lambda q, j=j: line[q + 1, j] / line[max(q + 1 - 21, 0), j] - 1
+        made.append({"bought": x.bought, "sold": x.sold, "money": x.shares * x.cost, "extra": x.shares * x.cost * (line[k + 1, j] / line[i + 1, j] - market[k + 1] / market[i + 1]), "held": (x.sold - x.bought).days if x.sold is not None else None, "part": x.shares * x.cost / max(t.value[i], 1e-9), "rise": before(i), "fall": -before(k) if x.sold is not None else None,
+                     "since": x.shares * x.price * (market[-1] / market[k + 1] - line[-1, j] / line[k + 1, j]) if x.sold is not None and x.price else 0.0})
+    months: dict[str, int] = {}
+    for q in c.book.doc.trades:
+        if q.kind in ("buy", "sell"):
+            months[f"{q.date:%Y-%m}"] = months.get(f"{q.date:%Y-%m}", 0) + 1
+    rules = [
+        (o["hold"], f"Hold at least {int(o['hold'])} days", [q for q in made if q["sold"] is not None], lambda q: q["held"] < o["hold"], "extra", "sold"),
+        (o["size"], f"No purchase over {o['size']:.0%} of the portfolio", made, lambda q: q["part"] > o["size"], "extra", "bought"),
+        (o["chase"], f"No buying after a rise of {o['chase']:.0%} in 21 days", made, lambda q: q["rise"] > o["chase"], "extra", "bought"),
+        (o["panic"], f"No selling after a fall of {o['panic']:.0%} in 21 days", [q for q in made if q["sold"] is not None], lambda q: q["fall"] > o["panic"], "since", "sold"),
+        (o["often"], f"At most {int(o['often'])} trades in a month", made, lambda q: months.get(f"{q['bought']:%Y-%m}", 0) > o["often"], "extra", "bought"),
+    ]
+    for on, name, some, bad, what, when in rules:
+        if on and some:
+            broke = [q for q in some if bad(q)]
+            a.tables.setdefault("conduct", []).append({"rule": name, "broken": len(broke), "of": len(some), "cost": float(sum(q[what] for q in broke)) if broke else None, "kept": float(sum(q[what] for q in some if not bad(q))), "last": str(max(q[when] for q in broke).date()) if broke else None})
+    if not a.tables:
+        raise ValueError("Turn on a rule that speaks of your trades")
+    a.detail = {"broken": sum(q["broken"] for q in a.tables["conduct"]), "cost": sum(q["cost"] or 0 for q in a.tables["conduct"])}
+    return a
+
+
 def _only(rows: list[dict], key: str, value) -> tuple[list[float], list[int]]:
     some = [q for q in rows if q[key] is not None]
     return [value(q) for q in some], [q["out"] for q in some]

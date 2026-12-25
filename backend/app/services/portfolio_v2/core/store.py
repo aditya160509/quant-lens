@@ -46,6 +46,7 @@ class Holding(_Model):
     start: date | None = None  # counts from this day on; for a strategy
     off: bool = False
     vol: float | None = Field(None, ge=0, le=2)  # own volatility target; for a strategy
+    rule: Literal["", "never_sell", "never_buy", "leave"] = ""  # what orders may do with it
 
 
 class Trade(_Model):

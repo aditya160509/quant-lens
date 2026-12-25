@@ -97,7 +97,7 @@ def test_every_page_answers_every_card(client, page):
         time.sleep(0.1)
     assert got["status"] == "completed", got["error"]
     result = got["result"]
-    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors", "trade_skill", "sizes", "income"}  # trades, strategies, or a file
+    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors", "trade_skill", "sizes", "income", "check", "accounts", "sale", "conduct"}  # trades, strategies, or a file
     assert set(result["meta"]["refused"]) <= needs, result["meta"]["refused"]
     assert result["meta"]["headline"]
     spec = next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == f"pf{page}")
@@ -501,6 +501,32 @@ def test_construct_says_why_how_far_and_what_holds_up(client):  # PF-226 to PF-2
     assert all(r["then"] == pytest.approx(0.25) for r in mix) and "no method called" in ask("weights", method="mix", mix="Magic 10")["detail"]
     whole = client.post(f"{BASE}/look", json={"page": "construct", "cards": ["methods"], "payload": {"portfolio_id": pid, "window": 500, "method": "score", "score": "yearly", "beta": "0.2-1.5"}}).json()
     assert any(r["key"] == "score" for r in whole["tables"]["methods"])
+
+
+def test_orders_are_checked_cut_and_spread_over_accounts(client):  # PF-220, PF-263, PF-272 to PF-278
+    held = [{"ref": "AAA", "shares": 100, "cost": 20, "target": 0.3, "account": "Broker"}, {"ref": "AGG", "shares": 50, "cost": 60, "target": 0.4, "account": "Broker"}, {"ref": "BBB", "shares": 60, "cost": 40, "target": 0.3, "account": "Pension"}]
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Two", "benchmark": "SPY", "holdings": held, "limits": {"holding": 0.35, "band": 0.05}}).json()["id"]
+    ask = lambda card, page="rebalance", **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid, "whole": False}, "options": o}).json()
+    got = ask("check")["tables"]["check"][0]
+    assert got["name"] == "Largest holding" and got["then"] == pytest.approx(0.4, abs=1e-3) and got["state"] == "broken"
+    plan = ask("accounts", terms='{"Broker": {"income": 0.3, "gains": 0.2}, "Pension": {"income": 0, "gains": 0}}', yields="AGG 10", years=20)
+    mix, price = plan["tables"]["account_mix"], panel.prices(["AAA", "AGG", "BBB"]).iloc[-1]
+    whole = 100 * price["AAA"] + 50 * price["AGG"] + 60 * price["BBB"]
+    of = lambda k, v: sum(r["then"] for r in mix if r[k] == v)
+    assert of("account", "Pension") == pytest.approx(60 * price["BBB"]) and of("name", "AGG") == pytest.approx(0.4 * whole, rel=1e-6) and of("name", "AAA") == pytest.approx(0.3 * whole, rel=1e-6)
+    assert plan["detail"]["accounts"]["yearly_then"] < plan["detail"]["accounts"]["yearly_even"] - 1  # what pays income went where income is not taxed
+    barred = ask("accounts", terms='{"Pension": {"cannot": "AGG"}}')
+    assert not any(r["account"] == "Pension" and r["name"] == "AGG" and r["then"] > 1 for r in barred["tables"]["account_mix"])
+    sale = ask("sale", holding="AAA", money=500)
+    row = sale["tables"]["sale"][0]
+    assert row["money"] == pytest.approx(500) and row["gain"] == pytest.approx(500 * (1 - 20 / price["AAA"])) and row["left"] == pytest.approx(500 - row["tax"])
+    dry = ask("selling", "risk", part=0.01)["tables"]["selling_dry"]
+    assert all(r["in_1"] <= r["in_5"] <= r["in_20"] for r in dry) and dry[-1]["in_1"] <= dry[0]["in_1"]
+    p = panel.prices(["AAA"])["AAA"]
+    deal = lambda d, k, n: {"date": d, "kind": k, "ref": "AAA", "shares": n, "price": float(p.loc[d]), "amount": n * float(p.loc[d])}
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Quick", "benchmark": "SPY", "trades": [deal("2019-03-01", "buy", 10), deal("2019-03-15", "sell", 4)]}).json()["id"]
+    rule = ask("conduct", "performance", hold=90, size=0, chase=0, panic=0, often=0)["tables"]["conduct"]
+    assert len(rule) == 1 and rule[0]["broken"] == 1 and rule[0]["of"] == 1 and rule[0]["last"] == "2019-03-15"
 
 
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291

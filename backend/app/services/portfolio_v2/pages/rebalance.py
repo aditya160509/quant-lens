@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 
@@ -28,7 +28,7 @@ from .base import (
     inp,
     out,
 )
-from .track import open_lots
+from .track import open_lots, track
 
 INPUTS["rebalance"] = (
     inp("Orders", "portfolio_id", "Portfolio", ""), inp("Orders", "how", "Trade", "target", kind="choice", choices=tuple(orders.HOW.items())), inp("Orders", "money", "Money in, or out below zero", 0.0, -1e10, 1e10, 100, unit="$"),
@@ -37,6 +37,12 @@ INPUTS["rebalance"] = (
     inp("Costs and tax", "cost", "Cost of a trade", 5.0, 0, 200, 0.5, unit="bps"), inp("Costs and tax", "lots", "Sell first", "least_tax", kind="choice", choices=tuple(LOTS.items())), inp("Costs and tax", "rate_short", "Your tax on gains within a year", 0.3, 0, 0.6, 0.01, kind="share"), inp("Costs and tax", "rate_long", "Your tax on older gains", 0.15, 0, 0.6, 0.01, kind="share"),
     WINDOW, ESTIMATOR,
 )
+
+
+def _marked(b: panel.Book, rule: str) -> np.ndarray:
+    """Holdings the reader does not want sold, or bought. One left alone is both."""
+    on = {h.ref for h in b.doc.holdings if not h.off and h.rule in (rule, "leave")}
+    return np.array([r in on for r in b.refs])
 
 
 class Trades:
@@ -49,7 +55,7 @@ class Trades:
         self.shares = b.weights * b.value / self.price
         self.asset = np.array([panel.kind(r) == "asset" for r in b.refs])
         whole = self.asset & bool(p["whole"]) & (not b.doc.by_weight)
-        self.plan = orders.plan(self.shares, self.price, b.cash_weight * b.value, self.target, money=p["money"], how=p["how"], band=p["band"] or b.doc.limits.band, relative=p["relative"], whole=whole, smallest=p["smallest"], cost=p["cost"] / 1e4)
+        self.plan = orders.plan(self.shares, self.price, b.cash_weight * b.value, self.target, money=p["money"], how=p["how"], band=p["band"] or b.doc.limits.band, relative=p["relative"], whole=whole, smallest=p["smallest"], cost=p["cost"] / 1e4, may_sell=~_marked(b, "never_sell"), may_buy=~_marked(b, "never_buy"))
         self.today = b.dates[-1].date()
         self.lots = open_lots(c)
         sells = {r: float(-x) for r, x in zip(b.refs, self.plan.shares) if x < 0}
@@ -138,8 +144,54 @@ def lots_sold(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("rebalance", "harvest", {"harvest": out("Losses you could take", "pfHarvest", name=("Holding", TEXT, "group"), loss=("Loss", MONEY, "value"), saves=("Tax saved, at most", MONEY, "value"), bought=("Bought", DATE, "x"), shares=("Shares", COUNT, "value"), days=("Days held", DAYS, "value"), rule=("30-day rule", TEXT, "group"))},
-      (Opt("smallest", "Smallest loss", 100, 0, 100000, 50, unit="$"),))
+COMMON = ("SPY", "VTI", "VOO", "QQQ", "IWM", "EFA", "VEA", "EEM", "VWO", "AGG", "BND", "TLT", "IEF", "LQD", "HYG", "GLD", "IAU", "SLV", "VNQ", "XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB", "SMH")
+
+
+def _swaps(c: Ctx, text: str):
+    """What to hold in place of a name sold at a loss: the reader's own choice, or the common fund that moved most like it."""
+    own: dict[str, str] = {}
+    for part in text.replace(";", ",").replace("\n", ",").split(","):
+        two = part.replace("->", " ").replace("=", " ").split()
+        if len(two) == 2:
+            a, b = (panel.data_loader.normalize_symbol(x) for x in two)
+            if b not in panel.known():
+                raise ValueError(f"No prices for {two[1]}")
+            own[a] = b
+        elif two:
+            raise ValueError(f"Could not read “{part.strip()}”. Write it as SPY VTI, QQQ XLK.")
+    b = c.book
+    pool = [r for r in COMMON if r in panel.known() and r not in b.refs]
+    pool = list(dict.fromkeys([*pool, *own.values()]))
+    moves = panel.prices(pool).pct_change(fill_method=None).reindex(b.dates).to_numpy()[-756:] if pool else np.empty((0, 0))
+
+    def like(ref: str) -> dict:
+        if ref not in b.refs or not pool:
+            return {"swap": "", "like": None}
+        mine = b.returns[-756:, b.refs.index(ref)]
+        got = []
+        for j in range(len(pool)):
+            ok = np.isfinite(mine) & np.isfinite(moves[:, j])
+            got.append(float(np.corrcoef(mine[ok], moves[ok, j])[0, 1]) if ok.sum() > 120 and mine[ok].std() > 0 and moves[ok, j].std() > 0 else -1.0)
+        k = pool.index(own[ref]) if ref in own else int(np.argmax(got))
+        return {"swap": panel.label(pool[k]), "like": got[k]} if ref in own or got[k] > 0.6 else {"swap": "", "like": None}
+
+    seen: dict[str, dict] = {}
+    return lambda ref: seen.setdefault(ref, like(ref))
+
+
+def _back(c: Ctx, today: date) -> list[dict]:
+    """Names sold at a loss in the last 30 days, and the first day each may be bought again."""
+    t = track(c)
+    soon: dict[str, tuple[date, float]] = {}
+    for x in t.replay.closed_lots if t.replay is not None else ():
+        if x.sold is not None and x.price is not None and x.price < x.cost and (today - x.sold.date()).days <= 30:
+            day, loss = soon.get(x.ref, (x.sold.date(), 0.0))
+            soon[x.ref] = (max(day, x.sold.date()), loss + (x.cost - x.price) * x.shares)
+    return sorted(({"name": panel.label(r), "sold": str(d), "loss": loss, "from_": str(d + timedelta(days=31))} for r, (d, loss) in soon.items()), key=lambda q: q["from_"])
+
+
+@card("rebalance", "harvest", {"buy_back": out("Days to buy back", "pfBuyBack", name=("Holding", TEXT, "group"), sold=("Sold at a loss", DATE, "x"), loss=("Loss", MONEY, "value"), from_=("Buy again from", DATE, "x")), "harvest": out("Losses you could take", "pfHarvest", swap=("Hold instead", TEXT, "group"), like=("Correlation", RATIO, "value"), name=("Holding", TEXT, "group"), loss=("Loss", MONEY, "value"), saves=("Tax saved, at most", MONEY, "value"), bought=("Bought", DATE, "x"), shares=("Shares", COUNT, "value"), days=("Days held", DAYS, "value"), rule=("30-day rule", TEXT, "group"))},
+      (Opt("smallest", "Smallest loss", 100, 0, 100000, 50, unit="$"), Opt("swaps", "Your replacements", "", kind="text")))
 def harvest(c: Ctx, o: dict) -> Answer:
     a, t = Answer(), trades(c)
     if not any(x.cost is not None for x in t.lots):
@@ -148,12 +200,14 @@ def harvest(c: Ctx, o: dict) -> Answer:
     for x in c.book.doc.trades:
         if x.kind in ("buy", "open"):
             bought.setdefault(x.ref, []).append(x.date)
+    swaps = _swaps(c, o["swaps"])
     buys = {r for r, n in zip(c.book.refs, t.plan.shares) if n > 0}
     for x in orders.losses(t.lots, bought, buys, t.today, o["smallest"]):
         lot, d = x["lot"], x["lot"].held(t.today)
         rate = c.p["rate_long"] if d is not None and d > 365 else c.p["rate_short"]
         rule = f"Bought again on {x['recent']}, wait until {x['free_from']}" if x["recent"] else "These orders buy it" if x["planned"] else "" if d is not None else "Buy dates unknown"
-        a.tables.setdefault("harvest", []).append({"name": panel.label(lot.ref), "loss": x["loss"], "saves": x["loss"] * rate, "bought": str(lot.bought) if lot.bought else None, "shares": lot.shares, "days": d, "rule": rule})
+        a.tables.setdefault("harvest", []).append({"name": panel.label(lot.ref), "loss": x["loss"], "saves": x["loss"] * rate, "bought": str(lot.bought) if lot.bought else None, "shares": lot.shares, "days": d, "rule": rule, **swaps(lot.ref)})
+    a.tables["buy_back"] = _back(c, t.today)
     a.detail = {"loss": sum(r["loss"] for r in a.tables.get("harvest", [])), "saves": sum(r["saves"] for r in a.tables.get("harvest", []) if not r["rule"])}
     return a
 

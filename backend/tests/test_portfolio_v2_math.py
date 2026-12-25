@@ -909,3 +909,14 @@ def test_views_of_any_kind_hold_on_the_reweighted_days():  # PF-232
     assert methods.pooled([V(x[:, 0], x[:, 0].mean())], len(x)) == pytest.approx(np.full(len(x), 1 / len(x)), rel=1e-6)  # nothing new to say
     with pytest.raises(ValueError, match="No weighting"):
         methods.pooled([V(x[:, 0], 1.0)], len(x))
+
+
+def test_orders_leave_marked_holdings_alone():  # PF-276
+    held, price, t = np.array([600.0, 300.0, 100.0]), np.ones(3), np.array([0.2, 0.3, 0.5])
+    go = lambda **k: orders.plan(held, price, 0.0, t, cost=0.0, **{q: np.array(v) for q, v in k.items()})
+    assert go().after == pytest.approx(t)
+    kept = go(may_sell=[False, True, True])
+    assert kept.shares[0] == 0 and kept.after.sum() == pytest.approx(1) and kept.after[2] > 0.1  # the other two make up for it
+    left = go(may_sell=[False, True, True], may_buy=[False, True, False])
+    assert left.shares[0] == 0 and left.shares[2] <= 0
+    assert go(may_buy=[True, True, False]).shares[2] <= 0

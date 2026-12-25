@@ -58,7 +58,7 @@ export function HarvestView({ rows, result, spec }: ViewProps) {
   const d = found<{ loss: number; saves: number }>(result, "harvest");
   return <Card result={result} card="harvest">{() => rows.length ? <>
     <Leads items={[[dollars(d?.loss), "Losses held"], [dollars(d?.saves), "Tax they could save, at most"]]} />
-    <Grid rows={rows} fields={spec?.fields} cols={["name", "loss", "saves", "bought", { key: "rule", wide: true, write: (v) => (v ? String(v) : "Clear") }]} />
+    <Grid rows={rows} fields={spec?.fields} cols={["name", "loss", "saves", "bought", { key: "rule", wide: true, write: (v) => (v ? String(v) : "Clear") }, "swap", { key: "like", write: (v) => (isNum(v) ? f2(v) : "") }]} />
   </> : <Say>No lot is held at a loss worth taking.</Say>}</Card>;
 }
 

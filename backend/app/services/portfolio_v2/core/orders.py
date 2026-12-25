@@ -20,8 +20,8 @@ class Orders:
 
 
 def plan(shares: np.ndarray, price: np.ndarray, cash: float, target: np.ndarray, *, money: float = 0.0, how: str = "target", band: float = 0.05, relative: bool = False,
-         whole: np.ndarray | bool = True, smallest: float = 0.0, cost: float = 0.0005) -> Orders:
-    """Orders that move the holdings to `target` (shares of the total after `money` comes in, or goes out when negative)."""
+         whole: np.ndarray | bool = True, smallest: float = 0.0, cost: float = 0.0005, may_sell: np.ndarray | None = None, may_buy: np.ndarray | None = None) -> Orders:
+    """Orders that move the holdings to `target` (shares of the total after `money` comes in, or goes out when negative). What may not be sold or bought stays, and the others make up for it."""
     if how not in HOW:
         raise ValueError(f"Orders are planned {', '.join(HOW)}")
     held = shares * price
@@ -49,6 +49,8 @@ def plan(shares: np.ndarray, price: np.ndarray, cash: float, target: np.ndarray,
         move = total - held.sum() - (1 - target.sum()) * total
         side = np.maximum(need, 0) if move > 0 else np.minimum(need, 0)
         want = held + (_level(held, target * total, move) if abs(move) > 1e-9 and side.any() else 0)
+    if may_sell is not None or may_buy is not None:
+        want = _kept(held, want, np.where(may_sell if may_sell is not None else True, 0.0, held), np.where(may_buy if may_buy is not None else True, np.inf, held), target)
     trade = (want - held) / price
     full = np.broadcast_to(np.asarray(whole, bool), trade.shape)
     trade = np.where(full, np.floor(trade + 1e-9), trade)  # a share too few of everything, so there is money left
@@ -71,6 +73,19 @@ def plan(shares: np.ndarray, price: np.ndarray, cash: float, target: np.ndarray,
         trade[j] -= 1.0 if full[j] and trade[j] >= 1 else min(trade[j], (min(keep, 0) - left()) / each[j])
     after = (held + trade * price) / max(total - np.abs(trade * price).sum() * cost, 1e-9)
     return Orders(trade, left(), float(np.abs(trade * price).sum() * cost), now, after)
+
+
+def _kept(held: np.ndarray, want: np.ndarray, low: np.ndarray, high: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """What is wanted within what each holding may become, with the same money invested where that can be done."""
+    total, got = want.sum(), np.clip(want, low, high)
+    for _ in range(50):
+        gap = total - got.sum()
+        free = got < high - 1e-9 if gap > 0 else got > low + 1e-9
+        size = np.where(free, np.maximum(target, 1e-12) if gap > 0 else got, 0.0)
+        if abs(gap) < 1e-9 or not size.sum() > 0:
+            break
+        got = np.clip(got + gap * size / size.sum(), low, high)
+    return got
 
 
 def _level(held: np.ndarray, want: np.ndarray, move: float) -> np.ndarray:

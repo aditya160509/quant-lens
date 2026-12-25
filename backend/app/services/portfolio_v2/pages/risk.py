@@ -250,7 +250,7 @@ def one_bet(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("risk", "selling", {"selling": out("Days to sell", "pfSelling", name=("Holding", TEXT, "group"), value=("Value", MONEY, "value"), traded=("Traded a day", MONEY, "value"), days=("Days to sell", DAYS, "value"), hurry=("Cost to sell in a day", PCT, "value"), cost=("Cost in money", MONEY, "value"))},
+@card("risk", "selling", {"selling_dry": out("As trading dries up", "pfSellingDry", volume=("Trading falls to", PCT, "x"), in_1=("Sold in 1 day", PCT, "value"), in_5=("In 5 days", PCT, "value"), in_20=("In 20 days", PCT, "value")), "selling": out("Days to sell", "pfSelling", name=("Holding", TEXT, "group"), value=("Value", MONEY, "value"), traded=("Traded a day", MONEY, "value"), days=("Days to sell", DAYS, "value"), hurry=("Cost to sell in a day", PCT, "value"), cost=("Cost in money", MONEY, "value"))},
       (Opt("part", "Of the day's trading", 0.1, 0.01, 0.5, 0.01, kind="share"), Opt("scale", "If the portfolio were worth", 0, 0, 1e12, 1, unit="$")))
 def selling(c: Ctx, o: dict) -> Answer:
     a = Answer()
@@ -262,6 +262,7 @@ def selling(c: Ctx, o: dict) -> Answer:
         raise ValueError("Only tickers have a traded volume")
     a.tables["selling"] = sorted(({"name": n, "value": money[j], "traded": traded[j], "days": days[j], "hurry": hurry[j], "cost": hurry[j] * money[j]} for j, n in enumerate(c.names) if ok[j]), key=lambda r: -r["days"])
     within = [float(money[ok][days[ok] <= d].sum() / money.sum()) for d in (1, 5, 21)]
+    a.tables["selling_dry"] = [{"volume": v, **{f"in_{d}": float(np.minimum(money[ok], traded[ok] * o["part"] * v * d).sum() / money.sum()) for d in (1, 5, 20)}} for v in (1.0, 0.5, 0.25, 0.1)]
     a.detail = {"longest": float(days[ok].max()), "day": within[0], "week": within[1], "month": within[2], "cost": float(np.nansum(hurry * money)), "value": value, "left_out": [n for j, n in enumerate(c.names) if not ok[j]]}
     return a
 
