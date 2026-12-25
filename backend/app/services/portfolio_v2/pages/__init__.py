@@ -74,8 +74,6 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
         detail |= got["detail"]
         took[k.key] = got["took"]
     b = c.book
-    if len(refused) == len(cards):
-        raise ValueError(next(iter(refused.values())))
     return clean({
         "feature_id": feature_id(page), "status": "ok", "summary_cards": overview.strip(c) if page == "overview" else [], "charts": {}, "tables": tables,
         "meta": {"headline": PAGES[page][2](c, detail), "research_caveats": c.limits(), "detail": detail, "refused": refused, "took": took, "as_of": str(b.dates[-1].date()), "at": time.time(),

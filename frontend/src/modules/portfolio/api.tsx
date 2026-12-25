@@ -65,10 +65,10 @@ export function useDo() {
       toast((t) => <span className="pf-toast">{name} deleted<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void wrap(call("POST", `/portfolios/${id}/restore`)).then(() => setActive(id)); }}>Undo</button></span>, { duration: 8000 });
     },
     trades: (id: string, trades: Trade[]) => wrap(call<{ added: number; known: number }>("POST", `/portfolios/${id}/trades`, { trades })),
-    targets: async (id: string, targets: Record<string, number>, cash: number | undefined, orders: () => void) => {
+    targets: async (id: string, targets: Record<string, number>, cash: number | undefined, orders?: () => void) => {
       const was = await wrap(call<Saved>("GET", `/portfolios/${id}`));
       if (was && await wrap(call<Saved>("POST", `/portfolios/${id}/targets`, { targets, cash }))) toast((t) => <span className="pf-toast">Saved as targets
-        <button type="button" className="btn sm primary" onClick={() => { toast.dismiss(t.id); orders(); }}>See orders</button><button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void save(id, was, undefined, "Undone"); }}>Undo</button></span>, { duration: 8000 });
+        {orders ? <button type="button" className="btn sm primary" onClick={() => { toast.dismiss(t.id); orders(); }}>See orders</button> : null}<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void save(id, was, undefined, "Undone"); }}>Undo</button></span>, { duration: 8000 });
     },
     done: (id: string, body: { orders: { ref: string; shares: number; price: number }[]; cost: number; money: number }) => wrap(call<Saved>("POST", `/portfolios/${id}/done`, body), "Holdings updated"),
     series: (name: string, dates: string[], returns: number[]) => wrap(call<{ id: string }>("POST", "/series", { name, dates, returns }), "Series saved"),

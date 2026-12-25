@@ -11,20 +11,23 @@ import { day } from "./views/parts";
 
 const BUSY = new Set(["submitting", "queued", "running", "loading"]), STALE = 12 * 3600;
 
+/** What each page last ran for. Kept outside the page, which starts afresh with every run, so a run that fails is not started again. */
+const TRIED = new Map<string, string>();
+
 /** Which portfolio this page is about. The page answers by itself when the portfolio or its holdings changed since the last run. */
-export function ContextBar({ run }: { feature: FeatureSpec; run: FeatureRun }) {
+export function ContextBar({ feature, run }: { feature: FeatureSpec; run: FeatureRun }) {
   const { id, set, cards, loading } = useChosen(), card = cards.find((c) => c.id === id), open = usePanel((s) => s.open);
-  const m = run.result ? metaOf(run.result) : null, tried = useRef(""), linked = useRef(typeof location !== "undefined" ? new URLSearchParams(location.search).get("run") : null);
+  const m = run.result ? metaOf(run.result) : null, linked = useRef(typeof location !== "undefined" ? new URLSearchParams(location.search).get("run") : null);
   useEffect(() => {
     if (!card || loading || BUSY.has(run.status)) return;
     // A link to a run brings its own portfolio with it.
     if (linked.current && linked.current === run.jobId && m) { linked.current = null; if (m.portfolio.id !== card.id && cards.some((c) => c.id === m.portfolio.id)) { set(m.portfolio.id); return; } }
     const key = `${card.id}:${card.updated}`, fresh = m && m.portfolio.id === card.id && Math.abs(m.portfolio.updated - card.updated) < 1e-3 && Date.now() / 1000 - m.at < STALE && (!card.as_of || card.as_of === m.as_of);
-    if (fresh || tried.current === key || !card.holdings) return;
+    if (fresh || TRIED.get(feature.id) === key || !card.holdings) return;
     // Started a tick later: a request made while the page is still mounting loses its owner.
-    const t = setTimeout(() => { tried.current = key; run.run(); }, 0);
+    const t = setTimeout(() => { TRIED.set(feature.id, key); run.run(); }, 0);
     return () => clearTimeout(t);
-  }, [card, cards, loading, m, run, set]);
+  }, [card, cards, feature.id, loading, m, run, set]);
   if (!card) return loading ? null : <div className="pf-ctx"><button type="button" className="btn primary" onClick={() => open({ kind: "import", into: null })}>Add a portfolio</button></div>;
   return (
     <div className="pf-ctx"><PortfolioSelect />

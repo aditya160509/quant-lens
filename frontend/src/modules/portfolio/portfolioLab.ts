@@ -45,6 +45,7 @@ registerLive(["pfWhatIf", "pfScenario", "pfOrders", "pfWeights", "pfActions", "p
 const put = (key: string, card: string, span: number, more: Partial<Item> = {}): Item => ({ keys: [key], span, opts: { card }, always: true, ...more });
 /** A further picture of an answer that already has a card; the settings stay on the first. */
 const also = (key: string, card: string, span: number, more: Partial<Item> = {}) => put(key, card, span, { ...more, opts: { card, second: true } });
+const ready = (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.orders;
 const traded = (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.lots;
 export const OVERVIEW: Item[] = [put("value_line", "value", 8), put("actions", "actions", 4), put("guard", "guard", 4), put("holdings", "holdings", 12), put("changes", "changes", 5), put("allocation", "allocation", 7)];
 const LAYOUTS: Record<string, FeatureLayout> = {
@@ -84,8 +85,8 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "amounts", label: "What to take or pay", items: [put("plan_spending", "spending", 6), put("plan_saving", "saving", 6), also("plan_rates", "spending", 12)] },
   ] },
   pfrebalance: { sections: [
-    { id: "orders", label: "Orders", items: [put("orders", "orders", 12), put("drift", "drift", 7), put("worth_it", "worth_it", 5)] },
-    { id: "tax", label: "Lots and tax", items: [put("lots_sold", "lots_sold", 12), put("harvest", "harvest", 12)] },
+    { id: "orders", label: "Orders", items: [put("orders", "orders", 12), put("drift", "drift", 7, { when: ready }), put("worth_it", "worth_it", 5, { when: ready })] },
+    { id: "tax", label: "Lots and tax", items: [put("lots_sold", "lots_sold", 12, { when: ready }), put("harvest", "harvest", 12, { when: ready })] },
   ] },
 };
 

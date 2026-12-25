@@ -340,7 +340,7 @@ def switches(c: Ctx, o: dict) -> Answer:
     b = t.book
     every = pd.Series(np.cumprod(1 + np.nan_to_num(panel.market_returns(b.dates))), index=b.dates)
     above = (every >= every.rolling(int(o["average"]), min_periods=int(o["average"])).mean()).where(every.rolling(int(o["average"])).mean().notna(), True).reindex(t.dates).to_numpy(bool)
-    plans.append((f"Out while the market is below its {int(o['average'])}-day average", np.array([np.zeros(k), w]), above.astype(int)))
+    plans.append((f"Out below the market's {int(o['average'])}-day average", np.array([np.zeros(k), w]), above.astype(int)))
 
     # less after a fall, back at a new high of the plain mix
     v = np.cumprod(1 + plain.returns)

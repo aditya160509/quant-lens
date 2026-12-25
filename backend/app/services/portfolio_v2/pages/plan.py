@@ -11,7 +11,7 @@ from .base import COUNT, INPUTS, MONEY, PCT, TEXT, Answer, Ctx, Opt, card, inp, 
 
 RETURNS = (("steady", "Paid for its risk"), ("past", "As in the past"), ("own", "Your own"))
 INPUTS["plan"] = (
-    inp("Money", "portfolio_id", "Portfolio", ""), inp("Money", "start", "Start with", 0.0, 0, 1e10, 1000, unit="$", help="0 uses what the portfolio is worth"), inp("Money", "years", "Years ahead", 30, 1, 60, 1, unit="years"),
+    inp("Money", "portfolio_id", "Portfolio", ""), inp("Money", "worth", "Start with", 0.0, 0, 1e10, 1000, unit="$", help="0 uses what the portfolio is worth"), inp("Money", "years", "Years ahead", 30, 1, 60, 1, unit="years"),
     inp("Money", "pay_in", "Pay in each month", 0.0, 0, 1e7, 50, unit="$"), inp("Money", "pay_years", "For the first", 0, 0, 60, 1, unit="years"), inp("Money", "take_out", "Then take out each month", 0.0, 0, 1e7, 50, unit="$", help="0 takes 4% a year of what there is at the start"),
     inp("Future", "returns", "Returns", "steady", kind="choice", choices=RETURNS), inp("Future", "sharpe", "Sharpe ratio", plan.SHARPE, -1, 2, 0.05, needs=("returns", "steady")),
     inp("Future", "yearly", "Return a year", 0.06, -0.2, 0.4, 0.0025, kind="share", needs=("returns", "own")), inp("Future", "vol", "Volatility", 0.12, 0.01, 1, 0.005, kind="share", needs=("returns", "own")), inp("Future", "inflation", "Inflation", 0.025, 0, 0.15, 0.0025, kind="share"), inp("Future", "fee", "Fee a year", 0.0, 0, 0.05, 0.0005, kind="share"),
@@ -27,7 +27,7 @@ def _yearly(months: np.ndarray) -> float:
 class Future:
     def __init__(self, c: Ctx):
         p = c.p
-        start = p["start"] or c.book.value
+        start = p["worth"] or c.book.value
         out_ = p["take_out"] or (0.0 if p["pay_in"] and p["pay_years"] in (0, p["years"]) else start * 0.04 / 12)
         self.plan = plan.Plan(start, int(p["years"]), p["pay_in"], int(p["pay_years"] or (p["years"] if p["pay_in"] and not p["take_out"] else 0)), out_, p["inflation"], p["fee"], p["safe_end"], p["guard"], p["step"])
         past = plan.months_of(c.mix)

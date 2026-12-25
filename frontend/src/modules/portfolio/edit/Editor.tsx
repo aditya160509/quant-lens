@@ -12,7 +12,7 @@ import { TickerField } from "./TickerField";
 const name = (ref: string) => ref.replace(/_/g, "-"), plain = (h: Holding) => !/^[spx]:/.test(h.ref);
 /** A number as it is typed. It is read when the field is left, so half a number is never saved. */
 function Num({ value, times = 1, label, onChange, placeholder = "", unit }: { value: number | null | undefined; times?: number; label: string; onChange: (v: number | null) => void; placeholder?: string; unit?: string }) {
-  const shown = value === null || value === undefined ? "" : String(Number((value * times).toFixed(6))), [text, setText] = useState<string | null>(null);
+  const shown = value === null || value === undefined ? "" : String(Number((value * times).toFixed(times === 1 ? 6 : 2))), [text, setText] = useState<string | null>(null);
   const take = () => { if (text === null) return; const v = Number(text.replace(/[,$%\s]/g, "")); if (text.trim() === "") onChange(null); else if (Number.isFinite(v)) onChange(v / times); setText(null); };
   return <label className="pf-num"><input className="input sm num" inputMode="decimal" aria-label={label} placeholder={placeholder} value={text ?? shown} onChange={(e) => setText(e.target.value)} onBlur={take} onKeyDown={(e) => { if (e.key === "Enter") take(); }} />{unit ? <span>{unit}</span> : null}</label>;
 }

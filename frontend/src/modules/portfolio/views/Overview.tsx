@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronRight, Pencil } from "@/kit/icons";
+import { ChevronRight } from "@/kit/icons";
 import { Spark } from "@/charts/RankList";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { featureHref } from "@/modules/research/catalog";
@@ -39,13 +39,12 @@ export function Actions({ rows, result }: ViewProps) {
 
 const H = ["name", "value", "weight", "target", "drift", "day", "gain", "gain_share", "risk", "year"];
 export function Holdings({ rows, result, spec }: ViewProps) {
-  const d = found<{ spark: Record<string, number[]>; targets: boolean; costs: boolean; groups: string[] }>(result, "holdings"), open = usePanel((s) => s.open), id = metaOf(result).portfolio.id;
+  const d = found<{ spark: Record<string, number[]>; targets: boolean; costs: boolean; groups: string[] }>(result, "holdings");
   const [group, setGroup] = useState("");
   const cols = H.filter((k) => (d?.targets || !["target", "drift"].includes(k)) && (d?.costs || !["gain", "gain_share"].includes(k)));
   const shown = group ? rows.filter((r) => r.group === group) : rows;
   return <Card result={result} card="holdings">{() => <>
-    <div className="pf-top">{(d?.groups.length ?? 0) > 1 ? <Pick label="Group" value={group} options={[["", "All"], ...d!.groups.map((g) => [g, g] as [string, string])]} onChange={setGroup} /> : <span />}
-      <button type="button" className="btn sm" onClick={() => open({ kind: "edit", id })}><Pencil size={13} />Edit holdings</button></div>
+    {(d?.groups.length ?? 0) > 1 ? <Pick label="Group" value={group} options={[["", "All"], ...d!.groups.map((g) => [g, g] as [string, string])]} onChange={setGroup} /> : null}
     <Grid label="Holdings" rows={shown} fields={spec?.fields} cols={cols.map((k) => k === "drift" ? { key: k, write: (v) => pts(v) } : k === "day" || k === "gain_share" || k === "year" ? { key: k, tone: true, write: (v, r) => (k === "year" && d?.spark[String(r.ref)] ? <span className="pf-spark"><Spark values={d.spark[String(r.ref)]} width={64} height={20} />{signed(v)}</span> : signed(v, 1)) } : k === "gain" ? { key: k, tone: true, write: (v) => gained(v) } : k)} />
   </>}</Card>;
 }

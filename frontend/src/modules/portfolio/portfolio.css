@@ -22,6 +22,7 @@
 .pf-why, .pf-say { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); max-width: 88ch; }
 .pf-why { padding: 28px 0; text-align: center; margin-inline: auto; color: var(--text-3); }
 .pf-none { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pf-ask { padding: 12px 0; }
 .pf-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
 .pf-top select, .pf-self { width: auto; max-width: 240px; }
 .pf-self { justify-self: start; }
@@ -121,11 +122,13 @@
 .pf-whatif { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .pf-dials { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 12px 28px; }
 .pf-dials > div { position: relative; min-width: 0; }
-.pf-dials > div > .icon-btn { position: absolute; top: 2px; inset-inline-end: -20px; }
+.pf-dials > div:has(> .icon-btn) { padding-inline-end: 26px; }
+.pf-dials > div > .icon-btn { position: absolute; top: 2px; inset-inline-end: -4px; }
 .pf-find { position: relative; display: inline-flex; align-items: center; }
 .pf-find > svg { position: absolute; inset-inline-start: 8px; color: var(--text-3); pointer-events: none; }
 .pf-find > .input { width: 168px; padding-inline-start: 26px; }
 .pf-find ul { position: absolute; z-index: var(--z-dropdown); top: calc(100% + 4px); inset-inline-start: 0; min-width: 168px; max-height: 240px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border-radius: var(--r); background: var(--raise); box-shadow: var(--shadow); }
+.pf-dialog .pf-find ul { top: auto; bottom: calc(100% + 4px); }
 .pf-find li { padding: 6px 8px; border-radius: 4px; font-size: 12.5px; color: var(--text); cursor: pointer; }
 .pf-find li[aria-selected="true"], .pf-find li:not([data-none]):hover { background: var(--hover); }
 .pf-find li[data-none] { color: var(--text-3); cursor: default; white-space: nowrap; }
@@ -179,7 +182,6 @@
   .pf-home { padding: 12px 12px 24px; }
   .pf-home .out-grid > div { grid-column: 1 / -1 !important; }
   .pf-whatif, .pf-two, .pf-form, .pf-limits { grid-template-columns: minmax(0, 1fr); }
-  .pf-dials > div > .icon-btn { inset-inline-end: 0; top: -14px; }
   .pf-pairs, .pf-drift { column-gap: 8px; }
   .pf-dialog, .pf-dialog[data-wide] { width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; }
   .pf-dialog > div { max-height: 100dvh; height: 100%; }
@@ -188,5 +190,10 @@
   .pf-start { padding-top: 24px; }
   .pf-start li button { grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 44px; }
   .pf-pick button { height: 36px; }
+  .pf-grid tr > :first-child, .pf-flat tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+  .is-light :is(.pf-grid, .pf-flat) tr > :first-child { background: var(--panel-2); }
+  .pf-ways [aria-hidden] { display: none; }
+  .pf-ways thead th { white-space: normal; line-height: 1.25; }
+  .pf-grid tbody th[data-long] { min-width: 132px; padding-block: 5px; white-space: normal; }
   .pf-dialog .input, .pf-name { font-size: 16px; }
 }

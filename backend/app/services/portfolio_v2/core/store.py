@@ -119,7 +119,7 @@ def _row(r: sqlite3.Row) -> dict[str, Any]:
 def listing(trashed: bool = False) -> list[dict[str, Any]]:
     with db() as con:
         con.execute("DELETE FROM portfolios WHERE trashed < ?", (time.time() - TRASH_DAYS * 86400,))
-        rows = con.execute(f"SELECT * FROM portfolios WHERE trashed IS {'NOT ' if trashed else ''}NULL ORDER BY updated DESC").fetchall()
+        rows = con.execute(f"SELECT * FROM portfolios WHERE trashed IS {'NOT ' if trashed else ''}NULL ORDER BY created DESC").fetchall()
     return [_row(r) for r in rows]
 
 

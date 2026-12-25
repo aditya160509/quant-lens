@@ -26,7 +26,7 @@ export const SharesTable = ({ rows, result, spec }: ViewProps) => <Card result={
 
 /** Change, add or take out holdings and see what it does before trading. */
 export function WhatIf({ rows, result }: ViewProps) {
-  const [o, set, reset] = useOptions("whatif", result), tried = rowsOf(result, "whatif_weights"), d = found<{ traded: number; changed: boolean }>(result, "whatif");
+  const [o, set, reset] = useOptions("whatif", result), tried = rowsOf(result, "whatif_weights"), d = found<{ bought: number; sold: number; changed: boolean }>(result, "whatif");
   const mine = (() => { try { return JSON.parse(String(o.weights || "{}")) as Record<string, number>; } catch { return {}; } })();
   const put = (ref: string, v: number | null) => { const next = { ...mine }; if (v === null) delete next[ref]; else next[ref] = v; set({ weights: Object.keys(next).length ? JSON.stringify(next) : "" }); };
   const list = [...tried.map((r) => ({ ref: String(r.ref), name: String(r.name), now: Number(r.now) })), ...Object.keys(mine).filter((k) => !tried.some((r) => r.ref === k)).map((ref) => ({ ref, name: ref.replace("_", "-"), now: 0 }))];
@@ -38,7 +38,7 @@ export function WhatIf({ rows, result }: ViewProps) {
         <div className="pf-foot"><TickerField label="Add a holding" onPick={(s) => put(s, 0.05)} /><span className="num" data-tone={cash < -0.001 ? "down" : undefined}>{cash < -0.001 ? `${pct(-cash, 1)} borrowed` : `${pct(cash, 1)} in cash`}</span>{reset ? <button type="button" className="btn sm ghost" onClick={reset}>Reset</button> : null}</div></div>
       <div><table className="ch-rows"><thead><tr><th scope="col" /><th scope="col">Now</th><th scope="col">After</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={String(r.key)}><th scope="row">{String(r.measure)}{r.why ? <em className="pf-em">{String(r.why)}</em> : null}</th><td>{text(r, r.now)}</td><td data-tone={good(r)}>{text(r, r.then)}</td></tr>)}</tbody></table>
-        {d?.changed ? <Say>{`${dollars(d.traded)} to buy and as much to sell.`}</Say> : null}</div>
+        {d?.changed ? <Say>{`${dollars(d.bought)} to buy, ${dollars(d.sold)} to sell.`}</Say> : null}</div>
     </div>)}</Card>;
 }
 
@@ -48,7 +48,7 @@ export function DriversView({ rows, result }: ViewProps) {
     <div className="pf-top"><Leads items={[[pct(d.explained, 0), "Of its moves explained by these"], [pct(1 - d.explained, 0), "Its own"]]} />
       <select className="input sm" aria-label="Of" value={String(o.of ?? "")} onChange={(e) => set({ of: e.target.value })}><option value="">The whole portfolio</option>{d.choices.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
     <div className="rs-scroll"><table className="ch-rows pf-ways"><thead><tr><th scope="col">When this moves 1%</th><th scope="col">It moves</th><th scope="col">Range</th><th scope="col">Of the risk</th><th scope="col" aria-hidden="true" /></tr></thead>
-      <tbody>{rows.map((r) => <tr key={String(r.driver)} data-idle={r.clear === false || undefined}><th scope="row">{String(r.driver)}</th><td>{f2(r.beta)}%</td><td>{f2(r.low)} to {f2(r.high)}</td><td>{pct(r.share, 0).replace("-0%", "0%")}</td><td aria-hidden="true"><span className="pf-bar"><i style={{ width: `${Math.max(0, Math.min(100, Number(r.share) * 100))}%` }} /></span></td></tr>)}</tbody></table></div>
+      <tbody>{rows.map((r) => <tr key={String(r.driver)} data-idle={r.clear === false || undefined}><th scope="row">{String(r.driver)}</th><td>{f2(r.beta)}%</td><td>{f2(r.low)} to {f2(r.high)}</td><td>{pct(r.share, 0)}</td><td aria-hidden="true"><span className="pf-bar"><i style={{ width: `${Math.max(0, Math.min(100, Number(r.share) * 100))}%` }} /></span></td></tr>)}</tbody></table></div>
   </> : null}</Card>;
 }
 

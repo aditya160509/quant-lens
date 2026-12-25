@@ -273,3 +273,40 @@ def test_templates_need_every_fund(client):
 
 def test_names_are_plain_in_a_file(client):
     assert service._plain("=1+1") == "'=1+1"
+
+
+def test_what_trades_were_worth_is_measured_against_the_same_record(client):
+    from app.services.portfolio_v2.core import panel as P
+
+    aaa = P.prices(["AAA", "BBB"])
+    first, later = aaa.index[-700], aaa.index[-400]
+    buy = {"date": str(first.date()), "kind": "buy", "ref": "AAA", "shares": 10, "price": float(aaa.AAA[first])}
+    cash = {"date": str(first.date()), "kind": "deposit", "amount": 5000.0}
+    swap = [{"date": str(later.date()), "kind": "sell", "ref": "AAA", "shares": 10, "price": float(aaa.AAA[later])}, {"date": str(later.date()), "kind": "buy", "ref": "BBB", "shares": 5, "price": float(aaa.BBB[later])}]
+
+    def ask(trades, start=""):
+        p = client.post(f"{BASE}/portfolios", json={"name": "T", "trades": trades}).json()
+        return client.post(f"{BASE}/ask/untouched", json={"page": "performance", "payload": {"portfolio_id": p["id"]}, "options": {"start": start}}).json()["detail"]["untouched"]
+
+    alone = ask([cash, buy], str(aaa.index[-300].date()))
+    assert alone["trades"] == 0 and alone["apart"] == pytest.approx(0, abs=1e-6)  # nothing traded, nothing apart
+    got = ask([cash, buy, *swap])  # nothing in the last year, so it goes back to the last trade
+    assert got["trades"] == 2 and got["from"] == str(aaa.index[-401].date())
+    now, then = aaa.iloc[-1], aaa.loc[later]
+    want = 5 * (now.BBB - then.BBB) - 10 * (now.AAA - then.AAA)
+    assert got["apart"] == pytest.approx(want, rel=1e-6)
+
+
+def test_a_setting_means_the_same_kind_of_thing_on_every_page():
+    """The form keeps its values while the page changes, so a number on one page must not be read as a date on the next."""
+    seen: dict[str, tuple[str, str]] = {}
+    for page, inputs in pages.INPUTS.items():
+        for i in inputs:
+            shown = i.shown()
+            assert seen.setdefault(shown["key"], (shown["type"], page))[0] == shown["type"], f"{shown['key']} on {page} and {seen[shown['key']][1]}"
+
+
+def test_rebalance_without_targets_says_so_and_does_not_fail(client):
+    p = client.post(f"{BASE}/portfolios", json={"name": "No plan", "holdings": [{"ref": "AAA", "shares": 5}, {"ref": "AGG", "shares": 5}]}).json()
+    got = pages.run("rebalance", {"portfolio_id": p["id"]})
+    assert got["status"] == "ok" and "target" in got["meta"]["refused"]["orders"].lower()

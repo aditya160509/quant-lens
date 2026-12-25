@@ -118,9 +118,9 @@ class RateLimiter:
         key = self.get_client_key(request)
         # Build's editor calls (lint, types, hover, lenses, outline) fire on every pause in typing; give them their own,
         # larger bucket so editing never locks the rest of the app out. So do the questions a page of cards asks of a finished
-        # run, one per card. Runs stay in the normal bucket.
+        # run, one per card, and the saved portfolios behind every page. Runs stay in the normal bucket.
         path = request.url.path
-        editor = path == "/api/studio-v3/compile" or (path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run")) or (path.startswith("/api/studio-v3/jobs/") and "/ask/" in path) or path.startswith("/api/labs/portfolio/v2/ask/")
+        editor = path == "/api/studio-v3/compile" or (path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run")) or (path.startswith("/api/studio-v3/jobs/") and "/ask/" in path) or (path.startswith("/api/labs/portfolio/v2/") and not path.endswith("/jobs"))
         scale = 5 if editor else 1
         if editor:
             key += ":editor"

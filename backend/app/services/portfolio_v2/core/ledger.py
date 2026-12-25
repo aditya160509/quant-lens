@@ -40,6 +40,8 @@ class Replay:
     fees: np.ndarray
     taxes: np.ndarray
     shares: np.ndarray  # today
+    moves: np.ndarray  # days by refs: each holding's return as this record counts it, with its dividends
+    interest: np.ndarray  # on cash, as a return
     open_lots: list[Lot] = field(default_factory=list)
     closed_lots: list[Lot] = field(default_factory=list)
     short_sold: list[str] = field(default_factory=list)  # sold more than was held
@@ -164,10 +166,13 @@ def replay(trades: list[Trade], prices: pd.DataFrame) -> Replay:
     start = np.where(base > 1e-9, base + np.where(base < np.abs(flows), np.maximum(flows, 0), 0), np.maximum(flows, 0))
     returns = np.where(start > 1e-9, made / np.maximum(start, 1e-9), 0.0)
     last = {r: float(real[-1, j]) for r, j in col.items()}
+    moves = price_only + np.divide(recorded, before, out=np.zeros_like(before), where=before > 1e-9) if own_dividends else growth
+    kept = np.r_[0.0, cash[:-1]]
+    interest = np.divide(income, kept, out=np.zeros(n), where=kept > 1e-9)
     left = [x for x in open_lots if x.shares > 1e-9]
     for x in left:
         x.price = last[x.ref]
-    return Replay(days, refs, value, cash, flows, returns, start, worth, profit, dividends, fees, taxes, held[-1], left, closed, sorted(set(short)), own_cash, own_dividends)
+    return Replay(days, refs, value, cash, flows, returns, start, worth, profit, dividends, fees, taxes, held[-1], moves, interest, left, closed, sorted(set(short)), own_cash, own_dividends)
 
 
 def money_weighted(flows: np.ndarray, end: float, days: np.ndarray) -> float | None:

@@ -184,7 +184,7 @@ def actions(c: Ctx, o: dict) -> Answer:
         add(3, f"{c.names[j]} and {c.names[i]} are one bet", f"Their correlation is {r:.2f}; together they are {w[i] + w[j]:.0%} of the money", float((w[i] + w[j]) * b.value), "risk")
     want = (1 - target.sum()) if target is not None else (b.doc.cash_target or 0)
     if b.cash_weight - want > o["idle"]:
-        add(4, f"{b.cash_weight:.0%} sits in cash", f"{b.cash_weight * b.value:,.0f} earns {np.prod(1 + b.cash[-252:]) - 1:.1%} a year" if b.cash.any() else f"{b.cash_weight * b.value:,.0f} is not invested", float((b.cash_weight - want) * b.value), "rebalance")
+        add(4, f"{b.cash_weight:.0%} sits in cash", f"${b.cash_weight * b.value:,.0f} earns {np.prod(1 + b.cash[-252:]) - 1:.1%} a year" if b.cash.any() else f"${b.cash_weight * b.value:,.0f} is not invested", float((b.cash_weight - want) * b.value), "rebalance")
     if b.cash_weight < -0.001 and (target is None or target.sum() <= 1):
         add(0, "More is invested than there is", f"{-b.cash_weight * b.value:,.0f} is borrowed", float(-b.cash_weight * b.value), "rebalance")
     old = [c.names[j] for j, r in enumerate(b.refs) if panel.kind(r) == "asset" and (b.dates[-1] - panel._bars([r])[r].index[-1]).days > 7]

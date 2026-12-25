@@ -187,7 +187,7 @@ function ResearchPanels() {
         <div className="ws-mobile-bar">
           <select className="input" aria-label="Page" value={special ? pageHref(special) : feature ? featureHref(feature.id) : L.root} onChange={(e) => router.push(e.target.value)}>
             <option value={L.root}>{home}</option>
-            {L.pages.filter((p) => !p.hidden || p === special).map((p) => <option key={p.id} value={pageHref(p)}>{p.label}</option>)}
+            {L.pages.filter((p) => !p.hidden || p === special).flatMap((p) => p.features.length > 1 ? p.features.map((f) => <option key={f} value={featureHref(f)}>{L.catalog[f]?.name}</option>) : [<option key={p.id} value={pageHref(p)}>{p.label}</option>])}
           </select>
           {feature ? <button type="button" className="btn" onClick={() => sheet.current?.showModal()}><SlidersHorizontal size={14} />Settings</button> : null}
         </div>

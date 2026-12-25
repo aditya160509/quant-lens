@@ -49,9 +49,9 @@ def earned(c: Ctx, o: dict) -> Answer:
     t = _t(c)
     same = ledger.same_flows(t.flows, t.against)
     a = Answer()
-    a.tables["earned"] = lines(t.dates, value=t.value, benchmark=same, paid=np.cumsum(t.flows))
     a.tables["growth"] = lines(t.dates, portfolio=np.cumprod(1 + t.returns) - 1, benchmark=np.cumprod(1 + t.against) - 1)
     first = int(np.argmax(t.flows != 0)) if t.flows.any() else 0
+    a.tables["earned"] = lines(t.dates[first:], value=t.value[first:], benchmark=same[first:], paid=np.cumsum(t.flows)[first:])
     days = (t.dates[first:] - t.dates[first]).days.to_numpy().astype(float)
     a.detail = {"own": t.own, "gain": float(t.value[-1] - t.flows.sum()), "paid": float(t.flows.sum()), "same_gain": float(same[-1] - t.flows.sum()), "own_rate": own_rate(t) if t.own else None, "same_rate": ledger.money_weighted(t.flows[first:], float(same[-1]), days) if t.own and len(days) > 30 else None,
                 "total": float(np.prod(1 + t.returns) - 1), "yearly": yearly(t.returns, t.dates), "benchmark_total": float(np.prod(1 + t.against) - 1), "benchmark_yearly": yearly(t.against, t.dates), "benchmark": c.benchmark_name,
@@ -265,24 +265,23 @@ def untouched(c: Ctx, o: dict) -> Answer:
     whole, a = track(c), Answer()
     if not whole.replay:
         raise ValueError("Add your trades to see what they were worth")
-    live = np.flatnonzero(whole.held.sum(axis=1) > 0)
-    first = max(first_day(whole.dates, "1y") - 1, int(live[0])) if not o["start"] else int(np.clip(whole.dates.searchsorted(pd.Timestamp(o["start"])), live[0], len(whole.dates) - 2))
-    t = whole.since(first + 1)
-    p = panel.prices(whole.refs).reindex(t.dates).ffill().to_numpy(float)
+    live = int(np.flatnonzero(whole.held.sum(axis=1) > 0)[0])
+    traded = whole.dates.searchsorted(sorted(pd.Timestamp(x.date) for x in c.book.doc.trades if x.kind in ("buy", "sell")))
+    year = first_day(whole.dates, "1y") - 1
+    first = int(whole.dates.searchsorted(pd.Timestamp(o["start"]))) if o["start"] else year if (traded > year).any() else int(traded.max(initial=1)) - 1
+    first = int(np.clip(first, live, len(whole.dates) - 2))
+    t, went = whole.since(first + 1), whole.replay
+    move, idle = went.moves[first:], went.interest[first:]
     start = t.held[0] / t.value[0]
-    move = np.nan_to_num(np.vstack([np.zeros(p.shape[1]), p[1:] / p[:-1] - 1]))
     held, cash = t.held[0].copy(), t.value[0] - t.held[0].sum()
     path = np.empty(len(t.dates))
     for i in range(len(t.dates)):
-        if i:
-            held = held * (1 + move[i])
-            cash *= 1 + t.cash[i]
-            held = held + start * t.flows[i]
-            cash += (1 - start.sum()) * t.flows[i]
+        if i:  # new money goes into the same mix
+            held = held * (1 + move[i]) + start * t.flows[i]
+            cash = cash * (1 + idle[i]) + (1 - start.sum()) * t.flows[i]
         path[i] = held.sum() + cash
     a.tables["untouched"] = lines(t.dates, 800, value=t.value, untouched=path)
-    count = sum(1 for x in c.book.doc.trades if x.kind in ("buy", "sell") and pd.Timestamp(x.date) > t.dates[0])
-    a.detail = {"apart": float(t.value[-1] - path[-1]), "from": str(t.dates[0].date()), "trades": count}
+    a.detail = {"apart": float(t.value[-1] - path[-1]), "from": str(t.dates[0].date()), "trades": int((traded > first).sum())}
     return a
 
 

@@ -117,7 +117,7 @@ export function BetSize({ rows, result }: ViewProps) {
   const d = found<Bet>(result, "bet");
   return <Card result={result} card="bet">{() => d ? <>
     <Leads items={[[`${(d.size * 100).toFixed(0)}%`, `Invested at ${pct(d.part, 0)} of the best size`], [pct(d.growth, 1), `Growth a year, now ${pct(d.growth_now, 1)}`], [`${(d.best_low * 100).toFixed(0)} to ${(d.best_high * 100).toFixed(0)}%`, "Where the best size could be"], [pct(d.volatility, 0), "Volatility at this size"]]} />
-    <XYPlot height={260} points={[]} xLabel="Money in the mix" yLabel="Growth a year" formatX={(v) => pct(v, 0)} formatY={(v) => pct(v, 0)} refX={[{ x: d.now, label: "Now", color: "var(--text-3)" }, { x: d.size, label: "This size", color: "var(--accent)" }]}
+    <XYPlot height={260} points={[]} xLabel="Money in the mix" yLabel="Growth a year" formatX={(v) => pct(v, 0)} formatY={(v) => pct(v, 0)} refX={[{ x: d.now, label: Math.abs(d.size - d.now) > Number(rows.at(-1)?.size) / 7 ? "Now" : undefined, color: "var(--text-3)" }, { x: d.size, label: "This size", color: "var(--accent)" }]}
       band={rows.map((r) => ({ x: Number(r.size), lo: Number(r.low), hi: Number(r.high) }))} lines={[{ label: "Growth", color: "var(--s1)", width: 2, points: rows.map((r) => ({ x: Number(r.size), y: Number(r.growth) })) }]} />
     <Say>{`Assumes the mix earns ${pct(d.earns, 1)} a year; it made ${pct(d.past, 1)} in the past. Shaded: 8 of 10 redraws of its days.`}</Say>
   </> : null}</Card>;

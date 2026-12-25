@@ -114,7 +114,7 @@ def whatif(c: Ctx, o: dict) -> Answer:
     cov = covariance(x[-n:], c.p["estimator"], c.p["half_life"])
     s0, s1 = risk.shares(cov, now), risk.shares(cov, then)
     a.tables["whatif_weights"] = [{"ref": k, "name": nm, "now": now[j], "then": then[j], "risk_now": s0[j], "risk_then": s1[j]} for j, (k, nm) in enumerate(zip(refs, whole.names))]
-    a.detail = {"traded": float(np.abs(then - now).sum() / 2 * b.value), "changed": bool(np.abs(then - now).max() > 1e-9), "value": b.value}
+    a.detail = {"bought": float(np.maximum(then - now, 0).sum() * b.value), "sold": float(np.maximum(now - then, 0).sum() * b.value), "changed": bool(np.abs(then - now).max() > 1e-9), "value": b.value}
     return a
 
 

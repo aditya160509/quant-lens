@@ -42,7 +42,7 @@ class Trades:
     def __init__(self, c: Ctx):
         b, p = c.book, c.p
         if b.targets is None:
-            raise ValueError("Set a target for each holding first, on Overview or from Construct")
+            raise ValueError("Set a target for each holding to see what to trade.")
         self.target = b.targets
         self.price = b.prices.ffill().iloc[-1].to_numpy(float)
         self.shares = b.weights * b.value / self.price

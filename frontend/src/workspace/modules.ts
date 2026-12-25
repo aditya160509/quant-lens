@@ -15,7 +15,7 @@ export const MODULES: ModuleLink[] = [
   { id: "portfolio", blurb: "What you own, its risk and what to change", label: "Portfolio", href: "/portfolio", icon: PieChart, pages: [
     { label: "Overview", href: "/portfolio" },
     { label: "Performance", href: "/portfolio/performance" }, { label: "Risk", href: "/portfolio/risk" }, { label: "Stress", href: "/portfolio/stress" },
-    { label: "Construct", href: "/portfolio/construct" }, { label: "Backtest and plan", href: "/portfolio/backtest" }, { label: "Rebalance", href: "/portfolio/rebalance" }] },
+    { label: "Construct", href: "/portfolio/construct" }, { label: "Backtest", href: "/portfolio/backtest" }, { label: "Plan", href: "/portfolio/plan" }, { label: "Rebalance", href: "/portfolio/rebalance" }] },
   { id: "ml", blurb: "Models, risk and allocation", label: "ML", href: "/ml", icon: BrainCircuit, pages: [
     { label: "Overview", href: "/ml" },
     { label: "Validate", href: "/ml/validate" }, { label: "Alpha", href: "/ml/alpha" }, { label: "Volatility & risk", href: "/ml/volatility" },

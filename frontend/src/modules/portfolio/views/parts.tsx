@@ -16,7 +16,7 @@ export const rowsOf = (r: FeatureResult, key: string) => (r.tables[key] ?? []) a
 /** What a card found besides its rows. */
 export const found = <T,>(r: FeatureResult, card: string) => metaOf(r).detail[card] as T | undefined;
 
-export const pct = (v: unknown, d?: number) => (isNum(v) ? `${(v * 100).toFixed(d ?? (Math.abs(v) < 0.0995 ? 1 : 0))}%` : "–");
+export const pct = (v: unknown, d?: number) => (isNum(v) ? `${(v * 100).toFixed(d ?? (Math.abs(v) < 0.0995 ? 1 : 0)).replace(/^-(?=[0.]+$)/, "")}%` : "–");
 /** A plus in front of what is above zero, and no sign on what rounds to zero. */
 const plus = (text: string, up: boolean) => (/[1-9]/.test(text) ? `${up ? "+" : ""}${text}` : text.replace("-", ""));
 export const pts = (v: unknown, d = 1) => (isNum(v) ? plus((v * 100).toFixed(d), v > 0) : "–");
@@ -59,7 +59,7 @@ export function Grid({ rows, fields, cols, on, onRow, label, first }: { rows: Ro
         <tr key={i} data-on={on?.(r) || undefined} data-click={onRow ? true : undefined} onClick={onRow ? () => onRow(r) : undefined}>
           {list.map((c, j) => {
             const text = c.write ? c.write(r[c.key], r) : j === 0 && first ? first(r) : cellText(fields?.[c.key]?.unit, r[c.key]);
-            return j === 0 ? <th key={c.key} scope="row">{text}</th> : <td key={c.key} className={isText(c) ? `ch-set${c.wide ? " pf-wide" : ""}` : undefined} data-tone={c.tone && /[1-9]/.test(typeof text === "string" ? text : "1") ? tone(r[c.key]) : undefined}>{text}</td>;
+            return j === 0 ? <th key={c.key} scope="row" data-long={(typeof text === "string" && text.length > 18) || undefined}>{text}</th> : <td key={c.key} className={isText(c) ? `ch-set${c.wide ? " pf-wide" : ""}` : undefined} data-tone={c.tone && /[1-9]/.test(typeof text === "string" ? text : "1") ? tone(r[c.key]) : undefined}>{text}</td>;
           })}
         </tr>))}</tbody>
     </table></div>
