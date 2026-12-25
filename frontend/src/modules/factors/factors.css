@@ -1,0 +1,35 @@
+/* What only Factors has. The rest is Portfolio's. */
+.fa-name { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin-inline-start: -6px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--text); cursor: pointer; }
+.fa-name:hover { background: var(--hover); }
+.fa-name svg { color: var(--text-3); }
+.fa-is { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); max-width: 110ch; text-wrap: pretty; }
+.fa-is code { margin-inline: 10px; padding: 1px 6px; border-radius: 5px; background: var(--hover); font-size: 12px; color: var(--text-2); }
+.fa-is span { color: var(--text-3); }
+.fa-find { width: min(640px, calc(100vw - 24px)); }
+.fa-find .pf-pick { flex: none; }
+.ch-search-list .fa-paper { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-find .ch-search-list > div > button:first-child { min-width: 0; }
+.fa-find .ch-search-list b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-find .ch-search-list > div[aria-disabled] { opacity: .45; }
+.fa-move { display: inline-grid; grid-template-columns: 150px 56px; align-items: center; vertical-align: middle; }
+.fa-move > span { position: relative; height: 18px; }
+.fa-move i { position: absolute; top: 3px; height: 12px; border-radius: 3px; background: var(--text-3); opacity: .42; }
+.fa-move i[data-tone="up"] { background: var(--up); }
+.fa-move i[data-tone="down"] { background: var(--down); }
+.fa-move u { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-3); }
+.fa-move b { font-weight: 500; text-align: right; }
+.fa-place { display: inline-grid; grid-template-columns: 110px 72px; gap: 12px; align-items: center; vertical-align: middle; text-align: left; }
+.fa-place > span { position: relative; height: 14px; }
+.fa-place b { font-weight: 450; color: var(--text-2); }
+.fa-place > span::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 1px; background: var(--line-2); }
+.fa-place i { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--text-3); }
+.fa-place i[data-far] { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+@media (max-width: 760px) { .fa-find .fa-paper { display: none; } .fa-move { grid-template-columns: 80px 52px; } .fa-place { grid-template-columns: 70px auto; } }
+.fa-co { display: flex; gap: 10px; }
+.fa-co b { min-width: 48px; font-weight: 550; }
+.fa-co span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
+.fa-came h4 { display: flex; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 550; }
+.fa-came h4 span { color: var(--text-3); font-weight: 450; }
+.fa-came p { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.fa-came p span { padding: 2px 7px; border-radius: 5px; background: var(--hover); font-size: 12px; color: var(--text-2); }
+@media (max-width: 760px) { [data-lab="factors"] .pf-ctx .pf-desk { display: none; } }

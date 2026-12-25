@@ -56,10 +56,10 @@ async def factors(q: str = Query("", max_length=80), where: str = Query("usa", p
 
     def look() -> list[dict[str, Any]]:
         usable = set(pages.Ctx("now", {}).usable)
-        rows = [{"key": k, "name": f.name, "theme": f.theme, "paper": f"{f.paper} {f.year}", "ours": True, "ready": k in usable} for k, f in library.ALL.items()] if where == "usa" else []
+        rows = [{"key": k, "name": f.name, "theme": f.theme, "paper": published.short(f.paper, f.year), "ours": True, "ready": k in usable} for k, f in library.ALL.items()] if where == "usa" else []
         for k in published.factors(where):
             a = pages.about(k)
-            rows.append({"key": k, "name": a["name"], "theme": a["theme"], "paper": f"{a['paper']} {a['year']}", "ours": False, "ready": True})
+            rows.append({"key": k, "name": a["name"], "theme": a["theme"], "paper": published.short(a["paper"], a["year"]), "ours": False, "ready": True})
         words = q.lower().split()
         return [r for r in rows if all(w in f"{r['name']} {r['theme']} {r['paper']} {r['key']}".lower() for w in words)]
 

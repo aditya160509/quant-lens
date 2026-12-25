@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from . import now, shelf
-from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, market, published
+from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, published
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
     "now": ("Overview", "Which factors are working now, and is that unusual?", now.headline),
@@ -64,7 +64,7 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
         took[k.key] = got["took"]
     return clean({
         "feature_id": feature_id(page), "status": "ok", "summary_cards": [], "charts": {}, "tables": tables,
-        "meta": {"headline": PAGES[page][2](c, detail) if only is None else "", "research_caveats": c.limits(), "detail": detail, "refused": refused, "figures": [], "took": took, "as_of": str(market.market().dates[-1].date()), "at": time.time(),
+        "meta": {"headline": PAGES[page][2](c, detail) if only is None else "", "research_caveats": c.limits(), "detail": detail, "refused": refused, "figures": [], "took": took, "as_of": c.as_of, "at": time.time(),
                  "factor": about(c.key), "run": {"page": page, "payload": dict(payload), "lab": "factors"}},
     })
 

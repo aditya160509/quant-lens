@@ -23,7 +23,7 @@
 .db-key > span:nth-child(2) { display: flex; align-items: center; gap: 6px; }
 .db-key > span:last-child { text-align: right; }
 .db-key .db-dot { position: static; transform: none; }
-.db-row { height: 46px; border-bottom: 1px solid var(--line); }
+.db-row { min-height: 46px; padding-block: 2px; border-bottom: 1px solid var(--line); }
 .db-label { color: var(--text-2); }
 .db-track { position: relative; height: 100%; }
 .db-line { position: absolute; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; opacity: 0.7; }

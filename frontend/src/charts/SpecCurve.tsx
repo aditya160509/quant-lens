@@ -87,9 +87,9 @@ function SpecCurveImpl({ specs, dimensions, formatChoice = (_, v) => v, formatVa
       {width > 0 ? (
         <Svg width={width} height={height} label="Specification curve" onPointerMove={onMove} onPointerLeave={onLeave}>
           <GridY scale={y} x1={x0} x2={x1} ticks={5} />
-          <AxisY scale={y} x={x0} ticks={5} />
+          <AxisY scale={y} x={x0} ticks={5} format={formatValue} />
           <AxisLabel x={0} y={14}>{yLabel}</AxisLabel>
-          <AxisLabel x={0} y={28}>95% CI</AxisLabel>
+          {specs.some((s) => s.lo !== null) ? <AxisLabel x={0} y={28}>95% CI</AxisLabel> : null}
 
           {sorted.map((s, i) => (
             <g key={s.id} opacity={hovered && hovered !== s ? 0.55 : 1}>

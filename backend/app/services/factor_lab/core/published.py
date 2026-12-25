@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -14,6 +15,7 @@ from .market import FILES
 
 HOW = "Run scripts/factor_files.py on this computer to download them"
 SETS = {"french": "Kenneth French", "aqr": "AQR", "q5": "Hou, Xue and Zhang", "jkp_usa": "Global Factor Data", "jkp_ind": "Global Factor Data, India", "india": "IIM Ahmedabad"}
+THEMES = {"Short-Term Reversal": "Reversal", "Low Leverage": "Leverage"}  # the other themes keep their names, in sentence case
 NAMED = {  # name, theme, what it does, paper, year published, the years it looked at
     "french:Mkt-RF": ("Market", "Market", "All US shares less treasury bills.", "Sharpe", 1964, (0, 0)),
     "french:SMB": ("Size (SMB)", "Size", "Small companies less large ones.", "Fama and French", 1993, (1963, 1991)),
@@ -21,7 +23,7 @@ NAMED = {  # name, theme, what it does, paper, year published, the years it look
     "french:RMW": ("Profitability (RMW)", "Profitability", "Companies with high operating profit less those with low.", "Fama and French", 2015, (1963, 2013)),
     "french:CMA": ("Investment (CMA)", "Investment", "Companies that expand little less those that expand much.", "Fama and French", 2015, (1963, 2013)),
     "french:Mom": ("Momentum (UMD)", "Momentum", "The past year's winners less its losers.", "Carhart", 1997, (1963, 1993)),
-    "french:ST_Rev": ("Reversal, 1 month (ST Rev)", "Reversal", "The past month's losers less its winners.", "Jegadeesh", 1990, (1934, 1987)),
+    "french:ST_Rev": ("Reversal, rebuilt daily (ST Rev)", "Reversal", "The past month's losers less its winners, chosen again every day, which few could trade.", "Jegadeesh", 1990, (1934, 1987)),
     "french:LT_Rev": ("Reversal, 5 years (LT Rev)", "Reversal", "The losers of one to five years ago less the winners.", "De Bondt and Thaler", 1985, (1929, 1982)),
     "aqr:QMJ": ("Quality minus junk", "Quality", "Safe, profitable, growing companies less the rest.", "Asness, Frazzini and Pedersen", 2019, (1957, 2016)),
     "aqr:BAB": ("Betting against beta", "Low risk", "Low-beta shares, borrowed up, less high-beta ones, lent down.", "Frazzini and Pedersen", 2014, (1926, 2012)),
@@ -35,6 +37,14 @@ NAMED = {  # name, theme, what it does, paper, year published, the years it look
     "india:WML": ("India, momentum", "Momentum", "The past year's Indian winners less its losers.", "Agarwalla, Jacob and Varma", 2013, (1994, 2012)),
     "india:MF": ("India, market", "Market", "All Indian shares less treasury bills.", "Agarwalla, Jacob and Varma", 2013, (1994, 2012)),
 }
+
+
+def short(paper: str, year: int) -> str:
+    """An author or two by name, more as the first and others."""
+    if not paper:
+        return ""
+    who = [w for w in re.split(r",| and | & ", paper) if w.strip()]
+    return f"{paper if len(who) < 3 else f'{who[0].strip()} et al.'} {year}".strip()
 
 
 @dataclass(frozen=True)
@@ -86,7 +96,7 @@ def _about(key: str) -> tuple[str, str, str, str, int, tuple[int, int]]:
         return NAMED[key]
     name, theme, paper, first, last = details().get(column, (column, "Other", "", 1963, 2000))
     year = next((int(w.strip("(),;.")) for w in reversed(paper.replace("(", " ").split()) if w.strip("(),;.")[:4].isdigit() and len(w.strip("(),;.")) == 4), last + 3)
-    return f"{name}{', India' if group == 'jkp_ind' else ''}", theme, "", paper.split("(")[0].strip(), year, (first, last)
+    return f"{name}{', India' if group == 'jkp_ind' else ''}", THEMES.get(theme, theme.capitalize()), "", paper.split("(")[0].strip(), year, (first, last)
 
 
 def factors(where: str = "usa") -> list[str]:

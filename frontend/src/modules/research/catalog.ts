@@ -34,7 +34,7 @@ export const RESEARCH_MERGED: Record<string, string> = { "05": "01", "04": "02",
 
 export const metaFor = (id: string, fallbackName = "") => lab().catalog[id] ?? { name: fallbackName, slug: `f${id}`, icon: Sigma, question: "" };
 
-export const featureHref = (id: string) => `${lab().root}/${metaFor(id).slug}`;
+export const featureHref = (id: string) => (id === lab().homeFeature ? lab().root : `${lab().root}/${metaFor(id).slug}`);
 
 export const idFromSlug = (slug: string | undefined): string | null => {
   if (!slug) return null;

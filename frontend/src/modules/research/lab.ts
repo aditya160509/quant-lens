@@ -18,6 +18,8 @@ export type LabConfig = {
   title: string;
   /** More of the lab's own content under the pages in the sidebar. */
   navExtra?: ComponentType;
+  /** A feature that is the root page itself, with its settings and exports. */
+  homeFeature?: string;
   /** Name of the root page in the nav; "Overview" when unset. */
   homeLabel?: string;
   /** Route root, e.g. "/research". */

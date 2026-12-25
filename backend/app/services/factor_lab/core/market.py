@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+import shutil
 from collections import OrderedDict
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
@@ -17,6 +20,7 @@ from app.services.portfolio_v2.core import data_loader
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA, normalize_symbol
 
 FILES = BACKEND_DATA / "factor_files"
+COPIES = BACKEND_DATA / "factor_lab" / "market"
 FUNDS = frozenset(["SPY", "QQQ", "IWM", "DIA", "TLT", "IEF", "SHY", "GLD", "SLV", "USO", "EEM", "EFA", "VNQ", "HYG", "LQD", "XLK", "XLF", "XLE", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC", "SMH", "VTI", "AGG", "BIL", "MTUM", "VLUE", "QUAL", "SIZE", "USMV", "IWD", "IWF", "IWN", "IWO", "SPLV", "SPHB", "RSP", "VOO", "IVV", "IJR", "IJH", "IJS", "MDY", "VTV", "VUG", "VB", "VBR", "VBK", "VEA", "VWO", "VXUS", "BND", "TIP", "DBC", "GSG", "UUP", "VXX", "SCHD", "VIG", "VYM", "DVY", "SDY", "XBI", "IBB", "KRE", "XOP", "OIH", "GDX", "GDXJ", "ARKK", "SOXX", "IYR", "EWJ", "EWZ", "FXI", "INDA", "MCHI", "VGT", "VHT", "VFH", "VDE", "ACWI", "URTH", "SSO", "SDS", "TQQQ", "SQQQ", "UPRO", "SPXU", "JNK", "EMB", "MUB", "VCIT", "VCSH", "VGIT", "VGLT", "GOVT", "IAU", "PDBC"])
 ABROAD = re.compile(r"_(NS|BO|L|T|HK|DE|PA|AS|SW|TO|V|AX|SS|SZ|KS|KQ|TW|SA|MI|MC|ST|HE|OL|CO|BR|LS|VI|IR|NZ|SI|JK|KL|BK|MX|JO|TA|IS|SR|QA|WA|AT|PR|BD|ME)$")
 OTHER = re.compile(r"(^\^|_X$|=X$|_F$|=F$|_USD$|USDT?$)")
@@ -193,6 +197,34 @@ def _load(version: tuple, which: str) -> Market:
     return Market(pd.DatetimeIndex(days), tuple(runs["value"].to_list()), grid["Open"], grid["High"], grid["Low"], grid["Close"], grid["Close"] * grid["Volume"])
 
 
+def _kept(version: tuple, which: str) -> Market:
+    """The matrices as they were last worked out, from a copy on disk that opens at once. A changed price file makes a new copy and takes the old one away."""
+    ours = version == data_loader.source_version()
+    names = FILES / "names.parquet"
+    stamp = hashlib.sha256(repr((version, which, "2", names.stat().st_mtime_ns if names.exists() else 0, data_loader.FUNDAMENTALS.stat().st_mtime_ns if data_loader.FUNDAMENTALS.exists() else 0)).encode()).hexdigest()[:16]
+    folder = COPIES / f"{which}-{stamp}"
+    parts = ("open", "high", "low", "close", "dollars")
+    if ours and (folder / "names.json").exists():
+        try:
+            said = json.loads((folder / "names.json").read_text())
+            return Market(pd.DatetimeIndex(np.load(folder / "dates.npy")), tuple(said), *(np.load(folder / f"{p}.npy") for p in parts))
+        except (OSError, ValueError):
+            pass  # a copy cut short: made again below
+    m = _load(version, which)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        np.save(folder / "dates.npy", m.dates.to_numpy())
+        for p in parts:
+            np.save(folder / f"{p}.npy", getattr(m, p))
+        (folder / "names.json").write_text(json.dumps(m.names))  # last: its presence says the copy is whole
+        for old in COPIES.glob(f"{which}-*"):
+            if old != folder:
+                shutil.rmtree(old, ignore_errors=True)
+    except OSError:
+        pass  # no room for a copy: the prices are read again next time
+    return m
+
+
 def market(which: str = "share") -> Market:
     """All shares listed in the US, or all funds."""
     version = data_loader.source_version()
@@ -201,7 +233,7 @@ def market(which: str = "share") -> Market:
     with _LOCK:
         key = (version, which)
         if key not in _KEPT:
-            _KEPT[key] = _load(version, which)
+            _KEPT[key] = _kept(version, which)
             while len(_KEPT) > 2:
                 _KEPT.popitem(last=False)
         _KEPT.move_to_end(key)

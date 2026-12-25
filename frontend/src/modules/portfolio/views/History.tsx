@@ -11,12 +11,14 @@ import { said } from "../edit/Measures";
 import { Box } from "./Moves";
 import { Card, day, dollars, f2, found, gained, Grid, Leads, pct, Pick, pts, Say, shades, signed, tone, type Row } from "./parts";
 
-/** Each year a column, best at the top. Pointing at a name follows it through the years. */
+/** Each period a column, best at the top. Pointing at a name follows it through the periods. */
+export function Quilt({ rows, whole }: { rows: { at: string; place: number; name: string; value: number }[]; /** The name that stands out from the rest. */ whole?: string }) {
+  const [lit, setLit] = useState<string | null>(null), cols = [...new Set(rows.map((r) => r.at))], color = shades([...new Set(rows.map((r) => r.name))].filter((n) => n !== whole).sort()), deep = Math.max(...rows.map((r) => r.place)), at = new Map(rows.map((r) => [`${r.at}|${r.place}`, r]));
+  return <div className="rs-scroll"><table className="pf-quilt" onMouseLeave={() => setLit(null)}><thead><tr>{cols.map((y) => <th key={y} scope="col">{y}</th>)}</tr></thead>
+    <tbody>{Array.from({ length: deep }, (_, i) => <tr key={i}>{cols.map((y) => { const r = at.get(`${y}|${i + 1}`), n = r?.name ?? ""; return <td key={y}>{r ? <button type="button" data-whole={n === whole || undefined} data-dim={(lit && lit !== n) || undefined} style={n === whole ? undefined : { ["--c" as string]: color[n] }} onMouseEnter={() => setLit(n)} onFocus={() => setLit(n)} onClick={() => setLit(lit === n ? null : n)}><b>{n}</b><span>{signed(r.value, 0)}</span></button> : null}</td>; })}</tr>)}</tbody></table></div>;
+}
 export function QuiltView({ rows, result }: ViewProps) {
-  const [lit, setLit] = useState<string | null>(null), years = [...new Set(rows.map((r) => Number(r.year)))].sort(), names = [...new Set(rows.map((r) => String(r.name)))].filter((n) => n !== "Portfolio").sort(), color = shades(names), deep = Math.max(...rows.map((r) => Number(r.rank)));
-  const at = new Map(rows.map((r) => [`${r.year}|${r.rank}`, r]));
-  return <Card result={result} card="quilt">{() => <div className="rs-scroll"><table className="pf-quilt" onMouseLeave={() => setLit(null)}><thead><tr>{years.map((y) => <th key={y} scope="col">{y}</th>)}</tr></thead>
-    <tbody>{Array.from({ length: deep }, (_, i) => <tr key={i}>{years.map((y) => { const r = at.get(`${y}|${i + 1}`), n = String(r?.name ?? ""); return <td key={y}>{r ? <button type="button" data-whole={n === "Portfolio" || undefined} data-dim={(lit && lit !== n) || undefined} style={n === "Portfolio" ? undefined : { ["--c" as string]: color[n] }} onMouseEnter={() => setLit(n)} onFocus={() => setLit(n)} onClick={() => setLit(lit === n ? null : n)}><b>{n}</b><span>{signed(r.value, 0)}</span></button> : null}</td>; })}</tr>)}</tbody></table></div>}</Card>;
+  return <Card result={result} card="quilt">{() => <Quilt whole="Portfolio" rows={rows.map((r) => ({ at: String(r.year), place: Number(r.rank), name: String(r.name), value: Number(r.value) })).sort((a, b) => a.at.localeCompare(b.at))} />}</Card>;
 }
 
 export function BesideView({ rows, result, spec }: ViewProps) {

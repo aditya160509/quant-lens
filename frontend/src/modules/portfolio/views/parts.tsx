@@ -52,7 +52,7 @@ export function cellText(unit: Unit | undefined, v: unknown): string {
 /** Holds a card's place with the reason when its question cannot be answered. */
 export function Card({ result, card, children }: { result: FeatureResult; card: string; children: () => ReactNode }) {
   const why = metaOf(result).refused[card];
-  purse.value = metaOf(result).portfolio.value;
+  purse.value = metaOf(result).portfolio?.value ?? 1;
   return why ? <p className="pf-why" role="status">{why}</p> : <div className="rs">{children()}</div>;
 }
 

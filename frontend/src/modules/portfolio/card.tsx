@@ -10,12 +10,14 @@ import { useLens } from "@/modules/research/OutputCard";
 import { useExplore } from "@/modules/research/outputs/explore";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import { CardSettings, type Opt } from "@/modules/studio/views/validate/card";
-import { call } from "./api";
+import { call, type Call } from "./api";
 
 type Values = Record<string, unknown>;
-export type Meta = { detail: Record<string, unknown>; refused: Record<string, string>; as_of: string; at: number; took: Record<string, number>; portfolio: { id: string; name: string; updated: number; value: number; benchmark: string; benchmark_name: string }; run: { page: string; payload: Values } };
+export type Meta = { detail: Record<string, unknown>; refused: Record<string, string>; as_of: string; at: number; took: Record<string, number>; portfolio: { id: string; name: string; updated: number; value: number; benchmark: string; benchmark_name: string }; run: { page: string; payload: Values; lab?: string } };
 export const metaOf = (r: FeatureResult) => r.meta as unknown as Meta;
 
+/** Where the cards of each lab ask. A lab that uses these cards adds itself. */
+export const ASK: Record<string, Call> = { portfolio: call };
 /** Settings of each card as the page lists them, filled when the pages are read. */
 export const SETTINGS: Record<string, Opt[]> = {};
 /** Cards whose settings name holdings, so each portfolio keeps its own. */
@@ -77,7 +79,7 @@ export function useOptions(card: string, result: FeatureResult): [Values, (chang
 
 type Answered = { tables: FeatureResult["tables"]; charts: FeatureResult["charts"]; detail: Values; options: Values; took: number };
 /** Settings a card shows in its own body, so its menu leaves them out. */
-const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights", "locked", "give"], holdings: ["by", "then"], waiting: ["yearly"], through: ["what", "as_"], lead: ["months"], scales: ["marks"], income: ["by"], worlds: ["sets"], sale: ["holding", "money"], money: ["start", "monthly", "streams"], spread: ["years"], beats: ["other"], yardsticks: ["list"], phases: ["rows"], goals: ["rows", "monthly"], contest: ["by", "which"], accounts: ["terms", "yields"], copy: ["fund", "count"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
+export const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights", "locked", "give"], holdings: ["by", "then"], waiting: ["yearly"], through: ["what", "as_"], lead: ["months"], scales: ["marks"], income: ["by"], worlds: ["sets"], sale: ["holding", "money"], money: ["start", "monthly", "streams"], spread: ["years"], beats: ["other"], yardsticks: ["list"], phases: ["rows"], goals: ["rows", "monthly"], contest: ["by", "which"], accounts: ["terms", "yields"], copy: ["fund", "count"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
 
 /** A card answered with the settings on it. The page's own answer is used while they are the ones it started with. */
 export function usePortfolioCard({ item, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: ReactNode; busy?: boolean } {
@@ -88,7 +90,7 @@ export function usePortfolioCard({ item, result }: { item: Item; feature: Featur
   const live = LIVE.has(card ?? ""), last = useRef(0);
   useEffect(() => { const t = setTimeout(() => { last.current = Date.now(); setAsked(wanted); }, live ? Math.max(0, 150 - (Date.now() - last.current)) : 180); return () => clearTimeout(t); }, [wanted, live]);
   const q = useQuery({ queryKey: ["portfolio-card", card, m.run?.payload, m.portfolio?.updated, m.as_of, asked], enabled: Boolean(card && other && (live || asked === wanted)), staleTime: Infinity, retry: false, placeholderData: keepPreviousData,
-    queryFn: () => call<Answered>("POST", `/ask/${card}`, { page: m.run.page, payload: m.run.payload, options: JSON.parse(asked) as Values }) });
+    queryFn: () => ASK[m.run.lab ?? "portfolio"]<Answered>("POST", `/ask/${card}`, { page: m.run.page, payload: m.run.payload, options: JSON.parse(asked) as Values }) });
   const got = other ? q.data : undefined, error = other ? (q.error as Error | null)?.message : undefined;
   const shown = useMemo<FeatureResult>(() => {
     if (!card || (!got && !error)) return result;

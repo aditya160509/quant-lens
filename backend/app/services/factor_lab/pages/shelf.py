@@ -52,16 +52,16 @@ def headline(c: Ctx, d: dict) -> str:
 
 
 def _of(c: Ctx) -> tuple[np.ndarray, pd.DatetimeIndex, int, tuple[int, int], int, bool]:
-    """The record to judge: the published one, else what is built here."""
+    """The record to judge: the published one, else what is built here. The years are those of the paper the page names."""
     try:
-        s = c.series
-        return s.r, s.dates, s.per_year, s.sample, s.year, True
+        s, f = c.series, library.ALL.get(c.key)
+        return s.r, s.dates, s.per_year, f.sample if f else s.sample, f.year if f else s.year, True
     except ValueError:
         b, f = c.built, library.ALL[c.key]
         return b.side(), b.dates, 252, f.sample, f.year, False
 
 
-@card("library", "fl_all", {"fl_all": out("Every factor", "faAll", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), paper=("Paper", TEXT, "group"), then=("In its paper's years", PCT, "value"), after=("Since it was published", PCT, "value"), ten=("Last 10 years", PCT, "value"), sharpe=("Sharpe since published", RATIO, "value"), luck=("Chance that is luck", PCT, "value"), volatility=("Volatility", PCT, "value"), fall=("Worst fall", PCT, "value"), ours=("Built here", TEXT, "group")), "fl_themes_all": out("By theme", "faByTheme", theme=("Theme", TEXT, "group"), after=("Since published, on average", PCT, "value"), then=("In the papers' years", PCT, "was"), alive=("More than luck since", COUNT, "value"), count=("Factors", COUNT, "value"))}, (WHERE,))
+@card("library", "fl_all", {"fl_all": out("Every factor", "faAll", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), paper=("Paper", TEXT, "group"), then=("In its paper's years", PCT, "value"), after=("Since it was published", PCT, "value"), ten=("Last 10 years", PCT, "value"), sharpe=("Sharpe since published", RATIO, "value"), luck=("Chance that is luck", PCT, "value"), volatility=("Volatility", PCT, "value"), fall=("Worst fall", PCT, "value"), ours=("Built here", TEXT, "group")), "fl_map": out("Before and after publication", "faMap", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), then=("In its paper's years", PCT, "x"), after=("Since it was published", PCT, "value")), "fl_themes_all": out("By theme", "faByTheme", theme=("Theme", TEXT, "group"), after=("Since published, on average", PCT, "value"), then=("In the papers' years", PCT, "was"), alive=("More than luck since", COUNT, "value"), count=("Factors", COUNT, "value"))}, (WHERE,))
 def every(c: Ctx, o: dict) -> Answer:
     """Every published factor on this computer, with what it earned in the years its paper looked at and after it came out. Returns are averages a year, before costs."""
     a, rows = Answer(), []
@@ -75,9 +75,10 @@ def every(c: Ctx, o: dict) -> Answer:
         then, after, ten = s.r[(y >= s.sample[0]) & (y <= s.sample[1])], s.r[y > s.year], s.r[y > y[-1] - 10]
         f = record.figures(after, s.per_year)
         whole = record.figures(s.r, s.per_year)
-        rows.append({"key": k, "name": s.name, "theme": s.theme, "paper": f"{s.paper} {s.year}", "then": float(then.mean() * s.per_year) if len(then) else None, "after": f["yearly"], "ten": float(ten.mean() * s.per_year), "sharpe": f["sharpe"], "luck": f["luck"], "volatility": whole["volatility"], "fall": whole["fall"], "ours": "Yes" if k in by and by[k] in c.usable else ""})
+        rows.append({"key": k, "name": s.name, "theme": s.theme, "paper": published.short(s.paper, s.year), "then": float(then.mean() * s.per_year) if len(then) else None, "after": f["yearly"], "ten": float(ten.mean() * s.per_year), "sharpe": f["sharpe"], "luck": f["luck"], "volatility": whole["volatility"], "fall": whole["fall"], "ours": "Yes" if k in by and by[k] in c.usable else ""})
     rows.sort(key=lambda x: -(x["sharpe"] or -9))
     a.tables["fl_all"] = rows
+    a.tables["fl_map"] = [{k: x[k] for k in ("key", "name", "theme", "then", "after")} for x in rows if x["then"] is not None and x["after"] is not None]
     themes = []
     for t in dict.fromkeys(x["theme"] for x in rows):
         its = [x for x in rows if x["theme"] == t and x["after"] is not None]
@@ -123,7 +124,7 @@ def growth_of(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("factor", "fl_record", {"fl_record": out("Then and now", "faRecord", period=("Years", TEXT, "group"), yearly=("Average a year", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), net=("After costs", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), fall=("Worst fall", PCT, "value"), luck=("Chance it is luck", PCT, "value"), years=("Years counted", RATIO, "group"))},
+@card("factor", "fl_record", {"fl_record": out("Record by period", "faRecord", period=("Years", TEXT, "group"), yearly=("Average a year", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), net=("After costs", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), fall=("Worst fall", PCT, "value"), luck=("Chance it is luck", PCT, "value"), years=("Years counted", RATIO, "group"))},
       (Opt("spread", "Cost of a trade", 10.0, 0, 200, 1, unit="bps"),))
 def then_and_now(c: Ctx, o: dict) -> Answer:
     """The same record cut at its paper's years, at publication, at 2005 and at ten years ago. Costs are what our own version trades, at the cost given, taken off the published return."""
@@ -156,7 +157,7 @@ def then_and_now(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("factor", "fl_groups", {"fl_groups": out("From what it sells to what it buys", "faGroups", group=("Group", TEXT, "x"), yearly=("Return a year", PCT, "value"), above=("Above all names", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), low=("A bad quarter of its names", PCT, "low"), high=("A good quarter of its names", PCT, "high"), names=("Names", COUNT, "value"))})
+@card("factor", "fl_groups", {"fl_groups": out("Return by group", "faGroups", group=("Group", TEXT, "x"), yearly=("Return a year", PCT, "value"), above=("Above all names", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), low=("A bad quarter of its names", PCT, "low"), high=("A good quarter of its names", PCT, "high"), names=("Names", COUNT, "value"))})
 def groups(c: Ctx, o: dict) -> Answer:
     """Each group's return a year, and how far apart the names inside it end up over one holding period."""
     a, b = Answer(), c.built
@@ -179,7 +180,7 @@ def groups(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("factor", "fl_names", {"fl_names": out("What is in it now", "faNames", name=("Name", TEXT, "group"), side=("Side", TEXT, "group"), sector=("Sector", TEXT, "group"), place=("Place", PCT, "value"), weight=("Weight", PCT, "value"), days=("Held for", DAYS, "value"), made=("Since the last change", PCT, "value")), "fl_came": out("What came and went", "faCame", name=("Name", TEXT, "group"), did=("Did", TEXT, "group"), when=("When", DATE, "x"), after=("After", DAYS, "value"))},
+@card("factor", "fl_names", {"fl_names": out("Holdings", "faNames", name=("Name", TEXT, "group"), company=("Company", TEXT, "group"), side=("Side", TEXT, "group"), sector=("Sector", TEXT, "group"), place=("Place", PCT, "value"), weight=("Weight", PCT, "value"), days=("Held for", DAYS, "value"), made=("Since the last change", PCT, "value")), "fl_came": out("Changes at the last rebalance", "faCame", name=("Name", TEXT, "group"), did=("Did", TEXT, "group"), when=("When", DATE, "x"), after=("After", DAYS, "value"))},
       (Opt("count", "Names a side", 25, 5, 500, 5),))
 def names(c: Ctx, o: dict) -> Answer:
     """The names on each side since the last change, the strongest first, and how long each has been there without a break."""
@@ -191,7 +192,7 @@ def names(c: Ctx, o: dict) -> Answer:
     place = ranks(b.score[None])[0]
     w = B.weigh(now[None], np.nan_to_num(place, nan=0.5)[None], m.traded[start - 1][None], b.recipe)[0]
     made = m.level[-1] / m.level[start] - 1
-    rows, sectors = [], [*m.sector_names, ""]
+    rows, sectors, company = [], [*m.sector_names, ""], market.known_names()
     for side, i in (("Buys", k - 1), ("Sells", 0)):
         its = np.flatnonzero(now == i)
         its = its[np.argsort(-place[its] if i else place[its], kind="stable")][: o["count"]]
@@ -199,9 +200,9 @@ def names(c: Ctx, o: dict) -> Answer:
             back = live - 1
             while back > 0 and g[back - 1, j] == i:
                 back -= 1
-            rows.append({"key": m.names[j], "name": market.label(m.names[j]), "side": side, "sector": sectors[m.sectors[j]], "place": float(place[j]), "weight": float(w[j]), "days": int(len(b.dates) - 1 - b.starts[back]), "made": float(made[j])})
+            rows.append({"key": m.names[j], "name": market.label(m.names[j]), "company": company.get(m.names[j], ("",))[0], "side": side, "sector": sectors[m.sectors[j]], "place": float(place[j]), "weight": float(w[j]), "days": int(len(b.dates) - 1 - b.starts[back]), "made": float(made[j])})
     a.tables["fl_names"] = rows
-    moved = [{"name": market.label(m.names[j]), "did": f"{'Came into' if new == i else 'Left'} what it {side}", "when": str(b.dates[b.starts[-1]].date()), "after": None} for side, i in (("buys", k - 1), ("sells", 0)) for j in np.flatnonzero((now == i) != (was == i)) for new in (now[j],)]
+    moved = [{"name": market.label(m.names[j]), "did": f"{'Added to' if new == i else 'Removed from'} what it {side}", "when": str(b.dates[b.starts[-1]].date()), "after": None} for side, i in (("buys", k - 1), ("sells", 0)) for j in np.flatnonzero((now == i) != (was == i)) for new in (now[j],)]
     a.tables["fl_came"] = moved
     size = [int((now == i).sum()) for i in (k - 1, 0)]
     a.detail = {"changed": str(b.dates[b.starts[-1]].date()), "buys": size[0], "sells": size[1], "new": float(np.mean([((now == i) & (was != i)).sum() / max((now == i).sum(), 1) for i in (0, k - 1)])), "made": float(b.side()[b.starts[-1] + 1 :].sum())}
@@ -221,6 +222,7 @@ def _ways(version: tuple, key: str, base: tuple) -> list[tuple[dict, dict]]:
         at = at[at >= 60]
         s = Scores(m, at)
         score = library.ALL[key].make(s, Statements(m, at))
+        made, dollars = {d: B.between(m, at, d) for d in WAYS["delay"]}, m.traded[at].astype(float)
         for most, lean in product(WAYS["most"], WAYS["neutral"]):
             ok = B.counted(m, at, replace(r0, most=most))
             place = ranks(B.neutral(np.where(ok & np.isfinite(score), score, np.nan), lean, s))
@@ -230,14 +232,14 @@ def _ways(version: tuple, key: str, base: tuple) -> list[tuple[dict, dict]]:
             first = int(np.argmax(live))
             per = 252 / float(np.mean(np.diff(at[first:])))
             for delay, k, w in product(WAYS["delay"], WAYS["groups"], WAYS["weight"]):
-                gap, traded = B.quick(place[first:], m, at[first:], delay, k, w)
+                gap, traded = B.quick(place[first:], made[delay][first:], dollars[first:], k, w)
                 net = gap - traded * r0.cost
                 sd = gap.std() * np.sqrt(per)
                 got.append(({"groups": k, "weight": w, "neutral": lean, "every": often, "delay": delay, "most": most}, {"yearly": float(gap.mean() * per), "net": float(net.mean() * per), "sharpe": float(gap.mean() * per / sd) if sd > 0 else 0.0}))
     return got
 
 
-@card("factor", "fl_ways", {"fl_ways": out("Every reasonable way to build it", "faWays", way=("Way", TEXT, "group"), yearly=("Return a year", PCT, "value"), net=("After costs", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), mine=("Yours", TEXT, "group")), "fl_choice": out("Which choice matters", "faChoice", choice=("Choice", TEXT, "group"), best=("Best on average", TEXT, "group"), worst=("Worst on average", TEXT, "group"), apart=("Apart a year", PCT, "value"))},
+@card("factor", "fl_ways", {"fl_ways": out("Ways to build it", "faWays", way=("Way", TEXT, "group"), yearly=("Return a year", PCT, "value"), net=("After costs", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), mine=("Yours", TEXT, "group")), "fl_choice": out("Effect of each choice", "faChoice", choice=("Choice", TEXT, "group"), best=("Best on average", TEXT, "group"), worst=("Worst on average", TEXT, "group"), apart=("Apart a year", PCT, "value"))},
       (Opt("net", "After costs", True, kind="switch"),))
 def ways(c: Ctx, o: dict) -> Answer:
     """The factor built with every mix of these choices: groups, weights, what is taken out, how often, how late, which names. The spread is what the choices alone do to the answer. Each is judged on what it made from one change to the next, so its figure can differ a little from the daily one on other cards."""
@@ -264,7 +266,7 @@ def ways(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("factor", "fl_fading", {"fl_fading": out("How fast it fades", "faFading", days=("Days later", DAYS, "x"), ic=("Rank agreement", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year if held so long", PCT, "value"))})
+@card("factor", "fl_fading", {"fl_fading": out("Decay", "faFading", days=("Days later", DAYS, "x"), ic=("Rank agreement", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year if held so long", PCT, "value"))})
 def fading(c: Ctx, o: dict) -> Answer:
     """Agreement between the score and the return over the following days, for longer and longer spans. Spans that overlap are allowed for in the bands."""
     a, b, m = Answer(), c.built, market.market()
@@ -300,7 +302,7 @@ def fading(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("factor", "fl_trading", {"fl_trading": out("What trading leaves", "faTrading", cost=("Cost of a trade", RATIO, "x"), yearly=("Return a year", PCT, "value"), sharpe=("Sharpe", RATIO, "value")), "fl_less": out("Trading it less", "faLess", way=("Way", TEXT, "group"), traded=("Traded a year", PCT, "value"), gross=("Before costs", PCT, "value"), net=("After costs", PCT, "value"), sharpe=("Sharpe after costs", RATIO, "value"))},
+@card("factor", "fl_trading", {"fl_trading": out("Return after costs", "faTrading", cost=("Cost of a trade", RATIO, "x"), yearly=("Return a year", PCT, "value"), sharpe=("Sharpe", RATIO, "value")), "fl_less": out("Rebalancing less often", "faLess", way=("Way", TEXT, "group"), traded=("Traded a year", PCT, "value"), gross=("Before costs", PCT, "value"), net=("After costs", PCT, "value"), sharpe=("Sharpe after costs", RATIO, "value"))},
       (Opt("cost", "Cost of a trade", 10.0, 0, 200, 1, unit="bps"),))
 def trading(c: Ctx, o: dict) -> Answer:
     """Return after costs as a trade costs more, and what changing less often saves. A trade's cost is taken off every dollar bought and sold on both sides."""
@@ -339,7 +341,9 @@ def _costed(b: Built, cost: float) -> np.ndarray:
 def where(c: Ctx, o: dict) -> Answer:
     """The factor made only of the names of one part, or its own days split by the market."""
     a, rows = Answer(), []
-    m = market.market()
+    if c.key not in c.usable and o["by"] in ("sector", "size"):  # a published record has no names to split
+        o["by"] = "years"
+    m = market.market() if o["by"] in ("sector", "size") else None
 
     def row(part: str, r: np.ndarray, n: int | None = None) -> None:
         f = record.figures(r)
@@ -368,11 +372,11 @@ def where(c: Ctx, o: dict) -> Answer:
             row(said, b.side(), int((b.group[-1] >= 0).sum()))
     elif o["by"] == "market":
         r, dates, per, *_ = _of(c)
-        mk = published.table("french")
+        mk, column = (published.table("india"), "MF") if c.indian else (published.table("french"), "Mkt-RF")
         if mk is None:
             raise ValueError(f"The market's record is not on this computer. {published.HOW}")
         x = record.monthly(r, dates) if per == 252 else pd.Series(r, dates)
-        k = record.monthly(mk["Mkt-RF"].dropna().to_numpy(), mk["Mkt-RF"].dropna().index)
+        k = record.monthly(mk[column].dropna().to_numpy(), mk[column].dropna().index)
         t = pd.concat([x.rename("x"), k.rename("m")], axis=1, sort=True).dropna()
         for said, its in (("Market down more than 3% in the month", t.m < -0.03), ("Down a little", (t.m >= -0.03) & (t.m < 0)), ("Up a little", (t.m >= 0) & (t.m < 0.03)), ("Up more than 3%", t.m >= 0.03)):
             y = t.x[its].to_numpy()
@@ -392,7 +396,7 @@ def where(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("factor", "fl_sides", {"fl_sides": out("Which side earns it", "faSides", date=("Date", DATE, "x"), long=("What it buys", RATIO, "value"), short=("What it sells", RATIO, "value"))})
+@card("factor", "fl_sides", {"fl_sides": out("Long side and short side", "faSides", date=("Date", DATE, "x"), long=("What it buys", RATIO, "value"), short=("What it sells", RATIO, "value"))})
 def sides(c: Ctx, o: dict) -> Answer:
     """What it buys against the average name, and the average name against what it sells. Only the first is open to somebody who does not sell short."""
     a, b = Answer(), c.built
@@ -406,15 +410,17 @@ def sides(c: Ctx, o: dict) -> Answer:
 
 
 MODELS = {"ff3": ("Fama and French, 3", ("french:Mkt-RF", "french:SMB", "french:HML")), "ff5": ("Fama and French, 5", ("french:Mkt-RF", "french:SMB", "french:HML", "french:RMW", "french:CMA")), "ff6": ("Fama and French, 5, and momentum", ("french:Mkt-RF", "french:SMB", "french:HML", "french:RMW", "french:CMA", "french:Mom")), "q5": ("q-factors", ("french:Mkt-RF", "q5:R_ME", "q5:R_IA", "q5:R_ROE", "q5:R_EG")), "market": ("Market only", ("french:Mkt-RF",))}
+INDIA = ("The four Indian factors", ("india:MF", "india:SMB", "india:HML", "india:WML"))
 
 
-@card("factor", "fl_adds", {"fl_adds": out("What it adds", "faAdds", driver=("Factor", TEXT, "group"), beta=("Exposure", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year from it", PCT, "value"))},
+@card("factor", "fl_adds", {"fl_adds": out("Alpha and exposures", "faAdds", driver=("Factor", TEXT, "group"), beta=("Exposure", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year from it", PCT, "value"))},
       (Opt("model", "Against", "ff6", kind="choice", choices=tuple((k, n) for k, (n, _) in MODELS.items())), Opt("since", "Since", "all", kind="choice", choices=(("all", "The start"), ("year", "Publication"), ("2000", "2000")))))
 def adds(c: Ctx, o: dict) -> Answer:
     """A regression of its monthly returns on the others'. What is left is what it brings that they do not, and the best mix with and without it says whether that is worth having."""
     a = Answer()
     r, dates, per, _, year, _ = _of(c)
-    keys = [k for k in MODELS[o["model"]][1] if k != (c.key if c.key not in library.ALL else c.series.key if library.ALL[c.key].twin[0] and published.twin(c.key) else "")]
+    said, model = INDIA if c.indian else MODELS[o["model"]]
+    keys = [k for k in model if k != (c.key if c.key not in library.ALL else c.series.key if library.ALL[c.key].twin[0] and published.twin(c.key) else "")]
     if any(published.table(k.split(":")[0]) is None for k in keys):
         raise ValueError(f"The factor files are not on this computer. {published.HOW}")
     y = record.monthly(r, dates) if per == 252 else pd.Series(r, dates)
@@ -432,14 +438,14 @@ def adds(c: Ctx, o: dict) -> Answer:
 
     def best(x: np.ndarray) -> float:  # the highest Sharpe ratio a mix of them had
         mean = x.mean(0)
-        return float(np.sqrt(max(mean @ np.linalg.solve(np.cov(x.T).reshape(len(mean), -1), mean), 0) * 12))
+        return float(np.sqrt(max(mean @ np.linalg.pinv(np.cov(x.T).reshape(len(mean), -1)) @ mean, 0) * 12))
 
     without, with_ = best(t.drop(columns="y").to_numpy()), best(t.to_numpy())
-    a.detail = {"left": left, "low": left - 1.645 * se, "high": left + 1.645 * se, "total": float(t["y"].mean() * 12), "explained": float(fit.rsquared), "luck": float(fit.pvalues["const"]), "without": without, "with": with_, "months": len(t), "from": str(t.index[0].date()), "to": str(t.index[-1].date()), "model": MODELS[o["model"]][0]}
+    a.detail = {"left": left, "low": left - 1.645 * se, "high": left + 1.645 * se, "total": float(t["y"].mean() * 12), "explained": float(fit.rsquared), "luck": float(fit.pvalues["const"]), "without": without, "with": with_, "months": len(t), "from": str(t.index[0].date()), "to": str(t.index[-1].date()), "model": said}
     return a
 
 
-@card("factor", "fl_twin", {"fl_twin": out("Ours against the published one", "faTwin", date=("Month", DATE, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value")), "fl_twin_line": out("Year by year", "faTwinYears", year=("Year", TEXT, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value"))})
+@card("factor", "fl_twin", {"fl_twin": out("Built here against published", "faTwin", date=("Month", DATE, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value")), "fl_twin_line": out("Year by year", "faTwinYears", year=("Year", TEXT, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value"))})
 def twin(c: Ctx, o: dict) -> Answer:
     """Monthly returns of the two in the months both have. They use other names, weights and dates, so they should move together without being equal."""
     a, b = Answer(), c.built
@@ -468,7 +474,7 @@ def _months(version: tuple, where: str) -> pd.DataFrame:
     return pd.concat(parts, axis=1, sort=True)
 
 
-@card("factor", "fl_alike", {"fl_alike": out("Closest to it", "faAlike", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), together=("Move together", RATIO, "value"), yearly=("Return a year", PCT, "value"), months=("Months", COUNT, "group")), "fl_themes": out("Its place among the themes", "faThemes", theme=("Theme", TEXT, "group"), together=("Move together", RATIO, "value"))},
+@card("factor", "fl_alike", {"fl_alike": out("Most similar factors", "faAlike", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), together=("Move together", RATIO, "value"), yearly=("Return a year", PCT, "value"), months=("Months", COUNT, "group")), "fl_themes": out("Correlation with each theme", "faThemes", theme=("Theme", TEXT, "group"), together=("Move together", RATIO, "value"))},
       (Opt("since", "Since", 1990, 1930, 2020, 1), Opt("count", "Shown", 12, 5, 40, 1)))
 def alike(c: Ctx, o: dict) -> Answer:
     """Correlation of monthly returns with every published factor. Above 0.7 two factors are nearly the same bet."""
@@ -476,7 +482,7 @@ def alike(c: Ctx, o: dict) -> Answer:
     r, dates, per, *_ = _of(c)
     y = record.monthly(r, dates) if per == 252 else pd.Series(r, dates)
     own = c.key if c.key not in library.ALL else (published.twin(c.key).key if published.twin(c.key) else "")
-    t = _months(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())), "india" if own.startswith(("india", "jkp_ind")) else "usa")
+    t = _months(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())), "india" if c.indian else "usa")
     if t.empty:
         raise ValueError(f"The factor files are not on this computer. {published.HOW}")
     t = t[t.index.year >= o["since"]]

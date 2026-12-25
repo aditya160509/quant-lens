@@ -105,6 +105,10 @@ class Ctx:
         return published.series(self.key)
 
     @property
+    def indian(self) -> bool:
+        return self.key.startswith(("india:", "jkp_ind:"))
+
+    @property
     def today(self):
         return market.market().dates[-1]
 
@@ -114,11 +118,21 @@ class Ctx:
 
     def limits(self) -> list[str]:
         out = list(self.notes)
-        m = market.market()
-        alive = np.isfinite(m.level[-1]).mean()
-        if alive > 0.97:
-            out.append(f"{alive:.0%} of the {len(m.names):,} names here still trade today. Companies that failed are missing, so what we build looks better or worse than it was. The published record has them.")
+        if self.builds and np.isfinite(market.market().level[-1]).mean() > 0.97:
+            out.append("What is built here uses only companies that still trade. The ones that failed are missing, so its returns are not what an investor would have had. The published records include them.")
         return out
+
+    @property
+    def builds(self) -> bool:
+        """Whether the page shows factors made from the names here."""
+        return self.page == "now" or (self.page == "factor" and self.key in self.usable)
+
+    @property
+    def as_of(self) -> str:
+        if self.builds:
+            return str(self.today.date())
+        s = self.series if self.page == "factor" else published.series(next(iter(published.factors()), ""))
+        return str(s.dates[-1].date())
 
 
 def answer(c: Ctx, key: str, given: Mapping[str, Any] | None = None) -> dict[str, Any]:

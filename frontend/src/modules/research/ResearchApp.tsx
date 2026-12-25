@@ -55,10 +55,10 @@ function ResearchPanels() {
   // A lab on a catch-all route (/studio/[[...slug]]) sends its segments as `slug`: the page, then an optional id.
   const slugs = (params as { slug?: string[] } | null)?.slug;
   const segment = params?.feature ?? slugs?.[0];
-  const featureId = idFromSlug(segment);
-  const special = specialPage(segment);
   const sharedToken = (params as { token?: string } | null)?.token ?? null;
   const verifiedId = (params as { id?: string } | null)?.id ?? null;
+  const featureId = idFromSlug(segment) ?? (segment || sharedToken || verifiedId ? null : L.homeFeature ?? null);
+  const special = specialPage(segment);
   const home = L.homeLabel ?? "Overview";
   const Special = verifiedId ? L.specials?.verified : special ? L.specials?.[special.id] : undefined;
   const embed = useSearchParams()?.get("embed") === "1";
@@ -119,7 +119,7 @@ function ResearchPanels() {
     if (!manifest.data) return;
     registerPalette(L.id, [
       { id: `${L.id}-overview`, group: L.title, label: L.homeLabel ?? "Overview", icon: LayoutGrid, run: () => router.push(L.root) },
-      ...manifest.data.map((f) => {
+      ...manifest.data.filter((f) => f.id !== L.homeFeature).map((f) => {
         const m = metaFor(f.id, f.name);
         return { id: `feature-${f.id}`, group: L.title, icon: m.icon, label: m.name, keywords: [f.name, f.description, m.question], meta: latestRun(runs, f.id)?.headline?.split(".")[0], run: () => router.push(featureHref(f.id)) };
       }),
@@ -230,7 +230,7 @@ function FeatureNav({ features, loading, activeId, activePage, runs }: { feature
     <nav className="island nav" aria-label={`${L.title} features`}>
       {L.signal ? <ProjectSwitcher /> : null}
       <div className="nav-list">
-        <Link href={L.root} className="nav-item" title={L.homeLabel ?? "Overview"} aria-current={activeId === null && activePage === null ? "page" : undefined}>
+        <Link href={L.root} className="nav-item" title={L.homeLabel ?? "Overview"} aria-current={activePage === null && (activeId === null || activeId === L.homeFeature) ? "page" : undefined}>
           <LayoutGrid size={15} strokeWidth={1.7} />
           <span className="label">{L.homeLabel ?? "Overview"}</span>
         </Link>

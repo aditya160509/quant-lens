@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from numba import njit, prange
 
 from ..core import record
 from ..core.market import FILES
@@ -58,7 +59,7 @@ def told(p: record.Place, days: int) -> str:
     return f"{nth(n)}{'worst' if low else 'best'}"
 
 
-@card("now", "f_ranked", {"f_ranked": out("What is working", "faRanked", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), made=("Return", PCT, "value"), share=("Better than", PCT, "value"), z=("Standard score", RATIO, "value"), swing=("Usual size", PCT, "value"), said=("Place", TEXT, "group"), since=("Last this far", DATE, "x"), yearly=("A year, all along", PCT, "value"), published=("A year, published", PCT, "value"))},
+@card("now", "f_ranked", {"f_ranked": out("Factor returns", "faRanked", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), made=("Return", PCT, "value"), share=("Better than", PCT, "value"), z=("Standard score", RATIO, "value"), swing=("Usual size", PCT, "value"), said=("Place", TEXT, "group"), since=("Last this far", DATE, "x"), yearly=("A year, all along", PCT, "value"), published=("A year, published", PCT, "value"))},
       (Opt("span", "Over", "21", kind="choice", choices=SPANS), SIDES, Opt("against", "Compared with", "all", kind="choice", choices=(("all", "All its past"), ("year", "The past year")))))
 def ranked(c: Ctx, o: dict) -> Answer:
     """Each factor's return over the span, and where that stands among every earlier span of the same length."""
@@ -81,7 +82,7 @@ def ranked(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("now", "f_quilt", {"f_quilt": out("Best to worst", "faQuilt", period=("Period", TEXT, "x"), place=("Place", COUNT, "group"), name=("Factor", TEXT, "group"), made=("Return", PCT, "value"))},
+@card("now", "f_quilt", {"f_quilt": out("Ranking by period", "faQuilt", period=("Period", TEXT, "x"), place=("Place", COUNT, "group"), name=("Factor", TEXT, "group"), made=("Return", PCT, "value"))},
       (Opt("by", "By", "month", kind="choice", choices=(("month", "Month"), ("quarter", "Quarter"), ("year", "Year"))), Opt("count", "Periods", 12, 4, 30, 1), SIDES, Opt("only", "Factors", "themes", kind="choice", choices=(("themes", "One for each theme"), ("all", "All")))))
 def quilt(c: Ctx, o: dict) -> Answer:
     """Factors sorted by return in each period, the best on top. The last period is still running."""
@@ -99,12 +100,12 @@ def quilt(c: Ctx, o: dict) -> Answer:
     for p, row in t.iterrows():
         said = p.strftime("%b %Y") if freq == "M" else f"Q{p.quarter} {p.year}" if freq == "Q" else str(p.year)
         for i, (k, v) in enumerate(row.dropna().sort_values(ascending=False).items()):
-            rows.append({"period": said, "place": i + 1, "key": k, "name": library.ALL[k].name, "made": float(v)})
+            rows.append({"period": said, "place": i + 1, "key": k, "name": library.ALL[k].theme if o["only"] == "themes" else library.ALL[k].name, "made": float(v)})
     a.tables["f_quilt"] = rows
     return a
 
 
-@card("now", "f_swings", {"f_swings": out("How much they swing", "faSwings", name=("Factor", TEXT, "group"), now=("Now", PCT, "value"), usual=("Usual", PCT, "was"), low=("Calmest", PCT, "low"), high=("Wildest", PCT, "high"), share=("Calmer than now", PCT, "value"))},
+@card("now", "f_swings", {"f_swings": out("Volatility", "faSwings", name=("Factor", TEXT, "group"), now=("Now", PCT, "value"), usual=("Usual", PCT, "was"), low=("Calmest", PCT, "low"), high=("Wildest", PCT, "high"), share=("Calmer than now", PCT, "value"))},
       (Opt("days", "Days", 21, 5, 252, 1, unit="days"), SIDES))
 def swings(c: Ctx, o: dict) -> Answer:
     """Swing of each factor over the last days, a year's worth, against every earlier stretch of that length."""
@@ -122,7 +123,7 @@ def swings(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("now", "f_links", {"f_links": out("Which move together", "faLinks", a=("Factor", TEXT, "x"), b=("With", TEXT, "group"), now=("Now", RATIO, "value"), was=("Before", RATIO, "was")), "f_turned": out("What changed", "faTurned", pair=("Pair", TEXT, "group"), now=("Now", RATIO, "value"), was=("Before", RATIO, "was"), moved=("Change", RATIO, "value"))},
+@card("now", "f_links", {"f_links": out("Correlation", "faLinks", a=("Factor", TEXT, "x"), b=("With", TEXT, "group"), now=("Now", RATIO, "value"), was=("Before", RATIO, "was")), "f_turned": out("Largest changes in correlation", "faTurned", pair=("Pair", TEXT, "group"), now=("Now", RATIO, "value"), was=("Before", RATIO, "was"), moved=("Change", RATIO, "value"))},
       (Opt("days", "Days", 63, 21, 756, 21, unit="days"), Opt("ago", "Compared with", 252, 21, 1260, 21, unit="days ago"), SIDES))
 def links(c: Ctx, o: dict) -> Answer:
     """Correlation of daily returns over the last days, and over as many days ending some time before."""
@@ -146,21 +147,21 @@ def links(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("now", "f_season", {"f_season": out("By month of the year", "faSeason", name=("Factor", TEXT, "group"), month=("Month", TEXT, "x"), made=("Average", PCT, "value"), hit=("Months up", PCT, "value"), years=("Years", YEAR_, "group"), luck=("Chance it is luck", PCT, "value"))},
+@card("now", "f_season", {"f_season": out("Seasonality", "faSeason", name=("Factor", TEXT, "group"), month=("Month", TEXT, "x"), made=("Average", PCT, "value"), hit=("Months up", PCT, "value"), years=("Years", YEAR_, "group"), luck=("Chance it is luck", PCT, "value"))},
       (Opt("since", "Since", 1963, 1926, 2010, 1),))
 def season(c: Ctx, o: dict) -> Answer:
     """Average return of each published factor in each month of the year. With twelve months and many factors some will stand out by chance, so the chance shown counts them all."""
     from scipy import stats
 
     a, rows = Answer(), []
-    names = ("french:Mkt-RF", "french:SMB", "french:HML", "french:RMW", "french:CMA", "french:Mom", "french:ST_Rev", "french:LT_Rev", "aqr:QMJ", "aqr:BAB")
+    names = ("french:Mkt-RF", "french:SMB", "french:HML", "french:RMW", "french:CMA", "french:Mom", "jkp_usa:ret_1_0", "french:LT_Rev", "aqr:QMJ", "aqr:BAB")
     have = [k for k in names if k in published.factors()]
     if not have:
         raise ValueError(f"The factor files are not on this computer. {published.HOW}")
     for k in have:
         s = published.series(k)
-        m = record.monthly(s.r, s.dates)
-        m = m[(m.index.year >= o["since"]) & (m.index < s.dates[-1].to_period("M").to_timestamp())]
+        m = record.monthly(s.r, s.dates) if s.per_year == 252 else pd.Series(s.r, s.dates)
+        m = m[(m.index.year >= o["since"]) & ((s.per_year == 12) | (m.index < s.dates[-1].to_period("M").to_timestamp()))]
         for i in range(1, 13):
             x = m[m.index.month == i].to_numpy()
             alone = float(2 * stats.t.sf(abs((x.mean() - m.mean()) / (x.std(ddof=1) / np.sqrt(len(x)))), len(x) - 1))
@@ -172,7 +173,7 @@ def season(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("now", "f_room", {"f_room": out("Room to work", "faRoom", name=("Factor", TEXT, "group"), now=("Gap now", PCT, "value"), usual=("Usual", PCT, "was"), share=("Narrower than now", PCT, "value"), breadth=("Names pulling their way", PCT, "value"))}, (Opt("days", "Days", 63, 21, 252, 21, unit="days"),))
+@card("now", "f_room", {"f_room": out("Breadth", "faRoom", name=("Factor", TEXT, "group"), now=("Gap now", PCT, "value"), usual=("Usual", PCT, "was"), share=("Narrower than now", PCT, "value"), breadth=("Names pulling their way", PCT, "value"))}, (Opt("days", "Days", 63, 21, 252, 21, unit="days"),))
 def room(c: Ctx, o: dict) -> Answer:
     """How far apart the best and worst fifth of names were over the last days, by theme, and what share of each factor's names went its way."""
     a, rows = Answer(), []
@@ -199,33 +200,22 @@ def room(c: Ctx, o: dict) -> Answer:
 PARTS = {"together": "Its names move as one", "swing": "It swings more than the market", "ran": "It rose for three years", "shorts": "What it sells is shorted"}
 
 
-@card("now", "f_crowd", {"f_crowd": out("Is everyone in it", "faCrowd", name=("Factor", TEXT, "group"), score=("Score", RATIO, "value"), **{k: (v, RATIO, "value") for k, v in PARTS.items()})})
+@card("now", "f_crowd", {"f_crowd": out("Crowding", "faCrowd", name=("Factor", TEXT, "group"), score=("Score", RATIO, "value"), **{k: (v, RATIO, "value") for k, v in PARTS.items()})})
 def crowd(c: Ctx, o: dict) -> Answer:
     """Up to four signs that many hold the same trade, each as standard deviations from the factor's own past, and their average. After MSCI (2018), who also use how dear the bought side is."""
     a, rows = Answer(), []
     m = market.market()
     r = np.nan_to_num(m.r)
-    own = r - record_market(m)[:, None]
+    mk1 = record_market(m)
+    own = np.asfortranarray(r - mk1[:, None])
     shorts = _shorts(m)
     for k, b in c.all.items():
         side = b.side()
         at = b.starts + len(m.dates) - len(b.dates)
         if len(at) < 60:
             continue
-        together = np.full(len(at), np.nan)
-        for i in range(3, len(at)):  # average correlation of names with their own side over the quarter before
-            lo, hi = at[i] - 62, at[i] + 1
-            got = []
-            for g in (0, b.recipe.groups - 1):
-                x = own[lo:hi][:, b.group[i] == g]
-                sd = x.std(0)
-                x = x[:, sd > 1e-6]
-                if x.shape[1] >= 5:
-                    z = (x - x.mean(0)) / x.std(0)
-                    k_ = z.shape[1]
-                    got.append(((z.sum(1) ** 2).mean() - k_) / (k_ * (k_ - 1)))
-            together[i] = np.mean(got) if got else np.nan
-        s2, mk = np.concatenate([[0], np.cumsum(side**2)]), np.concatenate([[0], np.cumsum(record_market(m)[-len(side) :] ** 2)])
+        together = _together(own, at, b.group[: len(at)], b.recipe.groups - 1)
+        s2, mk = np.concatenate([[0], np.cumsum(side**2)]), np.concatenate([[0], np.cumsum(mk1[-len(side) :] ** 2)])
         day = np.minimum(b.starts, len(side))
         back = np.maximum(day - 63, 0)
         with np.errstate(invalid="ignore", divide="ignore"):
@@ -241,6 +231,35 @@ def crowd(c: Ctx, o: dict) -> Answer:
     a.tables["f_crowd"] = sorted(rows, key=lambda x: -x["score"])
     a.detail = {"shorts": bool(shorts), "crowded": [x["name"] for x in rows if x["score"] > 1]}
     return a
+
+
+@njit(cache=True, parallel=True, fastmath=True)
+def _together(own, at, group, last):
+    """Average correlation of the names on each side with one another over the 63 days to each change, the two sides averaged. The square of their summed standard scores holds every pair at once."""
+    out = np.full(len(at), np.nan)
+    for i in prange(len(at)):
+        lo = at[i] - 62
+        if lo < 0:
+            continue
+        got, sides = 0.0, 0
+        for side in (0, last):
+            total, k = np.zeros(63), 0
+            for j in range(group.shape[1]):
+                if group[i, j] != side:
+                    continue
+                x = own[lo : lo + 63, j]
+                mean = x.mean()
+                sd = np.sqrt(((x - mean) ** 2).mean())
+                if sd > 1e-6:
+                    k += 1
+                    for d in range(63):
+                        total[d] += (x[d] - mean) / sd
+            if k >= 5:
+                got += ((total**2).mean() - k) / (k * (k - 1))
+                sides += 1
+        if sides:
+            out[i] = got / sides
+    return out
 
 
 def record_market(m: market.Market) -> np.ndarray:

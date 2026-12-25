@@ -250,15 +250,19 @@ def _ends(place, traded, made, k, how):
     return gap, cost
 
 
-def quick(place: np.ndarray, m: Market, at: np.ndarray, delay: int, groups: int, weight: str) -> tuple[np.ndarray, np.ndarray]:
-    """What a factor made between changes and what it traded, for judging many ways to build one."""
+def between(m: Market, at: np.ndarray, delay: int) -> np.ndarray:
+    """What each name made from one change to the next."""
     start = np.minimum(at + delay, len(m.dates) - 1)
     end = np.r_[start[1:], len(m.dates) - 1]
     with np.errstate(invalid="ignore"):
         made = np.asarray(m.level)[end] / np.asarray(m.level)[start] - 1
     alive = np.isfinite(m.level[start])
-    made = np.where(alive & ~np.isfinite(made), 0.0, made)  # stopped on the way: counted as flat, as cash would be
-    return _ends(place, m.traded[at].astype(float), made, groups, ("equal", "rank", "traded").index(weight))
+    return np.where(alive & ~np.isfinite(made), 0.0, made)  # stopped on the way: counted as flat, as cash would be
+
+
+def quick(place: np.ndarray, made: np.ndarray, traded: np.ndarray, groups: int, weight: str) -> tuple[np.ndarray, np.ndarray]:
+    """What a factor made between changes and what it traded, for judging many ways to build one."""
+    return _ends(place, traded, made, groups, ("equal", "rank", "traded").index(weight))
 
 
 _BUILT: OrderedDict[tuple, Built] = OrderedDict()

@@ -76,6 +76,18 @@ def test_clean_returns():
     assert m.level[6, 0] == pytest.approx(1.21) and np.isnan(m.level[14, 0]) and m.level[15, 0] == 1  # and a long silence starts again
 
 
+def test_prices_are_kept_ready(world, monkeypatch, tmp_path):
+    reads = []
+    monkeypatch.setattr(market, "COPIES", tmp_path)
+    monkeypatch.setattr(market, "_load", lambda v, w: reads.append(v) or world)
+    monkeypatch.setattr(market.data_loader, "source_version", lambda: (("a", 1),))
+    first, again = market._kept((("a", 1),), "share"), market._kept((("a", 1),), "share")
+    assert len(reads) == 1 and again.names == first.names and (again.dates == first.dates).all() and np.array_equal(again.close, first.close, equal_nan=True) and again.close.flags.f_contiguous
+    monkeypatch.setattr(market.data_loader, "source_version", lambda: (("a", 2),))
+    market._kept((("a", 2),), "share")
+    assert len(reads) == 2 and len(list(tmp_path.iterdir())) == 1  # new prices, a new copy, and the old one gone
+
+
 def test_scores_by_hand(world):
     at = np.array([300, 900, 1500])
     s, c = scores.Scores(world, at), world.close.astype(float)
@@ -150,7 +162,7 @@ def test_quick_way_agrees_with_the_days(world):
     at = at[at >= 260]
     score = scores.Scores(world, at).past(126, 21)
     b = build.grouped(score, world, at, FREE)
-    gap, traded = build.quick(statements.ranks(score), world, at, 1, 5, "equal")
+    gap, traded = build.quick(statements.ranks(score), build.between(world, at, 1), world.traded[at].astype(float), 5, "equal")
     ends = np.r_[b.starts[1:], len(b.dates) - 1]
     want = [np.prod(1 + b.returns[s + 1 : e + 1, -1]) - np.prod(1 + b.returns[s + 1 : e + 1, 0]) for s, e in zip(b.starts, ends, strict=True)]
     assert gap[: len(want)] == pytest.approx(want, abs=1e-6) and traded[1:-1] == pytest.approx(b.traded[1:, [0, -1]].sum(1)[: len(traded) - 2], abs=1e-3)
@@ -176,6 +188,15 @@ def test_place():
     r[100:105], r[-5:] = -0.02, -0.01
     p = record.place(r, pd.bdate_range("2020-01-01", periods=800), 5)
     assert p.now == pytest.approx(0.99**5 - 1) and p.since == "2020-05-28" and p.worse == 5 and p.of == 791
+
+
+def test_average_link_holds_every_pair(world):
+    from app.services.factor_lab.pages.now import _together
+
+    own, group = np.asfortranarray(np.nan_to_num(world.r)), np.where(np.arange(120) < 20, 0, np.where(np.arange(120) >= 90, 4, 2))[None]
+    c = np.corrcoef(own[638:701].T)
+    want = np.mean([c[:20, :20][~np.eye(20, dtype=bool)].mean(), c[90:, 90:][~np.eye(30, dtype=bool)].mean()])
+    assert _together(own, np.array([700]), group, 4)[0] == pytest.approx(want, abs=1e-5)
 
 
 def test_statements_as_known(world, monkeypatch):
@@ -237,3 +258,16 @@ def test_ours_move_with_the_published_ones():
 def test_luck_of_many_tries():
     r = np.random.default_rng(8).normal(0.0006, 0.01, 2520)
     assert record.deflated(r, 1) > record.deflated(r, 10) > record.deflated(r, 1000) and math.isfinite(record.error(r))
+
+
+def test_indian_factors_are_judged_by_indian_ones(client):
+    fake = published.table
+    days = pd.bdate_range("2000-01-01", "2020-12-31")
+    x = pd.DataFrame(np.random.default_rng(6).normal(0.0003, 0.008, (len(days), 5)), index=days, columns=["SMB", "HML", "WML", "MF", "RF"])
+    months = record.monthly(x["WML"].to_numpy(), days)
+    with pytest.MonkeyPatch.context() as p:
+        p.setattr(published, "table", lambda g: {"india": x, "jkp_ind": pd.DataFrame({"be_me": 0.5 * months.to_numpy()}, index=months.index)}.get(g) if "ind" in g else fake(g))
+        ask = lambda card, **o: client.post(f"{BASE}/ask/{card}", json={"page": "factor", "payload": {"factor": "jkp_ind:be_me"}, "options": o}).json()
+        got = {r["driver"]: r["beta"] for r in ask("fl_adds")["tables"]["fl_adds"]}
+        assert got["India, momentum"] == pytest.approx(0.5) and abs(got["India, market"]) < 1e-9 and len(got) == 4
+        assert ask("fl_where")["detail"]["fl_where"]["by"] == "years" and len(ask("fl_where", by="market")["tables"]["fl_where"]) >= 2

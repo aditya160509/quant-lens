@@ -10,7 +10,7 @@ export type ForestRow = { label: string; sub?: string; estimate: number; lo: num
  * Forest plot: one row per estimate with its confidence interval, a zero line,
  * and the numbers printed on the right so the chart doubles as a table.
  */
-function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refLabel }: { rows: ForestRow[]; format?: (v: number) => string; refX?: number | null; refLabel?: string }) {
+function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refLabel, formatX = fmtTick }: { rows: ForestRow[]; format?: (v: number) => string; refX?: number | null; refLabel?: string; /** How the axis writes its values. */ formatX?: (v: number) => string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const ROW = 34;
@@ -35,7 +35,7 @@ function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refL
           {xs.ticks(slim ? 3 : 5).map((t) => (
             <g key={t}>
               <line x1={crisp(xs(t))} x2={crisp(xs(t))} y1={4} y2={height - 22} stroke="var(--grid)" />
-              <text x={xs(t)} y={height - 6} textAnchor="middle" fontSize={10.5} fill="var(--text-3)">{fmtTick(t)}</text>
+              <text x={xs(t)} y={height - 6} textAnchor="middle" fontSize={10.5} fill="var(--text-3)">{formatX(t)}</text>
             </g>
           ))}
           {refX !== null ? (
