@@ -86,3 +86,4 @@
   .fa-many textarea, .fa-naming input { font-size: 16px; }
   .fa-co span { max-width: 44vw; }
 }
+.fa-part select { height: 24px; max-width: 170px; padding-block: 0; border: 0; background-color: transparent; font-size: 13px; }

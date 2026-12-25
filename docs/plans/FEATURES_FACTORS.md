@@ -1,6 +1,6 @@
 # Factor features
 
-Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Test, Exposure and Hidden factors are live at `/factors`; Risk model and Combine are next.
+Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Test, Exposure, Risk model and Hidden factors are live at `/factors`; Combine is next.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
 - This is the only Factors tracker. It replaces the November checklist (now in `archive/`), whose open items are all carried over; old ids are in brackets: `H1` to `H41` from the [PCA review](../reviews/product/PCA_V2_PRODUCT_REVIEW.md), `F01` to `F14` from the [Factors review](../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md).
@@ -58,16 +58,16 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Library | 22 | 6 | 8 | 9 | 0 |
 | Test | 25 | 6 | 22 | 3 | 0 |
 | Exposure | 25 | 8 | 9 | 6 | 0 |
-| Risk model | 17 | 6 | 0 | 0 | 0 |
+| Risk model | 17 | 6 | 14 | 3 | 0 |
 | Hidden factors (PCA) | 20 | 4 | 6 | 7 | 0 |
 | Combine | 12 | 2 | 0 | 0 | 0 |
 | Crowding | 9 | 1 | 4 | 1 | 0 |
 | Every page | 16 | 4 | 2 | 2 | 0 |
 | Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
 | Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
-| **Total** | 235 | 47 | 71 | 38 | 36 |
+| **Total** | 235 | 47 | 85 | 41 | 36 |
 
-199 to build: 71 done, 38 partly, 90 not started.
+199 to build: 85 done, 41 partly, 73 not started.
 
 ## Order of work
 
@@ -251,23 +251,23 @@ Question: which factors am I betting on, and did they pay? Chart: exposure again
 
 Question: how much could it move, and is the forecast any good? Chart: forecast against what happened. This is our own model, not a replacement for Barra or Axioma, and the page says so.
 
-- [ ] FA-139 **Top** `[prices]` Factor returns each day from all names at once: market, sectors and styles together, weighted by the root of size, with sectors adding to nothing against the market (Barra, Axioma, Toraniko, OpenFactor)
-- [ ] FA-140 **Top** `[prices]` Version one from prices alone: market, sector, beta, momentum, short and long reversal, own volatility, downside, liquidity, seasonality. Statements add size, value, yield, growth, quality, leverage, investment when present
-- [ ] FA-141 **Top** `[prices]` Covariance of factors: recent days count more, swings faster than links, allowance for returns that spill into the next day
-- [ ] FA-142 **Top** `[prices]` Risk of each name alone, pulled towards names like it when its history is short
-- [ ] FA-143 **Top** `[prices]` Is it right? For real, random and optimised portfolios: how often the move was larger than forecast, against how often it should be (bias near 1, Q-like loss), by year and in crises. No product we read shows this to its users
-- [ ] FA-144 `[prices]` Adjust when all swings rise or fall together, and for mixes built by an optimiser, whose risk is always guessed too low (Barra's two corrections)
-- [ ] FA-145 `[prices]` Short and long horizon, side by side, with the gap as a warning
-- [ ] FA-146 `[prices]` Our model against others on the same portfolios: plain, shrunk (two kinds), hidden factors, factor model with shrinkage. The winner on unseen days is the default ([De Nard, Ledoit, Wolf](https://academic.oup.com/jfec/article-abstract/19/2/236/5285483) find factors with shrinkage and changing swings best)
-- [ ] FA-147 `[prices]` How much each factor explains, by year, and which have stopped explaining
-- [ ] FA-148 `[prices]` What the model misses: leftover returns that still move together, and the group of names doing it. Feeds Hidden factors
-- [ ] FA-149 `[prices]` Make your own: choose factors, weights, half-lives, universe; compare with ours; use it in Portfolio
-- [ ] FA-150 **Top** `[built]` What if a factor falls: shock one or several, others follow by their links or stay; loss by holding
-- [ ] FA-151 `[built]` Past days and crises replayed on today's exposures, each marked with how much was measured and how much estimated
-- [ ] FA-152 `[built]` Work backwards: the likeliest factor move that loses a given amount
-- [ ] FA-153 `[built]` Closest past days to today, and what followed, with the count
-- [ ] FA-154 `[prices]` A budget for each factor: how much risk it may take, how much it takes, a mark when it passes
-- [ ] FA-155 `[prices]` Exposure, covariance and own-risk tables as files, with the date and version
+- [x] FA-139 **Top** `[prices]` Factor returns each day from all names at once: market, sectors and styles together, weighted by the root of size, with sectors adding to nothing against the market (Barra, Axioma, Toraniko, OpenFactor)
+- [ ] FA-140 **Top** `[prices]` Version one from prices alone: market, sector, beta, momentum, short and long reversal, own volatility, downside, liquidity, seasonality. Statements add size, value, yield, growth, quality, leverage, investment when present. **Partly**: without yield, since dividends are not joined to the company figures yet
+- [x] FA-141 **Top** `[prices]` Covariance of factors: recent days count more, swings faster than links, allowance for returns that spill into the next day
+- [x] FA-142 **Top** `[prices]` Risk of each name alone, pulled towards names like it when its history is short
+- [x] FA-143 **Top** `[prices]` Is it right? For real, random and optimised portfolios: how often the move was larger than forecast, against how often it should be (bias near 1, Q-like loss), by year and in crises. No product we read shows this to its users
+- [x] FA-144 `[prices]` Adjust when all swings rise or fall together, and for mixes built by an optimiser, whose risk is always guessed too low (Barra's two corrections)
+- [x] FA-145 `[prices]` Short and long horizon, side by side, with the gap as a warning
+- [ ] FA-146 `[prices]` Our model against others on the same portfolios: plain, shrunk (two kinds), hidden factors, factor model with shrinkage. The winner on unseen days is the default ([De Nard, Ledoit, Wolf](https://academic.oup.com/jfec/article-abstract/19/2/236/5285483) find factors with shrinkage and changing swings best). **Partly**: the best on unseen days is ours and the shrunk one half each, and the page shows it; the default stays ours, a close second
+- [x] FA-147 `[prices]` How much each factor explains, by year, and which have stopped explaining
+- [x] FA-148 `[prices]` What the model misses: leftover returns that still move together, and the group of names doing it. Feeds Hidden factors
+- [ ] FA-149 `[prices]` Make your own: choose factors, weights, half-lives, universe; compare with ours; use it in Portfolio. **Partly**: made and compared here; Portfolio cannot use it yet
+- [x] FA-150 **Top** `[built]` What if a factor falls: shock one or several, others follow by their links or stay; loss by holding
+- [x] FA-151 `[built]` Past days and crises replayed on today's exposures, each marked with how much was measured and how much estimated
+- [x] FA-152 `[built]` Work backwards: the likeliest factor move that loses a given amount
+- [x] FA-153 `[built]` Closest past days to today, and what followed, with the count
+- [x] FA-154 `[prices]` A budget for each factor: how much risk it may take, how much it takes, a mark when it passes
+- [x] FA-155 `[prices]` Exposure, covariance and own-risk tables as files, with the date and version
 
 ## Hidden factors (PCA)
 

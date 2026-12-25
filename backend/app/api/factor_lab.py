@@ -225,6 +225,15 @@ def words() -> dict[str, Any]:
     return {"fields": list(studio_formula.FIELDS), "functions": list(studio_formula.OPERATORS)}
 
 
+@router.post("/model/{what}", response_class=PlainTextResponse)
+async def model_table(what: str, body: Idea) -> PlainTextResponse:
+    """A table of the risk model: exposures, covariance, own or returns."""
+    from app.services.factor_lab.pages import model
+
+    text = await _do(lambda: model.table(pages.Ctx("risk", body.payload or {}), what))
+    return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{what}.csv"'})
+
+
 class Send(BaseModel):
     to: str = Field(pattern="^(portfolio|screener|studio|research)$")
     name: str = Field("", max_length=80)

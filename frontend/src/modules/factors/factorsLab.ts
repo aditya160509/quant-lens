@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { BookOpen, FlaskConical, Layers, LayoutGrid, PieChart, Sigma } from "@/kit/icons";
+import { BookOpen, FlaskConical, Layers, LayoutGrid, PieChart, ShieldCheck, Sigma } from "@/kit/icons";
 import { About, ASK, INSIDE, SETTINGS, usePortfolioCard } from "@/modules/portfolio/card";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureLayout, Item } from "@/modules/research/layouts";
@@ -16,11 +16,13 @@ const CATALOG: Record<string, FeatureMeta> = {
   falibrary: { name: "Library", slug: "library", icon: BookOpen, question: "Which factors are there, and which still work?" },
   fatest: { name: "Test", slug: "test", icon: FlaskConical, question: "Is my factor real?" },
   faexposure: { name: "Exposure", slug: "exposure", icon: PieChart, question: "Which factors am I betting on, and did they pay?" },
+  farisk: { name: "Risk model", slug: "risk", icon: ShieldCheck, question: "How much could it move, and is that right?" },
   fahidden: { name: "Hidden factors", slug: "hidden", icon: Sigma, question: "What moves these names that nobody named?" },
   fafactor: { name: "Factor", slug: "factor", icon: Layers, question: "What is this factor, and does it still work?" },
 };
 const page = (id: string): Page => ({ id, label: CATALOG[`fa${id}`].name, icon: CATALOG[`fa${id}`].icon, question: CATALOG[`fa${id}`].question, features: [`fa${id}`] });
 
+const R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>);
 const T = group(() => import("./views/Test") as Promise<Record<string, unknown>>);
 const N = group(() => import("./views/Now") as Promise<Record<string, unknown>>), L = group(() => import("./views/Library") as Promise<Record<string, unknown>>), F = group(() => import("./views/Factor") as Promise<Record<string, unknown>>), E = group(() => import("./views/Exposure") as Promise<Record<string, unknown>>), H = group(() => import("./views/Hidden") as Promise<Record<string, unknown>>);
 registerViews({
@@ -29,12 +31,14 @@ registerViews({
   faGrowth: F.GrowthView, faRecord: F.RecordView, faRecordTable: F.RecordTable, faGroups: F.GroupsView, faSides: F.SidesView, faNames: F.NamesView, faCame: F.CameView, faWays: F.WaysView, faChoice: F.ChoiceView,
   faFading: F.FadingView, faTrading: F.TradingView, faLess: F.LessView, faWhere: F.WhereView, faAdds: F.AddsView, faTwin: F.TwinView, faTwinYears: F.TwinYears, faAlike: F.AlikeView, faThemes: F.ThemesView,
   faStrength: H.StrengthView, faWhat: H.WhatView, faSectors: H.SectorsView, faNamesMap: H.NamesMap, faFew: H.FewView, faGrip: H.GripView, faStretched: H.StretchedView, faTraded: H.TradedView, faTradedYears: H.TradedYears, faLeftPairs: H.LeftPairs,
+  faRiskNow: R.RiskNow, faRiskRight: R.RiskRight, faRiskCheck: R.RiskCheck, faRiskYears: R.RiskYears, faRiskCrises: R.RiskCrises, faRiskModels: R.RiskModels, faRiskExplains: R.RiskExplains, faRiskSaid: R.RiskSaid, faRiskFactors: R.RiskFactors, faRiskMisses: R.RiskMisses,
+  faRiskShock: R.RiskShock, faRiskShockBy: R.RiskShockBy, faRiskPast: R.RiskPast, faRiskBack: R.RiskBack, faRiskDays: R.RiskDays, faRiskAfter: R.RiskAfter, faRiskBudget: R.RiskBudget,
   faVerdict: T.VerdictView, faTestGroups: T.TestGroups, faSteps: T.StepsView, faTestGrowth: T.TestGrowth, faTestYears: T.TestYears, faTestRolling: T.TestRolling, faRandom: T.RandomView, faDayLuck: T.DaysView, faTestAlike: T.TestAlike, faTestAdds: T.TestAdds, faTestBeside: T.BesideView,
   faAgree: T.AgreeView, faAgreeKinds: T.KindsView, faTwoWay: T.TwoView, faTestNames: T.TestNames, faSmooth: T.SmoothView, faMixes: T.MixesView, faMixWeights: T.MixWeights, faMany: T.ManyView, faSince: T.SinceView,
   faExposure: E.ExposureView, faStyles: E.StylesView, faHolds: E.HoldsView, faBoth: E.BothView, faSplit: E.SplitView, faSplitLine: E.SplitLine, faExposureTime: E.ExposureTime, faMacro: E.MacroView,
-}, ["faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
+}, ["faRiskRight", "faRiskCheck", "faRiskYears", "faRiskCrises", "faRiskExplains", "faRiskSaid", "faRiskAfter", "faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
 registerAlternates({ faRecord: [{ label: "Every figure", view: "faRecordTable" }] });
-Object.assign(INSIDE, { ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
+Object.assign(INSIDE, { fr_shock: ["moves"], fr_budget: ["budget"], ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
 ASK.factors = ask;
 
 /** One output in its place. `card` is the question that answers it. It stays on the page when there are no rows, to say why. */
@@ -71,6 +75,13 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "time", label: "Through time", items: [put("fe_time", 12)] },
     { id: "both", label: "Checks", items: [put("fe_both", 6), put("fe_macro", 6)] },
   ] },
+  farisk: { sections: [
+    { id: "now", label: "Now", items: [put("fr_now", 7), put("fr_budget", 5), put("fr_right", 12)] },
+    { id: "whatif", label: "What if", items: [put("fr_shock", 6), also("fr_shock_by", "fr_shock", 6), put("fr_back", 5), put("fr_past", 7)] },
+    { id: "like", label: "Days like now", items: [also("fr_days_all", "fr_days", 7), put("fr_days", 5)] },
+    { id: "check", label: "Is the model right?", items: [put("fr_check", 6), put("fr_models", 6), also("fr_years", "fr_check", 12), also("fr_crises", "fr_check", 12)] },
+    { id: "factors", label: "Factors", items: [also("fr_factors", "fr_explains", 12), put("fr_explains", 12), also("fr_said", "fr_explains", 6), put("fr_misses", 6)] },
+  ] },
   fahidden: { sections: [
     { id: "count", label: "Factors", items: [put("fh_strength", 12), put("fh_what", 12), also("fh_sectors", "fh_what", 6), put("fh_map", 6)] },
     { id: "enough", label: "How many", items: [put("fh_few", 5), put("fh_grip", 7)] },
@@ -97,7 +108,7 @@ export const FACTORS_LAB: LabConfig = {
   homeFeature: "fanow",
   base: FACTORS_BASE,
   catalog: CATALOG,
-  pages: [page("library"), page("factor"), page("test"), page("exposure"), page("hidden")],
+  pages: [page("library"), page("factor"), page("test"), page("exposure"), page("risk"), page("hidden")],
   layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { ...v, verdict }])),
   manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return f.id === "fatest" ? { ...f, inputs: f.inputs.map((i) => (IN_BAR.has(i.key) ? { ...i, depends_on: { field: "in_bar", values: ["shown"] } } : i)) } : f; }),
   // The factor is chosen on its page, so it is not among the settings.

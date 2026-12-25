@@ -11,6 +11,13 @@ import type { FeatureResult } from "@/modules/research/types";
 export const FACTORS_BASE = `${API_BASE_URL}/labs/factors/v3`;
 export const ask = caller(FACTORS_BASE);
 
+/** Asks for a file with these settings and saves it. */
+export async function saveFile(path: string, body: unknown, name: string) {
+  const r = await fetch(`${FACTORS_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { detail?: string }).detail ?? "The file could not be made");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
 export type Listed = { key: string; name: string; theme: string; paper: string; ours: boolean; ready: boolean };
 export type About = { key: string; name: string; theme: string; says: string; formula: string; paper: string; year: number; sample: [number, number]; ours: boolean; source: string; downloaded?: string; twin: string | null; twin_key: string | null };
 export const metaFor = (r: FeatureResult) => metaOf(r) as Meta & { factor: About };

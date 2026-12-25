@@ -225,10 +225,10 @@ def test_counts_filed_in_the_wrong_unit():
 
 def test_every_card_answers(client):
     got = client.get(f"{BASE}/features").json()["features"]
-    assert [f["id"] for f in got] == ["fanow", "falibrary", "fatest", "faexposure", "fahidden", "fafactor"]
+    assert [f["id"] for f in got] == ["fanow", "falibrary", "fatest", "faexposure", "farisk", "fahidden", "fafactor"]
     keys = [o["key"] for f in got for o in f["outputs"]]
     assert len(keys) == len(set(keys)) and all(len(o["how"]) > 20 and o["how"].endswith(".") for f in got for o in f["outputs"])
-    for f in (x for x in got if x["id"] not in ("faexposure", "fahidden", "fatest")):  # these have their own tests
+    for f in (x for x in got if x["id"] not in ("faexposure", "fahidden", "fatest", "farisk")):  # these have their own tests
         for key in ("mom_12", "jkp_usa:be_me") if f["id"] == "fafactor" else ("mom_12",):
             job = client.post(f"{BASE}/feature/{f['id']}/jobs", json={"payload": {"factor": key, "dollars": 0}}).json()
             for _ in range(200):
@@ -614,3 +614,137 @@ def test_weights_by_value(desk, world, monkeypatch):
     k = int(np.flatnonzero(b.group[:, 0] == 4)[3])  # a change at which the giant is bought: the group is that name alone
     s = b.starts[k] + len(world.dates) - len(b.dates)
     assert b.returns[b.starts[k] + 1, 4] == pytest.approx(world.r[s + 1, 0], abs=1e-6)
+
+
+# --- Risk model ----------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def ruled():
+    """200 names for eight years ruled by a market, three sectors and beta, whose returns are known, and by themselves. Swings double half way."""
+    rng, t, n = np.random.default_rng(17), 2016, 200
+    loud = np.where(np.arange(t) < t // 2, 1.0, 2.0)[:, None]
+    beta = rng.permutation(np.linspace(0.5, 1.5, n))
+    mk = rng.normal(0.0003, 0.008, (t, 1)) * loud
+    sec = rng.normal(0, 0.005, (t, 3)) * loud
+    own = np.exp(rng.normal(np.log(0.012), 0.3, n))
+    r = mk * beta + sec[:, np.arange(n) % 3] + rng.normal(0, 1, (t, n)) * own * loud
+    return made(100 * np.cumprod(1 + r, 0), sectors=3), mk[:, 0], sec
+
+
+@pytest.fixture
+def modelled(ruled, monkeypatch):
+    from app.services.factor_lab.core import risk_model as R
+
+    monkeypatch.setattr(R, "source", lambda: None)
+    return R.make(R.Spec(styles=("beta", "momentum"), dollars=0), ruled[0]), ruled
+
+
+def test_factor_returns_are_found(modelled):
+    o, (_, mk, sec) = modelled
+    f = o.f[o.begin :]
+    assert o.names == ["Market", "S0", "S1", "S2", "Beta", "Momentum"]
+    assert np.corrcoef(f[:, 0], mk[o.begin :] + sec[o.begin :].mean(1))[0, 1] > 0.97
+    apart = sec[o.begin :] - sec[o.begin :].mean(1, keepdims=True)
+    assert min(np.corrcoef(f[:, 1 + k], apart[:, k])[0, 1] for k in range(3)) > 0.9
+    assert np.corrcoef(f[:, 4], mk[o.begin :])[0, 1] > 0.9  # high beta gains with the market
+    size = np.array([(o.size[-1] * (o.m.sectors == k)).sum() for k in range(3)])
+    assert o.f[-1, 1:4] @ size == pytest.approx(0, abs=1e-10 * size.sum())  # sectors add to nothing against the market
+    clear = (np.abs(o.sure[o.begin :]) > 2).mean(0)
+    assert clear[0] > 0.8 and clear[5] < 0.12  # momentum was never there: near one day in twenty
+
+
+def test_one_day_by_statsmodels(modelled):
+    import statsmodels.api as sm
+
+    o, (m, *_) = modelled
+    d = len(m.dates) - 1
+    a = o.change(d - 1)
+    x, w = o.exposures(a), np.sqrt(o.size[a])
+    size = np.array([(o.size[a] * (m.sectors == k)).sum() for k in range(3)])
+    free = np.column_stack([x[:, 0], x[:, 1] - size[0] / size[2] * x[:, 3], x[:, 2] - size[1] / size[2] * x[:, 3], x[:, 4:]])
+    fit = sm.WLS(m.r[d].astype(float), free, weights=w).fit()
+    assert o.f[d, [0, 1, 2, 4, 5]] == pytest.approx(fit.params, rel=1e-4, abs=1e-8) and o.sure[d, [0, 1, 2, 4, 5]] == pytest.approx(fit.tvalues, rel=1e-3)
+    assert o.left[d] == pytest.approx(fit.resid, abs=1e-6)
+
+
+def test_forecasts_are_right_where_the_truth_is_known(modelled):
+    from app.services.factor_lab.core import risk_model as R
+
+    o, _ = modelled
+    days = R.periods(o, warm=252)
+    kinds, give = R.sample_mixes(o, 30)
+    rec = R.follow(o, o.forecasts(days), give)
+    b, band = rec.bias(), 1.96 * np.sqrt(2 / len(days))
+    mean = {k: np.sqrt(np.nanmean(b[[i for i, x in enumerate(kinds) if x == k]] ** 2)) for k in R.KINDS}
+    assert all(abs(v - 1) < band + 0.05 for v in mean.values()), mean
+    plain = R.follow(o, o.forecasts(days, regime=False, mixes=False), give)
+    after = (days > 1008) & (days < 1008 + 126)  # just after swings doubled the correction must help
+    assert rec.loss(after).mean() < plain.loss(after).mean()
+
+
+def test_forecasts_see_only_the_past(modelled, ruled, monkeypatch):
+    from app.services.factor_lab.core import risk_model as R
+
+    o, (m, *_) = modelled
+    cut = made(m.close[:1501].astype(float), sectors=3)
+    short = R.make(R.Spec(styles=("beta", "momentum"), dollars=0), cut)
+    a, b = o.forecasts(np.array([1490])), short.forecasts(np.array([1490]))
+    assert np.allclose(a.cov, b.cov) and np.allclose(a.own, b.own, equal_nan=True)
+
+
+def test_undoing_a_covariance_without_building_it():
+    from app.services.factor_lab.core import risk_model as R
+
+    rng = np.random.default_rng(1)
+    x, own, a = rng.normal(size=(30, 4)), rng.uniform(1, 2, 30), rng.normal(size=(4, 6))
+    cov, want = a @ a.T, rng.normal(size=(3, 30))
+    whole = x @ cov @ x.T + np.diag(own)
+    assert R.solve(x, cov, own, want) == pytest.approx(np.linalg.solve(whole, want.T).T, rel=1e-6)
+    lifted = R.for_mixes(cov[None], 60)[0]
+    old, new = np.linalg.eigvalsh(cov), np.linalg.eigvalsh(lifted)
+    assert new[0] > old[0] and new[-1] == pytest.approx(old[-1], rel=0.15)  # the smallest directions are the ones lifted
+
+
+def test_pulling_own_risk():
+    from app.services.factor_lab.core import risk_model as R
+
+    var = np.full((1, 100), 0.0004)
+    var[0, 0], count = 0.0100, np.full((1, 100), 1000.0)
+    young = count.copy()
+    young[0, 0] = 21
+    old, new = R.pulled(var, count, np.ones((1, 100)) * np.arange(1, 101), 84), R.pulled(var, young, np.ones((1, 100)) * np.arange(1, 101), 84)
+    assert 0.0004 < new[0, 0] < old[0, 0] < 0.01 and old[0, 50] == pytest.approx(0.0004)
+
+
+@pytest.fixture
+def risky(mine, world, monkeypatch):
+    from app.services.factor_lab.core import risk_model as R
+
+    for name, what in (("market", lambda which="share": world), ("version", lambda: ("made",)), ("source", lambda: None)):
+        monkeypatch.setattr(R, name, what)
+    R._MODELS.clear()
+    yield mine[0]
+    R._MODELS.clear()
+
+
+def test_risk_page_adds_up(risky):
+    payload = {"list": "N100 60, N003 40", "dollars": 0}
+    ask = lambda card, **o: risky.post(f"{BASE}/ask/{card}", json={"page": "risk", "payload": payload, "options": o}).json()
+    now = ask("fr_now", count=40)
+    rows, d = now["tables"]["fr_now"], now["detail"]["fr_now"]
+    assert sum(r["share"] for r in rows) == pytest.approx(1) and sum(r["swing"] for r in rows) == pytest.approx(d["yearly"])
+    a = ask("fr_shock", moves="Market -10", follow=False)
+    by = {r["name"]: r for r in a["tables"]["fr_shock_by"]}
+    assert a["detail"]["fr_shock"]["total"] == pytest.approx(-0.1 * by["Market"]["exposure"]) and sum(r["made"] for r in a["tables"]["fr_shock"]) == pytest.approx(a["detail"]["fr_shock"]["total"])
+    back = ask("fr_back", loss=0.1)["tables"]["fr_back"]
+    assert sum(r["made"] for r in back) == pytest.approx(-0.1, abs=2e-3)
+    for card in ("fr_right", "fr_check", "fr_models", "fr_explains", "fr_misses", "fr_past", "fr_days", "fr_budget"):
+        got = ask(card, **({"names": 40} if card == "fr_models" else {}))
+        assert "tables" in got, (card, got)
+    assert "Could not read" in ask("fr_shock", moves="Luck 5")["detail"] and "No style" in risky.post(f"{BASE}/ask/fr_now", json={"page": "risk", "payload": {**payload, "styles": "luck"}}).json()["detail"]
+    over = ask("fr_budget", budget="Market 1, Own 100")["tables"]["fr_budget"]
+    assert [r["over"] for r in over] == [True, False]
+    for what, columns in (("exposures", 9), ("covariance", 13), ("own", 3), ("returns", 9)):
+        text = risky.post(f"{BASE}/model/{what}", json={"payload": payload}).text.splitlines()
+        assert text[0].startswith(f"# {what}, prices to") and len(text) > 10 and len(text[1].split(",")) >= columns

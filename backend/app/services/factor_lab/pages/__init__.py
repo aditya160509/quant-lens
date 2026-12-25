@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..core import ideas
-from . import bets, now, shelf, trial, unnamed
+from . import bets, model, now, shelf, trial, unnamed
 from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, published
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
@@ -15,6 +15,7 @@ PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
     "library": ("Library", "Which factors are there, and which still work?", shelf.listed),
     "test": ("Test", "Is my factor real?", trial.headline),
     "exposure": ("Exposure", "Which factors am I betting on, and did they pay?", bets.headline),
+    "risk": ("Risk model", "How much could it move, and is that right?", model.headline),
     "hidden": ("Hidden factors", "What moves these names that nobody named?", unnamed.headline),
     "factor": ("Factor", "What is this factor, and does it still work?", shelf.headline),
 }
