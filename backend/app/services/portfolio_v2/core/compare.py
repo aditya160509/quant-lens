@@ -12,6 +12,7 @@ from numba import njit
 
 from app.services.shared import metrics as M
 
+from .aims import Aim
 from .construction import Limits, weights
 from .covariance import covariance, expected
 from .simulate import Rules, Run, calendar, period_length, simulate
@@ -29,6 +30,7 @@ class Recipe:
     confidence: float = 0.95
     linkage: str = "ward"
     blend: float = 0.0
+    aim: Aim | None = None
 
 
 @dataclass
@@ -41,13 +43,13 @@ class Walk:
     failed: int = 0
 
 
-def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float = 0.0, cov: np.ndarray | None = None, own: np.ndarray | None = None) -> np.ndarray:
+def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float = 0.0, cov: np.ndarray | None = None, own: np.ndarray | None = None, bench: np.ndarray | None = None) -> np.ndarray:
     """Weights from complete returns, the last day being today."""
     cov = covariance(x, recipe.estimator, recipe.half_life) if cov is None else cov
-    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own)
+    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own, aim=recipe.aim, bench=bench)
 
 
-def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None, own=None) -> dict[str, Walk]:
+def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None, own=None, bench: np.ndarray | None = None) -> dict[str, Walk]:
     """Choose weights again at the end of each period, from the `window` days before. A holding joins once it has a full window. `choose(method, x, limits)` replaces the built-in methods; `own(x, which, day, held)` answers for the method called own."""
     days, n = returns.shape
     first = recipe.window - 1 if first is None else first
@@ -69,7 +71,7 @@ def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limit
                 continue
             use = limits.pick(full, held[m] if k and limits.turnover is not None else None)
             try:
-                got = choose(m, x, use) if choose else one(x, m, use, recipe, idle, cov, own(x, np.flatnonzero(full), t, held[m][full]) if m == "own" else None)
+                got = choose(m, x, use) if choose else one(x, m, use, recipe, idle, cov, own(x, np.flatnonzero(full), t, held[m][full]) if m == "own" else None, None if bench is None else bench[a : t + 1])
             except ValueError:
                 if m == "own":  # its writer needs to see what went wrong
                     raise
@@ -100,6 +102,16 @@ def summary(r: np.ndarray, cash: np.ndarray | None = None) -> dict[str, float | 
         "yearly": float(yearly), "volatility": float(r.std(ddof=1) * math.sqrt(252)), "sharpe": sharpe if math.isfinite(sharpe) else None,
         "sortino": float(over.mean() * 252 / down) if down > 1e-12 else None, "fall": fall, "calmar": float(yearly / -fall) if fall < -1e-9 else None,
         "worst_year": float((value[span:] / value[:-span] - 1).min()) if len(value) > span else None,
+    }
+
+
+def summaries(x: np.ndarray, cash: np.ndarray) -> dict[str, np.ndarray]:
+    """The main figures of many mixes at once, a column of daily returns for each."""
+    value = np.cumprod(1 + x, axis=0)
+    over = x - cash[:, None]
+    return {
+        "yearly": np.maximum(value[-1], 0) ** (252 / len(x)) - 1, "volatility": x.std(axis=0, ddof=1) * math.sqrt(252),
+        "sharpe": over.mean(axis=0) / over.std(axis=0, ddof=1) * math.sqrt(252), "fall": (value / np.maximum(np.maximum.accumulate(value, axis=0), 1.0)).min(axis=0) - 1,
     }
 
 

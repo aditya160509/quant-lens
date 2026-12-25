@@ -46,13 +46,13 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 0 | 0 | 100 | 7 |
+| Second pass | 10 | 0 | 90 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 122 | 4 | 100 | 21 |
+| **Total** | 132 | 4 | 90 | 21 |
 
 ## Next
 
-Research is done and building has not started on the second pass (PF-200 on). Start with its **Top** items.
+The second pass (PF-200 on) is being built, its **Top** items first.
 
 The first pass is built. What is left of it needs the owner's full data:
 
@@ -241,7 +241,7 @@ The first pass is built. What is left of it needs the owner's full data:
 
 ## Second pass (researched 2026-12-25)
 
-What the paid tools sell, what shipped in 2026 and what people ask for that the list above does not have. Nothing here is built yet. Sources and prices are in [PORTFOLIO_RESEARCH.md](PORTFOLIO_RESEARCH.md), section 13. An item that adds to an older one says what is there now.
+What the paid tools sell, what shipped in 2026 and what people ask for that the list above does not have. Sources and prices are in [PORTFOLIO_RESEARCH.md](PORTFOLIO_RESEARCH.md), section 13. An item that adds to an older one says what is there now.
 
 ### Yours to shape
 
@@ -273,10 +273,10 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Construct
 
-- [ ] PF-222 **Top** Aim at any of a dozen risks: worst fall, average fall, ulcer, falls beyond a limit, downside swings, expected shortfall, tail risk, against return or alone (skfolio has 15, Riskfolio-Lib 28; testfolio Pro sells worst fall, Calmar and ulcer)
-- [ ] PF-223 **Top** Limits on the result: earn at least, swing at most, fall at most, stay this close to a benchmark, and the best mix that meets them all (ArthaPilot v2.14; MantaRisk Risk Target; asked for on r/LETFs)
-- [ ] PF-224 **Top** Limits as in life: number of holdings, smallest holding, smallest trade, this or that but not both, whole shares (Axioma, Barra Optimizer)
-- [ ] PF-225 **Top** Limits that may bend: a price for each and which gives way first; when nothing fits, the limits that clash and by how much (Axioma constraint hierarchy, Barra soft bounds)
+- [x] PF-222 **Top** Aim at any of ten risks: volatility, downside swings, average swing, worst days, worst day, worst fall, average fall, ulcer, deepest falls and distance from the benchmark; the least of it, the most return for it, or the most return within limits (skfolio has 15, Riskfolio-Lib 28; testfolio Pro sells worst fall, Calmar and ulcer)
+- [x] PF-223 **Top** Limits on the result: earn at least, swing at most, fall at most, stay this close to a benchmark, and the best mix that meets them all (ArthaPilot v2.14; MantaRisk Risk Target; asked for on r/LETFs)
+- [x] PF-224 **Top** Limits as in life: number of holdings, smallest holding, smallest trade, this or that but not both, whole shares (Axioma, Barra Optimizer)
+- [x] PF-225 **Top** Limits that may bend: when nothing fits, the limits that clash and by how much; bend them all as little as possible, those on the result first or those on holdings first (Axioma constraint hierarchy, Barra soft bounds)
 - [ ] PF-226 Why this weight: each holding's weight split between the aim and every limit that moved it (Axioma constraint attribution. PF-83 shows only what a limit costs)
 - [ ] PF-227 Limits on risk itself: market beta between two values, a group's share of the risk, no exposure to a chosen driver (Venn, Axioma, Riskfolio-Lib)
 - [ ] PF-228 Built against a benchmark: least distance from it, most return for that distance, limits on over and underweights (Bloomberg PORT, Barra)
@@ -288,7 +288,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [ ] PF-234 Three more methods: nested clusters, hierarchical equal risk, Schur (PortfoliosLab Max, $75 a month for two of them. No evidence that they beat equal weight; the unseen years test says so on the page)
 - [ ] PF-235 A blend of methods with your own shares, tested as one method (skfolio stacking)
 - [ ] PF-236 Slide along the frontier and watch the weights, risk and past move (testfolio Interactive Frontier; EuroFolio transition map)
-- [ ] PF-237 **Top** Nearly as good: a hundred quite different mixes within a hair of the best, to choose from by taste (testfolio Allocation Explorer shows nearby weights; no tool read shows this)
+- [x] PF-237 **Top** Nearly as good: a hundred quite different mixes within a hair of the best, to choose from by taste (testfolio Allocation Explorer shows nearby weights; no tool read shows this)
 - [ ] PF-238 Copy the behaviour of a fund, an index or a portfolio with a few names of your choice, with the distance on unseen days (portfolio-lab.net index replication; testfolio Match Factors, Pro)
 - [ ] PF-239 Your own index: a list, a rule for the weights, tilts, names and groups left out, a cap, a day to refresh (Frec 0.09% a year from $5,000; Vise; Parametric. By market value needs the owner's full files)
 - [ ] PF-240 Weights from a score of your own: rank, cut, cap, neutral by group (Portfolio123; Studio strategies already give scores)
@@ -296,15 +296,15 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Backtest
 
-- [ ] PF-242 **Top** Weights by your own rules without code: conditions on a price, a fall, swings or a month, then move all or part into cash, a name or another portfolio, drawn as you edit (testfolio Tactical; portfolio-lab.net. PF-109 has three fixed rules. Reuse Build's rule editor)
+- [x] PF-242 **Top** Weights by your own rules without code: conditions on a price, a fall, swings or a month, then move all or part into cash, a name or another portfolio, drawn as you edit (testfolio Tactical; portfolio-lab.net. PF-109 has three fixed rules. Reuse Build's rule editor)
 - [ ] PF-243 Weights or on and off signals from your own file, by date, with the day they were known (portfolio-lab.net)
-- [ ] PF-244 **Top** Real borrowing: a multiple or a fixed loan, its own rate, the level of a margin call and the day it would have come; the multiple that would have been best and how badly it can go (portfolio-lab.net; testfolio Optimal Leverage; ArthaPilot)
-- [ ] PF-245 Every change of weights in a list: before, after, turnover, cost and what it earned until the next one (portfolio-lab.net)
+- [x] PF-244 **Top** Real borrowing: a multiple or a fixed loan, its own rate, the level of a margin call and the day it would have come; the multiple that would have been best and how badly it can go (portfolio-lab.net; testfolio Optimal Leverage; ArthaPilot)
+- [x] PF-245 Every change of weights in a list: before, after, turnover, cost and what it earned until the next one (portfolio-lab.net)
 - [ ] PF-246 Many streams of money: start, end, sum or share, growing with prices (testfolio. PF-106 has one)
 - [ ] PF-247 Where new money goes and where withdrawals come from: towards the targets, one name, or an order you set (testfolio Pro)
 - [ ] PF-248 All at once or spread out, over every start day and any spread, and buying only on falls with a longest wait (testfolio Pro+ $25 a month)
 - [ ] PF-249 The chance that one portfolio beats another over 1 to 20 years (ArthaPilot)
-- [ ] PF-250 **Top** Against random portfolios: a thousand drawn from the same names under the same limits, and where yours falls (skfolio has random mixes; no tool read shows the comparison)
+- [x] PF-250 **Top** Against random portfolios: a thousand drawn from the same names under the same limits, and where yours falls (skfolio has random mixes; no tool read shows the comparison)
 - [ ] PF-251 Each holding's year ranked in colour, year by year (testfolio Returns Quilt)
 - [ ] PF-252 Each holding's figures beside the whole, over the same days (testfolio Asset Stats, Pro)
 - [ ] PF-253 How long you had to wait: worst, middle and best for each length of holding, and the length that never lost (portfolio-lab.net Entry timing. PF-103 has the map of years)
@@ -317,7 +317,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [ ] PF-257 **Top** Your own drivers: any symbols, or one less another, as the things that move the portfolio, and how much of the risk is left over (testfolio custom factors; Venn; Clearwater Factor Risk Lens)
 - [ ] PF-258 The hedge that takes the unwanted drivers to zero with a few funds, tested on unseen days (multi-manager funds do this daily. PF-77 finds one fund)
 - [ ] PF-259 Hidden drivers found in the prices themselves, and the share of the risk in each (testfolio, ArthaPilot and Portfolio Visualizer, principal components)
-- [ ] PF-260 **Top** Risk rules tried on the past: cut by half after one fall, stop after another, come back when; what they saved and cost (reported for multi-manager funds, 5% and 7.5%, second-hand. PF-109 has one throttle)
+- [x] PF-260 **Top** Risk rules tried on the past: cut by half after one fall, stop after another, come back when; what they saved and cost (reported for multi-manager funds, 5% and 7.5%, second-hand. PF-109 has one throttle)
 - [ ] PF-261 Risk through time: swings, beta, bets and shares of risk, for the portfolio as it was or for today's holdings (Capitally Historical allocation)
 - [ ] PF-262 Each measure on its own scale beside the benchmark, with your own marks for good and bad (Capitally Risk Report. Its single score is left out: one number hides the cause)
 - [ ] PF-263 How much can be sold in 1, 5 and 20 days, as volume dries up (Bloomberg PORT, Risk Shell. PF-61 has the days for each holding)

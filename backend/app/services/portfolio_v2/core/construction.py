@@ -37,6 +37,10 @@ class Limits:
     groups: dict[str, tuple[np.ndarray, float, float]] = field(default_factory=dict)  # name: (which holdings, least, most)
     current: np.ndarray | None = None
     turnover: float | None = None  # one way
+    count: int | None = None  # holdings at most
+    smallest: float = 0.0  # a holding is nothing or at least this
+    step: float = 0.0  # a trade from `current` is nothing or at least this
+    apart: list[np.ndarray] = field(default_factory=list)  # of each set of holdings, one at most
 
     def __post_init__(self) -> None:
         self.least, self.most = np.asarray(self.least, float), np.asarray(self.most, float)
@@ -58,7 +62,12 @@ class Limits:
             most = np.maximum(most, self.net / max(len(most), 1))
         least = self.least[which]
         groups = {k: (m[which], min(lo, float(most[m[which]].sum())), hi) for k, (m, lo, hi) in self.groups.items() if m[which].any() and not m[which].all()}
-        return Limits(least, most, self.net, self.gross, groups, None if current is None else current[which], self.turnover if current is not None else None)
+        return Limits(least, most, self.net, self.gross, groups, None if current is None else current[which], self.turnover if current is not None else None, self.count, self.smallest, self.step, [m[which] for m in self.apart if m[which].sum() > 1])
+
+    @property
+    def whole(self) -> bool:
+        """Has a limit that is yes or no, which no smooth problem can hold."""
+        return self.count is not None or self.smallest > 0 or bool(self.apart) or (self.step > 0 and self.current is not None)
 
     @property
     def simple(self) -> bool:
@@ -292,6 +301,139 @@ def min_es(x: np.ndarray, limits: Limits, confidence: float = 0.95) -> np.ndarra
     return -got.eqlin.marginals[:n]
 
 
+def practical(solve, limits: Limits, score=None, swaps: int = 400) -> np.ndarray:
+    """Weights under limits that are yes or no. Solve without them, let the smallest go, solve again for those that stay, then swap one name at a time for as long as `score` falls.
+
+    `solve(limits)` gives the best weights within ordinary limits. With `score` the answer is the best one for every short list tried in the tests; without it, it is a good one."""
+    n = len(limits.least)
+    count = limits.count or n
+    must = limits.least > 0
+    if must.sum() > count:
+        raise Infeasible(f"{int(must.sum())} holdings have a least weight, but only {count} may be held")
+    if np.sort(limits.most)[::-1][:count].sum() < limits.net - 1e-9:
+        raise Infeasible(f"{count} holdings cannot reach {limits.net:.0%} within the most each may be")
+    if limits.smallest * max(1, int(must.sum())) > limits.net + 1e-9:
+        raise Infeasible("The smallest holding is larger than the money there is")
+
+    def among(on: np.ndarray, hold: np.ndarray | None = None) -> np.ndarray | None:
+        least = np.where(on, np.where(limits.least > 0, np.maximum(limits.least, limits.smallest), limits.least), 0.0)
+        most = np.where(on, limits.most, 0.0)
+        if hold is not None:
+            least, most = np.where(hold & on, limits.current, least), np.where(hold & on, limits.current, most)
+        try:
+            return solve(Limits(least, most, limits.net, limits.gross, limits.groups, limits.current, limits.turnover))
+        except Infeasible:
+            return None
+
+    def finish(on: np.ndarray) -> np.ndarray | None:
+        """The best weights for these names, none of them too small."""
+        while on.any():
+            w = among(on)
+            if w is None:
+                return None
+            small = on & (np.abs(w) < limits.smallest - 1e-9) & ~must
+            if not small.any():
+                return w
+            if (np.abs(w)[small] > 1e-6).any() and limits.smallest * on.sum() <= limits.net:  # large enough or gone: see which is better
+                least = np.where(on, np.maximum(limits.least, limits.smallest), 0.0)
+                try:
+                    kept = solve(Limits(least, np.where(on, limits.most, 0.0), limits.net, limits.gross, limits.groups, limits.current, limits.turnover))
+                except Infeasible:
+                    kept = None
+                fewer = on.copy()
+                fewer[np.where(small, np.abs(w), np.inf).argmin()] = False
+                less = finish(fewer)
+                if kept is None or less is None or score is None:
+                    return less if less is not None else kept
+                return kept if score(kept) <= score(less) else less
+            on = on & ~small
+        return None
+
+    def ok(on: np.ndarray) -> bool:
+        return on.sum() <= count and all(on[m].sum() <= 1 for m in limits.apart) and not (must & ~on).any()
+
+    first = among(limits.most > 0) if limits.count or limits.apart or limits.smallest else solve(Limits(limits.least, limits.most, limits.net, limits.gross, limits.groups, limits.current, limits.turnover))
+    if first is None:
+        raise Infeasible("No mix meets every limit at once")
+    on = (np.abs(first) > 1e-6) | must
+    for m in limits.apart:
+        if on[m].sum() > 1:
+            who = np.flatnonzero(m & on)
+            best = who[np.argmax(np.where(must[who], 9, np.abs(first[who])))]
+            on[who] = False
+            on[best] = True
+    while on.sum() > count:
+        w = among(on) if score is not None else None  # solving again after each cut helps little where nothing is swapped later, and costs most there
+        if w is None:
+            w = first
+        go = np.flatnonzero(on & ~must)
+        many = max(1, int(on.sum() - count) // (3 if score is not None else 1))
+        on[go[np.argsort(np.abs(w[go]))[:many]]] = False
+    best = finish(on)
+    if best is None:  # what is left cannot hold the limits: start from the names that may be largest
+        on = np.zeros(n, bool)
+        on[np.flatnonzero(must)] = True
+        for j in np.argsort(-limits.most, kind="stable"):
+            on[j] = True
+            if not ok(on):
+                on[j] = bool(must[j])
+        best = finish(on)
+    if best is None:
+        raise Infeasible("No mix meets every limit at once")
+    if score is not None and (limits.count or limits.apart or limits.smallest):
+        on, value, left, better = np.abs(best) > 1e-9, score(best), swaps, True
+        while better and left > 0:
+            better = False
+            for new in _changes(on, must):
+                if left <= 0:
+                    break
+                if not ok(new):
+                    continue
+                left -= 1
+                w = finish(new)
+                if w is not None and score(w) < value - 1e-12 * max(abs(value), 1e-12) - 1e-15:
+                    best, value, on, better = w, score(w), np.abs(w) > 1e-9, True
+                    break
+    if limits.step > 0 and limits.current is not None:  # trades too small to make are not made
+        on, hold = np.abs(best) > 1e-9, np.zeros(n, bool)
+        for _ in range(n):
+            tiny = ~hold & (np.abs(best - limits.current) > 1e-9) & (np.abs(best - limits.current) < limits.step - 1e-9)
+            if not tiny.any():
+                break
+            hold |= tiny
+            on |= hold & (np.abs(limits.current) > 1e-9)
+            w = among(on, hold)
+            if w is None:
+                break
+            best = w
+    return best
+
+
+def _changes(on: np.ndarray, must: np.ndarray):
+    """Every list one change away: a name swapped, added or let go."""
+    inside, outside = np.flatnonzero(on & ~must), np.flatnonzero(~on)
+    for j in outside:
+        for i in inside:
+            new = on.copy()
+            new[i], new[j] = False, True
+            yield new
+    for j in outside:
+        new = on.copy()
+        new[j] = True
+        yield new
+    for i in inside:
+        new = on.copy()
+        new[i] = False
+        yield new
+
+
+def _score_of(method: str, cov: np.ndarray, mu: np.ndarray, aversion: float):
+    """What a method makes as small as it can, where that can be written down in the covariance."""
+    risk = lambda w: float(np.sqrt(max(w @ cov @ w, 1e-300)))
+    sd = np.sqrt(np.diag(cov))
+    return {"min_variance": risk, "max_sharpe": lambda w: -float(w @ mu) / risk(w), "max_diversification": lambda w: -float(np.abs(w) @ sd) / risk(w), "mean_variance": lambda w: aversion * risk(w) ** 2 / 2 - float(w @ mu)}.get(method)
+
+
 def weights(
     method: str,
     x: np.ndarray,
@@ -305,9 +447,24 @@ def weights(
     budget: np.ndarray | None = None,
     blend: float = 0.0,
     own: np.ndarray | None = None,
+    aim=None,
+    bench: np.ndarray | None = None,
 ) -> np.ndarray:
     """Weights of one method; `own` holds those of the reader's own. `mu` is the expected daily return above cash. `blend` moves the answer that far towards equal weight (Tu and Zhou 2011)."""
     n = len(cov)
+    if limits.whole and method != "equal":  # equal weight is what the others are compared with, so it always holds every name
+
+        def solve(few: Limits) -> np.ndarray:
+            on = few.most - few.least > 0
+            on |= np.abs(few.least) > 0
+            if method in ("inverse_vol", "risk_parity", "hrp", "own") and not on.all():  # these give every name something, so they are asked about fewer
+                w = np.zeros(n)
+                sub = Limits(few.least[on], few.most[on], few.net, few.gross, {k: (m[on], lo, hi) for k, (m, lo, hi) in few.groups.items() if m[on].any()}, None if few.current is None else few.current[on], few.turnover)
+                w[on] = weights(method, x[:, on], cov[np.ix_(on, on)], mu[on], sub, aversion=aversion, confidence=confidence, linkage=linkage, budget=None if budget is None else budget[on], blend=blend, own=None if own is None else own[on], aim=aim, bench=bench)
+                return w
+            return weights(method, x, cov, mu, few, aversion=aversion, confidence=confidence, linkage=linkage, budget=budget, blend=blend, own=own, aim=aim, bench=bench)
+
+        return practical(solve, limits, None if blend else _score_of(method, cov, mu, aversion))
     if method == "equal":
         w = np.full(n, 1 / n)
     elif method == "inverse_vol":
@@ -327,6 +484,10 @@ def weights(
         w = quad(cov * aversion, mu, limits)
     elif method == "min_es":
         w = min_es(x, limits, confidence)
+    elif method == "aim":
+        from .aims import solve as reach
+
+        w = reach(aim, x, cov, mu, limits, bench)[0]
     elif method == "own" and own is not None:
         w = np.asarray(own, float)
         if not np.isfinite(w).all() or w.sum() <= 1e-9:

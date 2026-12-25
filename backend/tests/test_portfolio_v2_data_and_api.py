@@ -217,6 +217,30 @@ def test_switch_rules_do_not_know_what_comes_next(client):
     assert max(abs(whole[k] / cut[k] - 1) for k in both) < 1e-9
 
 
+def test_own_rules_equal_the_built_in_one_and_do_not_know_what_comes_next(client):  # PF-242, PF-245
+    pid = _make(client)["id"]
+    ask = lambda card, options=None, **payload: client.post(f"{BASE}/ask/{card}", json={"page": "backtest", "payload": {"portfolio_id": pid, "early": "spread", **payload}, "options": options or {}})
+    mine = ask("own_rules", {"check": "day"}).json()
+    theirs = next(r for r in ask("switches").json()["tables"]["bt_switches"] if r["rule"].startswith("Out below"))
+    assert mine["detail"]["own_rules"]["ruled"]["yearly"] == pytest.approx(theirs["yearly"], abs=1e-9)
+    whole = {r["date"]: r for r in mine["tables"]["bt_switch_list"]}
+    last = sorted(whole)[len(whole) // 2]
+    early = ask("own_rules", {"check": "day"}, end=last).json()["tables"]["bt_switch_list"]
+    assert all(whole[r["date"]]["to"] == r["to"] for r in early) and len(early) >= len(whole) // 2 - 1
+    ruled = np.prod([1 + r["ruled"] for r in mine["tables"]["bt_switch_list"]])
+    assert ruled == pytest.approx(mine["tables"]["bt_own"][-1]["ruled"], rel=0.25)  # what came before the first switch is left out
+    two = [{"if": "month", "value": "5, 6", "move": 50, "into": "cash"}, {"if": "formula", "of": "SPY", "text": "close < sma(close, 50)", "move": 100, "into": "AGG"}]
+    d = ask("own_rules", {"rules": json.dumps(two)}).json()["detail"]["own_rules"]
+    assert d["said"] == ["It is May or June", "close < sma(close, 50) on SPY"] and all(0 < v < 1 for v in d["in_force"])
+    for bad in ('[{"if": "magic"}]', "nonsense", '[{"if": "formula", "of": "SPY", "text": "clos <"}]', '[{"into": "NOPE"}]'):
+        assert ask("own_rules", {"rules": bad}).status_code == 422
+    assert ask("borrowing", {"times": 4.5}).status_code == 422 and "call at once" in ask("borrowing", {"times": 4.5}).json()["detail"]
+    kept = ask("borrowing", {"times": 1}).json()["detail"]["borrowing"]
+    assert kept["own"]["yearly"] == pytest.approx(kept["plain"]["yearly"])
+    assert ask("cutting", {"levels": "10 to 50, 20 to 60"}).status_code == 422
+    assert ask("random", {"runs": 200, "drawn": "weights"}, early="estimate").status_code in (200, 422)
+
+
 def test_a_card_answers_again_with_its_own_settings(client):
     pid = _make(client)["id"]
     ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})

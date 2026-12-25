@@ -88,6 +88,18 @@ export function Pairs({ rows, a, b, format, onPick, tones, top }: { rows: Pair[]
   );
 }
 
+/** From the least to the most for each row on one scale, with a mark on where it is. */
+export function Ranges({ rows, band, mark, format }: { rows: { label: string; lo: number; hi: number; at: number }[]; band: string; mark: string; format: (v: number) => string }) {
+  const lo = Math.min(0, ...rows.map((r) => r.lo)), hi = Math.max(...rows.map((r) => r.hi), 0.01), x = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
+  return (
+    <div className="pf-drift" role="table" aria-label={band}>
+      <div className="pf-pairs-key" role="row"><span role="columnheader"><i className="band" />{band}</span><span role="columnheader"><i className="end" />{mark}</span></div>
+      {rows.map((r) => <div key={r.label} role="row" className="pf-pair"><span role="rowheader">{r.label}</span><span className="pf-drift-track" aria-hidden="true"><s style={{ left: x(r.lo), width: `calc(${x(r.hi)} - ${x(r.lo)})` }} /><i className="end" style={{ left: x(r.at) }} /></span>
+        <span role="cell" className="num">{format(r.at)}</span><span role="cell" className="num" data-was>{`${format(r.lo)} to ${format(r.hi)}`}</span></div>)}
+    </div>
+  );
+}
+
 /** An amount of money, typed. */
 export function Amount({ label, value, onChange, least = 0 }: { label: string; value: number; onChange: (v: number) => void; least?: number }) {
   const [typed, setTyped] = useState<string | null>(null);

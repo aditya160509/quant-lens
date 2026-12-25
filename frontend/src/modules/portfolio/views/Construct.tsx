@@ -15,7 +15,7 @@ import { metaOf, useOptions } from "../card";
 import { Card, change, day, f2, found, gained, Grid, Leads, odds, Pairs, pct, pts, rowsOf, Say, type Row } from "./parts";
 
 type Stats = { volatility: number; return: number; sharpe: number | null };
-type Weights = { method: string; cash: number; was: Stats; then: Stats; turnover: number; raised: boolean; estimated: string[] };
+type Weights = { method: string; cash: number; was: Stats; then: Stats; turnover: number; raised: boolean; estimated: string[]; count: number; gave: { limit: string; at: number; needs: number }[] };
 export function WeightsView({ rows, result }: ViewProps) {
   const d = found<Weights>(result, "weights"), act = useDo(), router = useRouter(), id = metaOf(result).portfolio.id;
   const use = () => void act.targets(id, Object.fromEntries(rows.map((r) => [String(r.ref), Number(r.then)])), d?.cash, () => router.push(featureHref("pfrebalance")));
@@ -23,6 +23,7 @@ export function WeightsView({ rows, result }: ViewProps) {
     <div className="pf-top"><Leads items={[[pct(d.then.volatility, 1), `Volatility, now ${pct(d.was.volatility, 1)}`], [f2(d.then.sharpe), `Expected Sharpe, now ${f2(d.was.sharpe)}`], [pct(d.turnover, 0), "To trade"], d.cash > 0.001 ? [pct(d.cash, 0), "Kept in cash"] : null]} />
       <button type="button" className="btn sm" onClick={use}>Use as targets</button></div>
     <Pairs a="Now" b={d.method} format={(v) => pct(v, 1)} rows={rows.map((r) => ({ label: String(r.name), a: r.now as number, b: r.then as number, note: `${pct(r.risk, 0)} of the risk, ${gained(r.trade)} to trade` }))} />
+    {d.gave?.length ? <Say>{`Not every limit could hold. ${d.gave.map((g) => `${g.limit} ${pct(g.at, 1)} became ${pct(g.needs, 1)}`).join("; ")}.`}</Say> : null}
     {d.raised ? <Say>The most in one holding is too low for this many holdings, so it was raised to fit.</Say> : null}
   </> : null}</Card>;
 }

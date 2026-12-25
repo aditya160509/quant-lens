@@ -192,6 +192,49 @@ def without(c: Ctx, o: dict) -> Answer:
     return a
 
 
+@card("backtest", "random", {"bt_random": out("Against random portfolios", "pfRandom", yearly=("Return a year", PCT, "value"), volatility=("Volatility", PCT, "x"), sharpe=("Sharpe", RATIO, "value"), fall=("Worst fall", PCT, "value"))},
+      (Opt("drawn", "Drawn at random", "names", kind="choice", choices=(("names", "Other names, your weights"), ("weights", "Other weights, your names"), ("both", "Both"))), Opt("pool", "Choose from", "all", kind="choice", choices=(("all", "Everything with prices"), ("funds", "Common funds"), ("list", "My list")), needs=("drawn", ("names", "both"))),
+       Opt("names", "My list", "", kind="text", needs=("pool", "list")), Opt("runs", "Portfolios", 500, 200, 5000, 100), Opt("of", "Judged by", "sharpe", kind="choice", choices=(("sharpe", "Sharpe"), ("yearly", "Return"), ("fall", "Worst fall")))))
+def random(c: Ctx, o: dict) -> Answer:
+    """Was it the names, or the weights? The same number of holdings drawn blindly, traded by the same rules over the same days."""
+    from .construct import COMMON_FUNDS, refs_of
+
+    a, t = Answer(), test(c)
+    if t.walk is not None:
+        raise ValueError("Choose fixed weights to compare with random portfolios")
+    held = np.flatnonzero(np.abs(t.w) > 1e-9)
+    size, sizes = t.w[held], len(held)
+    if sizes < 2:
+        raise ValueError("Needs two holdings")
+    if t.gap[:, held].any():
+        raise ValueError("Start when all of the holdings trade to compare with random portfolios")
+    rng, runs, x = np.random.default_rng(11), int(o["runs"]), t.r[:, held]
+    if o["drawn"] != "weights":
+        known = panel.known()
+        refs = {"all": sorted(known), "funds": [r for r in COMMON_FUNDS if r in known], "list": refs_of(o["names"])}[o["pool"]]
+        r = panel.prices(refs).pct_change(fill_method=None).reindex(t.dates)
+        full = r.columns[(r.notna().mean() > 0.995).to_numpy()]
+        if len(full) < sizes + 2:
+            raise ValueError(f"Only {len(full)} names have prices over these days. Shorten the period or choose from more.")
+        x = np.nan_to_num(r[full].to_numpy())
+    n = x.shape[1]
+    long = bool((size > 0).all())
+    if o["drawn"] != "names" and not long:
+        raise ValueError("Random weights are drawn for portfolios without shorts")
+    got = []
+    for _ in range(runs):
+        who = np.arange(n) if o["drawn"] == "weights" else rng.choice(n, sizes, replace=False)
+        w = size if o["drawn"] == "names" else rng.dirichlet(np.ones(sizes)) * size.sum()
+        got.append(simulate(x[:, who], w, t.dates, t.rules, cash=t.cash).returns)
+    mine = compare.summary(main(c).returns, t.cash)
+    keep = ("yearly", "volatility", "sharpe", "fall")
+    all_ = compare.summaries(np.array(got).T, t.cash)
+    a.tables["bt_random"] = [{k: all_[k][i] for k in keep} for i in range(runs)]
+    beats = {k: float(np.mean(mine[k] > all_[k])) for k in ("yearly", "sharpe", "fall")}
+    a.detail = {"drawn": o["drawn"], "from": n, "size": sizes, "of": o["of"], "own": {k: mine[k] for k in keep}, "beats": beats, "middle": {k: float(np.median(all_[k])) for k in keep}, "runs": runs, "survivors": o["drawn"] != "weights" and o["pool"] == "all"}
+    return a
+
+
 def _hash(c: Ctx) -> str:
     return hashlib.sha256(json.dumps(["backtest", {k: v for k, v in c.p.items() if k != "portfolio_id"}, c.book.refs, [round(float(x), 4) for x in test(c).w]], sort_keys=True, default=str).encode()).hexdigest()[:20]
 

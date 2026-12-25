@@ -10,11 +10,13 @@ import pytest
 import statsmodels.api as sm
 
 from app.services.portfolio_v2.core import (
+    aims,
     compare,
     construction,
     evidence,
     inside,
     ledger,
+    moves,
     orders,
     plan,
     risk,
@@ -178,6 +180,108 @@ def test_blend_moves_part_of_the_way_to_equal_weight(x):
 
 
 # --- estimates --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("goal", ["least", "ratio"])
+@pytest.mark.parametrize("risk_", list(aims.RISKS))
+def test_no_change_of_weights_beats_the_answer(x, goal, risk_):  # PF-222
+    cov, bench, limits, rng = covariance(x), x[:, :3].mean(axis=1) * 1.3, Limits.free(8, 0.5), np.random.default_rng(1)
+    mu = expected(x, cov)
+    w, _ = aims.solve(aims.Aim(goal, risk_), x, cov, mu, limits, bench)
+    score = lambda v: aims.measure(risk_, x, v, cov, 0.95, bench) / (1 if goal == "least" else max(v @ mu, 1e-12))
+    assert not limits.broken(w)
+    for size in (1, 0.3, 0.05, 0.01):
+        for _ in range(150):
+            v = (1 - size) * w + size * rng.dirichlet(np.ones(8))
+            assert v.max() > 0.5 or score(v) >= score(w) * (1 - 1e-6)
+
+
+@pytest.mark.parametrize("ours, theirs", [("es", "CVAR"), ("fall", "MAX_DRAWDOWN"), ("average_fall", "AVERAGE_DRAWDOWN"), ("ulcer", "ULCER_INDEX"), ("deep_falls", "CDAR"), ("worst_day", "WORST_REALIZATION")])
+def test_least_risk_matches_skfolio(x, ours, theirs):  # PF-222
+    from skfolio import RiskMeasure
+    from skfolio.optimization import MeanRisk
+
+    w = aims.solve(aims.Aim("least", ours), x, covariance(x), np.zeros(8), Limits.free(8))[0]
+    v = MeanRisk(risk_measure=getattr(RiskMeasure, theirs)).fit(x).weights_
+    a, b = (aims.measure(ours, x, q, np.eye(8)) for q in (w, v))
+    assert a == pytest.approx(b, rel=1e-3) and a <= b * (1 + 1e-6)
+
+
+def test_limits_on_the_result_hold_and_clashing_ones_are_named(x):  # PF-223, PF-225
+    cov = covariance(x)
+    mu, limits = expected(x, cov), Limits.free(8)
+    least = aims.measure("volatility", x, construction.weights("min_variance", x, cov, mu, limits), cov)
+    caps = {"volatility": least * 1.1, "fall": 0.075}
+    w = aims.solve(aims.Aim("most", caps=caps), x, cov, mu, limits)[0]
+    for k, v in caps.items():
+        assert aims.measure(k, x, w, cov) <= v * (1 + 1e-5)
+    on_line = construction.frontier(cov, mu, limits, 400)
+    fits = [v @ mu for v in on_line if aims.measure("volatility", x, v, cov) <= least * 1.1]
+    assert aims.solve(aims.Aim("most", caps={"volatility": least * 1.1}), x, cov, mu, limits)[0] @ mu == pytest.approx(max(fits), rel=2e-3)
+    asked = aims.Aim("most", caps={"volatility": least * 0.8})
+    with pytest.raises(construction.Infeasible, match="Volatility at most"):
+        aims.solve(asked, x, cov, mu, limits)
+    asked.bend = "all"
+    w, gave = aims.solve(asked, x, cov, mu, limits)
+    assert [g.limit for g in gave] == ["Volatility at most"] and gave[0].needs == pytest.approx(least, rel=2e-3)
+    held = Limits(np.zeros(8), np.full(8, 0.2))
+    tight = aims.measure("volatility", x, construction.weights("min_variance", x, cov, mu, held), cov)
+    between = aims.Aim("least", caps={"volatility": (least + tight) / 2}, bend="holdings")
+    w, gave = aims.solve(between, x, cov, mu, held)
+    assert gave and all("most" in g.limit and "Volatility" not in g.limit for g in gave) and aims.measure("volatility", x, w, cov) <= (least + tight) / 2 * (1 + 1e-4)
+
+
+@pytest.mark.parametrize("method", ["min_variance", "max_sharpe", "mean_variance"])
+def test_a_short_list_is_the_best_one_there_is(x, method):  # PF-224
+    from itertools import combinations
+
+    cov = covariance(x)
+    mu = expected(x, cov)
+    score = construction._score_of(method, cov, mu, 5.0)
+
+    def best(size, smallest=0.0, apart=()):
+        out = np.inf
+        for k in range(1, size + 1):
+            for names in combinations(range(8), k):
+                if any(sum(j in s for j in names) > 1 for s in apart):
+                    continue
+                on = np.isin(np.arange(8), names)
+                try:
+                    out = min(out, score(construction.weights(method, x, cov, mu, Limits(on * smallest, on * 0.6))))
+                except construction.Infeasible:
+                    continue
+        return out
+
+    for size, smallest, apart in ((3, 0.0, ()), (4, 0.15, ()), (8, 0.0, ((0, 1), (2, 3))), (3, 0.1, ((0, 1, 2),))):
+        w = construction.weights(method, x, cov, mu, Limits(np.zeros(8), np.full(8, 0.6), count=size, smallest=smallest, apart=[np.isin(np.arange(8), s) for s in apart]))
+        on = np.abs(w) > 1e-9
+        assert on.sum() <= size and w.sum() == pytest.approx(1) and w[on].min() >= smallest - 1e-7 and all(on[list(s)].sum() <= 1 for s in apart)
+        assert score(w) == pytest.approx(best(size, smallest, apart), rel=1e-6)
+
+
+@pytest.mark.parametrize("method", [m for m in construction.METHODS if m != "equal"])
+def test_every_method_keeps_the_practical_limits(x, method):  # PF-224
+    cov = covariance(x)
+    mu, now = expected(x, cov), np.full(8, 1 / 8)
+    w = construction.weights(method, x, cov, mu, Limits(np.zeros(8), np.full(8, 0.7), count=4, smallest=0.08))
+    assert (np.abs(w) > 1e-9).sum() <= 4 and w[w > 1e-9].min() >= 0.08 - 1e-7 and w.sum() == pytest.approx(1)
+    w = construction.weights(method, x, cov, mu, Limits(np.zeros(8), np.full(8, 0.7), current=now, step=0.04))
+    trade = np.abs(w - now)
+    assert ((trade < 1e-7) | (trade > 0.04 - 1e-7)).all() and w.sum() == pytest.approx(1)
+
+
+def test_nearly_as_good_mixes_are_different_and_no_worse(x):  # PF-237
+    cov, limits = covariance(x), Limits.free(8)
+    mu = expected(x, cov)
+    w = construction.weights("max_sharpe", x, cov, mu, limits)
+    low, high, mixes = aims.nearly(w, cov, limits, 0.03, mu)
+    vol = lambda v: np.sqrt(v @ cov @ v)
+    assert len(mixes) >= 4 and (low <= w + 1e-9).all() and (w <= high + 1e-9).all() and (high - low).max() > 0.05
+    for v in mixes:
+        assert vol(v) <= vol(w) * 1.03 * (1 + 1e-6) and v @ mu >= w @ mu * 0.97 - 1e-9 and np.abs(v - w).sum() / 2 > 0.02 and (v >= low - 1e-6).all() and (v <= high + 1e-6).all()
+    two = np.array([[0.04, 0.0], [0.0, 0.04]]) / 252  # least risk is half and half; 3% worse is where w^2 + (1-w)^2 = 1.03^2 / 2
+    low, high, _ = aims.nearly(np.array([0.5, 0.5]), two, Limits.free(2), 0.03, tries=0)
+    np.testing.assert_allclose(high, 0.5 + np.sqrt((1.03**2 - 1) / 4), atol=1e-5)
 
 
 def test_gerber_and_weighted_covariance_match_skfolio_and_pandas(x):
@@ -608,3 +712,56 @@ def test_methods_are_compared_at_the_same_risk():
         assert all((gaps[:, j].mean() > 0) == (sharpe(r[:, j + 1]) > sharpe(r[:, 0])) for j in range(8))
         called += evidence.best_by_luck(gaps, 200, 5, seed=i)[0] < 0.1
     assert called / 200 < 0.16  # one in ten is what was asked for
+
+
+def test_a_loan_by_hand_and_the_day_the_lender_calls():  # PF-244
+    value, share, called = moves.loan(np.array([0.1, -0.2, -0.2, 0.1]), np.zeros(4), 2.0, 0.0, 0.3, 2.0)
+    # 2.0 of assets, 1.0 owed: 2.2 leaves 1.2; 1.76 leaves 0.76 (43%); 1.408 leaves 0.408 (29%), called and sold to 0.816; 0.8976 leaves 0.4896
+    np.testing.assert_allclose(value, [1, 1.2, 0.76, 0.408, 0.4896])
+    assert called.tolist() == [False, False, True, False] and share[2] == pytest.approx(0.5) and share[0] == pytest.approx(1 / 2.2)
+    value, _, called = moves.loan(np.array([-0.6, 0.5]), np.zeros(2), 2.0, 0.0, 0.3, 2.0)
+    assert value.tolist() == [1, 0, 0] and called[0]
+    yearly = moves.loan(np.zeros(252), np.full(252, 0.0001), 2.0, 0.0252, 0.3, 2.0)[0][-1]
+    assert yearly == pytest.approx(2 - 1.0002**252)
+    np.testing.assert_allclose(moves.kept(np.array([0.01, -0.02]), np.array([0.0001, 0.0001]), 2, 0.0252), [0.02 - 0.0002, -0.04 - 0.0002])
+    calls = [moves.loan_chance(np.array([0.01, -0.01] * 200) * 1.5, np.zeros(400), 3, k, 0.01, 0.25)[0] for k in (1.2, 2, 3)]
+    assert calls[0] <= calls[1] <= calls[2] and calls[2] > 0.5
+
+
+def test_cutting_equals_a_plain_loop_and_finds_nothing_in_shuffled_days(x):  # PF-260
+    r, idle = x.mean(axis=1), np.full(900, 0.0001)
+    falls, sizes, lag, cost = [0.02, 0.05], [0.5, 0.0], 1, 0.001
+    got, held = moves.cut(r, idle, np.array(falls), np.array(sizes), 0.5, 0, lag, cost)
+    v = top = plain = high = low = 1.0
+    level, size, orders = None, 1.0, {}
+    for t in range(900):
+        new = orders.get(t, 1.0)
+        day = new * r[t] + (1 - new) * idle[t] - abs(new - size) * cost
+        size = new
+        assert got[t] == pytest.approx(day) and held[t] == size
+        v, plain = v * (1 + day), plain * (1 + r[t])
+        top, high = max(top, v), max(high, plain)
+        deepest = max((k for k, f in enumerate(falls) if 1 - v / top >= f), default=None)
+        if deepest is not None and (level is None or deepest > level):
+            level, low = deepest, plain
+        elif level is not None:
+            low = min(low, plain)
+            if plain >= low + 0.5 * (high - low):
+                level, top = None, v
+        orders[t + lag + 1] = 1.0 if level is None else sizes[level]
+    assert 0 < (held < 1).mean() < 1
+    rng, gaps = np.random.default_rng(5), []
+    for _ in range(60):  # days with no memory: cutting only takes away, or the rule would be seeing what comes next
+        z = rng.standard_normal(2500) * 0.01 + 0.0004
+        y, _ = moves.cut(z, np.zeros(2500), np.array([0.05, 0.075]), np.array([0.5, 0.0]), 0.5, 0, 1, 0.0)
+        gaps.append(evidence.at_same_risk(y, z, np.zeros(2500)).mean() * 252)
+    assert np.mean(gaps) < 0.005
+
+
+def test_figures_of_many_mixes_are_those_of_each(x):
+    cash = np.full(900, 0.00005)
+    many = compare.summaries(x, cash)
+    for j in range(8):
+        one = compare.summary(x[:, j], cash)
+        for k, v in many.items():
+            assert v[j] == pytest.approx(one[k], rel=1e-9)

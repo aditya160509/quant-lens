@@ -37,7 +37,7 @@ export function useOptions(card: string, result: FeatureResult): [Values, (chang
 
 type Answered = { tables: FeatureResult["tables"]; charts: FeatureResult["charts"]; detail: Values; options: Values; took: number };
 /** Settings a card shows in its own body, so its menu leaves them out. */
-const INSIDE: Record<string, string[]> = { whatif: ["weights"], scenario: ["shocks", "follow", "level"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], money: ["start", "monthly"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
+const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], whatif: ["weights"], scenario: ["shocks", "follow", "level"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], money: ["start", "monthly"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
 
 /** A card answered with the settings on it. The page's own answer is used while they are the ones it started with. */
 export function usePortfolioCard({ item, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: ReactNode; busy?: boolean } {

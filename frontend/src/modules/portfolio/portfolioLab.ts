@@ -27,7 +27,7 @@ const page = (id: string, ...more: string[]): Page => ({ id, label: CATALOG[`pf$
 const PAGES: Page[] = [page("performance"), page("risk"), page("stress"), page("construct"), { ...page("backtest", "pfplan"), label: "Backtest and plan" }, page("rebalance")];
 
 const V = group(() => import("./views/Overview") as Promise<Record<string, unknown>>), P = group(() => import("./views/Performance") as Promise<Record<string, unknown>>), R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>), S = group(() => import("./views/Stress") as Promise<Record<string, unknown>>);
-const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>);
+const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>), X = group(() => import("./views/Choices") as Promise<Record<string, unknown>>), M = group(() => import("./views/Moves") as Promise<Record<string, unknown>>);
 registerViews({
   pfValue: V.ValueLine, pfActions: V.Actions, pfHoldings: V.Holdings, pfAllocation: V.Allocation, pfChanges: V.ChangesView, pfGuard: V.GuardView,
   pfEarned: P.EarnedView, pfGrowth: P.GrowthView, pfPeriods: P.PeriodsView, pfYears: P.YearsView, pfMonths: P.MonthsView, pfAdded: P.AddedView, pfSources: P.SourcesView, pfByGroup: P.ByGroupView, pfSkill: P.SkillView, pfFactors: P.FactorsView, pfUntouched: P.UntouchedView, pfFalls: P.FallsView, pfUnder: P.UnderView, pfRolling: P.RollingView, pfLots: P.LotsView,
@@ -37,6 +37,8 @@ registerViews({
   pfBacktest: B.BacktestLine, pfStats: B.StatsView, pfVerdict: B.VerdictView, pfRules: B.RulesView, pfTiming: B.TimingView, pfStartEnd: B.StartEnd, pfCosts: B.CostsView, pfTax: B.TaxView, pfMoney: B.MoneyView, pfSwitches: B.SwitchesView, pfSwitchLines: B.SwitchLines,
   pfPlan: L.PlanView, pfPlanOut: L.PlanOut, pfSpending: L.SpendingView, pfSpendRates: L.SpendRates, pfSaving: L.SavingView, pfPlanGuards: L.PlanGuards,
   pfNames: T.NamesView, pfNamesTable: T.NamesTable, pfNameLimits: T.NameLimits, pfTogether: T.TogetherView, pfCapacity: T.CapacityView, pfWithout: T.WithoutView, pfPaper: T.PaperView, pfPaperBy: T.PaperBy, pfStrategyOrders: T.StrategyOrders,
+  pfOwnRules: M.OwnRules, pfSwitchList: M.SwitchList, pfBorrow: M.BorrowView, pfBorrowLevels: M.BorrowLevels, pfCut: M.CutView, pfCutWays: M.CutWays,
+  pfResultRisks: X.ResultRisks, pfNear: X.NearView, pfRandom: X.RandomView,
   pfOrders: O.OrdersView, pfDrift: O.DriftView, pfWorthIt: O.WorthIt, pfLotsSold: O.LotsSold, pfHarvest: O.HarvestView,
 }, ["pfValue", "pfAllocation", "pfEarned", "pfGrowth", "pfMonths", "pfUnder", "pfRolling", "pfUntouched", "pfVolatility", "pfVolLine", "pfLossLine", "pfFallChance", "pfTree", "pfTail", "pfTailHoldings", "pfCrisisPath", "pfJump", "pfFrontier", "pfMethodLines", "pfWeightsTime", "pfJumps", "pfMixPoints", "pfBet", "pfBacktest", "pfVerdict", "pfTiming", "pfCosts", "pfMoney", "pfSwitchLines", "pfPlan", "pfPlanOut", "pfSpendRates", "pfPaper"]);
 registerAlternates({ pfNames: [{ label: "Every name", view: "pfNamesTable" }], pfShares: [{ label: "Every figure", view: "pfSharesTable" }], pfCorrelation: [{ label: "Tree", view: "pfTree" }] });
@@ -71,16 +73,17 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "hedge", label: "Hedges", items: [put("hedge", "hedge", 12)] },
   ] },
   pfconstruct: { sections: [
-    { id: "weights", label: "Weights", items: [put("weights", "weights", 6), put("frontier", "frontier", 6), put("method_weights", "weights", 12), put("binding", "binding", 12, { always: false })] },
+    { id: "weights", label: "Weights", items: [put("weights", "weights", 6), put("frontier", "frontier", 6), put("method_weights", "weights", 12), put("binding", "binding", 12, { always: false }), put("near", "near", 12), put("result_risks", "result_risks", 12)] },
     { id: "unseen", label: "On unseen years", items: [put("methods", "methods", 12), also("method_lines", "methods", 8), put("jumps", "over_time", 4), put("weights_time", "over_time", 6), put("estimates", "estimates", 6)] },
     { id: "choose", label: "Choose from more", items: [put("best_mix", "best_mix", 12), also("mix_points", "best_mix", 5), put("add", "add", 7)] },
     { id: "size", label: "Size", items: [put("bet", "bet", 12)] },
-  ], drop: ["frontier_points"] },
+  ], drop: ["frontier_points", "near_mixes"] },
   pfbacktest: { sections: [
-    { id: "result", label: "Result", items: [put("bt_growth", "result", 8), put("bt_verdict", "verdict", 4), put("bt_stats", "result", 12, { view: "pfStats" }), put("bt_start_end", "start_end", 12), put("bt_without", "without", 12)] },
+    { id: "result", label: "Result", items: [put("bt_growth", "result", 8), put("bt_verdict", "verdict", 4), put("bt_stats", "result", 12, { view: "pfStats" }), put("bt_start_end", "start_end", 12), put("bt_random", "random", 12), put("bt_without", "without", 12)] },
     { id: "rules", label: "Rebalancing", items: [put("bt_rules", "rules", 12), put("bt_timing", "timing", 6), put("bt_costs", "costs", 6), put("bt_weights", "weights_time", 12)] },
     { id: "money", label: "Money and tax", items: [put("bt_money", "money", 12), put("bt_tax", "after_tax", 12)] },
-    { id: "switch", label: "Switching", items: [put("bt_switches", "switches", 12), also("bt_switch_lines", "switches", 12)] },
+    { id: "switch", label: "Rules", items: [put("bt_own", "own_rules", 12), also("bt_switch_list", "own_rules", 12), put("bt_switches", "switches", 12), also("bt_switch_lines", "switches", 12), put("bt_cut", "cutting", 12), also("bt_cut_ways", "cutting", 12)] },
+    { id: "borrow", label: "Borrowing", items: [put("bt_borrow", "borrowing", 12), also("bt_borrow_levels", "borrowing", 12)] },
     { id: "history", label: "History", items: [put("bt_months", "calendar", 12), put("bt_falls", "calendar", 12), put("bt_rolling", "calendar", 12)] },
   ] },
   pfplan: { sections: [

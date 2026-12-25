@@ -109,6 +109,7 @@
 .pf-drift-track { position: relative; height: 18px; }
 .pf-drift-track::before { content: ""; position: absolute; inset: 8px 0 auto; height: 1px; background: var(--line); }
 .pf-drift-track s { position: absolute; top: 5px; height: 8px; border-radius: 3px; background: var(--hover); }
+.pf-pairs-key i.band { width: 14px; height: 8px; border-radius: 3px; background: var(--hover); }
 .pf-drift-track u, .pf-pairs-key i.aim { width: 2px; border-radius: 0; background: var(--text-2); }
 .pf-drift-track u { position: absolute; top: 2px; height: 14px; margin-left: -1px; }
 .pf-drift-track i { position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }
@@ -213,3 +214,11 @@
   .pf-ctx > .pf-print { display: block; }
   .pf-pick, .pf-top select, .pf-take { display: none; }
 }
+
+.pf-rules { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
+.pf-rules li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; }
+.pf-rules b { font-weight: 400; color: var(--text-3); }
+.pf-rules select { width: auto; }
+.pf-box { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); }
+.pf-box i { font-style: normal; }
+.pf-tall { max-height: 380px; overflow: auto; }
