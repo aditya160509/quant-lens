@@ -86,7 +86,7 @@ Tick items here only. The plan is in [PLAN.md](PLAN.md).
 - [ ] Build: see [FEATURES_FACTORS.md](FEATURES_FACTORS.md), PCA included (its Fix first part comes before any screen); ship and tag `factors-v1`
 
 ## Step 4: Volatility
-Old plan and engine dropped 2026-12-25 (owner). A researched list for a fresh lab, built from nothing old, is in [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md); building it is not decided.
+Old plan and engine dropped 2026-12-25 (owner). The owner had the fresh lab built from 2026-12-25 on: [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md).
 
 ## Step 5: PCA
 Merged into Factors as a section (2026-11-17). See Step 3.

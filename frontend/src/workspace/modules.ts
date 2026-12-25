@@ -1,4 +1,4 @@
-import { BrainCircuit, CandlestickChart, FlaskConical, Layers, ListFilter, PieChart, type LucideIcon } from "@/kit/icons";
+import { BrainCircuit, CandlestickChart, FlaskConical, Layers, ListFilter, PieChart, Waves, type LucideIcon } from "@/kit/icons";
 
 export type ModuleLink = { id: string; label: string; href: string; icon: LucideIcon; blurb: string; pages?: { label: string; href: string }[] };
 
@@ -19,6 +19,8 @@ export const MODULES: ModuleLink[] = [
   { id: "factors", blurb: "What moves returns, and what still works", label: "Factors", href: "/factors", icon: Layers, pages: [
     { label: "Overview", href: "/factors" }, { label: "Library", href: "/factors/library" }, { label: "Factor", href: "/factors/factor" }, { label: "Test", href: "/factors/test" },
     { label: "Exposure", href: "/factors/exposure" }, { label: "Risk model", href: "/factors/risk" }, { label: "Combine", href: "/factors/combine" }, { label: "Hidden factors", href: "/factors/hidden" }] },
+  { id: "volatility", blurb: "How much things move, and how much they will", label: "Volatility", href: "/volatility", icon: Waves, pages: [
+    { label: "Name", href: "/volatility" }, { label: "Forecast", href: "/volatility/forecast" }] },
   { id: "ml", blurb: "Models, risk and allocation", label: "ML", href: "/ml", icon: BrainCircuit, pages: [
     { label: "Overview", href: "/ml" },
     { label: "Validate", href: "/ml/validate" }, { label: "Alpha", href: "/ml/alpha" }, { label: "Volatility & risk", href: "/ml/volatility" },

@@ -273,7 +273,7 @@ Build list: [FEATURES_FACTORS.md](FEATURES_FACTORS.md), 10 batches, 28 items. Or
 
 ### Step 4: Volatility
 
-Old plan and engine dropped 2026-12-25 (owner). A researched list for a fresh lab, built from nothing old, is in [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md); building it is not decided. The market states live in `services/shared/regimes.py`.
+Old plan and engine dropped 2026-12-25 (owner). The owner had the fresh lab built from 2026-12-25 on: [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md). The market states live in `services/shared/regimes.py`.
 
 ### Step 5: PCA
 

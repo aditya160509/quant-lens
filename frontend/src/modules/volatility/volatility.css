@@ -1,0 +1,18 @@
+/* What only Volatility has. The rest is Portfolio's and Factors'. */
+.vo-own { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.vo-own select { width: auto; }
+.vo-own .vo-names { width: min(320px, 60vw); }
+.vo-own .num { width: 72px; }
+.vo-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.vo-chips button { height: 28px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 14px; background: none; font-size: 12.5px; color: var(--text-3); cursor: pointer; }
+.vo-chips button:hover { color: var(--text); }
+.vo-chips button[aria-pressed="true"] { border-color: transparent; background: var(--fill-2); color: var(--text); font-weight: 550; }
+.vo-long { display: grid; gap: 6px; width: 100%; font-size: 12.5px; color: var(--text-2); }
+.vo-place { grid-template-columns: 90px 40px; }
+.vo-facts { display: grid; margin: 0; }
+.vo-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+.vo-facts > div:first-child { border-top: 0; }
+.vo-facts dt { color: var(--text-3); }
+.vo-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.vo-solid { min-height: 420px; }
+@media (max-width: 760px) { .vo-chips button { height: 36px; } .vo-place { grid-template-columns: 60px 40px; } }
