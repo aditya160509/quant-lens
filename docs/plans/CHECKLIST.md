@@ -87,6 +87,7 @@ Tick items here only. The plan is in [PLAN.md](PLAN.md).
 
 ## Step 4: Volatility
 Old plan and engine dropped 2026-12-25 (owner). The owner had the fresh lab built from 2026-12-25 on: [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md).
+- [x] Eight pages, about 100 cards, data, checks and links to the other labs, 2026-12-25. What is only partly done says so in that file.
 
 ## Step 5: PCA
 Merged into Factors as a section (2026-11-17). See Step 3.

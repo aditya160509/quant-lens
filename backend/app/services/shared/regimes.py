@@ -69,6 +69,78 @@ def _filter(model, values, initial=None):
     return _forward(emission, log_transition, log_previous, initial is not None)
 
 
+@njit(cache=True)
+def _learn(x, start, move, mean, var, most, tol):
+    """Baum and Welch's steps for states with a variance for each input, with hmmlearn's usual priors, until a step gains less than `tol`. Returns the four settings and the likelihood before each step."""
+    n, m = x.shape
+    k = len(start)
+    history = []
+    e, a, b, scale = np.empty((n, k)), np.empty((n, k)), np.empty((n, k)), np.empty(n)
+    for _ in range(most):
+        ll = 0.0
+        for i in range(n):
+            top = -np.inf
+            for j in range(k):
+                q = 0.0
+                for c in range(m):
+                    q -= 0.5 * (np.log(2 * np.pi * var[j, c]) + (x[i, c] - mean[j, c]) ** 2 / var[j, c])
+                e[i, j] = q
+                top = max(top, q)
+            for j in range(k):
+                e[i, j] = np.exp(e[i, j] - top)
+            ll += top
+        for i in range(n):
+            s = 0.0
+            for j in range(k):
+                p = start[j]
+                if i:
+                    p = 0.0
+                    for h in range(k):
+                        p += a[i - 1, h] * move[h, j]
+                a[i, j] = p * e[i, j]
+                s += a[i, j]
+            scale[i] = s
+            ll += np.log(s)
+            for j in range(k):
+                a[i, j] /= s
+        b[n - 1] = 1.0
+        pairs = np.zeros((k, k))
+        for i in range(n - 2, -1, -1):
+            for h in range(k):
+                s = 0.0
+                for j in range(k):
+                    w = move[h, j] * e[i + 1, j] * b[i + 1, j] / scale[i + 1]
+                    s += w
+                    pairs[h, j] += a[i, h] * w
+                b[i, h] = s
+        post = a * b
+        start = post[0] / post[0].sum()
+        for h in range(k):
+            move[h] = pairs[h] / pairs[h].sum()
+        for j in range(k):
+            weight = post[:, j].sum()
+            for c in range(m):
+                one, two = 0.0, 0.0
+                for i in range(n):
+                    one += post[i, j] * x[i, c]
+                    two += post[i, j] * x[i, c] ** 2
+                mean[j, c] = one / weight
+                var[j, c] = (0.01 + two - 2 * mean[j, c] * one + mean[j, c] ** 2 * weight) / max(weight, 1e-5)
+        history.append(ll)
+        if len(history) > 1 and history[-1] - history[-2] < tol:
+            break
+    return start, move, mean, var, np.array(history)
+
+
+def _fit(model, values):
+    """hmmlearn's `fit` from hmmlearn's own starting point, with the steps compiled."""
+    model._init(values, None)
+    model._check()
+    start, move, mean, var, history = _learn(values, model.startprob_.copy(), model.transmat_.copy(), model.means_.copy(), np.array(model._covars_), model.n_iter, model.tol)
+    model.startprob_, model.transmat_, model.means_, model._covars_ = start, move, mean, var
+    return history
+
+
 def _fit_hmm(values, states, restarts, date):
     candidates, diagnostics = [], []
     for restart in range(restarts):
@@ -81,11 +153,10 @@ def _fit_hmm(values, states, restarts, date):
             random_state=31 + states * 17 + restart * 37,
         )
         try:
-            model.fit(values)
+            history = _fit(model, values)
             ll = float(model.score(values))
             if not np.isfinite(ll):
                 raise ValueError("Nonfinite HMM likelihood")
-            history = list(model.monitor_.history)
             converged = bool(
                 len(history) > 1 and abs(history[-1] - history[-2]) < model.tol
             )
@@ -101,7 +172,7 @@ def _fit_hmm(values, states, restarts, date):
                     "log_likelihood": ll,
                     "bic": bic,
                     "converged": converged,
-                    "iterations": int(model.monitor_.iter),
+                    "iterations": len(history),
                 }
             )
             candidates.append((ll, model, bic, converged))

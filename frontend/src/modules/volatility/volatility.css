@@ -16,3 +16,9 @@
 .vo-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .vo-solid { min-height: 420px; }
 @media (max-width: 760px) { .vo-chips button { height: 36px; } .vo-place { grid-template-columns: 60px 40px; } }
+
+/* A page behind a link is read, not changed. */
+[data-shared] :is(.vo-own, .fa-own) { display: none; }
+
+/* Two places side by side fit half a page. */
+td:has(.vo-place) + td .vo-place, td:has(+ td .vo-place) .vo-place { grid-template-columns: 44px 36px; gap: 8px; }

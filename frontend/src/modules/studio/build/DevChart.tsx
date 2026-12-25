@@ -135,6 +135,8 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
   const from = prev?.bars?.[0]?.date, to = prev?.bars?.at(-1)?.date;
   const bars = useMemo(() => (got?.bars ?? []).filter((b) => !to || b.time <= to), [got, to]);
   const derived = DERIVED.has(view.style) ? view.style : "";
+  // factors, portfolios and readings of Volatility have a close and nothing else, which candles cannot show
+  const plain = useMemo(() => bars.length > 1 && bars.slice(-20).every((b) => b.open === b.close && b.high === b.low), [bars]), bodies = ["candles", "hollow", "bars", "heikinashi"].includes(view.style);
   const data = useMemo(() => transformBars(bars.map((b) => ({ time: ms(b.time), open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume })), derived), [bars, derived]);
   /** The bar a date belongs to: weekly and monthly bars are dated at their end. */
   const snapTo = useCallback((d: string) => data[Math.min(data.length - 1, firstAt(data, ms(d)))]?.time ?? ms(d), [data]);
@@ -384,10 +386,10 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
   useEffect(() => {
     if (!chart) return;
     const hollow = view.style === "hollow", el = box.current ?? undefined;
-    chart.renderer.set({ priceStyle: hollow || derived ? "candles" : view.style, logScale: view.scale === "log", scaleMode: view.scale === "log" ? "price" : view.scale });
+    chart.renderer.set({ priceStyle: plain && bodies ? "line" : hollow || derived ? "candles" : view.style, logScale: view.scale === "log", scaleMode: view.scale === "log" ? "price" : view.scale });
     if (hollow || !load(looks, null)) chart.renderer.applyConfig({ candles: { bodyVisible: !hollow, borderVisible: hollow }, line: { color: cv("--text", el), width: 1.5 } } as Parameters<VelaChart["renderer"]["applyConfig"]>[0]);
     chart.drawings.showToolbar(view.rail);
-  }, [chart, view.style, view.scale, view.rail, derived, looks]);
+  }, [chart, view.style, view.scale, view.rail, derived, looks, plain, bodies]);
   const [readout, setReadout] = useState<import("@luxalgo/vela").DataWindowReadout | null>(null);
   useEffect(() => {
     if (!chart || !view.dw) return setReadout(null);

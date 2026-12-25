@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import math
 
-from ..core import board, forecast, models
+from ..core import board, forecast, looks, models
 from ..core.panel import FAMILIES
 from .base import (
     COUNT,
@@ -74,14 +74,21 @@ def all_names(c: Ctx, o: dict) -> Answer:
     many = ok.sum(0) >= 60
     if not many.any():
         raise ValueError("No name of this market has enough days")
-    got = {}
+    got, by_day = {}, {}
     for k, x in f.items():
         q = np.where(ok, board.loss(np.where(ok, x[:, its], 1), np.where(ok, y[:, its], 1), c.p["how"]), 0)
         got[k] = (float(q[ok].mean()), q.sum(0)[many] / ok.sum(0)[many])
+        by_day[k] = q.sum(1)[ok.any(1)] / ok.sum()
     base = got["closes"][0]
     out_ = [{"way": board.WAYS[k][0], "says": board.WAYS[k][1], "score": s, "less": 1 - s / base, "usual": float(np.median(e)), "wins": float((got["ours"][1] < e).mean()) if k != "ours" else None} for k, (s, e) in sorted(got.items(), key=lambda t: t[1][0])]
     put(a, "vw_all", out_, table("way", {"key": "score", "fmt": _f(c), "heat": True}, {"key": "less", "fmt": "pct0"}, {"key": "usual", "fmt": _f(c)}, {"key": "wins", "fmt": "pct0"}, note="says"))
-    tell(a, (pc(1 - got["ours"][0] / base, 0), "Less error than the last month's closing prices"), (pc(float((got["ours"][1] < got["closes"][1]).mean()), 1), f"Of {many.sum():,} names are better forecast"), less=1 - got["ours"][0] / base, names=int(many.sum()), days=int(ok.any(1).sum()), **{"from": str(p.dates[rows][0].date()), "to": str(p.dates[-1].date())})
+    first = min(got, key=lambda k: got[k][0])
+    say = ""
+    if first != "ours":
+        d = (by_day["ours"] - by_day[first]) * len(by_day[first])
+        lo = looks.spread_of_mean(d, max(21, 2 * h), 300)[0]
+        say = f"{board.WAYS[first][0]} is {d.mean() / got['ours'][0]:.1%} less wrong than ours, {'more than chance explains' if lo > 0 else 'which may be chance'}."
+    tell(a, (pc(1 - got["ours"][0] / base, 0), "Less error than the last month's closing prices"), (pc(float((got["ours"][1] < got["closes"][1]).mean()), 1), f"Of {many.sum():,} names are better forecast"), say=say, less=1 - got["ours"][0] / base, names=int(many.sum()), days=int(ok.any(1).sum()), **{"from": str(p.dates[rows][0].date()), "to": str(p.dates[-1].date())})
     return a
 
 

@@ -34,7 +34,7 @@ export function ContextBar({ feature, run }: { feature: FeatureSpec; run: Featur
   return <div className="pf-ctx">{one ? <NamePick now={m?.subject ?? null} /> : opt ? <ChainPick /> : null}
     {feature.inputs.length ? <button type="button" className="btn sm ghost pf-desk" onClick={() => useLayout.getState().toggle("right")}><SlidersHorizontal size={13} />Settings</button> : null}
     <button type="button" className="btn sm ghost" aria-haspopup="dialog" onClick={() => setOpen(true)}>{unit ? `Volatility ${unit.toLowerCase()}` : "Every page"}</button>
-    {feature.id === "voscreen" ? <SendTo run={run} /> : null}
+    <SendTo run={run} page={feature.id} />
     {m ? <span data-old={old > 7 || undefined}>Prices to {day(m.as_of)}{old > 7 ? `, ${old} days old. Refresh the price file` : ""}</span> : null}
     {run.stale && !BUSY.has(run.status) ? <button type="button" className="btn sm" onClick={run.run}>Run with the new settings</button> : null}</div>;
 }

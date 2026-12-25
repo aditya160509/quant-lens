@@ -36,7 +36,7 @@ from .base import (
 )
 
 INPUTS["events"] = ()
-KINDS = (("results", "Its results"), *((k, dates.KINDS[k]) for k in ("fed", "inflation", "jobs", "output", "expiry", "quarter")), ("own", "My dates"))
+KINDS = (("results", "Its results"), *((k, dates.KINDS[k]) for k in ("fed", "inflation", "jobs", "output", "election", "expiry", "quarter")), ("own", "My dates"))
 
 
 def headline(c: Ctx, d: dict) -> str:
@@ -126,13 +126,18 @@ def ahead(c: Ctx, o: dict) -> Answer:
     w[0] = p0
     total = np.interp(np.arange(1, o["days"] + 1), h, w * h)
     day = np.maximum(np.diff(np.r_[0, total]), 0.2 * p0)
-    coming = pd.bdate_range(s.dates[-1] + pd.Timedelta(days=1), periods=o["days"]) if s.family != "coin" else pd.date_range(s.dates[-1] + pd.Timedelta(days=1), periods=o["days"])
+    coming = dates.coming(s.family, s.dates[-1], o["days"])
     extra, what = np.zeros(o["days"]), [""] * o["days"]
-    for k in ("fed", "inflation", "jobs"):
+    for k in ("fed", "inflation", "jobs", "election"):
         if not files.path("events").exists():
             break
-        more = max(_extra(s, k)[0] ** 2 - 1, 0)
-        for d in _coming(k, coming[-1]):
+        if not len(due := _coming(k, coming[-1])):
+            continue
+        try:
+            more = max(_extra(s, k)[0] ** 2 - 1, 0)
+        except ValueError:
+            continue  # too few such days in its life
+        for d in due:
             i = int(np.searchsorted(coming, d))
             if i < len(coming) and coming[i] == d:
                 extra[i] += more
@@ -191,10 +196,10 @@ def kinds(c: Ctx, o: dict) -> Answer:
         k0 = int(np.searchsorted(s.dates, pd.Timestamp(o["since"])))
         v = s.v
         c_ = np.r_[0, np.cumsum(v)]
-        for k in ("fed", "inflation", "jobs", "output", "expiry", "quarter"):
+        for k in ("fed", "inflation", "jobs", "output", "election", "expiry", "quarter"):
             i = rows_on(s, k)
             i = i[(i > max(12, k0)) & (i < len(v) - 11)]
-            if len(i) < 10:
+            if len(i) < 8:
                 continue
             q = np.minimum(v[i] / ((c_[i + 11] - c_[i - 10] - v[i]) / 20), 100)
             lo = looks.spread_of_mean(q, 1, 200)[0]
@@ -202,7 +207,7 @@ def kinds(c: Ctx, o: dict) -> Answer:
     if not rows:
         raise ValueError("The dates are not on this computer")
     put(a, "ve_kinds", rows, heat("kind", "market", "times", "f2", outline="sure"))
-    top = max(rows, key=lambda r: r["times"])
+    top = max([r for r in rows if r["sure"]] or rows, key=lambda r: r["times"])
     tell(a, (f"{top['times']:.1f} days", f"{top['kind']} for {top['market']}, the largest"), top=top["kind"], of=top["market"])
     return a
 
@@ -240,7 +245,7 @@ def calendar(c: Ctx, o: dict) -> Answer:
     end = now + pd.Timedelta(days=o["days"])
     spy = subject("SPY")
     day = float(np.mean(np.abs(spy.r[-252:])))
-    for k in ("fed", "inflation", "jobs"):
+    for k in ("fed", "inflation", "jobs", "election"):
         t = _extra(spy, k)[0]
         rows += [{"date": str(d.date()), "what": dates.KINDS[k], "who": "S&P 500", "size": t * day, "times": t, "sure": "Known" if d in dates.known(k) else "Likely", "ticker": "SPY"} for d in _coming(k, end) if d >= now]
     p = market_of("share")

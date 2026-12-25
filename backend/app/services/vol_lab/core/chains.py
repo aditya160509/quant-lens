@@ -89,6 +89,12 @@ class Slice:
         """No butterfly costs less than nothing between the lowest and the highest strike."""
         return bool(implied.bends(np.linspace(self.k[0], self.k[-1], 201), self.p).min() >= -1e-6)
 
+    @property
+    def tilt(self) -> float:
+        """What a strike a tenth lower adds to volatility at the forward, times the root of the months left. Tilts fade like one over that root, so this is about the same for every maturity."""
+        a, b = implied.smile(np.array([-0.005, 0.005]), self.p, self.years)
+        return float((a - b) * 10 * math.sqrt(self.years * 12))
+
     def at(self, delta: float, call: bool) -> float:
         return implied.at_delta(self.p, self.years, delta, call)[1]
 

@@ -26,7 +26,7 @@ class _NYSE(AbstractHolidayCalendar):
         USLaborDay, USThanksgivingDay, Holiday("Christmas", month=12, day=25, observance=nearest_workday)]
 
 
-_STEP = pd.offsets.CustomBusinessDay(calendar=_NYSE())
+STEP = pd.offsets.CustomBusinessDay(calendar=_NYSE())
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday")
 _PERIOD = {"week": "W-SUN", "month": "M", "quarter": "Q", "year": "Y"}
 
@@ -49,7 +49,7 @@ def upcoming(schedule: str | int | None, after: pd.Timestamp, count: int = 10) -
     """The next `count` dates a calendar schedule falls on. Bar-count schedules depend on where the run starts, so they have none."""
     if not isinstance(schedule, str) or schedule == "daily":
         return []
-    days = pd.date_range(after.normalize() - 6 * _STEP, periods=270 if "year" not in schedule and "quarter" not in schedule else 252 * (count + 1), freq=_STEP)
+    days = pd.date_range(after.normalize() - 6 * STEP, periods=270 if "year" not in schedule and "quarter" not in schedule else 252 * (count + 1), freq=STEP)
     if schedule in WEEKDAYS:
         weeks, want = days.to_period("W-SUN"), WEEKDAYS.index(schedule)
         # The named day, the session before it when it is a holiday, or the week's first session when none came before.

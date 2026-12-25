@@ -14,7 +14,7 @@ from .subject import subject
 
 MARK = "V:"
 FIXED = {"BAROMETER": "Barometer, 0 to 100", "CURVE": "VIX over 3 months", "SLOPE": "Second VIX future over the first", "PREMIUM": "VIX less volatility now", "ODDS": "Implied correlation, 3 months"}
-OF = {"VOL": "volatility, last 21 days", "NEXT": "likely volatility, next month", "PLACE": "volatility's place in five years", "STATE": "state, 0 calm to 2 stressed"}
+OF = {"VOL": "volatility, last 21 days", "NEXT": "likely volatility, next month", "WEEK": "forecast for next week", "PLACE": "volatility's place in five years", "STATE": "state, 0 calm to 2 stressed"}
 
 
 def _name(key: str) -> str:
@@ -34,7 +34,7 @@ def matching(text: str) -> list[dict[str, str]]:
         return []
     q = w.removeprefix(MARK)
     out = [{"symbol": MARK + k, "name": n} for k, n in {**{k: f"{v}, implied" for k, v in cboe.SAID.items()}, **FIXED}.items() if q in k or q in n.upper()]
-    m = re.fullmatch(r"(?:(VOL|NEXT|PLACE|STATE)_)?([A-Z0-9^=_]+)", q)
+    m = re.fullmatch(r"(?:(VOL|NEXT|WEEK|PLACE|STATE)_)?([A-Z0-9^=_]+)", q)
     if w.startswith(MARK) and m:
         try:
             said = subject(_name(m[2])).label
@@ -70,6 +70,8 @@ def line(ref: str) -> pd.Series:
         return pd.Series(s.rolling(21), s.dates).dropna()
     if what == "NEXT":
         return pd.Series(np.sqrt(s.bands(21)[:, 2] * s.per_year), s.dates).dropna()
+    if what == "WEEK":
+        return pd.Series(np.sqrt(s.said[5] * s.per_year), s.dates).dropna()
     if what == "PLACE":
         return pd.Series(looks.place(s.rolling(21), 5 * s.per_year, 250), s.dates).dropna()
     return states.read(s)["state"].astype(float)

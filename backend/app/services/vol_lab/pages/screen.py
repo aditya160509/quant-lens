@@ -41,6 +41,8 @@ INPUTS["screen"] = (
     inp("Names", "market", "Names of", "share", kind="choice", choices=tuple(FAMILIES.items())),
     inp("Names", "most", "Only the names that trade most", 0, 0, 1500, 50, help="0 for all"),
     inp("Names", "sector", "Only one sector", "", kind="text"),
+    inp("Names", "universe", "Only a saved universe", "", kind="text"),
+    inp("Names", "mine", "Only what I hold", False, kind="switch"),
     inp("Names", "list", "Only these", "", kind="text", help="Tickers, one after another"),
     inp("Limits", "least", "Volatility from", 0, 0, 10, 0.01, kind="share"),
     inp("Limits", "top", "Volatility up to", 10, 0, 10, 0.01, kind="share"),
@@ -86,9 +88,21 @@ def _facts(family: str, kind: str, years: int, back: int, stamp: tuple) -> pd.Da
 def facts_of(c: Ctx, back: int = 0) -> pd.DataFrame:
     p = c.p
     t = _facts(p["market"], c.kind, p["past"], back, (panel.version(p["market"]), files.stamp("earnings")))
-    if p["list"].strip():
+    only = [names(p["list"], 500)] if p["list"].strip() else []
+    if p["universe"].strip():
+        from app.services.screener_v2.core.state import list_universes
+
+        kept = next((u for u in list_universes() if u["universe_id"] == p["universe"]), None)
+        if kept is None:
+            raise ValueError("That universe is no longer kept in the Screener")
+        only.append(kept["symbols"])
+    if p["mine"]:
+        from .mine import weights
+
+        only.append([ref for ref, _, _ in weights(c)])
+    for asked in only:
         want = set()
-        for n in names(p["list"], 500):
+        for n in asked:
             try:
                 q, j = find(n)
                 want.add(q.names[j])

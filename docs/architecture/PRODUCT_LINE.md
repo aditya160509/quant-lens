@@ -29,7 +29,7 @@ Since 2026-12-25 there is one Portfolio section, at `/portfolio` (owner decision
 - Order after Studio:
   1. Data refresh and the daily update job
   2. Factors (with PCA)
-  3. Volatility: dropped 2026-12-25
+  3. Volatility: old one dropped, a fresh lab built 2026-12-25 (`plans/FEATURES_VOLATILITY.md`)
   4. Portfolio
   5. Shared kit
   6. Screener and ML leftovers

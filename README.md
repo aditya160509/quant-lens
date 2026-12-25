@@ -10,7 +10,7 @@ Frontend: http://127.0.0.1:3000. Backend: http://127.0.0.1:8000/api/docs.
 
 | Path | Holds |
 |---|---|
-| `frontend/src/modules` | The labs: Research, Screener, Factors, Portfolio, Studio, ML |
+| `frontend/src/modules` | The labs: Research, Screener, Factors, Portfolio, Volatility, Studio, ML |
 | `frontend/src/charts` | Chart kit |
 | `frontend/src/workspace` | Lab workspace engine |
 | `backend/app/services` | Module engines |

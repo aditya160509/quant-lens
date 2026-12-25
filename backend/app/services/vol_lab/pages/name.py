@@ -80,7 +80,7 @@ def line(c: Ctx, o: dict) -> Answer:
         raise ValueError(f"{s.label} has too few days for a forecast")
     ahead, i = [], len(s.dates) - 1
     vol = lambda v: c.u(math.sqrt(v * s.per_year), s.per_year)
-    step = pd.offsets.Day if s.family == "coin" else pd.offsets.BDay
+    ahead_ = days_of.coming(s.family, s.dates[-1], max(forecast.HORIZONS))
     for h in forecast.HORIZONS:
         b, y, f = s.bands(h), s.outcome(h), s.said[h]
         ok = np.isfinite(y) & np.isfinite(f)
@@ -91,7 +91,7 @@ def line(c: Ctx, o: dict) -> Answer:
         in90, in50 = (y[q] >= b[q, 0]) & (y[q] <= b[q, 4]), (y[q] >= b[q, 1]) & (y[q] <= b[q, 3])
         loud = y[q] >= np.quantile(y[q], 0.95)
         ahead.append({"over": forecast.SAID[h].removeprefix("Next ").capitalize(), "vol": vol(b[i, 2]), "low50": vol(b[i, 1]), "high50": vol(b[i, 3]), "low90": vol(b[i, 0]), "high90": vol(b[i, 4]), "move": math.sqrt(f[i] * h) * 0.8, "held50": in50.mean(), "held90": in90.mean(), "worst": in90[loud].mean()})
-        rows.append({"date": (s.dates[-1] + step(h)).strftime("%Y-%m-%d"), "now": None, "said": vol(b[i, 2]), "lo": vol(b[i, 0]), "hi": vol(b[i, 4])})
+        rows.append({"date": ahead_[h - 1].strftime("%Y-%m-%d"), "now": None, "said": vol(b[i, 2]), "lo": vol(b[i, 0]), "hi": vol(b[i, 4])})
     put(a, "v_line", rows, lines(("now", f"Last {o['days']} days"), ("said", "Forecast", {"dash": True}), fmt=c.fmt, band=("lo", "hi", "9 times in 10"), regions=[{"from": str(s.dates[-1].date()), "to": rows[-1]["date"]}], unit=c.said_unit))
     mid, far = usual_day(s)
     d1, m1 = math.sqrt(s.said[1][i]), s.likely(21)

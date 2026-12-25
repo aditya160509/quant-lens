@@ -12,7 +12,7 @@
     earnings  the minute each company's results were filed (SEC)
     news      uncertainty in the news, geopolitical risk
     india     every option traded on NSE, turned into smiles
-    models    the forecasting trees, trained again (about two minutes)
+    models    the forecasting trees and the small net, trained again (some minutes)
     crypto    Bitcoin and Ether options now, and their volatility index (Deribit)
 
 Writes into backend/data/volatility_files. Nothing is filled in: a source that does not answer leaves the last file as it was."""
@@ -401,7 +401,7 @@ def models() -> str:
     """Trains what is too slow to train while a reader waits."""
     from app.services.vol_lab.core import board
 
-    return said("models", board.grow())
+    return said("models", "; ".join(board.grow(k) for k in board.GROWN))
 
 
 SETS = {"cboe": cboe, "futures": futures, "events": events, "news": news, "crypto": crypto, "india": india, "prices": prices, "bars": bars, "earnings": earnings, "models": models}

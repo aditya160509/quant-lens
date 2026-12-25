@@ -18,6 +18,7 @@ export const STARTS: [string, () => Put[]][] = [
   ["Risk on one page", () => [put("pfrisk", "risk_shares", 6), put("pfrisk", "loss_methods", 6), put("pfstress", "crises", 6), put("pfrisk", "correlation", 6), put("pfrisk", "fall_chance", 12)]],
   ["For a client", () => [put("pfoverview", "value_line", 12), put("pfperformance", "years", 5), put("pfoverview", "allocation", 7), put("pfperformance", "periods", 12), put("pfperformance", "added", 12)]],
   ["Factors today", () => [put("fanow", "f_ranked", 12), put("fanow", "f_mine", 6), put("fanow", "f_news", 6), put("fanow", "f_cheap", 6), put("fanow", "f_crowd", 6)]],
+  ["Volatility today", () => [put("vonow", "vm_barometer", 12), put("vonow", "vm_changed", 6), put("vooptions", "vx_futures", 6), put("voscreen", "vs_woken", 12), put("voevents", "ve_calendar", 12)]],
   ["Before trading", () => [put("pfrebalance", "orders", 12), put("pfrebalance", "drift", 7), put("pfrebalance", "worth_it", 5), put("pfrisk", "selling", 12)]],
 ];
 

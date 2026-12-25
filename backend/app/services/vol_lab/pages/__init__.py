@@ -71,8 +71,18 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
         took[k.key] = got["took"]
     return clean({
         "feature_id": f"vo{page}", "status": "ok", "summary_cards": [], "charts": {}, "tables": tables,
-        "meta": {"headline": PAGES[page][2](c, detail) if only is None else "", "research_caveats": c.notes, "detail": detail, "refused": refused, "took": took, "as_of": c.as_of, "at": time.time(), "files": files_of(page), "subject": about(c), "run": {"page": page, "payload": dict(payload), "lab": "volatility"}},
+        "meta": {"headline": PAGES[page][2](c, detail) if only is None else "", "research_caveats": c.notes, "detail": detail, "refused": refused, "figures": figures(detail), "took": took, "as_of": c.as_of, "at": time.time(), "files": files_of(page), "subject": about(c), "run": {"page": page, "payload": dict(payload), "lab": "volatility"}},
     })
+
+
+def figures(detail: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The leading figures of every card, for comparing two runs."""
+    out: dict[str, Any] = {}
+    for d in detail.values():
+        for lead in d.get("lead", {}).values():
+            for value, said, *_ in lead.get("leads", []):
+                out.setdefault(said.split(",")[0], value)
+    return [{"label": k, "value": v} for k, v in out.items()]
 
 
 def about(c: Ctx) -> dict[str, Any] | None:

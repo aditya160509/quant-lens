@@ -173,10 +173,10 @@ def _said(s) -> str:
 GRID = (0.8, 0.85, 0.9, 0.95, 0.975, 1.0, 1.025, 1.05, 1.1, 1.15, 1.2)
 
 
-@card("options", "vx_surface", {"vx_surface": out("The surface", expiry=("Ends", TEXT, "group"), strike=("Strike", TEXT, "x"), vol=("Volatility", PCT, "value"), guess=("Past the last strike", RATIO, "value")), "vx_fit": out("Every maturity", expiry=("Ends", TEXT, "group"), days=("Days", COUNT, "value"), forward=("Forward", RATIO, "value"), atm=("At the forward", PCT, "value"), put25=("25 delta put", PCT, "value"), call25=("25 delta call", PCT, "value"), skew=("Put over call", PCT, "value"), bend=("Wings over middle", PCT, "value"), free=("All strikes", PCT, "value"), miss=("Fit misses by", PCT, "value"), strikes=("Strikes", COUNT, "value"), clean=("No arbitrage", TEXT, "group"))},
+@card("options", "vx_surface", {"vx_surface": out("The surface", expiry=("Ends", TEXT, "group"), strike=("Strike", TEXT, "x"), vol=("Volatility", PCT, "value"), guess=("Past the last strike", RATIO, "value")), "vx_fit": out("Every maturity", expiry=("Ends", TEXT, "group"), days=("Days", COUNT, "value"), forward=("Forward", RATIO, "value"), atm=("At the forward", PCT, "value"), put25=("25 delta put", PCT, "value"), call25=("25 delta call", PCT, "value"), skew=("Put over call", PCT, "value"), tilt=("Tilt, one scale", PCT, "value"), bend=("Wings over middle", PCT, "value"), free=("All strikes", PCT, "value"), miss=("Fit misses by", PCT, "value"), strikes=("Strikes", COUNT, "value"), clean=("No arbitrage", TEXT, "group"))},
       (choice("way", "Smooth", "each", ("each", "Each maturity on its own"), ("one", "One surface for all")), Opt("day", "On the day", "", kind="text")), ("way",))
 def surface(c: Ctx, o: dict) -> Answer:
-    """Implied volatility by strike, as a share of the forward price, and by maturity, from strikes that traded that day, puts below the forward and calls above. Each maturity is smoothed with SVI, or all with one SSVI surface that cannot be arbitraged. Outlined cells lie past the last strike that traded: a drawing, not a price."""
+    """Implied volatility by strike, as a share of the forward price, and by maturity, from strikes that traded that day, puts below the forward and calls above. Each maturity is smoothed with SVI, or all with one SSVI surface that cannot be arbitraged. Outlined cells lie past the last strike that traded: a drawing, not a price. Tilt is what a strike 10% lower adds, times the root of the months left, so that maturities can be compared: one that stands out breaks the usual pattern."""
     a = Answer()
     s = chains.fits(c.chain, day_of(o["day"]))
     one = chains.surface(s) if o["way"] == "one" else None
@@ -192,9 +192,9 @@ def surface(c: Ctx, o: dict) -> Answer:
         for g, kk, vv in zip(grid, k, v, strict=True):
             near = abs(kk) <= 4.5 * x.atm * math.sqrt(x.years) and 1.3 * x.k[0] <= kk <= 1.3 * x.k[-1]  # further out the line is not even a drawing
             rows.append({"expiry": _said(x), "days": round(x.years * 365), "strike": pc(g, 0 if abs(g * 100 - round(g * 100)) < 0.05 else 1), "vol": float(vv) if near else None, "guess": int(near and not x.k[0] <= kk <= x.k[-1])})
-    put(a, "vx_surface", rows, {"kind": "surface", "row": "expiry", "col": "strike", "value": "vol", "fmt": "pct1", "vx_said": "Strike", "y_said": "Ends", "outline": "guess"})
-    put(a, "vx_fit", [{"expiry": _said(x), "days": round(x.years * 365), "forward": x.forward, "atm": x.atm, "put25": (p := x.at(0.25, False)), "call25": (q := x.at(0.25, True)), "skew": p - q, "bend": (p + q) / 2 - x.atm, "free": x.free, "miss": x.miss, "strikes": len(x.k), "clean": "Yes" if x.clean else "No"} for x in s],
-        table("expiry", "days", {"key": "forward", "fmt": "f1"}, *({"key": k, "fmt": "pct1"} for k in ("atm", "put25", "call25")), {"key": "skew", "fmt": "spct1", "heat": True}, {"key": "bend", "fmt": "spct1"}, {"key": "free", "fmt": "pct1"}, {"key": "miss", "fmt": "pct2"}, "strikes", "clean"))
+    put(a, "vx_surface", rows, {"kind": "surface", "row": "expiry", "col": "strike", "value": "vol", "fmt": "pct1", "x_said": "Strike", "y_said": "Ends", "outline": "guess"})
+    put(a, "vx_fit", [{"expiry": _said(x), "days": round(x.years * 365), "forward": x.forward, "atm": x.atm, "put25": (p := x.at(0.25, False)), "call25": (q := x.at(0.25, True)), "skew": p - q, "tilt": x.tilt, "bend": (p + q) / 2 - x.atm, "free": x.free, "miss": x.miss, "strikes": len(x.k), "clean": "Yes" if x.clean else "No"} for x in s],
+        table("expiry", "days", {"key": "forward", "fmt": "f1"}, *({"key": k, "fmt": "pct1"} for k in ("atm", "put25", "call25")), {"key": "skew", "fmt": "spct1", "heat": True}, {"key": "tilt", "fmt": "spct1"}, {"key": "bend", "fmt": "spct1"}, {"key": "free", "fmt": "pct1"}, {"key": "miss", "fmt": "pct2"}, "strikes", "clean"))
     v30 = chains.steady(s, 30, lambda x: x.free)
     day = chains.days(c.chain)
     tell(a, (pc(v30, 1), f"{chains.label(c.chain)}, all strikes, 30 days ahead"), (pc(chains.steady(s, 30, lambda x: x.at(0.25, False)) - chains.steady(s, 30, lambda x: x.at(0.25, True)), 1), "25 delta puts over calls"), (str(sum(len(x.k) for x in s)), f"Strikes traded over {len(s)} maturities"), key="vx_surface", v30=v30, to=str((day_of(o["day"]) or day[-1]).date()))
@@ -321,7 +321,7 @@ def _behind(key: str, h: pd.DataFrame):
 @card("options", "vx_moves", {"vx_moves": out("What changed in the surface", expiry=("Ends", TEXT, "group"), strike=("Strike", TEXT, "x"), change=("Change", RATIO, "value"))},
       (choice("back", "Since", "week", ("day", "The day before"), ("week", "A week before"), ("month", "A month before")), choice("by", "Hold", "strike", ("strike", "The strike"), ("money", "The distance from the price"))), ("back", "by"))
 def moves(c: Ctx, o: dict) -> Answer:
-    """The last surface less an earlier one, in points of volatility. Holding the strike shows what happened to an option one owns; holding the distance shows whether the shape itself moved."""
+    """The last surface less an earlier one, in points of volatility. Level, tilt and bend are the three moves that make up most changes. Holding the strike shows what happened to an option one owns; holding the distance shows whether the shape itself moved."""
     a, d = Answer(), chains.days(c.chain)
     want = d[-1] - pd.Timedelta(days={"day": 1, "week": 7, "month": 30}[o["back"]])
     if d[0] > want:
@@ -340,7 +340,11 @@ def moves(c: Ctx, o: dict) -> Answer:
     put(a, "vx_moves", rows, {"kind": "heat", "row": "expiry", "col": "strike", "value": "change", "fmt": "sf1", "centered": True})
     f = now[min(2, len(now) - 1)]
     was = old.get(f.expiry)
-    tell(a, (f"{np.mean([r['change'] for r in rows]):+.1f} points", "On average"), (f"{(f.forward / was.forward - 1) * 100:+.1f}%", "The price meanwhile") if was else (), say="Across: steps from the forward, below it on the left.")
+    before = tuple(old.values())
+    at = lambda q, w: chains.steady(q, 30, (lambda x: x.atm) if w == "atm" else lambda x: x.at(0.25, w == "call"))
+    (m0, p0, c0), (m1, p1, c1) = ([at(q, w) for w in ("atm", "put", "call")] for q in (before, now))
+    level, tilt, bend = (100 * x for x in (m1 - m0, (p1 - c1) - (p0 - c0), (p1 + c1) / 2 - m1 - (p0 + c0) / 2 + m0))
+    tell(a, (f"{level:+.1f}", "Level, points at 30 days"), (f"{tilt:+.1f}", "Tilt, puts over calls"), (f"{bend:+.1f}", "Bend, wings over middle"), (f"{(f.forward / was.forward - 1) * 100:+.1f}%", "The price meanwhile") if was else (), say="Across: steps from the forward, below it on the left.")
     return a
 
 

@@ -9,6 +9,7 @@ import type { Opt } from "@/modules/studio/views/validate/card";
 import { ask, CHOICES, payloadOf, useVol, VOL_BASE, type Common } from "./api";
 import { ContextBar } from "./ContextBar";
 import { INSIDE } from "./inside";
+import { UniverseSelect } from "./UniverseSelect";
 import { SectorSelect } from "@/modules/factors/Fields";
 
 /** Every page is a feature with a `vo` id. The API lists its settings, its cards and how each is drawn; this file says where the cards go. */
@@ -118,7 +119,7 @@ export const VOL_LAB: LabConfig = {
   contextBar: ContextBar,
   inspectorClosed: Object.keys(CATALOG),
   overview: { home: () => createElement("div", { className: "skel pf-skel" }), intro: "", stages: [] },
-  widgets: { sector: SectorSelect },
+  widgets: { sector: SectorSelect, universe: UniverseSelect },
   runLabel: () => "Run",
   useCard: usePortfolioCard,
   about: (card) => createElement(About, card),

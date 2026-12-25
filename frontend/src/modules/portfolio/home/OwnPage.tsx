@@ -20,31 +20,40 @@ import { Dialog } from "../edit/Dialog";
 import { Filter } from "../Filter";
 import { useChosen } from "../Picker";
 import { NAME as OURS, placesOf as ownPlaces } from "../portfolioLab";
-import { ask, useFactorPages } from "@/modules/factors/api";
-import { FACTORS_LAB, payloadOf, placesOf as factorPlaces } from "@/modules/factors/factorsLab";
+import { ask as askFactors, useFactorPages } from "@/modules/factors/api";
+import { FACTORS_LAB, payloadOf as factorPayload, placesOf as factorPlaces } from "@/modules/factors/factorsLab";
+import { ask as askVol, payloadOf as volPayload, useVolPages } from "@/modules/volatility/api";
+import { placesOf as volPlaces, VOL_LAB } from "@/modules/volatility/volLab";
 import { useStudies } from "@/modules/research/store";
 import "@/modules/factors/factors.css";
+import "@/modules/volatility/volatility.css";
 import { purse, Say } from "../views/parts";
 import { uid, usePages, type Own, type Put } from "./pages";
 
 const PERIODS: [string, string][] = [["", "Usual periods"], ["1m", "1 month"], ["3m", "3 months"], ["6m", "6 months"], ["ytd", "This year"], ["1y", "1 year"], ["3y", "3 years"], ["5y", "5 years"], ["10y", "10 years"], ["all", "All"]];
-/** Pages of Factors lend their cards too. They answer with the settings that page has now, for the portfolio of this one. */
-const ofFactors = (feature: string) => feature.startsWith("fa"), placesOf = (id: string) => (ofFactors(id) ? factorPlaces(id) : ownPlaces(id)), NAME = (id: string) => (ofFactors(id) ? `Factors, ${FACTORS_LAB.catalog[id].name.toLowerCase()}` : OURS(id));
-const factorAsk = (id: string, pid: string | null | undefined): Record<string, unknown> => ({ ...payloadOf(id, useStudies.getState().forms[id] ?? {}), ...(pid ? { portfolio_id: pid, ...(id === "faexposure" || id === "farisk" ? { list: "" } : {}) } : {}) });
+type Form = Record<string, unknown>;
+/** Labs that lend their cards to a page, by how their pages' ids begin. They answer with the settings that page has now, for the portfolio of this one. */
+const LENT: Record<string, { lab: string; title: string; ask: typeof askFactors; name: (id: string) => string; places: (id: string) => Item[]; payload: (id: string, form: Form, pid?: string | null) => Form }> = {
+  fa: { lab: "factors", title: "Factors", ask: askFactors, name: (id) => FACTORS_LAB.catalog[id].name, places: factorPlaces, payload: (id, form, pid) => ({ ...factorPayload(id, form), ...(pid ? { portfolio_id: pid, ...(id === "faexposure" || id === "farisk" ? { list: "" } : {}) } : {}) }) },
+  vo: { lab: "volatility", title: "Volatility", ask: askVol, name: (id) => VOL_LAB.catalog[id].name, places: volPlaces, payload: (_, form, pid) => { const p = volPayload(form); return pid ? { ...p, common: { ...p.common, portfolio: pid } } : p; } },
+};
+const lentBy = (feature: string) => LENT[feature.slice(0, 2)], placesOf = (id: string) => lentBy(id)?.places(id) ?? ownPlaces(id), NAME = (id: string) => { const l = lentBy(id); return l ? `${l.title}, ${l.name(id).toLowerCase()}` : OURS(id); };
+const lentAsk = (id: string, pid: string | null | undefined) => lentBy(id).payload(id, useStudies.getState().forms[id] ?? {}, pid);
 const AGAINST = ["SPY", "VTI", "QQQ", "AGG", "EFA"];
 
 /** A page the reader put together. Each card is asked for its own portfolio; those that share a page and a portfolio are answered together. */
 export function OwnPage({ page, features: ours }: { page: Own; features: FeatureSpec[] }) {
-  const lent = useFactorPages(), features = useMemo(() => [...ours, ...lent], [ours, lent]);
+  const factors = useFactorPages(), vol = useVolPages(), features = useMemo(() => [...ours, ...factors, ...vol], [ours, factors, vol]);
   const { id: open, cards: books } = useChosen(), { change, cards: edit, drop, add, back } = usePages(), router = useRouter(), [adding, setAdding] = useState(!page.cards.length), [menu, setMenu] = useState<MenuAt | null>(null), [big, setBig] = useState<string | null>(null), [name, setName] = useState<string | null>(null), [paper, setPaper] = useState(false), [link, setLink] = useState<string | null>(null), [look, setLook] = useState(false);
   const on = useTrial((s) => s.on), mine = useSettings((s) => s.mine), slices = useSlices((s) => s.now);
   useCardSync();
   const known = (x?: string) => (x && books.some((b) => b.id === x) ? x : undefined), whole = known(page.pid) ?? open;
   const items = useMemo(() => Object.fromEntries(features.map((f) => [f.id, new Map(placesOf(f.id).map((i) => [i.keys[0], i]))])), [features]);
   const shown = page.cards.flatMap((c) => { if (c.feature === "words") return [{ put: c, item: null, feature: null, pid: null }]; const item = items[c.feature]?.get(c.card), feature = features.find((f) => f.id === c.feature); return item && feature ? [{ put: c, item, feature, pid: known(c.pid) ?? whole }] : []; }) as ({ put: Put; item: Item; feature: FeatureSpec; pid: string | null } | { put: Put; item: null; feature: null; pid: null })[];
-  const groups = useMemo(() => { const g = new Map<string, { feature: string; pid: string; cards: Set<string> }>(); for (const s of shown) { if (!s.item || (!s.pid && !ofFactors(s.feature.id))) continue; const k = `${s.feature.id}|${s.pid}`; if (!g.has(k)) g.set(k, { feature: s.feature.id, pid: s.pid ?? "", cards: new Set() }); g.get(k)!.cards.add(String(s.item.opts?.card)); } return [...g.entries()]; }, [shown]);
+  const groups = useMemo(() => { const g = new Map<string, { feature: string; pid: string; cards: Set<string> }>(); for (const s of shown) { if (!s.item || (!s.pid && !lentBy(s.feature.id))) continue; const k = `${s.feature.id}|${s.pid}`; if (!g.has(k)) g.set(k, { feature: s.feature.id, pid: s.pid ?? "", cards: new Set() }); g.get(k)!.cards.add(String(s.item.opts?.card)); } return [...g.entries()]; }, [shown]);
   const answers = useQueries({ queries: groups.map(([, g]) => {
-    if (ofFactors(g.feature)) { const payload = factorAsk(g.feature, g.pid), asked = [...g.cards].sort(); return { queryKey: ["factors", "look", g.feature, payload, asked], staleTime: 300_000, retry: false, placeholderData: keepPreviousData, queryFn: () => ask<FeatureResult>("POST", "/look", { page: g.feature.slice(2), payload, cards: asked }) }; }
+    const lent = lentBy(g.feature);
+    if (lent) { const payload = lentAsk(g.feature, g.pid), asked = [...g.cards].sort(); return { queryKey: [lent.lab, "look", g.feature, payload, asked], staleTime: 300_000, retry: false, placeholderData: keepPreviousData, queryFn: () => lent.ask<FeatureResult>("POST", "/look", { page: g.feature.slice(2), payload, cards: asked }) }; }
     const payload = { portfolio_id: g.pid, ...extraOf(g.pid, g.feature, on, mine, slices), ...(page.period ? { period: page.period } : {}), ...(page.benchmark ? { against_all: page.benchmark } : {}), }, asked = [...g.cards].sort(), updated = books.find((b) => b.id === g.pid)?.updated;
     return { queryKey: [KEY, "look", g.feature, payload, asked, updated], staleTime: 300_000, retry: false, placeholderData: keepPreviousData, queryFn: () => call<FeatureResult>("POST", "/look", { page: g.feature.slice(2), payload, cards: asked }) };
   }) });
@@ -55,7 +64,7 @@ export function OwnPage({ page, features: ours }: { page: Own; features: Feature
   const move = (from: string, to: string | undefined, after: boolean) => { const a = page.cards.find((c) => c.id === from), b = page.cards.find((c) => c.id === to); if (a && b) edit(page.id, (cs) => placed(cs, cs.find((c) => c.id === from)!, cs.find((c) => c.id === to)!, after)); };
   const print = () => { document.documentElement.classList.add("pf-printing"); setPaper(true); setTimeout(() => { window.print(); document.documentElement.classList.remove("pf-printing"); setPaper(false); }, 250); };
   const share = async (days: number | null) => {
-    const body = { name: page.name, days, page: { ...page, pid: undefined, cards: page.cards.map((c) => ({ ...c, pid: c.feature === "words" ? undefined : known(c.pid) ?? whole ?? undefined })) }, groups: groups.map(([key, g]) => ofFactors(g.feature) ? { key, lab: "factors", page: g.feature.slice(2), cards: [...g.cards], payload: factorAsk(g.feature, g.pid) } : ({ key, page: g.feature.slice(2), cards: [...g.cards], payload: { portfolio_id: g.pid, ...extraOf(g.pid, g.feature, null, {}, slices), ...(page.period ? { period: page.period } : {}), ...(page.benchmark ? { against_all: page.benchmark } : {}) } })) };
+    const body = { name: page.name, days, page: { ...page, pid: undefined, cards: page.cards.map((c) => ({ ...c, pid: c.feature === "words" ? undefined : known(c.pid) ?? whole ?? undefined })) }, groups: groups.map(([key, g]) => lentBy(g.feature) ? { key, lab: lentBy(g.feature).lab, page: g.feature.slice(2), cards: [...g.cards], payload: lentAsk(g.feature, g.pid) } : ({ key, page: g.feature.slice(2), cards: [...g.cards], payload: { portfolio_id: g.pid, ...extraOf(g.pid, g.feature, null, {}, slices), ...(page.period ? { period: page.period } : {}), ...(page.benchmark ? { against_all: page.benchmark } : {}) } })) };
     try { const got = await call<{ token: string }>("POST", "/shares", body), url = `${location.origin}/portfolio?shared=${got.token}`; await navigator.clipboard?.writeText(url).catch(() => undefined); setLink(url); } catch (e) { toast.error(e instanceof Error ? e.message : "Not shared"); }
   };
   const defaults = useMemo(() => (page.period ? { period: page.period } : {}), [page.period]);
@@ -126,7 +135,7 @@ function Links() {
 type Shared = { name: string; page: Own; results: Record<string, FeatureResult>; at: number };
 /** A page someone shared: read only, and with no sum of money in it. */
 export function SharedPage({ token, features: ours }: { token: string; features: FeatureSpec[] }) {
-  const features = [...ours, ...useFactorPages()];
+  const features = [...ours, ...useFactorPages(), ...useVolPages()];
   const q = useQuery({ queryKey: [KEY, "shared", token], retry: false, staleTime: Infinity, queryFn: () => call<Shared>("GET", `/shares/${encodeURIComponent(token)}`) }), d = q.data;
   purse.hidden = true;
   if (q.error) return <div className="pf-home"><p className="pf-why" role="alert">{(q.error as Error).message}</p></div>;

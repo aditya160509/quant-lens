@@ -19,6 +19,7 @@ LAST = 2000  # days on which models are scored, unless asked otherwise
 WAYS: dict[str, tuple[str, str]] = {
     "ours": ("Ours", "One regression for all names on day, week, month, year, the market, falls and results due"),
     "trees": ("Trees", "Boosted trees on the same inputs, trained again every year"),
+    "net": ("Small net", "Two small layers on the same inputs, trained again every year"),
     "har": ("HAR", "Day, week and month of the name alone, in logs"),
     "har_step": ("HAR, day by day", "The same, rolled forward one day at a time"),
     "sides": ("HAR, falls and rises", "Weeks and months of falls and of rises apart"),
@@ -129,11 +130,12 @@ def ways(s: Subject, h: int) -> dict[str, np.ndarray]:
         if np.isfinite(x).sum() > models.LEAST + 260:
             f["implied"] = models.regress(np.column_stack([models.har_inputs(v, r, s.gap, "har"), x]), y, h)
     f = {k: x if k == "ours" else models.level(x, y, h) for k, x in f.items()}
-    if (t := trees_of(s, h)) is not None:
-        f["trees"] = t
+    for k in GROWN:
+        if (t := grown_of(k, s, h)) is not None:
+            f[k] = t
     parts = np.array([np.log(f[k]) for k in ("ours", "jumps", "memory", "gjr")])
     f["mix"] = np.exp(parts.mean(0))
-    f["learned"] = _learned({k: x for k, x in f.items() if k not in ("mix", "trees", "implied")}, y, h)
+    f["learned"] = _learned({k: x for k, x in f.items() if k not in ("mix", *GROWN, "implied")}, y, h)
     f["last"], f["closes"] = models.mean_of(v, 21), models.mean_of(r * r, 21)
     f = {k: f[k] for k in WAYS if k in f}
     with _LOCK:
@@ -233,8 +235,9 @@ def everyone(family: str, h: int, last: int = LAST) -> tuple[Panel, slice, dict[
     rows = slice(max(len(p.dates) - last, 0), len(p.dates))
     if key not in _ALL:
         got = {"ours": fc.said[h][rows], "last": past_mean(p.v, 21)[rows], "closes": past_mean(p.variance("close"), 21)[rows]}
-        if (t := trees(family, h)) is not None:
-            got["trees"] = t[rows]
+        for k in GROWN:
+            if (t := grown(k, family, h)) is not None:
+                got[k] = t[rows]
         y = forecast.ahead(p.v, h)[0][rows]
         while len(_ALL) > 5:
             _ALL.pop(next(iter(_ALL)))
@@ -286,17 +289,17 @@ def size() -> np.ndarray:
     return _SIZE[key]
 
 
-# --- trees: trained by the download script, read here --------------------------
+# --- trees and a small net: trained by the download script, read here ---------
 
-TREES = (1, 5, 21)
-
-
-def _tree_file(family: str, h: int):
-    return files.KEPT / f"trees-{family}-{h}.npz"
+REACH = (1, 5, 21)
 
 
-def trees(family: str, h: int) -> np.ndarray | None:
-    path = _tree_file(family, h)
+def _grown_file(what: str, family: str, h: int):
+    return files.KEPT / f"{what}-{family}-{h}.npz"
+
+
+def grown(what: str, family: str, h: int) -> np.ndarray | None:
+    path = _grown_file(what, family, h)
     if not path.exists():
         return None
     p = panel(family)
@@ -311,26 +314,46 @@ def trees(family: str, h: int) -> np.ndarray | None:
     return out
 
 
-def trees_of(s: Subject, h: int) -> np.ndarray | None:
-    if s.mixed or h not in TREES or (t := trees(s.family, h)) is None:
+def grown_of(what: str, s: Subject, h: int) -> np.ndarray | None:
+    if s.mixed or h not in REACH or (t := grown(what, s.family, h)) is None:
         return None
     x = t[s.rows, s.col].astype(float)
     return x if np.isfinite(x).sum() > 500 else None
 
 
-def grow(family: str = "share", first_year: int = 2016) -> str:
-    """Trains the trees: each year on up to a million days drawn from all years before it, then says that year."""
+def _boost(z, y, seed):
     import lightgbm as lgb
+
+    return lgb.LGBMRegressor(n_estimators=250, num_leaves=63, learning_rate=0.05, min_child_samples=500, colsample_bytree=0.8, subsample=0.7, subsample_freq=1, n_jobs=4, verbose=-1, random_state=seed).fit(z, y).predict
+
+
+def _net(z, y, seed):
+    """Two small layers, three times over from other starting points, and their average."""
+    from sklearn.neural_network import MLPRegressor
+
+    mean, sd = z.mean(0), z.std(0) + 1e-6
+    q = np.clip((z - mean) / sd, -8, 8)
+    all_ = [MLPRegressor(hidden_layer_sizes=(32, 16), batch_size=1024, learning_rate_init=2e-3, alpha=1e-4, max_iter=6, random_state=seed + k).fit(q, y) for k in range(3)]
+    return lambda x: np.mean([m.predict(np.clip((x - mean) / sd, -8, 8)) for m in all_], 0)
+
+
+GROWN = {"trees": (_boost, 1_000_000), "net": (_net, 300_000)}
+
+
+def grow(what: str = "trees", family: str = "share", first_year: int = 2016) -> str:
+    """Trains the trees or the net: each year on days drawn from all years before it, then says that year."""
+    from threadpoolctl import threadpool_limits
 
     from . import dates
 
+    fit, days = GROWN[what]
     p = panel(family)
     hit, want, _ = dates.reports(family)
     x, adds, _ = forecast._features(p.v, p.r, hit)
     forecast._market(x)
     rng = np.random.default_rng(5)
     begin = int(np.searchsorted(p.dates, pd.Timestamp(first_year, 1, 1)))
-    for h in TREES:
+    for h in REACH:
         y = forecast.ahead(p.v, h)[0]
         due = forecast.due_in(want, y, h).astype(np.float32)
         z = np.concatenate([x[..., 1:], (due * adds)[..., None]], -1)
@@ -339,13 +362,13 @@ def grow(family: str = "share", first_year: int = 2016) -> str:
         for year in range(first_year, p.dates[-1].year + 1):
             a, b = np.searchsorted(p.dates, [pd.Timestamp(year, 1, 1), pd.Timestamp(year + 1, 1, 1)])
             i, j = np.nonzero((x[: a - h, :, 0] == 1) & (y[: a - h] > 0))
-            pick = rng.choice(len(i), min(len(i), 1_000_000), replace=False)
+            pick = rng.choice(len(i), min(len(i), days), replace=False)
             i, j = i[pick], j[pick]
-            m = lgb.LGBMRegressor(n_estimators=250, num_leaves=63, learning_rate=0.05, min_child_samples=500, colsample_bytree=0.8, subsample=0.7, subsample_freq=1, n_jobs=4, verbose=-1, random_state=1)
-            m.fit(z[i, j], np.maximum(np.log(y[i, j]) - level[i, j], math.log(0.02)))
-            i, j = np.nonzero(x[a:b, :, 0] == 1)
-            out[a + i, j] = np.exp(m.predict(z[a + i, j]) + level[a + i, j])
+            with threadpool_limits(4 if what == "trees" else 1):
+                say = fit(z[i, j], np.maximum(np.log(y[i, j]) - level[i, j], math.log(0.02)), 1)
+                i, j = np.nonzero(x[a:b, :, 0] == 1)
+                out[a + i, j] = np.exp(say(z[a + i, j]) + level[a + i, j])
         out *= forecast.level_up(out, y, h)[:, None].astype(np.float32)
         files.KEPT.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(_tree_file(family, h), f=out[begin:], dates=p.dates[begin:].to_numpy(), names=np.array(p.names))
-    return f"trees for {len(p.names)} names from {first_year}"
+        np.savez_compressed(_grown_file(what, family, h), f=out[begin:], dates=p.dates[begin:].to_numpy(), names=np.array(p.names))
+    return f"{what} for {len(p.names)} names from {first_year}"

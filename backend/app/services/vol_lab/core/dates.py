@@ -10,21 +10,39 @@ import pandas as pd
 from . import files
 from .panel import Panel, panel, version
 
-KINDS = {"earnings": "Company results", "fed": "Fed decision", "inflation": "US inflation", "jobs": "US jobs", "output": "US output", "expiry": "Monthly expiry", "quarter": "Quarterly expiry", "holiday": "Day before a holiday", "return": "Day after a holiday"}
+KINDS = {"earnings": "Company results", "fed": "Fed decision", "inflation": "US inflation", "jobs": "US jobs", "output": "US output", "expiry": "Monthly expiry", "quarter": "Quarterly expiry", "election": "Day after a US election", "holiday": "Day before a holiday", "return": "Day after a holiday"}
 AFTER = 16 * 60  # minutes: from here on the market answers the next day
 SOON = 400  # rows kept for days that have not come
 
 
+def step(family: str) -> pd.offsets.BaseOffset:
+    """From one trading day to the next. India's holidays are set by the exchange each year, so only its weekends are known ahead."""
+    if family == "coin":
+        return pd.offsets.Day()
+    if family == "india":
+        return pd.offsets.BDay()
+    from app.services.studio_v3.core.sessions import STEP
+
+    return STEP
+
+
+def coming(family: str, last: pd.Timestamp, count: int) -> pd.DatetimeIndex:
+    """The next trading days."""
+    s = step(family)
+    return pd.date_range(last + s, periods=count, freq=s)
+
+
 def _rows(p: Panel, when: pd.Series) -> np.ndarray:
-    """The row of the day on which the market first could answer. Days still to come follow the last row, one for each working day."""
+    """The row of the day on which the market first could answer. Days still to come follow the last row, one for each trading day."""
     days = p.dates.to_numpy()
     d = when.dt.normalize().to_numpy()
     late = (when.dt.hour * 60 + when.dt.minute).to_numpy() >= AFTER
     row = np.searchsorted(days, d)
     here = row < len(days)
     row = np.where(here, row + (late & here & (days[np.minimum(row, len(days) - 1)] == d)), row)
-    last = days[-1].astype("datetime64[D]")
-    to_come = np.busday_count(last, d.astype("datetime64[D]")) + late
+    next_ = coming(p.family, p.dates[-1], SOON + 100).to_numpy()
+    i = np.searchsorted(next_, d)
+    to_come = i + 1 + (late & (next_[np.minimum(i, len(next_) - 1)] == d))
     return np.where(d > days[-1], len(days) - 1 + np.maximum(to_come, 1), row)
 
 
@@ -60,15 +78,21 @@ def reports(family: str) -> tuple[np.ndarray, np.ndarray, pd.DataFrame]:
     return _reports(family, (version(family), files.stamp("earnings")))
 
 
+@lru_cache(maxsize=2)
+def _next(last: pd.Timestamp, stamp: tuple) -> dict[str, pd.Timestamp]:
+    t = reports("share")[2]
+    if t.empty:
+        return {}
+    t = t[["ticker", "at"]].assign(newest=t.groupby("ticker")["at"].transform("last"))
+    t = t[t["newest"] >= last - pd.Timedelta(days=200)]
+    due = t["at"] + pd.Timedelta(days=364)
+    ok = due.dt.normalize() > (t["newest"].dt.normalize() + pd.Timedelta(days=30)).clip(lower=last)
+    return due[ok].groupby(t["ticker"][ok]).first().to_dict()
+
+
 def next_report(name: str) -> pd.Timestamp | None:
     """When a company's next results are likely: a year after the one it gave a year before. An estimate, since companies announce the day themselves."""
-    t = reports("share")[2]
-    at = t.loc[t["ticker"] == name, "at"]
-    if at.empty or at.iloc[-1] < panel("share").dates[-1] - pd.Timedelta(days=200):
-        return None
-    due = at + pd.Timedelta(days=364)
-    due = due[due.dt.normalize() > max(at.iloc[-1].normalize() + pd.Timedelta(days=30), panel("share").dates[-1])]
-    return due.iloc[0] if len(due) else None
+    return _next(panel("share").dates[-1], files.stamp("earnings")).get(name)
 
 
 def known(kind: str) -> pd.DatetimeIndex:
@@ -82,6 +106,8 @@ def known(kind: str) -> pd.DatetimeIndex:
         return third
     if kind == "quarter":
         return third[third.month % 3 == 0]
+    if kind == "election":  # held on the first Tuesday after a Monday of November in even years; the market answers the next day
+        return days[(days.month == 11) & (days.weekday == 2) & (days.day >= 3) & (days.day <= 9) & (days.year % 2 == 0)]
     raise ValueError(f"There are no days of the kind {kind}")
 
 

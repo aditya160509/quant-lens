@@ -34,7 +34,7 @@ async def _do(fn, *args, **k) -> Any:
 
 
 def _warm() -> None:
-    """Works out every market's forecasts, so that the first page does not wait for them."""
+    """Works out every market's forecasts and each page as it opens the first time, so that nobody waits for them."""
     if _WARM.acquire(blocking=False):
         try:
             for f in panel.FAMILIES:
@@ -42,7 +42,7 @@ def _warm() -> None:
                     forecast.forecasts(f)
                 except ValueError:
                     pass  # not downloaded: the pages say so
-            for page in ("now", "forecast"):  # the slowest models of the pages people open first
+            for page in pages.PAGES:
                 try:
                     pages.run(page, {})
                 except ValueError:
@@ -58,7 +58,7 @@ def features() -> dict[str, Any]:
 
 
 @router.get("/names")
-async def names(q: str = Query("", max_length=80), limit: int = Query(30, ge=1, le=200)) -> dict[str, Any]:
+async def names(q: str = Query("", max_length=80), limit: int = Query(30, ge=1, le=10_000)) -> dict[str, Any]:
     """Names that can be opened, those spelled like the question first."""
 
     def look() -> list[dict[str, str]]:
@@ -78,6 +78,14 @@ async def names(q: str = Query("", max_length=80), limit: int = Query(30, ge=1, 
         return rows[:limit]
 
     return {"names": await _do(look)}
+
+
+@router.get("/lists")
+async def lists() -> dict[str, Any]:
+    """Universes kept in the Screener, for the Screen page."""
+    from app.services.screener_v2.core.state import list_universes
+
+    return {"lists": [{"id": u["universe_id"], "name": u["name"], "count": u["count"]} for u in await _do(list_universes)]}
 
 
 @router.get("/chains")
@@ -118,14 +126,17 @@ async def mcp(body: dict[str, Any]) -> dict[str, Any]:
 
 
 class Send(BaseModel):
+    to: str = Field("screener", pattern="^(screener|studio|portfolio)$")
     payload: dict[str, Any] = {}
     name: str = Field("Volatility", max_length=80)
     pick: str = Field("loud", pattern="^(loud|quiet|all)$")
 
 
 @router.post("/send")
-async def send_names(body: Send) -> dict[str, Any]:
-    """Keeps the names of the Screen page as a universe of the Screener."""
+async def send_to(body: Send) -> dict[str, Any]:
+    """Keeps the names of the Screen page as a universe of the Screener, or hands the rule of Size to Studio or Portfolio."""
+    if body.to != "screener":
+        return await _do(send.to_studio if body.to == "studio" else send.to_portfolio, body.payload)
     return await _do(send.to_screener, body.payload, body.name.strip() or "Volatility", body.pick)
 
 
@@ -190,6 +201,20 @@ def cancel(job_id: str) -> dict[str, Any]:
     if not (job := JOBS.cancel(job_id)):
         raise HTTPException(404, "Unknown job")
     return {"job_id": job_id, "status": job["status"]}
+
+
+class Look(BaseModel):
+    page: str = Field(max_length=20)
+    payload: dict[str, Any] = {}
+    cards: list[str] = Field(min_length=1, max_length=40)
+
+
+@router.post("/look")
+async def look_at(request: Look) -> dict[str, Any]:
+    """Some cards of one page answered together, for a page the reader put together."""
+    if request.page not in pages.PAGES or any(k not in pages.CARDS or pages.CARDS[k].page != request.page for k in request.cards):
+        raise HTTPException(404, "There is no such card")
+    return await _do(pages.run, request.page, request.payload, None, request.cards)
 
 
 class Ask(BaseModel):

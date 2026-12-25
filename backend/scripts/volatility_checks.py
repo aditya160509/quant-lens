@@ -98,6 +98,22 @@ def har_equals_statsmodels():
 
 
 @check
+def states_equal_hmmlearn():
+    from hmmlearn.hmm import GaussianHMM
+
+    from app.services.shared import regimes
+    from app.services.vol_lab.core import states
+
+    x = states.inputs(subject("SPY"))[["fast", "falls"]]
+    v = ((x - x.mean()) / x.std(ddof=0)).to_numpy(float)
+    a, b = (GaussianHMM(n_components=3, n_iter=250, tol=1e-4, min_covar=1e-5, random_state=82) for _ in range(2))
+    a.fit(v)
+    regimes._fit(b, v)
+    off = float(max(np.abs(a.means_ - b.means_).max(), np.abs(a.transmat_ - b.transmat_).max(), np.abs(a.covars_ - b.covars_).max()))
+    return off < 1e-8, f"largest difference in a setting {off:.0e}"
+
+
+@check
 def surface_prices_and_back():
     rng = np.random.default_rng(1)
     k, t, s = rng.uniform(-0.8, 0.8, 50_000), rng.uniform(0.01, 2, 50_000), rng.uniform(0.05, 2, 50_000)
@@ -208,6 +224,53 @@ def a_day_later_is_not_better():
     sharpe = lambda z: sizing.figures(sizing.ran(z, r, zero, 3e-4)[0][1:], zero[1:])["sharpe"]
     a, b = sharpe(w), sharpe(np.r_[w[0], w[:-1]])
     return abs(a - b) < 0.06, f"Sharpe {a:.3f}, a day later {b:.3f}"
+
+
+@check
+def studio_makes_the_same_line():
+    """The steady-risk rule as the code sent to Studio, run by Studio's own engine, against ours."""
+    from app.services.studio_v3.core import backtest
+    from app.services.studio_v3.core.spec import Settings, Strategy
+    from app.services.vol_lab import send
+    from app.services.vol_lab.pages import Ctx
+    from app.services.vol_lab.pages.size import setup
+
+    code = send.CODE.format(name="SPY", ticker="SPY", target=0.12, most=1.0, band=0.1, every=5)
+    st = Settings(symbols=["SPY", "V:WEEK_SPY"], start="2005-01-03", holdout=0, fill="next_close")
+    prep = backtest.prepare(st)
+    a = pd.Series(backtest.simulate(Strategy(name="x", code=code), prep, st).equity, prep.panel.dates).pct_change()
+    _, d, r, cash, v = setup(Ctx("size", {"name": "SPY", "most": 1.0, "since": 2005}))
+    b = pd.Series(sizing.ran(sizing.exposures(v["ours"], 0.12, 1.0, 0.1, 5), r, cash * 0, 3e-4)[0], d)
+    j = pd.concat([a, b], axis=1, join="inner").dropna()["2006":]
+    y = ((1 + j).prod() ** (252 / len(j)) - 1).tolist()
+    cor = float(j.corr().iloc[0, 1])
+    return cor > 0.99 and abs(y[0] - y[1]) < 0.005, f"Studio {y[0]:.1%} a year, ours {y[1]:.1%}, correlation {cor:.3f} over {len(j):,} days"
+
+
+@check
+def days_match_their_five_minutes():
+    """The variance of a day from its open, high, low and close against the sum of its squared 5 minute moves and the night, over the last 60 days."""
+    from app.services.vol_lab.core import files
+
+    t, p = files.table("bars_5m"), panel("share")
+    out, low = [], []
+    for n, g in t.groupby("ticker", observed=True):
+        if n not in p.at:
+            continue
+        x = np.log(g.set_index("at")["close"].astype(float)).sort_index()
+        days = pd.DatetimeIndex(x.index.date)
+        full = x.groupby(days).transform("size") > 60
+        x, days = x[full], days[full]
+        first, last = x.groupby(days).first(), x.groupby(days).last()
+        rv = (x.groupby(days).diff() ** 2).groupby(days).sum() + (first - last.shift(1)) ** 2
+        ours = pd.Series(p.v[:, p.at[n]], p.dates)
+        j = pd.concat([rv, ours], axis=1, join="inner").dropna()
+        j = j[(j > 0).all(axis=1)]
+        if len(j) > 30:
+            out.append(np.corrcoef(np.log(j.to_numpy().T))[0, 1])
+            low.append(math.sqrt(j.iloc[:, 1].mean() / j.iloc[:, 0].mean()))
+    cor, bias = float(np.median(out)), float(np.median(low))
+    return cor > 0.7 and abs(bias - 1) < 0.1, f"correlation of the logs {cor:.2f}, volatility {bias - 1:+.1%} apart, {len(out)} names"
 
 
 @check

@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import secrets
 import time
+from importlib import import_module
 from typing import Any
 
 import numpy as np
@@ -14,17 +15,20 @@ from . import pages
 from .core import compare, panel, risk, store
 
 KEEP = 200  # links
+LENT = {"factors": "factor_lab", "volatility": "vol_lab"}  # labs whose cards can stand on a page
 
 
 def share(name: str, groups: list[dict[str, Any]], page: dict[str, Any], days: int | None = None) -> dict[str, Any]:
     """Works out the cards on portfolios worth 100 and keeps the answers behind a token. Nothing in them says what is held in money."""
     results = {}
     for g in groups:
-        if g.get("lab") == "factors":
-            from app.services.factor_lab import pages as factors
-
-            got = factors.run(str(g["page"]), {**g["payload"], "money": 100}, None, list(g["cards"]))
-            got["meta"]["run"] = {"page": str(g["page"]), "payload": {}, "lab": "factors"}
+        if g.get("lab") in LENT:
+            lent = import_module(f"app.services.{LENT[g['lab']]}.pages")
+            asked = {**g["payload"], "money": 100}
+            if isinstance(asked.get("common"), dict):
+                asked["common"] = asked["common"] | {"hold": 100}
+            got = lent.run(str(g["page"]), asked, None, list(g["cards"]))
+            got["meta"]["run"] = {"page": str(g["page"]), "payload": {}, "lab": g["lab"]}
             results[g["key"]] = got
             continue
         pid, feature = str(g["payload"].get("portfolio_id") or ""), str(g["page"])
