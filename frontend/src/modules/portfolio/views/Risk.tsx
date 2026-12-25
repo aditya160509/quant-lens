@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "@/kit/icons";
 import { Dendrogram } from "@/charts/Dendrogram";
 import { Forest } from "@/charts/Forest";
 import { Heatmap } from "@/charts/Heatmap";
@@ -10,7 +9,6 @@ import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useOptions } from "../card";
-import { TickerField } from "../edit/TickerField";
 import { Card, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick, rowsOf, Say, type Row, day } from "./parts";
 
 type Shares = { volatility: number; beta: number | null; bets_money: number; bets_risk: number; bets_independent: number; holdings: number };
@@ -23,24 +21,6 @@ export function SharesView({ rows, result }: ViewProps) {
   </> : null}</Card>;
 }
 export const SharesTable = ({ rows, result, spec }: ViewProps) => <Card result={result} card="shares">{() => <Grid rows={rows} fields={spec?.fields} cols={["name", "weight", "risk", { key: "volatility", write: (v) => pct(v, 1) }, "beta", "correlation", { key: "without", write: (v) => pct(v, 1) }]} />}</Card>;
-
-/** Change, add or take out holdings and see what it does before trading. */
-export function WhatIf({ rows, result }: ViewProps) {
-  const [o, set, reset] = useOptions("whatif", result), tried = rowsOf(result, "whatif_weights"), d = found<{ bought: number; sold: number; changed: boolean }>(result, "whatif");
-  const mine = (() => { try { return JSON.parse(String(o.weights || "{}")) as Record<string, number>; } catch { return {}; } })();
-  const put = (ref: string, v: number | null) => { const next = { ...mine }; if (v === null) delete next[ref]; else next[ref] = v; set({ weights: Object.keys(next).length ? JSON.stringify(next) : "" }); };
-  const list = [...tried.map((r) => ({ ref: String(r.ref), name: String(r.name), now: Number(r.now) })), ...Object.keys(mine).filter((k) => !tried.some((r) => r.ref === k)).map((ref) => ({ ref, name: ref.replace("_", "-"), now: 0 }))];
-  const at = (r: { ref: string; now: number }) => mine[r.ref] ?? r.now, cash = 1 - list.reduce((s, r) => s + at(r), 0), most = Math.max(...list.map(at)) > 0.45 ? 100 : 50;
-  const text = (r: Row, v: unknown) => (r.unit === "ratio" ? f2(v) : pct(v, 1)), good = (r: Row) => { const a = Number(r.now), b = Number(r.then); if (!isNum(r.now) || !isNum(r.then) || Math.abs(a - b) < 5e-4 || r.key === "cash" || r.key === "beta") return undefined; return (["fall", "crisis", "bets"].includes(String(r.key)) ? b > a : b < a) ? "up" : "down"; };
-  return <Card result={result} card="whatif">{() => (
-    <div className="ch-split pf-whatif">
-      <div><div className="pf-dials">{list.map((r) => <div key={r.ref}><Dial label={r.name} mark={mine[r.ref] !== undefined} value={Number(at(r).toFixed(3))} min={0} max={most} step={0.5} times={100} unit="%" onChange={(v) => put(r.ref, Math.abs(v - r.now) < 5e-4 ? null : Number(v.toFixed(5)))} />{r.now === 0 ? <button type="button" className="icon-btn" aria-label={`Take ${r.name} out`} onClick={() => put(r.ref, null)}><X size={12} /></button> : null}</div>)}</div>
-        <div className="pf-foot"><TickerField label="Add a holding" onPick={(s) => put(s, 0.05)} /><span className="num" data-tone={cash < -0.001 ? "down" : undefined}>{cash < -0.001 ? `${pct(-cash, 1)} borrowed` : `${pct(cash, 1)} in cash`}</span>{reset ? <button type="button" className="btn sm ghost" onClick={reset}>Reset</button> : null}</div></div>
-      <div><table className="ch-rows pf-few"><thead><tr><th scope="col" /><th scope="col">Now</th><th scope="col">After</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={String(r.key)}><th scope="row">{String(r.measure)}{r.why ? <em className="pf-em">{String(r.why)}</em> : null}</th><td>{text(r, r.now)}</td><td data-tone={good(r)}>{text(r, r.then)}</td></tr>)}</tbody></table>
-        {d?.changed ? <Say>{`${dollars(d.bought)} to buy, ${dollars(d.sold)} to sell.`}</Say> : null}</div>
-    </div>)}</Card>;
-}
 
 export function DriversView({ rows, result }: ViewProps) {
   const [o, set] = useOptions("drivers", result), d = found<{ explained: number; days: number; choices: [string, string][]; by: string; to: string; behind: number }>(result, "drivers");

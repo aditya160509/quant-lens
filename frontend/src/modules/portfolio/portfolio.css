@@ -229,3 +229,19 @@
 .pf-view textarea { width: 100%; height: auto; padding: 8px 10px; line-height: 1.5; resize: vertical; }
 .pf-lead i { display: block; font-style: normal; font-weight: 400; font-size: 12px; color: var(--text-3); }
 .pf-write { flex: 1; min-width: 200px; max-width: 620px; }
+.pf-every { padding: 14px 16px; }
+.pf-every h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.pf-open { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.pf-need { max-width: 420px; color: var(--text-3); }
+.pf-need[data-rank] { color: var(--text); }
+.pf-need[data-rank="now"] { color: var(--down); }
+.pf-need span { margin-inline-start: 6px; color: var(--text-3); }
+.pf-trial { display: inline-flex; align-items: center; gap: 4px; padding-inline-start: 10px; border-radius: var(--r-sm); background: var(--accent-soft, var(--hover)); color: var(--text) !important; }
+.pf-whatif .pf-dials > div:has(> .icon-btn) { --pad: 26px; }
+.pf-whatif .pf-dials > div::after { content: ""; position: absolute; inset-inline-start: calc((100% - var(--pad, 0px) - 14px) * var(--was) + 6px); bottom: 3px; width: 2px; height: 12px; border-radius: 1px; background: var(--text-3); pointer-events: none; }
+.pf-whatif [data-locked] .range { opacity: .45; }
+.is-light .pf-home thead th { background: var(--panel-2); }
+.pf-every thead th { vertical-align: bottom; }
+.pf-every td input[type="checkbox"] { vertical-align: middle; }
+h1.pf-name { display: flex; align-items: center; margin-block: 0; padding: 0 6px; }
+h1.pf-name:hover { background: none; }

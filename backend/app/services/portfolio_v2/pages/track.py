@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from ..core import ledger, panel
+from ..core.orders import Sale
 from ..core.simulate import Rules, simulate
 from .base import Ctx
 
@@ -104,6 +105,14 @@ def _as_held(c: Ctx) -> Track:
         value, base = held.sum(axis=1) + idle[1:], before.sum(axis=1) + idle[:-1]
         returns = value / base - 1
     return Track(dates, value, returns, np.zeros(len(dates)), base, profit, held, b.refs, b.names, b.groups, bench, cash).since(0)
+
+
+def open_lots(c: Ctx) -> list[Sale]:
+    """What is held, lot by lot at the last price: from the trades, or one lot a holding with no buy date."""
+    t, at = track(c), dict(zip(c.book.refs, c.book.prices.ffill().iloc[-1].to_numpy(float), strict=True))
+    if t.replay is not None:
+        return [Sale(x.ref, x.account, x.shares, at[x.ref], x.cost, x.bought.date()) for x in t.replay.open_lots if x.ref in at]
+    return [Sale(h.ref, h.account, h.shares, at[h.ref], h.cost, None) for h in c.book.doc.holdings if not h.off and h.shares and h.shares > 0]
 
 
 def unrecorded(c: Ctx, t: Track) -> float:

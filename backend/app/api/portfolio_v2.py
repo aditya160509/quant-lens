@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.services.portfolio_v2 import pages, service
 from app.services.portfolio_v2.core import importer, panel, store
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
+from app.services.portfolio_v2.pages import overview as overview_page
 from app.services.portfolio_v2.pages.overview import remember
 from app.services.studio.jobs import JobStore
 from app.services.studio_v3.core.backtest import Refusal
@@ -136,6 +137,12 @@ async def listing(trashed: bool = False) -> dict[str, Any]:
     return {"portfolios": await _do(service.cards, trashed)}
 
 
+@router.get("/everything")
+async def everything(ids: str | None = Query(None, max_length=4000)) -> dict[str, Any]:
+    """Every portfolio, those that need the reader first, and what they come to together. `ids`, joined by commas, are the ones added up."""
+    return await _do(overview_page.everything, None if ids is None else [x for x in ids.split(",") if x])
+
+
 @router.post("/portfolios/from-run/{job_id}")
 async def from_run(job_id: str) -> dict[str, Any]:
     """Opens what an old link to Studio's Portfolio pointed at."""
@@ -183,10 +190,13 @@ async def copy(pid: str, to: Name) -> dict[str, Any]:
 
 
 @router.get("/portfolios/{pid}/overview")
-async def overview(pid: str) -> dict[str, Any]:
+async def overview(pid: str, draft: str = Query("", max_length=8000)) -> dict[str, Any]:
+    """`draft` is a JSON object of weights being tried."""
+
     def look() -> dict[str, Any]:
-        out = pages.run("overview", {"portfolio_id": pid})
-        remember(pages.Ctx("overview", {"portfolio_id": pid}))
+        out = pages.run("overview", {"portfolio_id": pid, "draft": draft})
+        if not draft:
+            remember(pages.Ctx("overview", {"portfolio_id": pid}))
         return out
 
     return await _do(look)

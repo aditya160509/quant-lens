@@ -37,8 +37,8 @@ export function Follow() {
 }
 
 export function PortfolioSelect({ bare }: { bare?: boolean }) {
-  const { id, set, cards } = useChosen();
-  return <select className={bare ? "pf-name" : "input"} aria-label="Portfolio" value={id ?? ""} onChange={(e) => set(e.target.value)}>{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>;
+  const { id, set, cards } = useChosen(), router = useRouter();
+  return <select className={bare ? "pf-name" : "input"} aria-label="Portfolio" value={id ?? ""} onChange={(e) => (e.target.value === "all" ? router.push("/portfolio?show=all") : set(e.target.value))}>{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}{cards.filter((c) => !c.parent).length > 1 ? <option value="all">All portfolios</option> : null}</select>;
 }
 
 export function BesideSelect({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {

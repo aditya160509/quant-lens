@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
 import { ChartScope } from "@/charts/ChartScope";
@@ -10,18 +11,24 @@ import type { FeatureSpec, SummaryCard } from "@/modules/research/types";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { useDo, useOverview, usePanel, wholeOf } from "../api";
 import { PORTFOLIO_BASE } from "../base";
-import { metaOf } from "../card";
+import { metaOf, useDraft, useTrial } from "../card";
+import { TrialNote } from "../ContextBar";
 import { PortfolioSelect, useChosen } from "../Picker";
 import { OVERVIEW } from "../portfolioLab";
 import { day, dollars, gained, pct, signed, tone } from "../views/parts";
+import { All } from "./All";
 import { Start } from "./Start";
 
 type Figure = SummaryCard & { key: string; share?: number | null };
 const COLOR: Record<string, string> = { up: "var(--up)", down: "var(--down)" };
 
-/** The first screen: what it is worth, how it did, what to do about it, and everything held. */
 export function Home({ features }: { features: FeatureSpec[] }) {
-  const { id, set, cards, loading, error } = useChosen(), overview = useOverview(id), open = usePanel((s) => s.open), act = useDo(), [menu, setMenu] = useState<MenuAt | null>(null), [max, setMax] = useState<string | null>(null);
+  return useSearchParams()?.get("show") === "all" ? <All /> : <One features={features} />;
+}
+
+/** The first screen: what it is worth, how it did, what to do about it, and everything held. */
+function One({ features }: { features: FeatureSpec[] }) {
+  const { id, set, cards, loading, error } = useChosen(), draft = useDraft(id), stop = useTrial((s) => s.show), overview = useOverview(id, draft), open = usePanel((s) => s.open), act = useDo(), [menu, setMenu] = useState<MenuAt | null>(null), [max, setMax] = useState<string | null>(null);
   useCardSync();
   const feature = features.find((f) => f.id === "pfoverview"), result = overview.data, card = cards.find((c) => c.id === id);
   if (error) return <div className="pf-home"><p className="pf-why" role="alert">{error.message}. Start the backend and reload.</p></div>;
@@ -29,7 +36,7 @@ export function Home({ features }: { features: FeatureSpec[] }) {
   const m = result ? metaOf(result) : null, figures = (result?.summary_cards ?? []) as Figure[], shown = OVERVIEW.filter((i) => !max || i.keys[0] === max);
   return (
     <ChartScope key={id ?? "none"}><div className="pf-home" data-lab="portfolio">
-      <header className="pf-head"><PortfolioSelect bare />{m ? <span>Prices to {day(m.as_of)}</span> : null}
+      <header className="pf-head"><PortfolioSelect bare />{m ? <span>Prices to {day(m.as_of)}</span> : null}{draft ? <TrialNote stop={() => stop(null)} /> : null}
         <span className="pf-btns"><button type="button" className="btn" onClick={() => open({ kind: "import", into: id })}><ClipboardPaste size={14} />Import</button><button type="button" className="btn" onClick={() => open({ kind: "edit", id })}><Pencil size={14} />Edit</button>
           <button type="button" className="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 200, y: r.bottom + 6 }); }}><MoreHorizontal size={15} /></button></span></header>
       <PopMenu at={menu} onClose={() => setMenu(null)} width={200}>

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from ..core import evidence, panel
+from ..core import evidence, moves, panel
 from ..core.covariance import black_litterman, implied
 from .backtest import judge
 from .base import (
@@ -36,8 +36,6 @@ NEAR = 5  # a day to buy or sell is judged against waiting: the average close of
       (Opt("trust", "Trust in your views", 0.5, 0.05, 1, 0.05, kind="share"), Opt("most", "Most in one holding", 0.25, 0.02, 1, 0.01, kind="share"), Opt("stale", "Old after", 90, 7, 730, 1, unit="days")))
 def ideas(c: Ctx, o: dict) -> Answer:
     """Views are mixed with what the weights held imply (Black and Litterman 1992). At the dislike of risk those weights imply too, only holdings with a view move; what they give up goes to cash and what they need comes from it, then from the others alike."""
-    from .moves import holds
-
     a, n, b = Answer(), now(c), c.book
     wide, last = n.wide, panel.prices(n.wide.refs).ffill()
     price = last.iloc[-1].to_numpy(float)
@@ -72,12 +70,7 @@ def ideas(c: Ctx, o: dict) -> Answer:
             size *= min(1, room / size.sum())
     for j, r in enumerate(wide.refs):
         v = views.get(r)
-        broken = None
-        if v is not None and v.wrong.strip():
-            try:
-                broken = bool(holds({"if": "formula", "text": v.wrong, "days": 2, "is": "above", "value": 0}, last[r].dropna()).iloc[-1])
-            except ValueError:
-                broken = None
+        broken = moves.failed(v.wrong, last[r]) if v is not None else None
         a.tables.setdefault("ideas", []).append({
             "ref": r, "name": wide.names[j], "price": price[j], "held": float(wide.weights[j]), "size": None if size is None else float(size[j]), "gap": None if size is None else float(size[j] - wide.weights[j]),
             **{k: rows.get(r, {}).get(k) for k in ("good", "likely", "bad", "expected", "reward")}, "age": (today.date() - v.at).days if v is not None and v.at and r in rows else None, "moved": float(price[j] / v.price - 1) if v is not None and v.price else None,

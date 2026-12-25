@@ -1,3 +1,4 @@
+import { giveWay } from "../views/Try";
 import { describe, expect, it } from "vitest";
 import { change, dollars, gained, odds, pct, pts, signed } from "../views/parts";
 
@@ -23,5 +24,15 @@ describe("Portfolio numbers", () => {
   });
   it("write money the same way everywhere", () => {
     expect([dollars(-1234.4), gained(50), dollars(undefined)]).toEqual(["-$1,234", "+$50", "–"]);
+  });
+  it("lets the others give way in proportion, and leaves the locked alone", () => {
+    const at = { A: 0.4, B: 0.3, C: 0.2 };
+    const next = giveWay(at, "A", 0.5, ["C"]);
+    expect(next).toEqual({ A: 0.5, B: expect.closeTo(0.2, 9), C: 0.2 });
+    const two = giveWay(at, "A", 0.2, []);
+    expect(two.B / two.C).toBeCloseTo(1.5, 9);
+    expect(two.A + two.B + two.C).toBeCloseTo(0.9, 9);
+    expect(giveWay(at, "A", 1, ["C"]).B).toBe(0);
+    expect(giveWay(at, "D", 0.09, []).A).toBeCloseTo(0.36, 9);
   });
 });

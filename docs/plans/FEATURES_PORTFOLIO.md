@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 28 | 1 | 71 | 7 |
+| Second pass | 32 | 1 | 67 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 150 | 5 | 71 | 21 |
+| **Total** | 154 | 5 | 67 | 21 |
 
 ## Next
 
@@ -252,7 +252,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [ ] PF-204 Up to ten benchmarks at once: symbols, blends, own portfolios, inflation, cash plus a spread (Capitally, paid plans)
 - [ ] PF-205 Any return with something taken off it: inflation, cash or a benchmark, with every deposit deflated on its own day (Capitally, Discount by)
 - [ ] PF-206 Any period: two dates, named periods of your own, or a stretch dragged on any chart that the whole page follows (Studio's Backtest has the drag; portfolio-lab.net has return between two dates)
-- [ ] PF-207 **Top** Try it in a copy: every change to a portfolio made in a scratch copy with a list of the changes and all figures before and after, then kept or thrown away (Capitally project copies; Novus and FactSet PM Hub)
+- [x] PF-207 **Top** Try it in a copy: every change to a portfolio made in a scratch copy with a list of the changes and all figures before and after, then kept or thrown away (Capitally project copies; Novus and FactSet PM Hub)
 - [ ] PF-208 Undo and redo for everything, and the portfolio as it stood on any day (Capitally)
 - [ ] PF-209 Portfolio actions and a calculator in the search box, and a key for each main action (Capitally v2.74)
 - [ ] PF-210 Own presets for costs, tax, limits and methods, and defaults for each new portfolio (Venn Portfolio Policy; ArthaPilot)
@@ -359,15 +359,15 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Watching and sharing
 
-- [ ] PF-290 **Top** All portfolios on one page, the ones that need you first and why (MantaRisk 7.5)
-- [ ] PF-291 Own things to watch: drift, limits, a loss worth taking, days to buy back, old prices, a view gone stale, shown when you open the app (ArthaPilot Monitors, six kinds)
+- [x] PF-290 **Top** All portfolios on one page, the ones that need you first and why (MantaRisk 7.5)
+- [x] PF-291 Own things to watch: drift, limits, a loss worth taking, days to buy back, old prices, a view gone stale, shown when you open the app (ArthaPilot Monitors, six kinds)
 - [ ] PF-292 The report made your way: cards, order, words, logo, colours, saved as a template (Portfolio Visualizer Basic $30 a month; Venn Report Lab. Reuse Backtest's report)
 - [ ] PF-293 A link or a small card to embed that shows shares and not sums (ArthaPilot; Portanalytic Pro)
 - [ ] PF-294 A sheet with working formulas, and one page of plain text for an assistant of your choice (Capitally Export for AI)
 
 ### Feel
 
-- [ ] PF-295 **Top** Weights set by dragging a bar, the others giving way in proportion or locked, every figure following under the hand (not seen in the tools read)
+- [x] PF-295 **Top** Weights set by dragging a bar, the others giving way in proportion or locked, every figure following under the hand (not seen in the tools read)
 - [ ] PF-296 Before and after drawn on every chart while a change is being tried (FactSet and Bloomberg do it in tables)
 - [ ] PF-297 The last answer shown at once and replaced in place when the new one arrives (Capitally v3.0)
 - [ ] PF-298 On a phone each row is a card with its main figure, the rest on a tap (portfolio-lab.net)

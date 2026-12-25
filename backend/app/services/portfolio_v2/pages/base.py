@@ -123,8 +123,9 @@ class Ctx:
     def __init__(self, page: str, payload: Mapping[str, Any], book: panel.Book | None = None):
         self.page, self.payload = page, dict(payload)
         self.p: dict[str, Any] = {i.opt.key: i.read(payload.get(i.opt.key)) for i in INPUTS.get(page, ())}
-        self.book = book or panel.book(str(payload.get("portfolio_id") or ""))
-        self.notes: list[str] = []
+        pid, draft = str(payload.get("portfolio_id") or ""), str(payload.get("draft") or "")
+        self.book = book or (panel.drafted(pid, draft) if draft else panel.book(pid))
+        self.notes: list[str] = ["These are the weights you are trying, not the ones you hold."] if draft else []
 
     @property
     def names(self) -> list[str]:

@@ -42,10 +42,10 @@ export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()
   open: (p) => set({ panel: p?.kind === "edit" ? { ...p, id: p.id && wholeOf(p.id) } : p ? { ...p, into: p.into && wholeOf(p.into) } : null }),
 }));
 
-const KEY = "portfolio-saved";
+export const KEY = "portfolio-saved";
 export const useCards = () => useQuery({ queryKey: [KEY, "cards"], queryFn: () => call<{ portfolios: Card[] }>("GET", "/portfolios").then((d) => d.portfolios), staleTime: 60_000 });
 export const useSaved = (id: string | null) => useQuery({ queryKey: [KEY, "one", id], enabled: Boolean(id), queryFn: () => call<Saved>("GET", `/portfolios/${id}`), staleTime: 60_000, retry: false });
-export const useOverview = (id: string | null) => useQuery({ queryKey: [KEY, "overview", id], enabled: Boolean(id), queryFn: () => call<FeatureResult>("GET", `/portfolios/${id}/overview`), staleTime: 60_000, retry: false });
+export const useOverview = (id: string | null, draft = "") => useQuery({ queryKey: [KEY, "overview", id, draft], enabled: Boolean(id), queryFn: () => call<FeatureResult>("GET", `/portfolios/${id}/overview${draft ? `?draft=${encodeURIComponent(draft)}` : ""}`), staleTime: 60_000, retry: false });
 export const useTemplates = () => useQuery({ queryKey: [KEY, "templates"], queryFn: () => call<{ templates: Template[] }>("GET", "/templates").then((d) => d.templates), staleTime: Infinity });
 export const useSeries = () => useQuery({ queryKey: [KEY, "series"], queryFn: () => call<{ series: { id: string; name: string }[] }>("GET", "/series").then((d) => d.series), staleTime: 60_000 });
 export const searchTickers = (q: string) => call<{ symbols: { symbol: string; name: string }[] }>("GET", `/symbols?q=${encodeURIComponent(q)}&limit=8`).then((d) => d.symbols);

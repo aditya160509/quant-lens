@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import math
+import re
+
 import numpy as np
+import pandas as pd
 from numba import njit
 
 
@@ -102,3 +106,45 @@ def cut(r, idle, falls, sizes, back, wait, lag, cost):
                 top = v  # a new start: the next fall is counted from here
         want[t + lag + 1] = sizes[level] if level >= 0 else 1.0
     return out, held
+
+
+def months(value) -> list[int]:
+    got = [int(x) for x in re.findall(r"\d+", str(value))]
+    if not got or any(not 1 <= m <= 12 for m in got):
+        raise ValueError("Give the months as numbers, for example 5, 6, 7")
+    return got
+
+
+def holds(r: dict, price: pd.Series) -> pd.Series:
+    """Whether a rule holds at each close, from that close and those before it. Before it can be told, it does not."""
+    n, up = r["days"], r["is"] == "above"
+    if r["if"] == "month":
+        return pd.Series(np.isin(price.index.month, months(r["value"])), index=price.index)
+    if r["if"] == "formula":
+        from app.services.studio_v3.core import formula
+
+        c = price.to_numpy(float)[:, None]
+        try:
+            got = formula.evaluate(r["text"], {k: c for k in ("open", "high", "low", "close")} | {"volume": np.full_like(c, np.nan)}, price.index)[:, 0]
+        except Exception as e:  # noqa: BLE001 whatever the formula engine says is what its writer needs
+            raise ValueError(f"The formula could not be read: {e}") from None
+        return pd.Series(np.nan_to_num(np.asarray(got, float)) != 0, index=price.index)
+    if r["if"] == "average":
+        x, bar = price / price.rolling(n).mean() - 1, r["value"] / 100 * (1 if up else -1)
+    elif r["if"] == "return":
+        x, bar = price / price.shift(n) - 1, r["value"] / 100
+    elif r["if"] == "fall":
+        x, bar = 1 - price / (price.rolling(n, min_periods=1).max() if n > 1 else price.cummax()), r["value"] / 100
+    else:
+        x, bar = price.pct_change(fill_method=None).rolling(n).std() * math.sqrt(252), r["value"] / 100
+    return ((x >= bar) if up else (x < bar)) & x.notna()
+
+
+def failed(rule: str, price: pd.Series) -> bool | None:
+    """Whether a formula written as proof that an idea is wrong is true at the last close. None when there is none, or it cannot be read."""
+    if not rule.strip():
+        return None
+    try:
+        return bool(holds({"if": "formula", "text": rule, "days": 2, "is": "above", "value": 0}, price.dropna()).iloc[-1])
+    except ValueError:
+        return None

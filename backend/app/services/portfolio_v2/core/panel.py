@@ -274,7 +274,38 @@ def saved(pid: str) -> dict[str, Any]:
     return out
 
 
+def typed_weights(text: str) -> dict[str, float]:
+    """Weights sent as JSON, a share of the money for each ref."""
+    try:
+        got = {str(k): float(v) for k, v in json.loads(text).items()} if text else {}
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Could not read the weights") from None
+    if any(not abs(v) <= 10 for v in got.values()):
+        raise ValueError("Weights are shares of the portfolio")
+    return got
+
+
 _BOOKS: OrderedDict[tuple, Book] = OrderedDict()
+
+
+def drafted(pid: str, text: str) -> Book:
+    """A saved portfolio with some weights changed and nothing saved: what every page shows while a change is being tried. The trades of the past are not the draft's, so it has none."""
+    b, asked = book(pid), typed_weights(text)
+    key = (pid, b.updated, data_loader.source_version(), b.dates[-1], text)
+    if key not in _BOOKS:
+        now = dict(zip(b.refs, b.weights, strict=True)) | asked
+        first: dict[str, store.Holding] = {}
+        for h in b.doc.holdings:
+            if not h.off:
+                first.setdefault(h.ref, h)
+        rows = [(first[r] if r in first else store.Holding(ref=r)).model_copy(update={"weight": float(w), "shares": None, "amount": None, "cost": None}) for r, w in now.items() if abs(w) > 1e-9]
+        if not rows:
+            raise ValueError("The trial holds nothing")
+        doc = b.doc.model_copy(update={"holdings": rows, "trades": [], "cash": 0.0, "cash_target": None, "value": b.value, "paper": None})
+        _BOOKS[key] = build(store.Portfolio(**doc.model_dump()), pid, b.updated)
+        while len(_BOOKS) > 128:
+            _BOOKS.popitem(last=False)
+    return _BOOKS[key]
 
 
 def book(pid: str) -> Book:

@@ -28,7 +28,7 @@ from .base import (
     inp,
     out,
 )
-from .track import track
+from .track import open_lots
 
 INPUTS["rebalance"] = (
     inp("Orders", "portfolio_id", "Portfolio", ""), inp("Orders", "how", "Trade", "target", kind="choice", choices=tuple(orders.HOW.items())), inp("Orders", "money", "Money in, or out below zero", 0.0, -1e10, 1e10, 100, unit="$"),
@@ -51,16 +51,10 @@ class Trades:
         whole = self.asset & bool(p["whole"]) & (not b.doc.by_weight)
         self.plan = orders.plan(self.shares, self.price, b.cash_weight * b.value, self.target, money=p["money"], how=p["how"], band=p["band"] or b.doc.limits.band, relative=p["relative"], whole=whole, smallest=p["smallest"], cost=p["cost"] / 1e4)
         self.today = b.dates[-1].date()
-        self.lots = self._lots(c)
+        self.lots = open_lots(c)
         sells = {r: float(-x) for r, x in zip(b.refs, self.plan.shares) if x < 0}
         self.tax = orders.sell_lots(self.lots, sells, self.today, p["lots"], p["rate_short"], p["rate_long"])
         self.left = b.value + p["money"] - self.plan.cost
-
-    def _lots(self, c: Ctx) -> list[orders.Sale]:
-        t, at = track(c), dict(zip(c.book.refs, self.price))
-        if t.replay is not None:
-            return [orders.Sale(x.ref, x.account, x.shares, at[x.ref], x.cost, x.bought.date()) for x in t.replay.open_lots if x.ref in at]
-        return [orders.Sale(h.ref, h.account, h.shares, at[h.ref], h.cost, None) for h in c.book.doc.holdings if not h.off and h.shares and h.shares > 0]
 
 
 def trades(c: Ctx) -> Trades:
@@ -197,9 +191,8 @@ def large(c: Ctx, o: dict) -> Answer:
     j = b.refs.index(o["holding"]) if o["holding"] in b.refs else int(np.argmax(w))
     to, years, at = float(o["to"]), int(o["years"]), float(w[j])
     price = b.prices.ffill().iloc[-1].to_numpy(float)
-    t = track(c)
     today = b.dates[-1].date()
-    lots = [orders.Sale(x.ref, x.account, x.shares, price[j], x.cost, x.bought.date()) for x in t.replay.open_lots if x.ref == b.refs[j]] if t.replay is not None else [orders.Sale(h.ref, h.account, h.shares, price[j], h.cost, None) for h in b.doc.holdings if h.ref == b.refs[j] and h.shares and h.shares > 0 and not h.off]
+    lots = [x for x in open_lots(c) if x.ref == b.refs[j]]
     if at <= to:
         raise ValueError(f"{b.names[j]} is {at:.0%} of the portfolio already")
 

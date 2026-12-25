@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { syncPart } from "@/modules/research/cardSync";
@@ -26,6 +26,15 @@ export const useSettings = create<{ mine: Record<string, Values>; set: (key: str
 }), { name: "portfolio-card-settings", storage: createJSONStorage(() => localStorage) }));
 syncPart("portfolio", { get: () => useSettings.getState().mine, set: (mine: never) => useSettings.setState({ mine }), subscribe: useSettings.subscribe, empty: (v: object) => !Object.keys(v).length });
 
+/** The portfolio whose trial every page shows in place of what is held. It lasts until the tab closes. */
+export const useTrial = create<{ on: string | null; show: (id: string | null) => void }>()(persist((set) => ({ on: null, show: (on) => set({ on }) }), { name: "portfolio-trial", storage: createJSONStorage(() => sessionStorage) }));
+/** The weights being tried on a portfolio, when they are shown on every page. */
+export const draftOf = (id: string | null, on: string | null, mine: Record<string, Values>) => (id && on === id ? String(mine[`${id}:whatif`]?.weights ?? "") : "");
+export const draftNow = (id: string | null) => draftOf(id, useTrial.getState().on, useSettings.getState().mine);
+export const useDraft = (id: string | null) => { const on = useTrial((s) => s.on), mine = useSettings((s) => s.mine); return draftOf(id, on, mine); };
+
+/** Cards that follow a hand: asked while it moves, not once it rests. */
+const LIVE = new Set(["whatif"]);
 const NONE: Values = {}, same = (a: unknown, b: unknown) => a === b || (typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-9);
 
 /** The settings of one card from inside it, for controls that are part of the card itself. */
@@ -37,7 +46,7 @@ export function useOptions(card: string, result: FeatureResult): [Values, (chang
 
 type Answered = { tables: FeatureResult["tables"]; charts: FeatureResult["charts"]; detail: Values; options: Values; took: number };
 /** Settings a card shows in its own body, so its menu leaves them out. */
-const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], money: ["start", "monthly"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
+const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights", "locked", "give"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], money: ["start", "monthly"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
 
 /** A card answered with the settings on it. The page's own answer is used while they are the ones it started with. */
 export function usePortfolioCard({ item, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: ReactNode; busy?: boolean } {
@@ -45,8 +54,9 @@ export function usePortfolioCard({ item, result }: { item: Item; feature: Featur
   const own = useSettings((s) => (card ? s.mine[key] : undefined)) ?? NONE, set = useSettings((s) => s.set);
   const start = useMemo(() => Object.fromEntries((opts ?? []).map((o) => [o.key, o.default])), [opts]), now = useMemo(() => ({ ...start, ...own }), [start, own]);
   const other = Boolean(opts?.some((o) => !same(now[o.key], start[o.key]))), wanted = JSON.stringify(now), [asked, setAsked] = useState(wanted);
-  useEffect(() => { const t = setTimeout(() => setAsked(wanted), 180); return () => clearTimeout(t); }, [wanted]);
-  const q = useQuery({ queryKey: ["portfolio-card", card, m.run?.payload, m.portfolio?.updated, m.as_of, asked], enabled: Boolean(card && other && asked === wanted), staleTime: Infinity, retry: false, placeholderData: keepPreviousData,
+  const live = LIVE.has(card ?? ""), last = useRef(0);
+  useEffect(() => { const t = setTimeout(() => { last.current = Date.now(); setAsked(wanted); }, live ? Math.max(0, 150 - (Date.now() - last.current)) : 180); return () => clearTimeout(t); }, [wanted, live]);
+  const q = useQuery({ queryKey: ["portfolio-card", card, m.run?.payload, m.portfolio?.updated, m.as_of, asked], enabled: Boolean(card && other && (live || asked === wanted)), staleTime: Infinity, retry: false, placeholderData: keepPreviousData,
     queryFn: () => call<Answered>("POST", `/ask/${card}`, { page: m.run.page, payload: m.run.payload, options: JSON.parse(asked) as Values }) });
   const got = other ? q.data : undefined, error = other ? (q.error as Error | null)?.message : undefined;
   const shown = useMemo<FeatureResult>(() => {

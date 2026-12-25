@@ -8,8 +8,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from ..core import ledger, panel, risk, store
+from ..core import ledger, moves, orders, panel, risk, store
 from .base import (
+    CARDS,
     COUNT,
     DATE,
     INPUTS,
@@ -22,11 +23,12 @@ from .base import (
     Ctx,
     Opt,
     card,
+    clean,
     inp,
     lines,
     out,
 )
-from .track import PERIODS, first_day, own_rate, track, unrecorded, yearly
+from .track import PERIODS, first_day, open_lots, own_rate, track, unrecorded, yearly
 
 INPUTS["overview"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""),)
 VISIT = 6 * 3600
@@ -153,8 +155,15 @@ def guard(c: Ctx, o: dict) -> Answer:
 
 
 @card("overview", "actions", {"actions": out("What to do", "pfActions", what=("What", TEXT, "group"), why=("Why", TEXT, "group"), worth=("Worth", MONEY, "value"), go=("Where", TEXT, "group"))},
-      (Opt("same", "One bet above this correlation", 0.9, 0.5, 0.99, 0.01), Opt("risky", "Risk share worth a look", 0.35, 0.1, 0.9, 0.05, kind="share"), Opt("idle", "Idle cash above", 0.1, 0.0, 0.5, 0.01, kind="share")))
+      (Opt("same", "One bet above this correlation", 0.9, 0.5, 0.99, 0.01), Opt("risky", "Risk share worth a look", 0.35, 0.1, 0.9, 0.05, kind="share"), Opt("idle", "Idle cash above", 0.1, 0.0, 0.5, 0.01, kind="share"), Opt("loss", "Loss worth taking above", 1000, 0, 1e9, 100, unit="$"), Opt("stale", "View is old after", 90, 7, 730, 1, unit="days")))
 def actions(c: Ctx, o: dict) -> Answer:
+    a = Answer()
+    a.tables["actions"] = [{k: v for k, v in r.items() if k != "rank"} for r in todo(c, o)]
+    return a
+
+
+def todo(c: Ctx, o: dict) -> list[dict[str, Any]]:
+    """What needs the reader, the most pressing first. Rank 0 is a broken limit, 3 and under wants a decision, the rest can wait."""
     b, w = c.book, c.w
     rows: list[dict[str, Any]] = []
 
@@ -194,9 +203,35 @@ def actions(c: Ctx, o: dict) -> Answer:
         add(6, "Set a target for each holding", "Then drift and orders can be shown", None, "edit")
     if not b.doc.trades and not b.doc.by_weight:
         add(7, "Add your trades", "Then the returns shown are your own", None, "import")
-    a = Answer()
-    a.tables["actions"] = [{k: v for k, v in r.items() if k != "rank"} for r in sorted(rows, key=lambda r: (r["rank"], -(r["worth"] or 0)))]
-    return a
+    today = b.dates[-1].date()
+    held = {r: j for j, r in enumerate(b.refs)}
+    for r, v in b.doc.views.items():
+        if r not in held:
+            continue
+        name = c.names[held[r]]
+        if moves.failed(v.wrong, b.prices[r]):
+            add(0, f"Your idea about {name} has failed", f"{v.wrong} is true", float(w[held[r]] * b.value), "construct")
+        elif v.look and v.look <= today:
+            add(2, f"Look at {name} again", f"You asked for it on {v.look.day} {v.look:%B %Y}", None, "construct")
+        elif v.at and (today - v.at).days > o["stale"]:
+            add(5, f"Your view of {name} is {(today - v.at).days} days old", v.why.split("\n")[0][:120] or "It decides the size it deserves", None, "construct")
+    bought: dict[str, list[Any]] = {}
+    for x in b.doc.trades:
+        if x.kind in ("buy", "open"):
+            bought.setdefault(x.ref, []).append(x.date)
+    free = [x for x in orders.losses(open_lots(c), bought, set(), today, 0) if not x["recent"]]
+    if (total := sum(x["loss"] for x in free)) > o["loss"]:
+        who = list(dict.fromkeys(panel.label(x["lot"].ref) for x in free))
+        add(3, f"${total:,.0f} of losses could be taken", f"In {', '.join(who[:3])}{f' and {len(who) - 3} more' if len(who) > 3 else ''}, against gains made elsewhere", float(total), "rebalance")
+    t = track(c)
+    soon: dict[str, Any] = {}
+    for x in t.replay.closed_lots if t.replay is not None else ():
+        if x.sold is not None and x.price is not None and x.price < x.cost and (today - x.sold.date()).days <= 30:
+            soon[x.ref] = max(soon.get(x.ref, x.sold.date()), x.sold.date())
+    for r, d in soon.items():
+        back = d + pd.Timedelta(days=31)
+        add(4, f"{panel.label(r)} can be bought back from {back.day} {back:%B}", "Sooner, and the loss taken on it does not count", None, "rebalance")
+    return sorted(rows, key=lambda r: (r["rank"], -(r["worth"] or 0)))
 
 
 @card("overview", "changes", {"changes": out("What changed", "pfChanges", name=("Name", TEXT, "group"), money=("Money", MONEY, "value"), move=("Move", PCT, "value"))},
@@ -225,6 +260,46 @@ def changes(c: Ctx, o: dict) -> Answer:
     a.tables["changes"] = sorted(({"name": x, "money": m, "move": v} for x, m, v in zip(b.names, money, move)), key=lambda q: -abs(q["money"]))
     a.detail = {"money": earned, "move": earned / (b.value - earned) if b.value > earned else 0.0, "benchmark": bench, "benchmark_name": c.benchmark_name, "days": n, "edits": edits[:5], "from": str(b.dates[-n - 1].date()) if n and n < len(b.dates) else str(b.dates[-1].date()), "visit": seen["day"] if seen else None}
     return a
+
+
+def everything(ids: list[str] | None = None) -> dict[str, Any]:
+    """All saved portfolios in one table, those that need the reader first, and what they come to together. `ids` are the ones added up; without it, those that hold shares and not only weights."""
+    docs = [p for p in store.listing() if p["holdings"]]
+    real = [p["id"] for p in docs if not any(h["weight"] is not None for h in p["holdings"])]
+    counted = set(ids if ids is not None else real or [p["id"] for p in docs])
+    start = {x.key: x.default for x in CARDS["actions"].opts}
+    rows, parts = [], {}
+    for p in docs:
+        row: dict[str, Any] = {"id": p["id"], "name": p["name"], "counted": p["id"] in counted, "todo": [], "rank": 9, "error": None}
+        rows.append(row)
+        try:
+            c = Ctx("overview", {"portfolio_id": p["id"]})
+            t = track(c)
+            line = np.cumprod(1 + t.returns)
+            row |= {"value": c.book.value, "day": float(np.nan_to_num(c.book.returns[-1]) @ c.w + c.book.cash[-1] * c.book.cash_weight), "year": float(np.prod(1 + t.returns[first_day(t.dates, "ytd") :]) - 1), "vol": c.volatility, "below": float(1 - line[-1] / max(line.max(), 1.0)), "todo": todo(c, start), "as_of": str(c.book.dates[-1].date())}
+            row["rank"] = row["todo"][0]["rank"] if row["todo"] else 9
+            if row["counted"]:
+                parts[p["id"]] = c.book
+        except (ValueError, KeyError) as e:
+            row |= {"error": str(e.args[0]) if e.args else "Cannot be priced", "rank": -1}
+    total = sum(b.value for b in parts.values())
+    out: dict[str, Any] = {"portfolios": sorted(rows, key=lambda r: (r["rank"], -(r.get("value") or 0))), "value": total, "names": []}
+    if total > 0:
+        by: dict[str, dict[str, float]] = {}
+        for pid, b in parts.items():
+            for r, x in zip(b.refs, b.weights):
+                by.setdefault(r, {})[pid] = float(x * b.value)
+        whole = store.Portfolio(name="All", value=total, holdings=[store.Holding(ref=r, weight=sum(v.values()) / total) for r, v in by.items()])
+        c = Ctx("overview", {}, panel.build(whole))
+        out |= {"vol": c.volatility, "day": sum(r["day"] * r["value"] / (1 + r["day"]) for r in rows if r["id"] in parts)}
+        pull = c.cov @ c.w
+        for r in rows:
+            if r["id"] in parts and out["vol"] > 0:
+                mine = np.array([by[x].get(r["id"], 0.0) / total for x in c.book.refs])
+                r["risk"] = float(mine @ pull / (c.w @ pull))
+        said = {r["id"]: r["name"] for r in rows}
+        out["names"] = sorted(({"ref": r, "name": n, "value": sum(by[r].values()), "weight": float(x), "risk": float(x * p / (c.w @ pull)) if out["vol"] > 0 else None, "in": [said[k] for k in by[r]]} for r, n, x, p in zip(c.book.refs, c.names, c.w, pull)), key=lambda q: -abs(q["value"]))
+    return clean(out)
 
 
 def remember(c: Ctx) -> None:

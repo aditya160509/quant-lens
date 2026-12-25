@@ -18,6 +18,7 @@ from . import (
     rebalance,
     strategies,
     stress,
+    trial,
 )
 from . import risk as risk_page
 from .base import CARDS, INPUTS, Ctx, answer, clean
@@ -31,6 +32,7 @@ PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
     "backtest": ("Backtest", "How would this mix have done, and does the rule matter?", backtest.headline),
     "plan": ("Plan", "Will the money last?", plan.headline),
     "rebalance": ("Rebalance", "What do I trade?", rebalance.headline),
+    "try": ("Try", "What if I changed it?", trial.headline),
 }
 
 

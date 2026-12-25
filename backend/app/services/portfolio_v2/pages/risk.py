@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import re
 
 import numpy as np
 import pandas as pd
 
-from ..core import evidence, panel, risk, stress
+from ..core import evidence, panel, risk
 from ..core.construction import tree
-from ..core.covariance import covariance
 from .base import (
     BOOL,
     COUNT,
@@ -69,55 +67,6 @@ def shares(c: Ctx, o: dict) -> Answer:
 def _with(cov, own, left) -> float | None:
     a, b = own @ cov @ own, left @ cov @ left
     return float(own @ cov @ left / np.sqrt(a * b)) if a > 0 and b > 0 else None
-
-
-def measures(c: Ctx, refs: list[str], w: np.ndarray, x: np.ndarray, market: np.ndarray, idle: np.ndarray, replays: list[tuple[str, float]]) -> dict[str, float | None]:
-    cov = covariance(x, c.p["estimator"], c.p["half_life"])
-    mix = x @ w + idle * (1 - w.sum())
-    share = risk.shares(cov, w)
-    limit, short = risk.loss_now(mix, "scaled", 0.95)
-    worst = min(replays, key=lambda r: r[1]) if replays else ("", None)
-    v = np.cumprod(1 + mix)
-    return {"volatility": risk.volatility(cov, w), "loss": limit, "short": short, "beta": risk.beta(mix, market), "fall": float((v / np.maximum.accumulate(np.maximum(v, 1)) - 1).min()), "crisis": worst[1], "crisis_name": worst[0], "bets": risk.bets(cov, w)["risk"], "largest": float(share.max()) if len(share) else None, "yearly": float(v[-1] ** (252 / len(v)) - 1), "cash": float(1 - w.sum())}
-
-
-@card("risk", "whatif", {"whatif": out("What if", "pfWhatIf", measure=("Measure", TEXT, "group"), now=("Now", RATIO, "was"), then=("After", RATIO, "value")), "whatif_weights": out("Weights tried", "dataTable", name=("Holding", TEXT, "group"), now=("Now", PCT, "was"), then=("After", PCT, "value"), risk_now=("Risk now", PCT, "was"), risk_then=("Risk after", PCT, "value"))},
-      (Opt("weights", "Weights", "", kind="text"),))
-def whatif(c: Ctx, o: dict) -> Answer:
-    """`weights` is a JSON object of ref to share of the money; what is left out keeps its weight, and cash takes the difference."""
-    a, b = Answer(), c.book
-    asked = {str(k): float(v) for k, v in json.loads(o["weights"]).items()} if o["weights"] else {}
-    if any(abs(v) > 10 for v in asked.values()):
-        raise ValueError("Weights are shares of the portfolio")
-    extra = [r for r in asked if r not in b.refs]
-    refs = [*b.refs, *extra]
-    if len(extra) > 20:
-        raise ValueError("At most 20 new holdings at once")
-    r = b.returns
-    if extra:
-        more = panel.prices([*b.refs, *extra]).pct_change(fill_method=None)[extra].reindex(b.dates).to_numpy()
-        r = np.column_stack([r, more])
-    now = np.r_[c.w, np.zeros(len(extra))]
-    then = np.array([asked.get(x, n) for x, n in zip(refs, now)])
-    if then.sum() > 5 or np.abs(then).sum() < 1e-9:
-        raise ValueError("Those weights hold nothing, or far too much")
-    whole = panel.Book(b.id, b.doc, refs, [*b.names, *(panel.label(x) for x in extra)], [*b.groups, *[""] * len(extra)], then, b.value, b.prices, r, b.dates, b.benchmark, b.cash)
-    x, _ = whole.complete(slice(c.start, None), noise=True)
-    flat, gap = whole.complete()
-    n = min(c.p["window"], len(x))
-    market, idle = c.market[-n:], c.cash[-n:]
-    pair = []
-    for w in (now, then):
-        runs = [(name, got["end"]) for name, s, e in stress.CRISES if (got := stress.crisis(flat, gap, b.dates, w, b.cash, s, e))]
-        pair.append(measures(c, refs, w, x[-n:], market, idle, runs))
-    was, new = pair
-    names = [("volatility", "Volatility", PCT), ("loss", "Daily loss, 1 day in 20", PCT), ("short", "Average of those days", PCT), ("beta", "Market beta", RATIO), ("fall", "Worst fall in these days", PCT), ("crisis", "Worst crisis", PCT), ("bets", "Bets by risk", RATIO), ("largest", "Largest share of the risk", PCT), ("cash", "Cash", PCT)]
-    a.tables["whatif"] = [{"key": k, "measure": label, "now": was[k], "then": new[k], "unit": unit, "why": new["crisis_name"] if k == "crisis" else ""} for k, label, unit in names]
-    cov = covariance(x[-n:], c.p["estimator"], c.p["half_life"])
-    s0, s1 = risk.shares(cov, now), risk.shares(cov, then)
-    a.tables["whatif_weights"] = [{"ref": k, "name": nm, "now": now[j], "then": then[j], "risk_now": s0[j], "risk_then": s1[j]} for j, (k, nm) in enumerate(zip(refs, whole.names))]
-    a.detail = {"bought": float(np.maximum(then - now, 0).sum() * b.value), "sold": float(np.maximum(now - then, 0).sum() * b.value), "changed": bool(np.abs(then - now).max() > 1e-9), "value": b.value}
-    return a
 
 
 def known_factors() -> pd.DataFrame:

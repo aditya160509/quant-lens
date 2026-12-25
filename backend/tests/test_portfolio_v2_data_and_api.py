@@ -335,18 +335,56 @@ def test_real_starts_are_no_longer_than_the_record(client):  # PF-288
     assert got["asked"] == 30 and got["years"] == 4 and 12 <= got["paths"] <= 24  # just under six years of prices
 
 
+def test_a_change_is_tried_on_every_page_and_nothing_is_saved(client):  # PF-207
+    pid = _make(client)["id"]
+    before = client.get(f"{BASE}/portfolios/{pid}").json()
+    draft = '{"AAA": 0, "AGG": 0.5}'
+    tried = client.post(f"{BASE}/ask/whatif", json={"page": "try", "payload": {"portfolio_id": pid}, "options": {"weights": draft}}).json()
+    rows = {r["ref"]: r for r in tried["tables"]["whatif_weights"]}
+    look = client.get(f"{BASE}/portfolios/{pid}/overview", params={"draft": draft}).json()
+    held = {r["ref"]: r["weight"] for r in look["tables"]["holdings"] if r.get("ref")}
+    assert "AAA" not in held and held["AGG"] == pytest.approx(0.5) and all(held[k] == pytest.approx(r["then"]) for k, r in rows.items() if k in held)
+    figure = lambda x, key: next(c["value"] for c in x["summary_cards"] if c["key"] == key)
+    vol = next(r for r in tried["tables"]["whatif"] if r["key"] == "volatility")
+    real = client.get(f"{BASE}/portfolios/{pid}/overview").json()
+    assert figure(real, "vol") == pytest.approx(vol["now"], rel=1e-6) and figure(look, "vol") == pytest.approx(vol["then"], rel=1e-4)  # the shrinkage counts the holding tried at zero
+    assert figure(look, "value") == pytest.approx(figure(real, "value"))
+    assert sum(r["money"] for r in rows.values()) == pytest.approx(tried["detail"]["whatif"]["bought"] - tried["detail"]["whatif"]["sold"])
+    assert client.get(f"{BASE}/portfolios/{pid}").json() == before
+    assert client.get(f"{BASE}/portfolios/{pid}/overview", params={"draft": "{"}).status_code == 422
+
+
+def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
+    a = _make(client, name="Quiet", cash=0)["id"]
+    b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]
+    model = client.post(f"{BASE}/portfolios", json={"name": "Model", "benchmark": "SPY", "value": 1e6, "holdings": [{"ref": "AGG", "weight": 1}]}).json()["id"]
+    got = client.get(f"{BASE}/everything").json()
+    rows = {r["id"]: r for r in got["portfolios"]}
+    assert rows[b]["rank"] == 0 and "over your limit" in rows[b]["todo"][0]["what"] and [r["rank"] for r in got["portfolios"]] == sorted(r["rank"] for r in got["portfolios"])
+    assert rows[model]["counted"] is False and rows[a]["counted"] and rows[b]["counted"]
+    two = client.get(f"{BASE}/everything?ids={a},{b}").json()
+    mine = {r["id"]: r for r in two["portfolios"]}
+    assert two["value"] == pytest.approx(mine[a]["value"] + mine[b]["value"]) and mine[a]["risk"] + mine[b]["risk"] == pytest.approx(1)
+    assert sum(n["value"] for n in two["names"]) == pytest.approx(two["value"]) and set(next(n for n in two["names"] if n["ref"] == "AAA")["in"]) == {"Quiet", "Loud"}
+    price = float(panel.prices(["AAA"])["AAA"].iloc[-1])
+    client.put(f"{BASE}/portfolios/{b}/views/AAA", json={"likely": price, "wrong": "close > 0"})
+    again = next(r for r in client.get(f"{BASE}/everything").json()["portfolios"] if r["id"] == b)
+    assert any("has failed" in t["what"] for t in again["todo"])
+    assert client.get(f"{BASE}/everything?ids=").json()["value"] == 0
+
+
 def test_a_card_answers_again_with_its_own_settings(client):
     pid = _make(client)["id"]
     ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})
     a, b = (ask("loss", "risk", confidence=c).json()["detail"]["loss"] for c in (0.95, 0.99))
     assert a["confidence"] == 0.95
     assert b["confidence"] == 0.99
-    was = ask("whatif", "risk").json()
+    was = ask("whatif", "try").json()
     assert all(r["now"] == pytest.approx(r["then"]) for r in was["tables"]["whatif"] if r["now"] is not None)
-    calm = ask("whatif", "risk", weights='{"AAA": 0, "AGG": 0.6}').json()
+    calm = ask("whatif", "try", weights='{"AAA": 0, "AGG": 0.6}').json()
     vol = next(r for r in calm["tables"]["whatif"] if r["key"] == "volatility")
     assert vol["then"] < vol["now"]
-    assert ask("whatif", "risk", weights='{"NOPE": 0.1}').status_code == 422
+    assert ask("whatif", "try", weights='{"NOPE": 0.1}').status_code == 422
     assert ask("nothing", "risk").status_code == 404
     assert ask("loss", "stress").status_code == 404
 

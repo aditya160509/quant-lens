@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CloudLightning, FlaskConical, Hourglass, PieChart, ShieldCheck, SlidersHorizontal, TrendingUp } from "@/kit/icons";
+import { ArrowLeftRight, CloudLightning, FlaskConical, Hourglass, Pencil, PieChart, ShieldCheck, SlidersHorizontal, TrendingUp } from "@/kit/icons";
 import { group, registerAlternates, registerLive, registerViews } from "@/modules/research/outputs/registry";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureLayout, Item } from "@/modules/research/layouts";
@@ -6,7 +6,7 @@ import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
 import { useActive } from "./api";
 import { PORTFOLIO_BASE } from "./base";
-import { SETTINGS, usePortfolioCard } from "./card";
+import { draftNow, SETTINGS, usePortfolioCard } from "./card";
 import { ContextBar } from "./ContextBar";
 import { Home } from "./home/Home";
 import { PortfolioNav } from "./PortfolioNav";
@@ -22,22 +22,24 @@ const CATALOG: Record<string, FeatureMeta> = {
   pfbacktest: { name: "Backtest", slug: "backtest", icon: FlaskConical, question: "How would this mix have done, and does the rule matter?" },
   pfplan: { name: "Plan", slug: "plan", icon: Hourglass, question: "Will the money last?" },
   pfrebalance: { name: "Rebalance", slug: "rebalance", icon: ArrowLeftRight, question: "What do I trade?" },
+  pftry: { name: "Try", slug: "try", icon: Pencil, question: "What if I changed it?" },
 };
 const page = (id: string, ...more: string[]): Page => ({ id, label: CATALOG[`pf${id}`].name, icon: CATALOG[`pf${id}`].icon, question: CATALOG[`pf${id}`].question, features: [`pf${id}`, ...more] });
-const PAGES: Page[] = [page("performance"), page("risk"), page("stress"), page("construct"), { ...page("backtest", "pfplan"), label: "Backtest and plan" }, page("rebalance")];
+const PAGES: Page[] = [page("performance"), page("risk"), page("stress"), page("construct"), { ...page("backtest", "pfplan"), label: "Backtest and plan" }, page("try"), page("rebalance")];
 
 const V = group(() => import("./views/Overview") as Promise<Record<string, unknown>>), P = group(() => import("./views/Performance") as Promise<Record<string, unknown>>), R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>), S = group(() => import("./views/Stress") as Promise<Record<string, unknown>>);
-const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>), X = group(() => import("./views/Choices") as Promise<Record<string, unknown>>), M = group(() => import("./views/Moves") as Promise<Record<string, unknown>>), K = group(() => import("./views/Causes") as Promise<Record<string, unknown>>), I = group(() => import("./views/Ideas") as Promise<Record<string, unknown>>);
+const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>), X = group(() => import("./views/Choices") as Promise<Record<string, unknown>>), M = group(() => import("./views/Moves") as Promise<Record<string, unknown>>), K = group(() => import("./views/Causes") as Promise<Record<string, unknown>>), I = group(() => import("./views/Ideas") as Promise<Record<string, unknown>>), Y = group(() => import("./views/Try") as Promise<Record<string, unknown>>);
 registerViews({
   pfValue: V.ValueLine, pfActions: V.Actions, pfHoldings: V.Holdings, pfAllocation: V.Allocation, pfChanges: V.ChangesView, pfGuard: V.GuardView,
   pfEarned: P.EarnedView, pfGrowth: P.GrowthView, pfPeriods: P.PeriodsView, pfYears: P.YearsView, pfMonths: P.MonthsView, pfAdded: P.AddedView, pfSources: P.SourcesView, pfByGroup: P.ByGroupView, pfSkill: P.SkillView, pfFactors: P.FactorsView, pfUntouched: P.UntouchedView, pfFalls: P.FallsView, pfUnder: P.UnderView, pfRolling: P.RollingView, pfLots: P.LotsView,
-  pfShares: R.SharesView, pfSharesTable: R.SharesTable, pfWhatIf: R.WhatIf, pfDrivers: R.DriversView, pfVolatility: R.VolatilityView, pfVolLine: R.VolLine, pfLoss: R.LossView, pfLossLine: R.LossLine, pfFallChance: R.FallChance, pfCorrelation: R.CorrelationView, pfTree: R.TreeView, pfTail: R.TailView, pfTailHoldings: R.TailHoldings, pfOneBet: R.OneBet, pfSelling: R.Selling,
+  pfShares: R.SharesView, pfSharesTable: R.SharesTable, pfDrivers: R.DriversView, pfVolatility: R.VolatilityView, pfVolLine: R.VolLine, pfLoss: R.LossView, pfLossLine: R.LossLine, pfFallChance: R.FallChance, pfCorrelation: R.CorrelationView, pfTree: R.TreeView, pfTail: R.TailView, pfTailHoldings: R.TailHoldings, pfOneBet: R.OneBet, pfSelling: R.Selling,
   pfCrises: S.CrisesView, pfCrisisHoldings: S.CrisisHoldings, pfCrisisPath: S.CrisisPath, pfScenario: S.ScenarioView, pfScenarios: S.ScenariosView, pfReverse: S.ReverseView, pfJump: S.JumpView, pfWorst: S.WorstView, pfHedge: S.HedgeView,
   pfWeights: C.WeightsView, pfMethodWeights: C.MethodWeights, pfBinding: C.BindingView, pfFrontier: C.FrontierView, pfMethods: C.MethodsView, pfMethodLines: C.MethodLines, pfWeightsTime: C.WeightsTime, pfJumps: C.JumpsView, pfEstimates: C.EstimatesView, pfBestMix: C.BestMix, pfMixPoints: C.MixPoints, pfAdd: C.AddOne, pfBet: C.BetSize,
   pfBacktest: B.BacktestLine, pfStats: B.StatsView, pfVerdict: B.VerdictView, pfRules: B.RulesView, pfTiming: B.TimingView, pfStartEnd: B.StartEnd, pfCosts: B.CostsView, pfTax: B.TaxView, pfMoney: B.MoneyView, pfSwitches: B.SwitchesView, pfSwitchLines: B.SwitchLines,
   pfPlan: L.PlanView, pfPlanOut: L.PlanOut, pfSpending: L.SpendingView, pfSpendRates: L.SpendRates, pfSaving: L.SavingView, pfPlanGuards: L.PlanGuards,
   pfNames: T.NamesView, pfNamesTable: T.NamesTable, pfNameLimits: T.NameLimits, pfTogether: T.TogetherView, pfCapacity: T.CapacityView, pfWithout: T.WithoutView, pfPaper: T.PaperView, pfPaperBy: T.PaperBy, pfStrategyOrders: T.StrategyOrders,
   pfSpendWays: L.SpendWays, pfSpendLines: L.SpendLines,
+  pfWhatIf: Y.WhatIf, pfWhatIfWeights: Y.WhatIfWeights, pfWhatIfLines: Y.WhatIfLines,
   pfRoutes: O.RoutesView, pfRouteLines: O.RouteLines, pfLarge: O.LargeView, pfLargeRest: O.LargeRest,
   pfIdeas: I.IdeasView, pfTradeSkill: I.TradeSkill, pfTradeList: I.TradeList, pfSizes: I.SizesView, pfDecisions: I.DecisionsView,
   pfNeutral: K.NeutralView, pfHidden: K.HiddenView, pfPair: K.PairView, pfBetween: K.BetweenView, pfScenarioFan: S.ScenarioFan, pfScenarioMix: S.ScenarioMix, pfReplay: S.ReplayView, pfReplayPath: S.ReplayPath,
@@ -66,13 +68,13 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "falls", label: "Falls", items: [also("under", "falls", 12), put("falls", "falls", 12), put("rolling", "rolling", 12)] },
   ] },
   pfrisk: { sections: [
-    { id: "causes", label: "What causes it", items: [put("risk_shares", "shares", 6), put("drivers", "drivers", 6), put("whatif", "whatif", 12), put("hidden", "hidden", 12), put("between", "between", 12)] },
+    { id: "causes", label: "What causes it", items: [put("risk_shares", "shares", 6), put("drivers", "drivers", 6), put("hidden", "hidden", 12), put("between", "between", 12)] },
     { id: "loss", label: "What you can lose", items: [put("loss_methods", "loss", 7), also("loss_line", "loss", 5), put("volatility_methods", "volatility", 7), also("volatility_line", "volatility", 5), put("fall_chance", "fall_chance", 12)] },
     { id: "together", label: "What moves together", items: [put("correlation", "correlation", 7), also("tail_holdings", "tail_correlation", 5), put("tail_correlation", "tail_correlation", 5), put("one_bet", "one_bet", 7), put("pair", "pair", 12)] },
     { id: "hedge", label: "Hedge", items: [put("neutral", "neutral", 12)] },
     { id: "selling", label: "Selling", items: [put("selling", "selling", 12)] },
     { id: "strategies", label: "Strategies", items: [put("names", "names", 7, { when: has("names") }), put("name_limits", "name_limits", 5, { when: has("together") }), put("together", "together", 12, { when: has("together") }), put("capacity", "capacity", 12, { when: has("capacity") })] },
-  ], drop: ["whatif_weights", "hidden_loads", "neutral_drivers"] },
+  ], drop: ["hidden_loads", "neutral_drivers"] },
   pfstress: { sections: [
     { id: "past", label: "Past crises", items: [put("crises", "crises", 6), put("crisis_path", "crisis_path", 6), put("crisis_holdings", "crises", 12), put("replay", "replay", 7), also("replay_path", "replay", 5), put("worst", "worst", 12)] },
     { id: "own", label: "Your own", items: [put("scenario", "scenario", 6), also("scenario_fan", "scenario", 6), put("scenarios", "scenarios", 12), also("scenario_mix", "scenarios", 12, { always: false, when: (r) => Boolean((r.meta as { detail?: Record<string, { chances?: number }> }).detail?.scenarios?.chances) }), put("reverse", "reverse", 6), put("jump", "jump", 6)] },
@@ -98,6 +100,7 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "amounts", label: "What to take or pay", items: [put("plan_spending", "spending", 6), put("plan_saving", "saving", 6), also("plan_rates", "spending", 12)] },
     { id: "ways", label: "Ways to spend", items: [put("spend_ways", "ways", 12), also("spend_lines", "ways", 12)] },
   ] },
+  pftry: { sections: [{ id: "all", label: "Try", items: [put("whatif", "whatif", 12), also("whatif_lines", "whatif", 6), also("whatif_weights", "whatif", 6)] }] },
   pfrebalance: { sections: [
     { id: "orders", label: "Orders", items: [put("orders", "orders", 12), put("drift", "drift", 7, { when: ready }), put("worth_it", "worth_it", 5, { when: ready })] },
     { id: "ways", label: "Ways there", items: [put("routes", "routes", 7, { when: ready }), also("route_lines", "routes", 5, { when: ready }), put("large", "large", 7), also("large_rest", "large", 5)] },
@@ -119,7 +122,7 @@ export const PORTFOLIO_LAB: LabConfig = {
   layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { ...v, verdict: empty }])),
   // The portfolio is chosen once for every page, so no page has it among its settings.
   manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return { ...f, inputs: f.inputs.filter((i) => i.key !== "portfolio_id") }; }),
-  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: { ...payload, portfolio_id: useActive.getState().id } } }),
+  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: { ...payload, portfolio_id: useActive.getState().id, ...(id !== "pftry" && draftNow(useActive.getState().id) ? { draft: draftNow(useActive.getState().id) } : {}) } } }),
   contextBar: ContextBar,
   navExtra: PortfolioNav,
   fullWidth: ["home"],

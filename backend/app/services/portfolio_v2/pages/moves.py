@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 
 import numpy as np
@@ -66,42 +65,10 @@ def said(r: dict) -> str:
         "return": lambda: f"{of} made {'more' if side == 'above' else 'less'} than {r['value']:g}% in {r['days']} days",
         "fall": lambda: f"{of} is {'at least' if side == 'above' else 'less than'} {r['value']:g}% under its high",
         "volatility": lambda: f"{of} swings {'more' if side == 'above' else 'less'} than {r['value']:g}% a year over {r['days']} days",
-        "month": lambda: "it is " + " or ".join(MONTHS[m - 1] for m in _months(r["value"])),
+        "month": lambda: "it is " + " or ".join(MONTHS[m - 1] for m in moves.months(r["value"])),
         "formula": lambda: f"{r['text']} on {of}",
     }[r["if"]]()
     return when if r["if"] == "formula" else when[0].upper() + when[1:]
-
-
-def _months(value) -> list[int]:
-    got = [int(x) for x in re.findall(r"\d+", str(value))]
-    if not got or any(not 1 <= m <= 12 for m in got):
-        raise ValueError("Give the months as numbers, for example 5, 6, 7")
-    return got
-
-
-def holds(r: dict, price: pd.Series) -> pd.Series:
-    """Whether a rule holds at each close, from that close and those before it. Before it can be told, it does not."""
-    n, up = r["days"], r["is"] == "above"
-    if r["if"] == "month":
-        return pd.Series(np.isin(price.index.month, _months(r["value"])), index=price.index)
-    if r["if"] == "formula":
-        from app.services.studio_v3.core import formula
-
-        c = price.to_numpy(float)[:, None]
-        try:
-            got = formula.evaluate(r["text"], {k: c for k in ("open", "high", "low", "close")} | {"volume": np.full_like(c, np.nan)}, price.index)[:, 0]
-        except Exception as e:  # noqa: BLE001 whatever the formula engine says is what its writer needs
-            raise ValueError(f"The formula could not be read: {e}") from None
-        return pd.Series(np.nan_to_num(np.asarray(got, float)) != 0, index=price.index)
-    if r["if"] == "average":
-        x, bar = price / price.rolling(n).mean() - 1, r["value"] / 100 * (1 if up else -1)
-    elif r["if"] == "return":
-        x, bar = price / price.shift(n) - 1, r["value"] / 100
-    elif r["if"] == "fall":
-        x, bar = 1 - price / (price.rolling(n, min_periods=1).max() if n > 1 else price.cummax()), r["value"] / 100
-    else:
-        x, bar = price.pct_change(fill_method=None).rolling(n).std() * math.sqrt(252), r["value"] / 100
-    return ((x >= bar) if up else (x < bar)) & x.notna()
 
 
 @card("backtest", "own_rules", {"bt_own": out("Your own rules", "pfOwnRules", date=("Date", DATE, "x"), plain=("The plain mix", RATIO, "was"), ruled=("With the rules", RATIO, "value"), on=("Rule in force", COUNT, "value")),
@@ -127,7 +94,7 @@ def own_rules(c: Ctx, o: dict) -> Answer:
     state = np.zeros(n, int)
     for k, r in reversed(list(enumerate(rules, 1))):  # the first in the list wins, so it is laid on last
         price = market if r["of"] == "market" else pd.Series(np.cumprod(1 + plain.returns), index=t.dates) if r["of"] == "mix" else seen[norm(r["of"])].dropna()
-        on = holds(r, price)
+        on = moves.holds(r, price)
         if o["confirm"] > 1:
             on = on.rolling(int(o["confirm"])).min().fillna(0) > 0
         state = np.where(on.reindex(t.dates).fillna(False).to_numpy(bool), k, state)
