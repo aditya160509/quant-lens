@@ -197,10 +197,10 @@ STATES = {"low_vol": "Calm", "transition": "Between", "high_vol": "Wild"}
 @card("combine", "fc_states", {"fc_states": out("Returns in calm and wild markets", "faStates", name=("Factor", TEXT, "group"), state=("State", TEXT, "x"), yearly=("Return a year", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), sharpe=("Sharpe", RATIO, "value")), "fc_chance": out("Chance of a wild market", "faChance", date=("Date", DATE, "x"), wild=("Chance, average of the quarter", PCT, "value")), "fc_spells": out("The states", "faSpells", state=("State", TEXT, "group"), days=("Of the days", PCT, "value"), spells=("Separate spells", COUNT, "value"), length=("Usual length", DAYS, "value"), late=("Called this late", DAYS, "value"))},
       (Opt("states", "States", 2, 2, 3, 1),))
 def states(c: Ctx, o: dict) -> Answer:
-    """The market's state on each day, from days before it only, by the regime engine of Volatility: a model with hidden states on the market's swings, their trend and its last month. A day counts for the state that was the likeliest at the close before. How late a state is called is against the same model told the whole record. A handful of spells is little to learn from, however many days they hold."""
+    """The market's state on each day, from days before it only, by a model with hidden states on the market's swings, their trend and its last month. A day counts for the state that was the likeliest at the close before. How late a state is called is against the same model told the whole record. A handful of spells is little to learn from, however many days they hold."""
     from hmmlearn.hmm import GaussianHMM
 
-    from app.services.volatility_v2.core.regimes import filtered_regimes, state_names
+    from app.services.shared.regimes import filtered_regimes, state_names
 
     a = Answer()
     p, _, fixed = base(c)

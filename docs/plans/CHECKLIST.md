@@ -54,7 +54,7 @@ Tick items here only. The plan is in [PLAN.md](PLAN.md).
 - [x] Redo ML, Research, Factors and Volatility reviews against the feature rule
   - ML and Research reviews redone 2026-11-09; not ticked, follow-up items are in each review's build checklist
   - Factors review redone 2026-11-09
-  - Volatility review redone 2026-11-09; VOLATILITY_CHECKLIST.md updated to match (not ticked)
+  - Volatility review redone 2026-11-09
 - [x] Factors product review
 - [x] Volatility product review
 - [x] Cross-module merge map
@@ -86,8 +86,7 @@ Tick items here only. The plan is in [PLAN.md](PLAN.md).
 - [ ] Build: see [FEATURES_FACTORS.md](FEATURES_FACTORS.md), PCA included (its Fix first part comes before any screen); ship and tag `factors-v1`
 
 ## Step 4: Volatility
-- [ ] Redo product review against the feature rule (listed under Planning)
-- [ ] Build: see [VOLATILITY_CHECKLIST.md](VOLATILITY_CHECKLIST.md); ship and tag `volatility-v1`
+Dropped 2026-12-25 (owner).
 
 ## Step 5: PCA
 Merged into Factors as a section (2026-11-17). See Step 3.

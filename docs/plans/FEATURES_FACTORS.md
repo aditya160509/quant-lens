@@ -42,7 +42,7 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 |---|---|---|
 | Deep tests of one signal (causal, robustness, decay) | Research | Builds the factor and sends it |
 | Ranking names, screens | Screener | Offers each factor as a column and a filter |
-| Regimes, changing swings | Volatility | Reads them |
+| Regimes | `services/shared/regimes.py` | Reads them |
 | Optimiser, whole-share orders, hedges, plan | Portfolio | Sends the wanted exposure; reuses PF-238, PF-257, PF-258, PF-259 |
 | Strategy backtest | Studio | Sends rules; each factor is a symbol there |
 | Learned models | ML | Sends factors as inputs |

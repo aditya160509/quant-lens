@@ -22,7 +22,7 @@ The single forward plan. Progress lives in [CHECKLIST.md](CHECKLIST.md). Updated
 
 One quant research platform where every number is real, every result says how far it can be trusted, and every screen matches the ML cinema standard.
 
-Modules: Home, Chart, ML, Research, Screener, Factors, PCA, Volatility, Portfolio, Studio, and a widget workspace. PCA, Factors, Portfolio and Volatility keep their own pages. Only duplicated features merge.
+Modules: Home, Chart, ML, Research, Screener, Factors, PCA, Portfolio, Studio, and a widget workspace. PCA, Factors and Portfolio keep their own pages. Only duplicated features merge.
 
 ## 1b. What the product is about
 
@@ -61,7 +61,6 @@ One search everywhere, at the level of TradingView's. It replaces the current we
 | Research | Done | On the new workspace | |
 | Screener | Done | Removed; rebuild | |
 | Factors | Done | Removed; rebuild | |
-| Volatility | Done | Removed; rebuild | `../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md` |
 | PCA | Done | Removed; rebuild | |
 | Portfolio | Rebuilt | Done, 2026-12-25 | [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md) |
 | Studio | Working | Working | |
@@ -269,35 +268,12 @@ About 4 to 6 sessions. A factor lab that shows its own limits; it is not sold as
 Build list: [FEATURES_FACTORS.md](FEATURES_FACTORS.md), 10 batches, 28 items. Order: Clean, Workspace, Value and exposure, Regime and timing, Test and capacity, Risk and construction, Monitor, Validate, Freedom, Ship. Later items wait for data.
 
 - **Needs Screener:** the kit, universe picker and search (Batches 1 to 3 there), the scheduler and alerts for Monitor (Screener Batch 9), shared validation for the Validate hand-off (Screener Batch 8).
-- **Needs Volatility:** Batch 4 uses the regime kernel Volatility owns (decision 7), so Volatility Batch 4 comes first or the kernel is built once in `services/shared/` by whichever module reaches it first.
 - **Needs Portfolio:** Batch 6 uses the covariance and construction engines Portfolio owns (decision 3), so Portfolio Batch 3 comes first.
 - **Feeds:** the execution kernel built in Batch 5 serves Volatility and Portfolio Test.
 
 ### Step 4: Volatility
 
-Spec: `../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md`. About 5 to 7 sessions. Lead with V03 HAR, V01 estimators and V06 connectedness.
-
-| Stage | Build | Merge | Done when |
-|---|---|---|---|
-| 4.1 Clean | Remove hero literals, cross-type fallback keys, the synthetic surface request, duplicate keys | None | Missing data shows the backend's message |
-| 4.2 Workspace | `/volatility`, 6 pages, inputs pruned, 41-input Budget form cut down | None | Forms come from the manifest |
-| 4.3 Estimators | V01; estimator choice with the reason | Range-based estimators (row 27) | Each ticker shows its best estimator and why |
-| 4.4 Forecast | V02, V03; model confidence set exhibit | GARCH owner decision | No single "best" model without its set |
-| 4.5 Regime | V04 on the kernel built for Factors | Reuse | Same answer as Factors on the same input |
-| 4.6 Risk premium | V05, gated when IV data is missing | None | Page says plainly what it cannot compute |
-| 4.7 Cross-asset | V06, V07 on the shared covariance engine | Reuse, plus one DCC | Spillover chart uses shared kernels |
-| 4.8 Budget | V09, shared Kelly, Validate hand-off | Kelly (row 22) | Sizing lives in the Portfolio engine |
-| 4.9 New | Data gap ledger on every page; pre-registered vol target | None | Saved targets are scored after the fact |
-| 4.10 Ship | Recipe stage 6 | Shared loader for this module | Tag `volatility-v1` |
-
-#### 4a. Volatility checklist and order
-
-Build list: [VOLATILITY_CHECKLIST.md](VOLATILITY_CHECKLIST.md), 10 batches, 23 items. Its review is due to be redone against the feature rule, so the list is provisional. Order: Clean, Workspace, Estimators and Forecast, Regime, Cross-asset and stress, Risk premium, Budget, Trust, Consolidate, Ship.
-
-- **Needs Screener:** the kit and universe picker.
-- **Owns:** the regime kernel (Batch 4) and the DCC. Factors Batch 4 and PCA contagion reuse them.
-- **Needs Portfolio:** Batch 5 uses Portfolio's covariance engine and the stress engine shared with Factors F11 and Portfolio F04; Batch 7 uses Portfolio's Kelly (F10). Portfolio Batches 3 and 5 come first.
-- **Needs Research and ML:** the Validate hand-off in Batch 7 uses the shared validation statistics and the Research trial ledger.
+Dropped 2026-12-25 (owner). The market states live in `services/shared/regimes.py`.
 
 ### Step 5: PCA
 
@@ -318,7 +294,6 @@ Page cuts below are provisional. Lead with F04 residual stat-arb, F03 risk decom
 Build list (removed 2026-11-24): 8 batches, 71 items. Batches 1 and 2 are the 33 correctness fixes; no page is built before they land. Batch 2 holds three owner decisions (H1, H2, H3) that block the spectrum and contagion pages. Order: Correctness (two batches), Data path, Workspace, Pages, Freedom, Validate and monitor, Ship.
 
 - **Needs Screener:** global search, kit, saved universes, and for Batch 7 the scheduler and alerts (Screener Batch 9).
-- **Needs Volatility:** the event ledger and regime and covariance work stay consistent with Volatility's kernels (decisions 7 and 14).
 - **Needs Research and ML:** the Validate hand-off and the trial ledger (decision 4).
 - **Shares with Portfolio:** HRP (PCA Later, via skfolio) is one spike for both modules.
 

@@ -7,7 +7,6 @@ Decided 2026-11-17 (owner). One job per section; shared engines underneath.
 | Research | Ask a question of the market and get a tested answer | Everyone |
 | Screener | Find names | Everyone |
 | Factors (includes PCA) | Understand what drives returns | Investors, quants |
-| Volatility | Understand risk regimes | Investors, traders |
 | Studio | Build, prove and run a strategy | System builders |
 | Portfolio | Manage what you own, strategies included | Every investor |
 
@@ -30,7 +29,7 @@ Since 2026-12-25 there is one Portfolio section, at `/portfolio` (owner decision
 - Order after Studio:
   1. Data refresh and the daily update job
   2. Factors (with PCA)
-  3. Volatility
+  3. Volatility: dropped 2026-12-25
   4. Portfolio
   5. Shared kit
   6. Screener and ML leftovers
