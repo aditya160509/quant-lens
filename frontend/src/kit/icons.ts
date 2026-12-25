@@ -155,6 +155,7 @@ export { Warning as TriangleAlert } from "@phosphor-icons/react/dist/csr/Warning
 export { ArrowUUpLeft as Undo2 } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 export { LockOpen as Unlock } from "@phosphor-icons/react/dist/csr/LockOpen";
 export { UploadSimple as Upload } from "@phosphor-icons/react/dist/csr/UploadSimple";
+export { Scales as Scale } from "@phosphor-icons/react/dist/csr/Scales";
 export { Waves } from "@phosphor-icons/react/dist/csr/Waves";
 export { TextT as WholeWord } from "@phosphor-icons/react/dist/csr/TextT";
 export { ArrowElbowDownLeft as WrapText } from "@phosphor-icons/react/dist/csr/ArrowElbowDownLeft";
