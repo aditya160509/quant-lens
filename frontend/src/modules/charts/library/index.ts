@@ -1,3 +1,4 @@
+import labs from "./labs";
 import averages from "./averages";
 import oscillators from "./oscillators";
 import patterns from "./patterns";
@@ -12,4 +13,6 @@ const FIGURES: [string, string, string, string][] = [["Income statement", "TOTAL
 export const COMPANY: Item[] = FIGURES.map(([group, id, name, format]) => ({ group, name, source: `//@version=6\nindicator("${name}", format = format.${format})\nv = request.financial(syminfo.tickerid, "${id}", "TTM")\nplot(v, "${name}", #2962ff, 2, plot.style_stepline)` }));
 export const SCRIPTS: Item[] = [averages, oscillators, volume, structure, patterns].flatMap(read);
 export const STRATEGIES: Item[] = read(strategies);
-export const EVERYTHING = [...SCRIPTS, ...STRATEGIES, ...COMPANY];
+/** What our other labs know, drawn on the chart. */
+export const LABS: Item[] = read(labs);
+export const EVERYTHING = [...SCRIPTS, ...LABS, ...STRATEGIES, ...COMPANY];

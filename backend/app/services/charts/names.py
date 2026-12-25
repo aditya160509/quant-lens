@@ -121,15 +121,16 @@ def search(text: str, kind: str = "", limit: int = 40) -> list[dict[str, str]]:
         rank = lambda r: 0 if r["symbol"] in (w, short) else 1 if r["symbol"].startswith(w) else 2 if r["name"].upper().startswith(w) else 3 if w in r["symbol"] or w in r["name"].upper() else 9
         scored = sorted(((k, len(r["symbol"]) if k == 1 else 0, i) for i, r in enumerate(rows) if (k := rank(r)) < 9))
         rows = [rows[i] for _, _, i in scored]
+    if w or kind in ("factor", "portfolio", "reading"):
         from app.services.factor_lab.core import symbols as factors
         from app.services.studio_v3.core.data import own_symbols
         from app.services.vol_lab.core import symbols as readings
 
-        rows += [{"symbol": s, "name": n, "kind": "portfolio"} for s, (n, _) in own_symbols().items() if w in s or w in n.upper()]
-        rows += [x | {"kind": "factor"} for x in factors.matching(w)][:20] + [x | {"kind": "reading"} for x in readings.matching(w)][:20]
+        rows += [{"symbol": s, "name": n, "kind": "portfolio"} for s, (n, _) in own_symbols().items() if not w or w in s or w in n.upper()]
+        rows += [x | {"kind": "factor"} for x in factors.matching(w or "F:")][:20 if w else limit] + [x | {"kind": "reading"} for x in readings.matching(w or "V:")][:20 if w else limit]
     if kind:
         rows = [r for r in rows if r["kind"] == kind]
     if len(w) > 1 and len(rows) < 8:
         have = {r["symbol"] for r in rows}
         rows += [r for x in yahoo.find(text) if x["symbol"] not in have and (not kind or OF_YAHOO.get(x["kind"].upper()) == kind) for r in [{"symbol": x["symbol"], "name": x["name"], "kind": OF_YAHOO.get(x["kind"].upper(), "share"), "exchange": x["exchange"]}]]
-    return rows[:limit]
+    return list({r["symbol"]: r for r in rows}.values())[:limit]
