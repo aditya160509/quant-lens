@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 
 from ..core import panel, plan
 from .base import COUNT, INPUTS, MONEY, PCT, TEXT, Answer, Ctx, Opt, card, inp, out
@@ -115,6 +116,41 @@ def guards(c: Ctx, o: dict) -> Answer:
         paid = got.income[:, p.pay_years * 12 :]
         a.tables.setdefault("plan_guards", []).append({"plan": name, "chance": got.fails, "gap": float(got.unmet[bad].mean() / p.take_out / 12) if bad.any() else 0.0, "lowest": float(np.quantile(paid.min(axis=1), 0.05)), "usual": float(np.median(paid)), "left": float(np.median(got.value[:, -1]))})
     a.detail = {"take_out": f.plan.take_out}
+    return a
+
+
+@card("plan", "ways", {"spend_ways": out("Ways to spend", "pfSpendWays", rule=("Rule", TEXT, "group"), paid=("Of the wish paid", PCT, "value"), short=("Years below it", COUNT, "value"), out=("Runs out", PCT, "value"), lowest=("Lowest year, 1 in 20", MONEY, "low"), usual=("Usual month", MONEY, "value"), left=("Left at the end", MONEY, "value")),
+                       "spend_lines": out("What a month pays", "pfSpendLines", year=("Year", COUNT, "x"), rule=("Rule", TEXT, "group"), middle=("Middle", MONEY, "value"), low=("1 in 20 worse", MONEY, "low"))},
+      (Opt("futures", "Futures", "drawn", kind="choice", choices=(("drawn", "Drawn from the past"), ("real", "Every real start in the past"))), Opt("floor", "Floor, a year", 0.025, 0, 0.3, 0.005, kind="share"), Opt("ceiling", "Ceiling, a year", 0.05, 0, 0.3, 0.005, kind="share"), Opt("guard", "Rails at a drift of", 0.2, 0.05, 0.5, 0.05, kind="share"), Opt("step", "Rails change it by", 0.1, 0.02, 0.5, 0.01, kind="share")))
+def ways(c: Ctx, o: dict) -> Answer:
+    """Five ways to take money out, each over the same futures, so the rule is all that differs."""
+    a, f = Answer(), future(c)
+    if not f.plan.take_out or f.plan.pay_years >= f.plan.years:
+        raise ValueError("Take some money out to compare ways of doing it")
+    years, wish, real = f.plan.years - f.plan.pay_years, f.plan.take_out, o["futures"] == "real"
+    start = f.plan.start
+    if f.plan.pay_years:  # what is there in the middle future when the spending starts
+        start = float(np.median(plan.run(f.plan, f.mix, f.safe, 2000).value[:, f.plan.pay_years * 12]))
+    mix = f.mix
+    if real:  # calendar months one after another, as they were: the ones futures are drawn from overlap
+        month = pd.Series(np.log1p(c.mix), index=c.dates).groupby(c.dates.to_period("M")).sum()
+        mix = np.expm1(month.to_numpy()[1:-1])
+        years = min(years, max((len(mix) - 12) // 12, 1))
+        first = month.index[1]
+    for k, name in plan.SPEND.items():
+        paid, end = plan.spend(k, mix, start, wish, years, f.plan.inflation, f.plan.fee, floor=o["floor"], ceiling=o["ceiling"], guard=o["guard"], step=o["step"], past=real)
+        year = paid.reshape(len(paid), years, 12).sum(axis=2)
+        a.tables.setdefault("spend_ways", []).append({
+            "key": k, "rule": name, "paid": float(np.minimum(paid, wish).sum(axis=1).mean() / (wish * years * 12)), "short": float((year < wish * 12 * 0.99).sum(axis=1).mean()), "out": float((paid[:, -1] < 0.01 * wish).mean()),
+            "lowest": float(np.quantile(year.min(axis=1), 0.05)), "usual": float(np.median(paid)), "left": float(np.median(end)),
+        })
+        a.tables.setdefault("spend_lines", []).extend({"year": y + 1, "rule": name, "middle": float(np.median(year[:, y]) / 12), "low": float(np.quantile(year[:, y], 0.05) / 12)} for y in range(years))
+    best = max(a.tables["spend_ways"], key=lambda r: r["paid"])
+    a.detail = {"wish": wish, "start": start, "years": years, "asked": f.plan.years - f.plan.pay_years, "real": real, "paths": len(paid), "best": best["rule"], "from": str(c.dates[0].date()), "yearly": f.yearly}
+    if real:
+        fixed, _ = plan.spend("fixed", mix, start, wish, years, f.plan.inflation, f.plan.fee, past=True)
+        kept = np.minimum(fixed, wish).sum(axis=1)
+        a.detail["hardest"] = f"{(first + int(np.argmin(kept))).to_timestamp():%B %Y}" if kept.min() < kept.max() - 1 else None
     return a
 
 

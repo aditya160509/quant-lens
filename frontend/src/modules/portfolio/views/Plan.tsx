@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
+import { SERIES } from "@/charts/core";
 import { XYPlot } from "@/charts/XYPlot";
 import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useOptions } from "../card";
-import { Amount, Card, dollars, found, Grid, Leads, odds, pct, Say } from "./parts";
+import { Amount, Card, dollars, found, Grid, Leads, odds, pct, Pick, Say } from "./parts";
 
 type Outlook = { fails: number; gap: number; gap_years: number; out_year: number | null; middle: number; low: number; start: number; take_out: number; pay_in: number; pay_years: number; years: number; yearly: number; vol: number; past: number; returns: string; sharpe: number; goal: number; goal_chance: number | null; cut_low: number | null; safe: string };
 const years = (v: number) => `${v.toFixed(v < 3 ? 1 : 0)} years`;
@@ -44,3 +46,21 @@ export function SavingView({ rows, result, spec }: ViewProps) {
   </> : null}</Card>;
 }
 export const PlanGuards = ({ rows, result, spec }: ViewProps) => <Card result={result} card="guards">{() => <Grid rows={rows} fields={spec?.fields} cols={["plan", "chance", { key: "gap", write: (v) => (Number(v) > 0 ? years(Number(v)) : "None") }, "usual", "lowest", "left"]} />}</Card>;
+
+type Ways = { wish: number; start: number; years: number; asked: number; real: boolean; paths: number; best: string; from: string; hardest?: string | null };
+/** Ways to take money out, each over the same futures. */
+export function SpendWays({ rows, result, spec }: ViewProps) {
+  const [o, set] = useOptions("ways", result), d = found<Ways>(result, "ways");
+  return <Card result={result} card="ways">{() => d ? <>
+    <div className="pf-top"><Leads items={[[dollars(d.wish), "A month wished for"], [d.best, "Paid most of it"], d.real && d.hardest ? [d.hardest, "Hardest month to start in"] : null]} /><Pick label="Futures" value={String(o.futures) as "drawn" | "real"} options={[["drawn", "Drawn"], ["real", "Real starts"]]} onChange={(futures) => set({ futures })} /></div>
+    <Grid rows={rows} fields={spec?.fields} on={(r) => r.rule === d.best} cols={["rule", { key: "paid", write: (v) => pct(v, 0) }, { key: "short", write: (v) => Number(v).toFixed(1) }, { key: "out", write: odds }, { key: "usual", write: dollars }, { key: "lowest", write: dollars }, { key: "left", write: dollars }]} />
+    {d.real && d.years < d.asked ? <Say>{`The past here allows ${d.years} years, not ${d.asked}. Starts overlap, so they are far fewer than ${d.paths} separate lives.`}</Say> : null}
+  </> : null}</Card>;
+}
+export function SpendLines({ rows, result }: ViewProps) {
+  const names = [...new Set(rows.map((r) => String(r.rule)))], [low, setLow] = useState(false);
+  return <Card result={result} card="ways">{() => <>
+    <Pick label="Shown" value={low ? "low" : "middle"} options={[["middle", "Middle future"], ["low", "1 in 20 worse"]]} onChange={(v) => setLow(v === "low")} />
+    <XYPlot points={[]} height={280} xLabel="Year" yLabel="A month" formatX={(v) => v.toFixed(0)} formatY={dollars} limits={[0, null]} lines={names.map((n, i) => ({ label: n, color: SERIES[i], width: 2, points: rows.filter((r) => r.rule === n).map((r) => ({ x: Number(r.year), y: Number(r[low ? "low" : "middle"]) })) }))} />
+  </>}</Card>;
+}

@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { SERIES } from "@/charts/core";
+import { XYPlot } from "@/charts/XYPlot";
 import { featureHref } from "@/modules/research/catalog";
 import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { useDo, useOverview, usePanel } from "../api";
-import { metaOf } from "../card";
-import { Card, dollars, f2, found, gained, Grid, Leads, pct, pts, Say, shares, TakeOrders, type Row } from "./parts";
+import { metaOf, useOptions } from "../card";
+import { Card, dollars, f2, found, gained, Grid, Leads, Pairs, pct, pts, Say, shares, TakeOrders, type Row } from "./parts";
 
 type Orders = { sold: number; bought: number; cash: number; cost: number; tax: number; unknown: number; off_before: number; off_after: number; date: string; count: number; by_weight: boolean; big: string[] };
 /** Orders need something to aim at, so without targets the card offers three ways to set them. */
@@ -58,4 +60,36 @@ export function HarvestView({ rows, result, spec }: ViewProps) {
     <Leads items={[[dollars(d?.loss), "Losses held"], [dollars(d?.saves), "Tax they could save, at most"]]} />
     <Grid rows={rows} fields={spec?.fields} cols={["name", "loss", "saves", "bought", { key: "rule", wide: true, write: (v) => (v ? String(v) : "Clear") }]} />
   </> : <Say>No lot is held at a loss worth taking.</Say>}</Card>;
+}
+
+type Routes = { months: number; near: number; monthly: number; off: number; saved: number; unknown: number; dates: boolean };
+/** Four ways to the targets beside each other: what each costs in tax and how long the mix is off. */
+export function RoutesView({ rows, result, spec }: ViewProps) {
+  const d = found<Routes>(result, "routes");
+  return <Card result={result} card="routes">{() => d ? <>
+    <Grid rows={rows} fields={spec?.fields} cols={["route", { key: "months", write: (v) => (!isNum(v) ? `Not in ${d.months}` : v === 0 ? "Now" : String(v)) }, { key: "tax", write: dollars }, { key: "gains", write: dollars }, { key: "cost", write: dollars }, { key: "stray", write: (v) => pct(v, 1) }, { key: "off", write: (v) => pct(v, 1) }]} />
+    {d.unknown > 0 || d.dates ? <Say>{d.unknown > 0 ? `Tax leaves out ${dollars(d.unknown)} of lots with no cost on record.` : "Without buy dates every gain counts as made within a year."}</Say> : null}
+  </> : null}</Card>;
+}
+export function RouteLines({ rows, result }: ViewProps) {
+  const names = [...new Set(rows.map((r) => String(r.route)))];
+  return <Card result={result} card="routes">{() => <XYPlot points={[]} height={250} xLabel="Months" yLabel="Off target" formatX={(v) => v.toFixed(0)} formatY={(v) => pct(v, 0)} limits={[0, null]} lines={names.map((n, i) => ({ label: n, color: SERIES[i], width: 2, points: rows.filter((r) => r.route === n).map((r) => ({ x: Number(r.month), y: Number(r.off) })) }))} />}</Card>;
+}
+
+type Large = { ref: string; name: string; choices: [string, string][]; share: number; risk: number; to: number; years: number; tax: number; tax_once: number; unknown: number; volatility: number; first: number; end: number; cash: number };
+export function LargeView({ rows, result, spec }: ViewProps) {
+  const [, set] = useOptions("large", result), d = found<Large>(result, "large");
+  return <Card result={result} card="large">{() => d ? <>
+    <div className="pf-top"><Leads items={[[pct(d.share, 0), `Of the money, ${pct(d.risk, 0)} of the risk`], [dollars(d.tax), `Tax over ${d.years} year${d.years > 1 ? "s" : ""}, ${dollars(d.tax_once)} at once`], [pct(d.end, 1), `Volatility at the end, now ${pct(d.volatility, 1)}`, "up"]]} />
+      <select className="input sm" aria-label="Holding" value={d.ref} onChange={(e) => set({ holding: e.target.value })}>{d.choices.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
+    <Grid rows={rows} fields={spec?.fields} cols={[{ key: "year", write: (v) => (v === 0 ? "Now" : String(v)) }, { key: "share", write: (v) => pct(v, 1) }, { key: "sold", write: dollars }, { key: "gain", write: dollars }, { key: "tax", write: dollars }, { key: "volatility", write: (v) => pct(v, 1) }]} />
+    {d.unknown > 0 ? <Say>{`Tax leaves out ${dollars(d.unknown)} with no cost on record.`}</Say> : null}
+  </> : null}</Card>;
+}
+export function LargeRest({ rows, result }: ViewProps) {
+  const act = useDo(), id = metaOf(result).portfolio.id, d = found<Large>(result, "large");
+  return <Card result={result} card="large">{() => <>
+    <Pairs a="Now" b="In the first year" format={(v) => pct(v, 1)} rows={rows.map((r) => ({ label: String(r.name), a: r.now as number, b: r.then as number }))} />
+    <div className="pf-foot"><button type="button" className="btn sm" onClick={() => void act.targets(id, Object.fromEntries(rows.map((r) => [String(r.ref), Number(r.then)])), d?.cash)}>Use as targets</button></div>
+  </>}</Card>;
 }

@@ -37,6 +37,8 @@ registerViews({
   pfBacktest: B.BacktestLine, pfStats: B.StatsView, pfVerdict: B.VerdictView, pfRules: B.RulesView, pfTiming: B.TimingView, pfStartEnd: B.StartEnd, pfCosts: B.CostsView, pfTax: B.TaxView, pfMoney: B.MoneyView, pfSwitches: B.SwitchesView, pfSwitchLines: B.SwitchLines,
   pfPlan: L.PlanView, pfPlanOut: L.PlanOut, pfSpending: L.SpendingView, pfSpendRates: L.SpendRates, pfSaving: L.SavingView, pfPlanGuards: L.PlanGuards,
   pfNames: T.NamesView, pfNamesTable: T.NamesTable, pfNameLimits: T.NameLimits, pfTogether: T.TogetherView, pfCapacity: T.CapacityView, pfWithout: T.WithoutView, pfPaper: T.PaperView, pfPaperBy: T.PaperBy, pfStrategyOrders: T.StrategyOrders,
+  pfSpendWays: L.SpendWays, pfSpendLines: L.SpendLines,
+  pfRoutes: O.RoutesView, pfRouteLines: O.RouteLines, pfLarge: O.LargeView, pfLargeRest: O.LargeRest,
   pfIdeas: I.IdeasView, pfTradeSkill: I.TradeSkill, pfTradeList: I.TradeList, pfSizes: I.SizesView, pfDecisions: I.DecisionsView,
   pfNeutral: K.NeutralView, pfHidden: K.HiddenView, pfPair: K.PairView, pfBetween: K.BetweenView, pfScenarioFan: S.ScenarioFan, pfScenarioMix: S.ScenarioMix, pfReplay: S.ReplayView, pfReplayPath: S.ReplayPath,
   pfOwnRules: M.OwnRules, pfSwitchList: M.SwitchList, pfBorrow: M.BorrowView, pfBorrowLevels: M.BorrowLevels, pfCut: M.CutView, pfCutWays: M.CutWays,
@@ -94,9 +96,11 @@ const LAYOUTS: Record<string, FeatureLayout> = {
   pfplan: { sections: [
     { id: "outlook", label: "Outlook", items: [put("plan_paths", "outlook", 8), also("plan_out", "outlook", 4), put("plan_guards", "guards", 12)] },
     { id: "amounts", label: "What to take or pay", items: [put("plan_spending", "spending", 6), put("plan_saving", "saving", 6), also("plan_rates", "spending", 12)] },
+    { id: "ways", label: "Ways to spend", items: [put("spend_ways", "ways", 12), also("spend_lines", "ways", 12)] },
   ] },
   pfrebalance: { sections: [
     { id: "orders", label: "Orders", items: [put("orders", "orders", 12), put("drift", "drift", 7, { when: ready }), put("worth_it", "worth_it", 5, { when: ready })] },
+    { id: "ways", label: "Ways there", items: [put("routes", "routes", 7, { when: ready }), also("route_lines", "routes", 5, { when: ready }), put("large", "large", 7), also("large_rest", "large", 5)] },
     { id: "tax", label: "Lots and tax", items: [put("lots_sold", "lots_sold", 12, { when: ready }), put("harvest", "harvest", 12, { when: ready })] },
     { id: "paper", label: "Paper", items: [put("paper", "paper", 12), put("paper_by", "paper", 12, { when: (r) => Boolean((r.tables.paper_by as unknown[] | undefined)?.length) }), put("strategy_orders", "strategy_orders", 12, { when: has("strategy_orders") })] },
   ] },

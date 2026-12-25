@@ -162,3 +162,51 @@ def pay_for(plan: Plan, mix: np.ndarray, safe: np.ndarray, goal: float, chances:
     a, b, _ = _ends(replace(plan, pay_years=plan.pay_years or plan.years), mix, safe, paths, block, seed).T
     each = (goal - plan.start * a) / b
     return [max(float(np.quantile(each, q)), 0.0) for q in chances]
+
+
+SPEND = {"fixed": "The same every month", "share": "A share of what is there", "rails": "Changed at the rails", "bounds": "A share, within a floor and a ceiling", "ends": "Enough to use it all"}
+
+
+@njit(cache=True, nogil=True)
+def _spend(mix, safe, start_at, paths, months, block, seed, start, take, inflation, fee, rule, floor, ceiling, guard, step):
+    """Income of each month under one way of spending. `start_at` of -1 draws the months in blocks; otherwise path i is the real past from month start_at + i."""
+    np.random.seed(seed)
+    n = len(mix)
+    income, end = np.zeros((paths, months)), np.empty(paths)
+    for p in range(paths):
+        v, want, rate = start, take, take * 12 / start
+        at = np.random.randint(n) if start_at < 0 else start_at + p
+        for m in range(months):
+            if m % 12 == 0 and m > 0:
+                if rule == 1:
+                    want = v * rate / 12
+                elif rule == 2 and v > 0:
+                    now = want * 12 / v
+                    if now > rate * (1 + guard):
+                        want *= 1 - step
+                    elif now < rate * (1 - guard):
+                        want *= 1 + step
+                elif rule == 3:
+                    want = min(max(v * rate / 12, want * (1 - floor)), want * (1 + ceiling))
+            if rule == 4 and m % 12 == 0:
+                left = months - m
+                want = v / left * (1 + rate * left / 24)  # pays out over the months left, earning about the first rate meanwhile
+            got = min(want, v)
+            income[p, m] = got
+            v = (v - got) * (1 + mix[at]) / (1 + inflation / 12) * (1 - fee / 12)
+            if start_at < 0:
+                at = np.random.randint(n) if np.random.random() < 1 / block else (at + 1) % n
+            else:
+                at += 1
+        end[p] = v
+    return income, end
+
+
+def spend(rule: str, mix: np.ndarray, start: float, take: float, years: int, inflation: float, fee: float, *, paths: int = 4000, block: float = 12, seed: int = 7, floor: float = 0.025, ceiling: float = 0.05, guard: float = 0.2, step: float = 0.1, past: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """(income by month, money left) under a way of spending, in today's money. The same seed gives every rule the same futures. With `past`, one path for each real month the record allows a start in."""
+    x, months = np.ascontiguousarray(mix, dtype=float), years * 12
+    if past:
+        paths = len(x) - months + 1
+        if paths < 1:
+            raise ValueError("The past here is shorter than the plan")
+    return _spend(x, x, 0 if past else -1, paths, months, block, seed, float(start), float(take), inflation, fee, list(SPEND).index(rule), floor, ceiling, guard, step)

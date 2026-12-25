@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import numpy as np
 
-from ..core import orders, panel, risk, stress
+from ..core import orders, panel, risk, routes, stress
 from ..core.simulate import LOTS
 from .base import (
     COUNT,
@@ -160,6 +161,69 @@ def harvest(c: Ctx, o: dict) -> Answer:
         rule = f"Bought again on {x['recent']}, wait until {x['free_from']}" if x["recent"] else "These orders buy it" if x["planned"] else "" if d is not None else "Buy dates unknown"
         a.tables.setdefault("harvest", []).append({"name": panel.label(lot.ref), "loss": x["loss"], "saves": x["loss"] * rate, "bought": str(lot.bought) if lot.bought else None, "shares": lot.shares, "days": d, "rule": rule})
     a.detail = {"loss": sum(r["loss"] for r in a.tables.get("harvest", [])), "saves": sum(r["saves"] for r in a.tables.get("harvest", []) if not r["rule"])}
+    return a
+
+
+@card("rebalance", "routes", {"routes": out("Ways to the target", "pfRoutes", route=("Way", TEXT, "group"), months=("Months until there", COUNT, "value"), tax=("Tax", MONEY, "value"), cost=("Costs", MONEY, "value"), gains=("Gains taken", MONEY, "value"), off=("Off at the end", PCT, "value"), stray=("Strays, on average", PCT, "value")),
+                              "route_lines": out("How far off on the way", "pfRouteLines", month=("Month", COUNT, "x"), route=("Way", TEXT, "group"), off=("Off target", PCT, "value"))},
+      (Opt("over", "Spread over", 6, 2, 60, 1, unit="months"), Opt("monthly", "New money each month", 1000, 0, 1e7, 100, unit="$"), Opt("gains", "Gains a year, at most", 10_000, 0, 1e9, 500, unit="$"), Opt("months", "Followed for", 36, 6, 120, 6, unit="months"), Opt("near", "There when off by", 0.02, 0.001, 0.2, 0.001, kind="share")))
+def ways(c: Ctx, o: dict) -> Answer:
+    """Four ways from what is held to the targets, with the lots held now. Prices stand still: this compares tax, time and drift, not markets."""
+    a, t, b, p = Answer(), trades(c), c.book, c.p
+    if (t.target < 0).any() or (b.weights < 0).any():
+        raise ValueError("Ways to the target are for portfolios without shorts")
+    held = b.weights * b.value
+    more = {"months": int(o["months"]), "near": o["near"], "rate_short": p["rate_short"], "rate_long": p["rate_long"], "cost": p["cost"] / 1e4, "method": p["lots"], "money": o["monthly"]}
+    plan = [("Today", {}), (f"Over {int(o['over'])} months", {"over": int(o["over"])}), ("With new money only", {"sell": False}), (f"Gains under ${o['gains']:,.0f} a year", {"gains": float(o["gains"])})]
+    got = [routes.follow(name, t.lots, held, b.cash_weight * b.value, t.target, b.refs, c.cov, t.today, **more, **k) for name, k in plan]
+    a.tables["routes"] = [{"route": r.name, "months": r.months, "tax": r.tax, "cost": r.cost, "gains": r.gains, "off": r.off[-1], "stray": float(np.mean(r.stray)), "first": r.taxes[0] if r.taxes else 0.0} for r in got]
+    a.tables["route_lines"] = [{"month": m, "route": r.name, "off": v} for r in got for m, v in enumerate(r.off)]
+    unknown = sum(x.shares * x.price for x in t.lots if x.cost is None)
+    a.detail = {"months": int(o["months"]), "near": o["near"], "monthly": o["monthly"], "off": got[0].off[0] if len(got[2].off) == 0 else float(np.abs(b.weights - t.target).sum() / 2), "saved": got[0].tax - min(r.tax for r in got), "unknown": unknown, "dates": any(x.bought is None for x in t.lots)}
+    return a
+
+
+@card("rebalance", "large", {"large": out("One holding grown too large", "pfLarge", year=("Year", COUNT, "x"), share=("Share", PCT, "value"), sold=("Sold", MONEY, "value"), gain=("Gain", MONEY, "value"), tax=("Tax", MONEY, "value"), volatility=("Volatility", PCT, "value")),
+                             "large_rest": out("The rest, built round it", "pfLargeRest", name=("Holding", TEXT, "group"), now=("Now", PCT, "was"), then=("In the first year", PCT, "value"))},
+      (Opt("holding", "Holding", "", kind="text"), Opt("to", "Bring it down to", 0.1, 0, 0.9, 0.01, kind="share"), Opt("years", "Over", 3, 1, 15, 1, unit="years"), Opt("most", "Most in each other", 0.3, 0.05, 1, 0.01, kind="share")))
+def large(c: Ctx, o: dict) -> Answer:
+    """Sold down in even yearly steps, cheapest lots for tax first, with the other holdings weighted to carry the least risk beside what is left of it."""
+    from ..core import construction
+
+    a, b, p = Answer(), c.book, c.p
+    w = b.weights
+    if len(w) < 3 or (w < 0).any():
+        raise ValueError("Needs three holdings and no shorts")
+    j = b.refs.index(o["holding"]) if o["holding"] in b.refs else int(np.argmax(w))
+    to, years, at = float(o["to"]), int(o["years"]), float(w[j])
+    price = b.prices.ffill().iloc[-1].to_numpy(float)
+    t = track(c)
+    today = b.dates[-1].date()
+    lots = [orders.Sale(x.ref, x.account, x.shares, price[j], x.cost, x.bought.date()) for x in t.replay.open_lots if x.ref == b.refs[j]] if t.replay is not None else [orders.Sale(h.ref, h.account, h.shares, price[j], h.cost, None) for h in b.doc.holdings if h.ref == b.refs[j] and h.shares and h.shares > 0 and not h.off]
+    if at <= to:
+        raise ValueError(f"{b.names[j]} is {at:.0%} of the portfolio already")
+
+    def beside(share: float) -> np.ndarray:
+        """The least risk with this holding fixed at `share` and the cash there is left alone."""
+        least, most = np.zeros(len(w)), np.full(len(w), float(max(o["most"], (w.sum() - share) / (len(w) - 1))))
+        least[j] = most[j] = share
+        return construction.quad(c.cov, np.zeros(len(w)), construction.Limits(least, most, float(w.sum())))
+
+    steps = [at - (at - to) * (k + 1) / years for k in range(years)]
+    left, was = [replace(x) for x in lots], at
+    a.tables["large"] = [{"year": 0, "share": at, "sold": 0.0, "gain": 0.0, "tax": 0.0, "volatility": risk.volatility(c.cov, w)}]
+    for k, share in enumerate(steps):
+        day = today.replace(year=today.year + k) if not (today.month == 2 and today.day == 29) else today.replace(year=today.year + k, day=28)
+        money = (was - share) * b.value
+        got = orders.sell_lots(left, {b.refs[j]: money / price[j]}, day, p["lots"], p["rate_short"], p["rate_long"])
+        routes._take(left, got.sales)
+        a.tables["large"].append({"year": k + 1, "share": share, "sold": money, "gain": got.short + got.long, "tax": got.due, "volatility": risk.volatility(c.cov, beside(share))})
+        was = share
+    once = orders.sell_lots(lots, {b.refs[j]: (at - to) * b.value / price[j]}, today, p["lots"], p["rate_short"], p["rate_long"])
+    first = beside(steps[0])
+    a.tables["large_rest"] = sorted(({"ref": r, "name": b.names[i], "now": float(w[i]), "then": float(first[i]), "it": i == j} for i, r in enumerate(b.refs)), key=lambda q: -q["then"])
+    share = risk.shares(c.cov, w)
+    a.detail = {"ref": b.refs[j], "name": b.names[j], "choices": [[r, n] for r, n in zip(b.refs, b.names)], "share": at, "risk": float(share[j]), "to": to, "years": years, "tax": sum(q["tax"] for q in a.tables["large"]), "tax_once": once.due, "unknown": once.unknown, "volatility": risk.volatility(c.cov, w), "first": risk.volatility(c.cov, first), "end": a.tables["large"][-1]["volatility"], "cash": b.cash_weight}
     return a
 
 

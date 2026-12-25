@@ -315,6 +315,26 @@ def test_trades_are_judged_against_the_benchmark_and_against_waiting(client):  #
     assert both["held"] != both["even"] and both["from"] == "2019-03-04"
 
 
+def test_a_large_holding_comes_down_in_steps(client):  # PF-271
+    doc = {"name": "Large", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 100, "cost": 50}, {"ref": "BBB", "shares": 5, "cost": 90}, {"ref": "AGG", "shares": 10, "cost": 60}]}
+    pid = client.post(f"{BASE}/portfolios", json=doc).json()["id"]
+    ask = lambda **o: client.post(f"{BASE}/ask/large", json={"page": "rebalance", "payload": {"portfolio_id": pid}, "options": o})
+    got = ask(to=0.4, years=4, most=1).json()
+    assert "tables" in got, got
+    rows, d = got["tables"]["large"], got["detail"]["large"]
+    assert d["name"] == "AAA" and [r["year"] for r in rows] == [0, 1, 2, 3, 4] and rows[-1]["share"] == pytest.approx(0.4)
+    assert sum(r["sold"] for r in rows) == pytest.approx((rows[0]["share"] - 0.4) * client.get(f"{BASE}/portfolios/{pid}/overview").json()["summary_cards"][0]["value"], rel=1e-3)
+    assert d["tax"] == pytest.approx(d["tax_once"], rel=1e-6) and rows[-1]["volatility"] < rows[0]["volatility"]  # one lot at one price: waiting saves nothing
+    assert sum(r["then"] for r in got["tables"]["large_rest"]) == pytest.approx(1) and next(r["then"] for r in got["tables"]["large_rest"] if r["it"]) == pytest.approx(rows[1]["share"])
+    assert ask(to=0.9, holding="BBB").status_code == 422
+
+
+def test_real_starts_are_no_longer_than_the_record(client):  # PF-288
+    pid = _make(client)["id"]
+    got = client.post(f"{BASE}/ask/ways", json={"page": "plan", "payload": {"portfolio_id": pid, "years": 30}, "options": {"futures": "real"}}).json()["detail"]["ways"]
+    assert got["asked"] == 30 and got["years"] == 4 and 12 <= got["paths"] <= 24  # just under six years of prices
+
+
 def test_a_card_answers_again_with_its_own_settings(client):
     pid = _make(client)["id"]
     ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})

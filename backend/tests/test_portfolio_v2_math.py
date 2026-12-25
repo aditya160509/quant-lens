@@ -20,6 +20,7 @@ from app.services.portfolio_v2.core import (
     orders,
     plan,
     risk,
+    routes,
     stress,
 )
 from app.services.portfolio_v2.core.construction import Limits
@@ -777,3 +778,40 @@ def test_futures_average_the_scenario_and_falls_are_found_by_hand():  # PF-266, 
     assert [(a, b) for a, b, _ in got] == [(str(days[0].date()), str(days[2].date())), (str(days[6].date()), str(days[7].date()))]
     assert [d for *_, d in got] == pytest.approx([-0.19, -0.2])
     assert len(stress.falls_of(r, days, 0.04)) == 3
+
+
+def test_routes_to_a_target_by_hand():  # PF-270
+    day, refs, cov = date(2025, 1, 10), ["A", "B"], np.eye(2) * 1e-4
+    lots = [orders.Sale("A", "", 80, 100.0, 50.0, date(2020, 1, 1)), orders.Sale("B", "", 20, 100.0, 100.0, date(2020, 1, 1))]  # 8,000 and 2,000
+    go = lambda name="x", **k: routes.follow(name, lots, np.array([8000.0, 2000.0]), 0.0, np.array([0.5, 0.5]), refs, cov, day, cost=0.0, rate_short=0.4, rate_long=0.2, **{"months": 24, **k})
+    now = go()
+    assert now.months == 0 and now.taxes[0] == pytest.approx(300) and 1500 < now.gains < 1600 and lots[0].shares == 80  # a little more is sold to pay the tax
+    slow = go(over=20)
+    assert 12 < slow.months <= 20 and slow.off[0] == pytest.approx(0.3 * 19 / 20) and slow.tax == pytest.approx(300, rel=0.08)
+    new = go(sell=False, money=1000.0, months=12)
+    assert new.tax == 0 and new.off[6] == pytest.approx(0, abs=1e-9) and new.off[3] == pytest.approx(8000 / 13000 - 0.5) and new.months == 6
+    small = go(gains=600.0, months=30)
+    assert small.off[0] == pytest.approx((8000 - 1200) / 10000 - 0.5) and max(small.taxes) == pytest.approx(120, rel=0.02) and small.off[11] == pytest.approx(small.off[0], abs=2e-3) and small.off[13] < small.off[11] - 0.05
+    assert sum(small.off) > sum(now.off) and [x.shares for x in lots] == [80, 20]
+
+
+def test_ways_to_spend_by_hand():  # PF-287, PF-288
+    flat = np.zeros(120)
+    paid, end = plan.spend("fixed", flat, 1200, 10, 10, 0, 0, paths=5)
+    assert (paid == 10).all() and end == pytest.approx(np.zeros(5))
+    paid, _ = plan.spend("fixed", flat, 600, 10, 10, 0, 0, paths=2)
+    assert paid[0].sum() == 600 and (paid[0, 60:] == 0).all()
+    paid, end = plan.spend("share", flat, 1200, 10, 3, 0, 0, paths=1)  # a tenth a year of what is left
+    assert paid[0, ::12].tolist() == pytest.approx([10, 9, 8.1]) and end[0] == pytest.approx(1200 * 0.9**3)
+    paid, _ = plan.spend("bounds", flat, 1200, 10, 3, 0, 0, paths=1, floor=0.05)
+    assert paid[0, ::12].tolist() == pytest.approx([10, 9.5, 9.025])
+    _, end = plan.spend("ends", np.random.default_rng(1).normal(0.004, 0.03, 300), 1e6, 3000, 20, 0, 0, paths=500)
+    assert np.median(end) < 0.12e6
+    r = np.random.default_rng(2).normal(0.005, 0.03, 150)
+    real, last = plan.spend("fixed", r, 1e5, 300, 10, 0, 0, past=True)
+    v = 1e5
+    for m in range(120):
+        v = (v - 300) * (1 + r[7 + m])
+    assert len(real) == 31 and last[7] == pytest.approx(v)
+    a, b = (plan.spend(k, r, 1e5, 800, 20, 0.02, 0, paths=2000)[0] for k in ("fixed", "rails"))
+    assert (a[:, -1] == 0).mean() > (b[:, -1] == 0).mean() and (a[:, :12] == b[:, :12]).all()

@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 24 | 1 | 75 | 7 |
+| Second pass | 28 | 1 | 71 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 146 | 5 | 75 | 21 |
+| **Total** | 150 | 5 | 71 | 21 |
 
 ## Next
 
@@ -330,8 +330,8 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Rebalance and tax
 
-- [ ] PF-270 **Top** Four ways to the target side by side: today, over months, with new money only, within a yearly limit on gains; tax, distance and risk of each (ArthaPilot Pro; Orion Custom Indexing; Quorus)
-- [ ] PF-271 **Top** One holding grown too large: brought down within a limit on gains, with the rest built round it meanwhile (Vise, Frec, Parametric)
+- [x] PF-270 **Top** Four ways to the target side by side: today, over months, with new money only, within a yearly limit on gains; tax, distance and risk of each (ArthaPilot Pro; Orion Custom Indexing; Quorus)
+- [x] PF-271 **Top** One holding grown too large: brought down within a limit on gains, with the rest built round it meanwhile (Vise, Frec, Parametric)
 - [ ] PF-272 One set of targets across accounts, orders for each account, taxable sales last, and names an account cannot hold (Passiv, ArthaPilot, Orion; a constant request at Bogleheads)
 - [ ] PF-273 Which holding belongs in which account, at your own rates for each (ArthaPilot Pro)
 - [ ] PF-274 Plan a sale: which lots, the tax as each is added, and other choices beside it (AllInvestView; ArthaPilot Sale Tax Planner)
@@ -353,8 +353,8 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 ### Plan
 
 - [ ] PF-286 Phases with their own portfolio: saving, waiting, spending (testfolio Life Cycle)
-- [ ] PF-287 **Top** Rules for spending side by side on the same futures: fixed, share of wealth, rails, ceiling and floor; how much of the wish was paid and how often it was cut (ArthaPilot Pro; testfolio; portfolio-lab.net. PF-122 has rails)
-- [ ] PF-288 Every real past start beside the drawn futures, with the hardest years named (testfolio; portfolio-lab.net)
+- [x] PF-287 **Top** Rules for spending side by side on the same futures: fixed, share of wealth, rails, ceiling and floor; how much of the wish was paid and how often it was cut (ArthaPilot Pro; testfolio; portfolio-lab.net. PF-122 has rails)
+- [x] PF-288 Every real past start beside the drawn futures, with the hardest years named (testfolio; portfolio-lab.net)
 - [ ] PF-289 Several goals with dates and an order of importance (Portfolio Visualizer Financial Goals; ProjectionLab $129 a year)
 
 ### Watching and sharing
