@@ -68,13 +68,13 @@ def periods(c: Ctx, o: dict) -> Answer:
         k = first_day(t.dates, key)
         if key not in ("all", "ytd") and k <= 1:
             continue
-        r, b = t.returns[k:], t.benchmark[k:]
+        r, b = t.returns[k:], t.against[k:]
         x, y = float(np.prod(1 + r) - 1), float(np.prod(1 + b) - 1)
         rows.append({"period": name, "portfolio": x, "benchmark": y, "apart": x - y, "yearly": yearly(np.r_[0.0, r], t.dates[max(k - 1, 0) :]) if key in ("3y", "5y", "10y", "all") else None})
     a.tables["periods"] = rows
     year = np.asarray(t.dates.year)
     first, last = t.dates[0], t.dates[-1]
-    a.tables["years"] = [{"year": int(y), "portfolio": (x := float(np.prod(1 + t.returns[year == y]) - 1)), "benchmark": (z := float(np.prod(1 + t.benchmark[year == y]) - 1)), "apart": x - z,
+    a.tables["years"] = [{"year": int(y), "portfolio": (x := float(np.prod(1 + t.returns[year == y]) - 1)), "benchmark": (z := float(np.prod(1 + t.against[year == y]) - 1)), "apart": x - z,
                           "whole": bool((y > first.year or first.month == 1 and first.day < 8) and (y < last.year or last.month == 12 and last.day > 23))} for y in np.unique(year)]
     a.detail = {"benchmark": c.benchmark_name}
     return a
@@ -84,7 +84,7 @@ def periods(c: Ctx, o: dict) -> Answer:
 def months(c: Ctx, o: dict) -> Answer:
     t, a = track(c), Answer()
     key = pd.Index(t.dates.year * 100 + t.dates.month)
-    frame = pd.DataFrame({"value": np.log1p(np.maximum(t.returns, -0.9999)), "benchmark": np.log1p(t.benchmark)}, index=key).groupby(level=0).sum()
+    frame = pd.DataFrame({"value": np.log1p(np.maximum(t.returns, -0.9999)), "benchmark": np.log1p(t.against)}, index=key).groupby(level=0).sum()
     a.tables["months"] = [{"year": int(k // 100), "month": int(k % 100), "value": math.expm1(v), "benchmark": math.expm1(b)} for k, v, b in frame.itertuples()]
     x = np.expm1(frame["value"].to_numpy())
     a.detail = {"up": float((x > 0).mean()), "best": float(x.max()), "worst": float(x.min()), "beat": float((frame["value"] > frame["benchmark"]).mean())}

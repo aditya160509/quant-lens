@@ -345,14 +345,15 @@ def methods(c: Ctx, o: dict) -> Answer:
     others = [m for m in METHODS if m != "equal"]
     excess = np.column_stack([evidence.at_same_risk(runs[m].returns, base, cash) for m in others])
     luck, alone = evidence.best_by_luck(excess, int(o["draws"]), o["block"])
-    by, even = dict(zip(others, alone)), dict(zip(others, excess.mean(axis=0) * 252))
+    by = {m: float(x) for m, x, gain in zip(others, alone, excess.mean(axis=0)) if gain > 0}
+    beside = lambda r: float(evidence.at_same_risk(r, base, cash).mean() * 252)
     rows = []
     for m in [*METHODS, "held"]:
         run = runs[m]
         s = compare.summary(run.returns, cash)
-        rows.append({"key": m, "method": METHODS.get(m, "As held now"), **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - compare.summary(base)["yearly"] if m != "equal" else 0.0, "same_risk": even.get(m), "luck": by.get(m), "turnover": float((run.traded / run.value[:-1]).sum() / 2 / years), "cost": float((run.cost / run.value[:-1]).sum() / years)})
+        rows.append({"key": m, "method": METHODS.get(m, "As held now"), **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - compare.summary(base)["yearly"] if m != "equal" else 0.0, "same_risk": None if m == "equal" else beside(run.returns), "luck": by.get(m), "turnover": float((run.traded / run.value[:-1]).sum() / 2 / years), "cost": float((run.cost / run.value[:-1]).sum() / years)})
     s = compare.summary(k["bench"], cash)
-    rows.append({"key": "benchmark", "method": c.benchmark_name, **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - rows[0]["yearly"], "luck": None, "turnover": None, "cost": None})
+    rows.append({"key": "benchmark", "method": c.benchmark_name, **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - rows[0]["yearly"], "same_risk": beside(k["bench"]), "luck": None, "turnover": None, "cost": None})
     a.tables["methods"] = rows
     at = dated(k["dates"], 260)
     a.tables["method_lines"] = [{"date": str(k["dates"][t].date()), "key": m, "method": METHODS.get(m, "As held now"), "value": float(run.value[t + 1] / run.value[0])} for m, run in runs.items() for t in at] + [{"date": str(k["dates"][t].date()), "key": "benchmark", "method": c.benchmark_name, "value": float(v)} for t, v in zip(at, np.cumprod(1 + k["bench"])[at])]

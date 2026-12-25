@@ -30,12 +30,13 @@ export function OrdersView({ rows, result, spec }: ViewProps) {
 
 /** Each holding on its own line: the band, the target, where it is and where the orders put it. */
 export function DriftView({ rows, result }: ViewProps) {
-  const top = Math.max(...rows.flatMap((r) => [r.now, r.after, r.high, r.target]).filter(isNum), 0.01) * 1.05, at = (v: unknown) => `${(Math.max(0, Math.min(Number(v), top)) / top) * 100}%`;
+  // A short holding starts the scale below zero.
+  const seen = rows.flatMap((r) => [r.now, r.after, r.target, r.high]).filter(isNum), top = Math.max(...seen, 0.01) * 1.05, low = Math.min(0, ...rows.flatMap((r) => [r.now, r.after, r.target]).filter(isNum)) * 1.05, at = (v: unknown) => `${((Math.max(low, Math.min(Number(v), top)) - low) / (top - low)) * 100}%`;
   return <Card result={result} card="drift">{() => (
     <div className="pf-drift" role="table" aria-label="Now, target and after">
       <div className="pf-pairs-key" role="row"><span role="columnheader"><i className="now" />Now</span><span role="columnheader"><i className="aim" />Target</span><span role="columnheader"><i className="end" />After</span><span className="pf-ends" aria-hidden="true"><span>Now</span><span>Target</span></span></div>
       {rows.map((r) => <div key={String(r.name)} role="row" className="pf-pair" data-out={r.outside ? true : undefined}><span role="rowheader">{String(r.name)}</span>
-        <span className="pf-drift-track" aria-hidden="true">{isNum(r.low) && isNum(r.high) ? <s style={{ left: at(r.low), width: `${((Math.min(r.high, top) - r.low) / top) * 100}%` }} /> : null}<u style={{ left: at(r.target) }} /><i className="now" style={{ left: at(r.now) }} /><i className="end" style={{ left: at(r.after) }} /></span>
+        <span className="pf-drift-track" aria-hidden="true">{isNum(r.low) && isNum(r.high) ? <s style={{ left: at(r.low), width: `${((Math.min(r.high, top) - Math.max(r.low, low)) / (top - low)) * 100}%` }} /> : null}<u style={{ left: at(r.target) }} /><i className="now" style={{ left: at(r.now) }} /><i className="end" style={{ left: at(r.after) }} /></span>
         <span role="cell" className="num">{pct(r.now, 1)}</span><span role="cell" className="num" data-was>{pct(r.target, 1)}</span></div>)}
     </div>)}</Card>;
 }

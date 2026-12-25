@@ -119,6 +119,20 @@ def test_overview_says_what_to_do_and_what_changed(client):
     assert any("YOUNG has prices from" in n for n in got["meta"]["research_caveats"])
 
 
+def test_a_small_holding_with_much_of_the_risk_is_named_beside_a_larger_fund(client):
+    p = _make(client, cash=0, holdings=[{"ref": "SPY", "weight": 0.55}, {"ref": "BBB", "weight": 0.2}, {"ref": "BIL", "weight": 0.25}])
+    got = client.post(f"{BASE}/ask/actions", json={"page": "overview", "payload": {"portfolio_id": p["id"]}, "options": {"risky": 0.2}}).json()
+    assert got["tables"]["actions"][0]["what"].startswith("BBB is 35% of the risk")  # SPY has 65% of it, on 55% of the money
+
+
+def test_the_whole_period_is_one_number_on_every_card(client):
+    got = pages.run("performance", {"portfolio_id": _make(client)["id"]})
+    d, every = got["meta"]["detail"], next(r for r in got["tables"]["periods"] if r["period"] == "All")
+    assert every["portfolio"] == pytest.approx(d["earned"]["total"], rel=1e-9) == pytest.approx(d["added"]["total"], rel=1e-9)
+    assert every["benchmark"] == pytest.approx(d["earned"]["benchmark_total"], rel=1e-9)
+    assert np.prod([1 + r["portfolio"] for r in got["tables"]["years"]]) == pytest.approx(1 + every["portfolio"], rel=1e-9)
+
+
 def test_a_card_answers_again_with_its_own_settings(client):
     pid = _make(client)["id"]
     ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})

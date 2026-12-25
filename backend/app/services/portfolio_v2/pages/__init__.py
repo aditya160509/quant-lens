@@ -31,6 +31,29 @@ PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
 }
 
 
+# What two runs of a page are compared on: the name, and where it is in the answers. A share is given in percent.
+FIGURES: dict[str, dict[str, str]] = {
+    "performance": {"Return a year, %": "earned.yearly", "Money gained": "earned.gain", "A year beyond the market, %": "skill.alpha", "Beta": "skill.beta", "Sharpe": "skill.sharpe"},
+    "risk": {"Volatility a year, %": "shares.volatility", "Market beta": "shares.beta", "Bets by risk": "shares.bets_risk", "Volatility ahead, %": "volatility.now", "Usual worst fall in a year, %": "fall_chance.usual"},
+    "stress": {"Worst crisis, %": "crises.worst.portfolio", "Worst crisis, money": "crises.worst.money", "Your own scenario, %": "scenario.result", "Volatility if correlations jump, %": "jump.then"},
+    "construct": {"Volatility, %": "weights.then.volatility", "Expected Sharpe": "weights.then.sharpe", "To trade, %": "weights.turnover", "Place of equal weight": "methods.equal_rank", "Chance the best method is luck, %": "methods.luck"},
+    "backtest": {"Return a year, %": "result.own.yearly", "Volatility, %": "result.own.volatility", "Sharpe": "result.own.sharpe", "Worst fall, %": "result.own.fall", "Traded a year, %": "result.own.turnover", "Cost a year, %": "result.own.cost"},
+    "plan": {"Runs out, %": "outlook.fails", "Middle at the end": "outlook.middle", "Most to take out a month": "spending.monthly"},
+    "rebalance": {"Off target before, %": "orders.off_before", "Off target after, %": "orders.off_after", "To sell": "orders.sold", "To buy": "orders.bought", "Costs": "orders.cost", "Tax, estimate": "orders.tax"},
+}
+
+
+def figures(page: str, detail: Mapping[str, Any]) -> list[dict[str, Any]]:
+    out = []
+    for name, path in FIGURES.get(page, {}).items():
+        at: Any = detail
+        for step in path.split("."):
+            at = at.get(step) if isinstance(at, Mapping) else None
+        if at is not None:
+            out.append({"label": name, "value": at * 100 if name.endswith("%") else at})
+    return out
+
+
 def feature_id(page: str) -> str:
     """Ids are shared by every module of the app, so these carry their own start."""
     return f"pf{page}"
@@ -77,7 +100,7 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
     b = c.book
     return clean({
         "feature_id": feature_id(page), "status": "ok", "summary_cards": overview.strip(c) if page == "overview" else [], "charts": {}, "tables": tables,
-        "meta": {"headline": PAGES[page][2](c, detail), "research_caveats": c.limits(), "detail": detail, "refused": refused, "took": took, "as_of": str(b.dates[-1].date()), "at": time.time(),
+        "meta": {"headline": PAGES[page][2](c, detail), "research_caveats": c.limits(), "detail": detail, "refused": refused, "figures": figures(page, detail), "took": took, "as_of": str(b.dates[-1].date()), "at": time.time(),
                  "portfolio": {"id": b.id, "name": b.doc.name, "updated": b.updated, "value": b.value, "benchmark": b.doc.benchmark, "benchmark_name": c.benchmark_name}, "run": {"page": page, "payload": dict(payload)}},
     })
 

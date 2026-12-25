@@ -10,7 +10,7 @@ import { ALL_REGIONS, useLayout } from "@/workspace/layout";
 import { useRegionPanel } from "@/workspace/panels";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { Dot } from "@/workspace/ui";
-import { ApiError, cancelJob, latestRun, metricsOf, studyPart, useActiveSignal, useLibrary, useBackgroundRuns, useJob, useManifest, useRuns, useSubmitJob } from "./api";
+import { ApiError, cancelJob, latestRun, metricsOf, nameOf, studyPart, useActiveSignal, useLibrary, useBackgroundRuns, useJob, useManifest, useRuns, useSubmitJob } from "./api";
 import { featureHref, idFromSlug, metaFor, pageHref, pageOf, specialPage } from "./catalog";
 import { lab, owns, setLab, type LabConfig } from "./lab";
 import { RESEARCH_LAB } from "./researchLab";
@@ -286,11 +286,12 @@ function useFeatureRun(feature: FeatureSpec) {
 
   useEffect(() => {
     const data = job.data;
-    if (!data || !jobId || !record || record.status === data.status) return;
+    // A quick run can be complete before its first answer is read; it still needs its headline and name.
+    if (!data || !jobId || !record || (record.status === data.status && (data.status !== "completed" || record.metrics))) return;
     if (data.status === "completed" && data.result) {
       const v = verdictFor(feature, data.result);
       const secs = ((Date.now() - record.startedAt) / 1000).toFixed(1);
-      updateRun(jobId, { status: "completed", headline: v.headline ?? undefined, name: (data.result.meta as { strategy?: { name?: string } }).strategy?.name, tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
+      updateRun(jobId, { status: "completed", headline: v.headline ?? undefined, name: nameOf(data.result), tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
       logRun(jobId, `Completed in ${secs}s`, "up");
       for (const c of data.result.meta.research_caveats ?? []) logRun(jobId, c, "warn");
     } else {

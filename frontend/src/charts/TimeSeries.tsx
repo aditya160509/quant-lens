@@ -104,7 +104,7 @@ function TimeSeriesImpl({
   const chartScope = useChartScope(), card = useContext(CardCharts), log = card.log ?? logGiven, seen = card.seen;
   useEffect(() => { seen?.(); }, [seen]);
   const markers: NonNullable<TimeSeriesProps["markers"]> = [...new Map([...suppliedMarkers, ...(chartScope?.events ?? [])].map((m) => [`${m.date}|${m.label}`, m])).values()];
-  const series = useMemo<Series[]>(() => (bars ? [...seriesProp, { key: bars.key, label: bars.label ?? bars.key, kind: "bars" as const }] : seriesProp), [seriesProp, bars]);
+  const series = useMemo<Series[]>(() => (bars ? [...seriesProp, { key: bars.key, label: bars.label ?? bars.key, kind: "bars" as const, color: "var(--text-3)" }] : seriesProp), [seriesProp, bars]);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const toggle = (k: string, additive: boolean) => setHidden((h) => { if (!additive) { const names = series.filter((s) => !s.muted).map((s) => s.key); return names.filter((id) => !h.has(id)).length === 1 && !h.has(k) ? new Set() : new Set(names.filter((id) => id !== k)); } const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [ref, width] = useWidth<HTMLDivElement>();

@@ -18,7 +18,7 @@ export function CrisesView({ rows, result }: ViewProps) {
   return <Card result={result} card="crises">{() => d ? <>
     <Leads items={[[signed(d.worst.portfolio, 0), `Worst, ${String(d.worst.crisis)}`, "down"], [dollars(d.worst.money), "In money"], [signed(d.worst.benchmark, 0), `${d.benchmark}, same days`]]} />
     <Pairs a={d.benchmark} b="Portfolio" format={(v) => signed(v, 0)} onPick={(crisis) => { set({ crisis }); window.dispatchEvent(new CustomEvent("research:jump", { detail: "crisis_path" })); }} rows={rows.map((r) => ({ label: String(r.crisis), a: r.benchmark as number, b: r.portfolio as number, note: String(r.by) }))} />
-    {guess.length ? <Say>{`${guess.map((r) => `${String(r.crisis)} (${pct(r.estimated, 0)})`).join(", ")}: that share of the money is in holdings with no prices yet, estimated from the market.`}</Say> : null}
+    {guess.length ? <Say>{`In ${guess.length === rows.length ? "every crisis" : `${guess.length} of ${rows.length}`}, up to ${pct(Math.max(...guess.map((r) => Number(r.estimated))), 0)} of the money is in holdings that had no prices yet, estimated from the market.`}</Say> : null}
   </> : null}</Card>;
 }
 

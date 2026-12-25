@@ -99,7 +99,7 @@ def drift(c: Ctx, o: dict) -> Answer:
     a, t, b = Answer(), trades(c), c.book
     band = c.p["band"] or b.doc.limits.band
     width = band * np.abs(t.target) if c.p["relative"] else np.full(len(t.target), band)
-    rows = [{"name": n, "now": t.plan.now[j], "target": t.target[j], "after": t.plan.after[j], "low": max(t.target[j] - width[j], 0), "high": t.target[j] + width[j], "outside": "Yes" if abs(t.plan.now[j] - t.target[j]) > width[j] else ""} for j, n in enumerate(b.names)]
+    rows = [{"name": n, "now": t.plan.now[j], "target": t.target[j], "after": t.plan.after[j], "low": t.target[j] - width[j] if t.target[j] < 0 else max(t.target[j] - width[j], 0), "high": min(t.target[j] + width[j], 0) if t.target[j] < 0 else t.target[j] + width[j], "outside": "Yes" if abs(t.plan.now[j] - t.target[j]) > width[j] else ""} for j, n in enumerate(b.names)]
     rest = 1 - t.target.sum()
     if abs(rest) > 1e-6 or abs(b.cash_weight) > 1e-6:
         rows.append({"name": "Cash", "now": b.cash_weight, "target": rest, "after": float(1 - t.plan.after.sum()), "low": None, "high": None, "outside": ""})

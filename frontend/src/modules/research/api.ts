@@ -88,7 +88,7 @@ export function useBackgroundRuns(features: FeatureSpec[] | undefined, activeJob
       if (data.status === "completed" && data.result) {
         const f = features?.find((x) => x.id === rec.featureId);
         const v = f ? verdict(f, data.result) : { headline: null, tone: null };
-        update(rec.jobId, { status: "completed", headline: v.headline ?? undefined, name: (data.result.meta as { strategy?: { name?: string } }).strategy?.name, tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
+        update(rec.jobId, { status: "completed", headline: v.headline ?? undefined, name: nameOf(data.result), tone: v.tone ?? undefined, metrics: metricsOf(data.result) });
         log(rec.jobId, "Completed in the background", "up");
       } else {
         update(rec.jobId, { status: data.status });
@@ -98,6 +98,9 @@ export function useBackgroundRuns(features: FeatureSpec[] | undefined, activeJob
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }
+
+/** What a run was about: the strategy, or the portfolio. */
+export const nameOf = (r: FeatureResult) => { const m = r.meta as { strategy?: { name?: string }; portfolio?: { name?: string } }; return m.strategy?.name ?? m.portfolio?.name; };
 
 /** Poll fast while a job is young, then back off (1 s for the first 10 polls, up to 5 s), so long runs stay well under the API rate limit. */
 const pollEvery = (polls: number, base = 1000) => Math.min(5000, base * (polls < 10 ? 1 : 1 + (polls - 10) / 5));

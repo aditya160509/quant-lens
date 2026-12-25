@@ -74,8 +74,8 @@ class Input:
         return spec
 
     def read(self, given: Any) -> Any:
-        if given is None or given == "":
-            return self.opt.default
+        if given is None or given == "":  # read like a typed one, so a run with every default is the same try as one without settings
+            return self.opt.read(self.opt.default, {}) if self.opt.kind in ("number", "share") and self.opt.default is not None else self.opt.default
         if self.opt.kind == "share":
             return self.opt.read(float(given) / 100, {})
         return self.opt.read(given, {})

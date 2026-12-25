@@ -1,4 +1,4 @@
-"""What a portfolio was worth each day. With trades it is their record; without, it is today's holdings as if they had always been held, and the pages say which."""
+"""What a portfolio was worth each day. With trades it is their record; without, it is today's holdings as if bought at the close of the first day, and the pages say which."""
 
 from __future__ import annotations
 
@@ -98,11 +98,12 @@ def _as_held(c: Ctx) -> Track:
         now = b.weights * b.value
         held = now / np.vstack([back[1:], np.ones(len(b.refs))])
         before = now / back
-        idle = b.cash_weight * b.value
+        grown = np.cumprod((1 + cash)[::-1])[::-1]
+        idle = b.cash_weight * b.value / np.r_[grown, 1.0]
         profit = held - before
-        value, base = held.sum(axis=1) + idle, before.sum(axis=1) + idle
-        returns = profit.sum(axis=1) / base
-    return Track(dates, value, returns, np.zeros(len(dates)), base, profit, held, b.refs, b.names, b.groups, bench, cash)
+        value, base = held.sum(axis=1) + idle[1:], before.sum(axis=1) + idle[:-1]
+        returns = value / base - 1
+    return Track(dates, value, returns, np.zeros(len(dates)), base, profit, held, b.refs, b.names, b.groups, bench, cash).since(0)
 
 
 def added(t: Track) -> np.ndarray:

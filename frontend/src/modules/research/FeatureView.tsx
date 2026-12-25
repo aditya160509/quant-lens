@@ -200,7 +200,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
           <div className="fv-tools">
             <PopMenu at={againstMenu} onClose={() => setAgainstMenu(null)} width={240}>
               <div className="hd">Compare this run with</div>
-              {earlier.map((r) => <MenuItem key={r.jobId} icon={against === r.jobId ? <Check size={13} /> : <span style={{ width: 13 }} />} onClick={() => { setAgainst(r.jobId); setAgainstMenu(null); }}>{new Date(r.startedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}{r.headline ? ` · ${r.headline.slice(0, 28)}` : ""}</MenuItem>)}
+              {earlier.map((r) => <MenuItem key={r.jobId} icon={against === r.jobId ? <Check size={13} /> : <span style={{ width: 13 }} />} onClick={() => { setAgainst(r.jobId); setAgainstMenu(null); }}>{new Date(r.startedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}{r.name ?? r.headline ? ` · ${(r.name ?? r.headline)!.slice(0, 28)}` : ""}</MenuItem>)}
             </PopMenu>
             {share}
             <span className="fv-run-head">{runButton}</span>

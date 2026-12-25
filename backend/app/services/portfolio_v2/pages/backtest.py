@@ -150,7 +150,7 @@ def result(c: Ctx, o: dict) -> Answer:
             c.notes.append(f"{other.book.doc.name} does not cover the same days, so it is left out.")
     a.tables["bt_growth"] = lines(t.dates, **cols)
     a.tables["bt_stats"] = rows
-    a.detail = {"from": str(t.dates[0].date()), "to": str(t.dates[-1].date()), "years": len(t.dates) / 252, "benchmark": c.benchmark_name, "targets": t.used_targets, "first_all": t.first_all, "names": {"beside": rows[1]["name"] if "beside" in cols else None}, "estimated": float((t.gap @ np.abs(t.w) / max(np.abs(t.w).sum(), 1e-9)).mean()) if c.p["early"] == "estimate" else 0.0}
+    a.detail = {"from": str(t.dates[0].date()), "to": str(t.dates[-1].date()), "years": len(t.dates) / 252, "benchmark": c.benchmark_name, "targets": t.used_targets, "first_all": t.first_all, "names": {"beside": rows[1]["name"] if "beside" in cols else None}, "own": rows[0], "estimated": float((t.gap @ np.abs(t.w) / max(np.abs(t.w).sum(), 1e-9)).mean()) if c.p["early"] == "estimate" else 0.0}
     return a
 
 

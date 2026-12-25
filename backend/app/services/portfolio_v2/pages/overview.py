@@ -174,7 +174,7 @@ def actions(c: Ctx, o: dict) -> Answer:
             say = ", ".join(f"{c.names[j]} {off[j] * 100:+.1f}" for j in names[:3])
             add(1, f"{len(far)} holding{'s are' if len(far) > 1 else ' is'} outside {'their' if len(far) > 1 else 'its'} band", f"{say} points", float(np.abs(off).sum() / 2 * b.value), "rebalance")
     share = risk.shares(c.cov, w)
-    k = int(np.argmax(share)) if len(share) else 0
+    k = int(np.argmax(np.where(share > 1.5 * w, share, 0))) if len(share) else 0
     if len(share) > 2 and share[k] > o["risky"] and share[k] > 1.5 * w[k]:
         add(2, f"{c.names[k]} is {share[k]:.0%} of the risk", f"It is {w[k]:.0%} of the money", float(w[k] * b.value), "risk")
     corr = risk.correlation(c.cov)
