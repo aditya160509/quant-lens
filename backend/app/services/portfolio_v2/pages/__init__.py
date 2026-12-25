@@ -17,6 +17,7 @@ from . import (
     moves,
     overview,
     performance,
+    phases,
     plan,
     rebalance,
     strategies,
@@ -25,7 +26,7 @@ from . import (
     trial,
 )
 from . import risk as risk_page
-from .base import CARDS, INPUTS, Ctx, answer, clean
+from .base import CARDS, INPUTS, Ctx, Opt, answer, clean, presets, started
 from .how import HOW
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
@@ -81,14 +82,21 @@ def how_of(key: str) -> str:
     return HOW.get(key) or " ".join((CARDS[key].run.__doc__ or "").split()).replace("`", "")
 
 
+def with_start(shown: dict[str, Any], opt: Opt, mine: Mapping[str, Any]) -> dict[str, Any]:
+    if opt.key in mine:
+        v = started(opt, mine)
+        shown["default"] = round(v * 100, 6) if opt.kind == "share" and v is not None else v
+    return shown
+
+
 def manifest() -> list[dict[str, Any]]:
-    out = []
+    out, mine = [], presets()
     for page, (name, question, _) in PAGES.items():
         cards = [k for k in CARDS.values() if k.page == page]
         out.append({
-            "id": feature_id(page), "name": name, "description": question, "inputs": [i.shown() for i in INPUTS[page]],
+            "id": feature_id(page), "name": name, "description": question, "inputs": [with_start(i.shown(), i.opt, mine) for i in INPUTS[page]],
             "outputs": [{"key": key, "title": o.title, "source": "tables", "render": o.render, "how": how_of(k.key), "fields": {f: {"label": a, "unit": u, "part": p} for f, (a, u, p) in o.fields.items()}} for k in cards for key, o in k.outputs.items()],
-            "settings": {k.key: [o.shown({}) for o in k.opts] for k in cards if k.opts},
+            "settings": {k.key: [{**o.shown({}), "default": started(o, mine)} if o.key in mine else o.shown({}) for o in k.opts] for k in cards if k.opts},
         })
     return out
 
@@ -96,9 +104,9 @@ def manifest() -> list[dict[str, Any]]:
 PAGE_WIDE = ("period",)  # settings a reader gives once for all the cards of a page of their own
 
 
-def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], None] | None = None, only: list[str] | None = None) -> dict[str, Any]:
+def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], None] | None = None, only: list[str] | None = None, book: Any = None) -> dict[str, Any]:
     """Every card of a page with the settings it starts with, or `only` some of them. A setting of a card that is also one of the payload, such as its period, starts from there."""
-    c = Ctx(page, payload)
+    c = Ctx(page, payload, book)
     cards = [k for k in CARDS.values() if k.page == page and (only is None or k.key in only)]
     tables: dict[str, Any] = {}
     detail: dict[str, Any] = {}
@@ -123,4 +131,4 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
     })
 
 
-__all__ = ["CARDS", "INPUTS", "PAGES", "Ctx", "answer", "causes", "contest", "decide", "history", "ideas", "manifest", "moves", "page_of", "run", "strategies", "trading"]
+__all__ = ["CARDS", "INPUTS", "PAGES", "Ctx", "answer", "causes", "contest", "decide", "history", "ideas", "manifest", "moves", "page_of", "phases", "run", "strategies", "trading"]

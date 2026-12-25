@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import itertools
 import json
+import re
 import time
 import zipfile
 
@@ -654,6 +655,72 @@ def test_benchmarks_funds_inside_and_attribution_your_way(client):  # PF-204, PF
     finally:
         client.put(f"{BASE}/inside/SPY", json={"text": ""})
     assert all(o["how"].endswith(".") and len(o["how"]) > 20 for f in client.get(f"{BASE}/features").json()["features"] for o in f["outputs"])
+
+
+def test_phases_and_goals(client):  # PF-286, PF-289
+    pid = _make(client)["id"]
+    ask = lambda card, more=None, **o: client.post(f"{BASE}/ask/{card}", json={"page": "plan", "payload": {"portfolio_id": pid, "worth": 100_000, "inflation": 0, **(more or {})}, "options": o}).json()
+    flat = [{"name": "Save", "years": 10, "monthly": 1000, "mix": "0%"}, {"name": "Spend", "years": 5, "monthly": -2000, "mix": "0%"}]
+    got = ask("phases", {"returns": "past"}, rows=json.dumps(flat))
+    a, b = got["tables"]["plan_phases"]
+    assert a["middle"] == pytest.approx(220_000) and b["low"] == pytest.approx(b["high"]) == pytest.approx(100_000) and got["detail"]["phases"]["fails"] == 0
+    broke = ask("phases", {"returns": "past"}, rows=json.dumps([{"name": "Spend", "years": 10, "monthly": -1000, "mix": "0%"}]))["detail"]["phases"]
+    assert broke["fails"] == 1 and broke["gap"] == pytest.approx(20_000)
+    two = [{"name": "Later", "year": 10, "amount": 90_000, "rank": 1}, {"name": "Sooner", "year": 1, "amount": 50_000, "rank": 2}]
+    rows = {r["name"]: r for r in ask("goals", rows=json.dumps(two), monthly=0, grow=0)["tables"]["plan_goals"]}
+    more = {r["name"]: r for r in ask("goals", rows=json.dumps([{**q, "rank": 1} for q in two]), monthly=0, grow=0)["tables"]["plan_goals"]}
+    assert rows["Sooner"]["chance"] < 0.5 < more["Sooner"]["chance"] and rows["Later"]["chance"] >= more["Later"]["chance"]  # what matters more is kept safe
+    rich = {r["name"]: r for r in ask("goals", rows=json.dumps(two), monthly=5000)["tables"]["plan_goals"]}
+    assert rich["Later"]["chance"] >= rows["Later"]["chance"] and "Could not read" in ask("goals", rows="{")["detail"]
+
+
+def test_presets_start_every_page(client):  # PF-210
+    pid = _make(client)["id"]
+    settings = lambda: next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == "pfrebalance")
+    start = lambda key: next(i["default"] for i in settings()["inputs"] if i["key"] == key)
+    was = start("cost")
+    try:
+        assert client.put(f"{BASE}/presets", json={"cost": 25, "rate_short": 0.4, "band": 0.03}).status_code == 200
+        assert start("cost") == 25 and start("rate_short") == 40
+        run = client.post(f"{BASE}/feature/pfbacktest/jobs", json={"payload": {"portfolio_id": pid}})
+        assert run.status_code == 200
+        one = client.post(f"{BASE}/ask/result", json={"page": "backtest", "payload": {"portfolio_id": pid}}).json()["detail"]["result"]["own"]["cost"]
+        two = client.post(f"{BASE}/ask/result", json={"page": "backtest", "payload": {"portfolio_id": pid, "cost": 25}}).json()["detail"]["result"]["own"]["cost"]
+        assert one == two and client.put(f"{BASE}/presets", json={"cost": -1}).status_code == 422
+    finally:
+        client.put(f"{BASE}/presets", json={})
+    assert start("cost") == was
+
+
+def test_what_leaves_says_no_sums_unless_asked(client):  # PF-292 to PF-294
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Private", "benchmark": "SPY", "cash": 1234.5, "holdings": [{"ref": "AAA", "shares": 137, "cost": 20, "target": 0.5}, {"ref": "SPY", "shares": 3, "cost": 100, "target": 0.4}], "decisions": [], "views": {}}).json()["id"]
+    value = next(c["value"] for c in client.get(f"{BASE}/portfolios/{pid}/overview").json()["summary_cards"] if c["key"] == "value")
+    groups = [{"key": "pfoverview|x", "page": "overview", "cards": ["holdings", "value", "actions", "allocation"], "payload": {"portfolio_id": pid}}, {"key": "pfrebalance|x", "page": "rebalance", "cards": ["orders"], "payload": {"portfolio_id": pid}}]
+    token = client.post(f"{BASE}/shares", json={"name": "For you", "page": {"cards": []}, "groups": groups}).json()["token"]
+    got = client.get(f"{BASE}/shares/{token}")
+    text = got.text
+    assert got.json()["results"]["pfoverview|x"]["tables"]["value_line"][-1]["value"] == pytest.approx(100) and pid not in text
+    numbers = [float(x) for x in re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?(?:e-?\d+)?", text.replace(",", ", "))]
+    price = float(panel.prices(["AAA"])["AAA"].iloc[-1])
+    for real in (value, 137 * price, 1234.5, 137, 137 * 20, 137 * (price - 20), 3 * float(panel.prices(["SPY"])["SPY"].iloc[-1])):
+        assert not any(abs(abs(x) - real) < 1e-4 * real for x in numbers), real
+    assert token in client.get(f"{BASE}/shares").json()["shares"]
+    client.delete(f"{BASE}/shares/{token}")
+    assert client.get(f"{BASE}/shares/{token}").status_code == 404
+    plain, full = client.get(f"{BASE}/portfolios/{pid}/text").text, client.get(f"{BASE}/portfolios/{pid}/text?sums=true").text
+    assert "$" not in plain and f"${value:,.0f}" in full and "AAA" in plain
+    raw = client.get(f"{BASE}/portfolios/{pid}/workbook").content
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        sheet = z.read("xl/worksheets/sheet1.xml").decode()
+    assert "<f>E2*F2</f>" in sheet and "<f>SUM(G2:G4)</f>" in sheet
+    table = pd.read_excel(io.BytesIO(raw), sheet_name="Holdings", engine="openpyxl") if _has("openpyxl") else None
+    assert table is None or table.loc[table["Ticker"] == "Total", "Value"].iloc[0] == pytest.approx(value)
+
+
+def _has(name: str) -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec(name) is not None
 
 
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291

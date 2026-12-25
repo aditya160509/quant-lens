@@ -125,7 +125,8 @@ class Ctx:
 
     def __init__(self, page: str, payload: Mapping[str, Any], book: panel.Book | None = None):
         self.page, self.payload = page, dict(payload)
-        self.p: dict[str, Any] = {i.opt.key: i.read(payload.get(i.opt.key)) for i in INPUTS.get(page, ())}
+        mine = presets()
+        self.p: dict[str, Any] = {i.opt.key: i.read(payload.get(i.opt.key)) if payload.get(i.opt.key) not in (None, "") or i.opt.key not in mine else started(i.opt, mine) for i in INPUTS.get(page, ())}
         pid, draft = str(payload.get("portfolio_id") or ""), str(payload.get("draft") or "")
         stood = str(payload.get("as_of") or "")
         self.book = book or (panel.as_of(pid, stood) if stood else panel.drafted(pid, draft) if draft else panel.book(pid))
@@ -261,10 +262,34 @@ def clean(value: Any) -> Any:
     return value
 
 
+PRESET = {  # what the reader can set once for every page: the settings it stands for, by key
+    "cost": ("cost",), "rate_short": ("rate_short", "short"), "rate_long": ("rate_long", "long"), "lots": ("lots",), "window": ("window",), "estimator": ("estimator",), "inflation": ("inflation",), "fee": ("fee",),
+}
+
+
+def presets() -> dict[str, Any]:
+    """The reader's own starting values, by the key of the setting."""
+    from ..core import store
+
+    mine = store.kv("presets") or {}
+    return {k: mine[name] for name, keys in PRESET.items() if mine.get(name) is not None for k in keys}
+
+
+def started(x: Opt, mine: Mapping[str, Any], label: str = "") -> Any:
+    """Where a setting starts: at the reader's own value when that one is allowed here."""
+    if x.key in mine and not (x.key == "short" and "Tax" not in x.label) and not (x.key == "window" and x.unit != "days"):
+        try:
+            return x.read(mine[x.key], {})
+        except (ValueError, TypeError):
+            return x.default
+    return x.default
+
+
 def answer(c: Ctx, key: str, given: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One card's answer, as the page wants it. A question that cannot be answered gives its reason in place of rows."""
     k, began = CARDS[key], time.perf_counter()
-    given = given or {}
+    given, mine = given or {}, presets()
+    given = {**{x.key: v for x in k.opts if (v := started(x, mine)) != x.default}, **{q: v for q, v in given.items() if v is not None}}
     o = {x.key: written(given[x.key]) if x.kind == "text" and given.get(x.key) else x.read(given.get(x.key), {}) for x in k.opts}
     a = k.run(c, o)
     return clean({"tables": a.tables, "charts": a.charts, "detail": {key: a.detail}, "options": o, "took": round(time.perf_counter() - began, 3)})

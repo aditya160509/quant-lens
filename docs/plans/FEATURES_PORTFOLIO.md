@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 84 | 3 | 13 | 7 |
+| Second pass | 93 | 5 | 2 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 206 | 7 | 13 | 21 |
+| **Total** | 215 | 9 | 2 | 21 |
 
 ## Next
 
@@ -254,9 +254,9 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-206 Any period: two dates, named periods of your own, or a stretch dragged on any chart that the whole page follows (Studio's Backtest has the drag; portfolio-lab.net has return between two dates)
 - [x] PF-207 **Top** Try it in a copy: every change to a portfolio made in a scratch copy with a list of the changes and all figures before and after, then kept or thrown away (Capitally project copies; Novus and FactSet PM Hub)
 - [x] PF-208 Undo and redo for everything, and the portfolio as it stood on any day (Capitally)
-- [ ] PF-209 Portfolio actions and a calculator in the search box, and a key for each main action (Capitally v2.74)
-- [ ] PF-210 Own presets for costs, tax, limits and methods, and defaults for each new portfolio (Venn Portfolio Policy; ArthaPilot)
-- [ ] PF-211 Tables that work like a sheet: search with wildcards and minus, colours by size, small charts in cells, totals that follow the filter (Capitally v2.72; Koyfin)
+- [ ] PF-209 Portfolio actions and a calculator in the search box, and a key for each main action (Capitally v2.74) **Partly** Left: the calculator in the search box
+- [x] PF-210 Own presets for costs, tax, limits and methods, and defaults for each new portfolio (Venn Portfolio Policy; ArthaPilot)
+- [x] PF-211 Tables that work like a sheet: search with wildcards and minus, colours by size, small charts in cells, totals that follow the filter (Capitally v2.72; Koyfin)
 - [x] PF-212 Marks on the value line: trades, rebalances with their orders, deposits and your own notes (EuroFolio; Portfolio Performance)
 - [x] PF-213 Show how any number was made: its formula, its inputs and the days it used, from a click (ArthaPilot publishes its methods; not seen on the number itself in the tools read)
 - [x] PF-214 Hide money: every sum as a share, on screen and in what is shared (Capitally)
@@ -352,25 +352,25 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Plan
 
-- [ ] PF-286 Phases with their own portfolio: saving, waiting, spending (testfolio Life Cycle)
+- [x] PF-286 Phases with their own portfolio: saving, waiting, spending (testfolio Life Cycle)
 - [x] PF-287 **Top** Rules for spending side by side on the same futures: fixed, share of wealth, rails, ceiling and floor; how much of the wish was paid and how often it was cut (ArthaPilot Pro; testfolio; portfolio-lab.net. PF-122 has rails)
 - [x] PF-288 Every real past start beside the drawn futures, with the hardest years named (testfolio; portfolio-lab.net)
-- [ ] PF-289 Several goals with dates and an order of importance (Portfolio Visualizer Financial Goals; ProjectionLab $129 a year)
+- [x] PF-289 Several goals with dates and an order of importance (Portfolio Visualizer Financial Goals; ProjectionLab $129 a year)
 
 ### Watching and sharing
 
 - [x] PF-290 **Top** All portfolios on one page, the ones that need you first and why (MantaRisk 7.5)
 - [x] PF-291 Own things to watch: drift, limits, a loss worth taking, days to buy back, old prices, a view gone stale, shown when you open the app (ArthaPilot Monitors, six kinds)
-- [ ] PF-292 The report made your way: cards, order, words, logo, colours, saved as a template (Portfolio Visualizer Basic $30 a month; Venn Report Lab. Reuse Backtest's report)
-- [ ] PF-293 A link or a small card to embed that shows shares and not sums (ArthaPilot; Portanalytic Pro)
-- [ ] PF-294 A sheet with working formulas, and one page of plain text for an assistant of your choice (Capitally Export for AI)
+- [x] PF-292 The report made your way: cards, order, words, logo, colours, saved as a template (Portfolio Visualizer Basic $30 a month; Venn Report Lab. Reuse Backtest's report)
+- [x] PF-293 A link or a small card to embed that shows shares and not sums (ArthaPilot; Portanalytic Pro)
+- [x] PF-294 A sheet with working formulas, and one page of plain text for an assistant of your choice (Capitally Export for AI)
 
 ### Feel
 
 - [x] PF-295 **Top** Weights set by dragging a bar, the others giving way in proportion or locked, every figure following under the hand (not seen in the tools read)
-- [ ] PF-296 Before and after drawn on every chart while a change is being tried (FactSet and Bloomberg do it in tables)
-- [ ] PF-297 The last answer shown at once and replaced in place when the new one arrives (Capitally v3.0)
-- [ ] PF-298 On a phone each row is a card with its main figure, the rest on a tap (portfolio-lab.net)
+- [ ] PF-296 Before and after drawn on every chart while a change is being tried (FactSet and Bloomberg do it in tables) **Partly** Left: both lines on charts outside the Try page, where every page now shows the trial but not the two together
+- [x] PF-297 The last answer shown at once and replaced in place when the new one arrives (Capitally v3.0)
+- [x] PF-298 On a phone each row is a card with its main figure, the rest on a tap (portfolio-lab.net)
 
 ### Blocked, later or dropped, and one that can be built
 

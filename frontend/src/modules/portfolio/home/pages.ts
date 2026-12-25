@@ -5,9 +5,9 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { syncPart } from "@/modules/research/cardSync";
 
 /** A card on a page of the reader's own. It follows the page's portfolio unless it names one. */
-export type Put = { id: string; feature: string; card: string; span: number; pid?: string };
+export type Put = { id: string; feature: string; card: string; span: number; pid?: string; /** Words of the reader's own in place of a card. */ text?: string };
 /** A page of the reader's own: any cards from any page, live. An empty `pid` follows the open portfolio, an empty `benchmark` its own. */
-export type Own = { id: string; name: string; cards: Put[]; pid?: string; period?: string; benchmark?: string };
+export type Own = { id: string; name: string; cards: Put[]; pid?: string; period?: string; benchmark?: string; /** For paper and links: a picture, a colour and a line under the name. */ logo?: string; colour?: string; line?: string };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 const put = (feature: string, card: string, span: number): Put => ({ id: uid(), feature, card, span });

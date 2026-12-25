@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { SERIES } from "@/charts/core";
 import { downloadCsv } from "@/charts/export";
@@ -56,22 +56,39 @@ export function Card({ result, card, children }: { result: FeatureResult; card: 
   return why ? <p className="pf-why" role="status">{why}</p> : <div className="rs">{children()}</div>;
 }
 
-type Col = { key: string; label?: string; write?: (v: unknown, r: Row) => ReactNode; tone?: boolean; wide?: boolean };
-/** Rows of a card as a table. Names and units come from the output's own columns; every column sorts, and one with nothing in it is left out. */
-export function Grid({ rows, fields, cols, on, onRow, label, first }: { rows: Row[]; fields?: Fields; cols: (string | Col)[]; on?: (r: Row) => boolean; onRow?: (r: Row) => void; label?: string; /** What the first cell shows in place of its text. */ first?: (r: Row) => ReactNode }) {
-  const list = cols.map((c): Col => (typeof c === "string" ? { key: c } : c)).filter((c) => !rows.length || rows.some((r) => r[c.key] !== null && r[c.key] !== undefined && r[c.key] !== "")), [sorted, sort] = useSort<Row>(rows, Object.fromEntries(list.map((c) => [c.key, (r: Row) => r[c.key] as number | string | null | undefined])));
-  const isText = (c: Col) => ["text", "date", "bool"].includes(fields?.[c.key]?.unit ?? "") ;
-  return (
+type Col = { key: string; label?: string; write?: (v: unknown, r: Row) => ReactNode; tone?: boolean; wide?: boolean; /** Shaded by its size against the largest in the column. */ heat?: boolean };
+/** Rows that fit what was typed: words and wildcards such as A*, and a minus in front of what to leave out. */
+export function sift(rows: Row[], text: string): Row[] {
+  const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean).map((w) => { const no = w.length > 1 && w.startsWith("-"), t = no ? w.slice(1) : w; return { no, wild: t.includes("*") ? new RegExp(`^${t.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`) : null, t }; });
+  if (!words.length) return rows;
+  const has = (r: Row, w: (typeof words)[number]) => Object.values(r).some((v) => typeof v === "string" && (w.wild ? w.wild.test(v.toLowerCase()) : v.toLowerCase().includes(w.t)));
+  const yes = words.filter((w) => !w.no), no = words.filter((w) => w.no);
+  return rows.filter((r) => (!yes.length || yes.every((w) => has(r, w))) && !no.some((w) => has(r, w)));
+}
+
+const LONG = 14, narrow = () => (typeof matchMedia === "function" ? matchMedia("(max-width: 520px)") : null);
+/** Rows of a card as a table. Names and units come from the output's own columns; every column sorts, and one with nothing in it is left out. A long table can be searched, and on a phone each row opens on a tap. `sums` are columns whose total is shown, for the rows that are left. */
+export function Grid({ rows: given, fields, cols, on, onRow, label, first, sums }: { rows: Row[]; fields?: Fields; cols: (string | Col)[]; on?: (r: Row) => boolean; onRow?: (r: Row) => void; label?: string; sums?: string[]; /** What the first cell shows in place of its text. */ first?: (r: Row) => ReactNode }) {
+  const [text, setText] = useState(""), [open, setOpen] = useState<number | null>(null), small = useSyncExternalStore((f) => { const m = narrow(); m?.addEventListener("change", f); return () => m?.removeEventListener("change", f); }, () => narrow()?.matches ?? false, () => false), rows = useMemo(() => sift(given, text), [given, text]);
+  const list = cols.map((c): Col => (typeof c === "string" ? { key: c } : c)).filter((c) => !given.length || given.some((r) => r[c.key] !== null && r[c.key] !== undefined && r[c.key] !== "")), [sorted, sort] = useSort<Row>(rows, Object.fromEntries(list.map((c) => [c.key, (r: Row) => r[c.key] as number | string | null | undefined])));
+  const isText = (c: Col) => ["text", "date", "bool"].includes(fields?.[c.key]?.unit ?? ""), said = (c: Col, r: Row, j: number): ReactNode => (c.write ? c.write(r[c.key], r) : j === 0 && first ? first(r) : cellText(fields?.[c.key]?.unit, r[c.key])), hue = (c: Col, r: Row, t: ReactNode) => (c.tone && /[1-9]/.test(typeof t === "string" ? t : "1") ? tone(r[c.key]) : undefined), name = (c: Col) => c.label ?? fields?.[c.key]?.label ?? c.key;
+  const total = (c: Col) => { if (!sums?.includes(c.key)) return ""; const v = rows.reduce((s, r) => s + (isNum(r[c.key]) ? (r[c.key] as number) : 0), 0); return c.write ? c.write(v, {}) : cellText(fields?.[c.key]?.unit, v); };
+  const tops = Object.fromEntries(list.filter((c) => c.heat).map((c) => [c.key, Math.max(...rows.map((r) => Math.abs(Number(r[c.key]) || 0)), 1e-12)])), shade = (c: Col, r: Row) => (c.heat && isNum(r[c.key]) ? { background: `color-mix(in oklab, ${Number(r[c.key]) < 0 ? "var(--down)" : "var(--accent)"} ${Math.round((Math.abs(Number(r[c.key])) / tops[c.key]) * 34)}%, transparent)` } : undefined);
+  const find = given.length > LONG ? <input className="input sm pf-sift" type="search" aria-label={`Find in ${label ?? "the table"}`} placeholder="Find, or -leave out" value={text} onChange={(e) => setText(e.target.value)} /> : null;
+  if (small && list.length > 3) {
+    const main = list.findIndex((c, j) => j > 0 && !isText(c));
+    return <>{find}<ul className="pf-cards" aria-label={label}>{sorted.map((r, i) => { const m = list[main < 0 ? 1 : main], t = said(m, r, 1); return <li key={i} data-on={on?.(r) || undefined}><button type="button" aria-expanded={open === i} onClick={() => { setOpen(open === i ? null : i); onRow?.(r); }}><span>{said(list[0], r, 0)}</span><span className="num" data-tone={hue(m, r, t)}>{t}</span></button>
+      {open === i ? <dl>{list.filter((_, j) => j > 0).map((c) => { const v = said(c, r, 1); return v === "" || v === null ? null : <div key={c.key}><dt>{name(c)}</dt><dd data-tone={hue(c, r, v)}>{v}</dd></div>; })}</dl> : null}</li>; })}</ul></>;
+  }
+  return (<>{find}
     <div className="rs-scroll"><table className="ch-rows pf-grid" aria-label={label}>
-      <thead><tr>{list.map((c) => <Th key={c.key} s={sort} k={c.key} className={isText(c) ? "ch-set" : undefined}>{c.label ?? fields?.[c.key]?.label ?? c.key}</Th>)}</tr></thead>
+      <thead><tr>{list.map((c) => <Th key={c.key} s={sort} k={c.key} className={isText(c) ? "ch-set" : undefined}>{name(c)}</Th>)}</tr></thead>
       <tbody>{sorted.map((r, i) => (
         <tr key={i} data-on={on?.(r) || undefined} data-click={onRow ? true : undefined} onClick={onRow ? () => onRow(r) : undefined}>
-          {list.map((c, j) => {
-            const text = c.write ? c.write(r[c.key], r) : j === 0 && first ? first(r) : cellText(fields?.[c.key]?.unit, r[c.key]);
-            return j === 0 ? <th key={c.key} scope="row" data-long={(typeof text === "string" && text.length > 18) || undefined}>{text}</th> : <td key={c.key} className={isText(c) ? `ch-set${c.wide ? " pf-wide" : ""}` : undefined} data-tone={c.tone && /[1-9]/.test(typeof text === "string" ? text : "1") ? tone(r[c.key]) : undefined}>{text}</td>;
-          })}
+          {list.map((c, j) => { const text = said(c, r, j); return j === 0 ? <th key={c.key} scope="row" data-long={(typeof text === "string" && text.length > 18) || undefined}>{text}</th> : <td key={c.key} className={isText(c) ? `ch-set${c.wide ? " pf-wide" : ""}` : undefined} data-tone={hue(c, r, text)} style={shade(c, r)}>{text}</td>; })}
         </tr>))}</tbody>
-    </table></div>
+      {sums && rows.length > 1 ? <tfoot><tr>{list.map((c, j) => (j === 0 ? <th key={c.key} scope="row">{rows.length < given.length ? `${rows.length} of ${given.length}` : "Total"}</th> : <td key={c.key}>{total(c)}</td>))}</tr></tfoot> : null}
+    </table></div></>
   );
 }
 

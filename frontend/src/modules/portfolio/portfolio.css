@@ -345,3 +345,31 @@ h1.pf-name:hover { background: none; }
 .pf-about dl > div { display: flex; justify-content: space-between; gap: 14px; }
 .pf-about dt { color: var(--text-3); } .pf-about dd { margin: 0; color: var(--text); text-align: end; }
 .pf-foot form .input { width: 220px; }
+.pf-sift { width: min(240px, 100%); margin-bottom: 8px; }
+.pf-grid tfoot th, .pf-grid tfoot td { border-top: 1px solid var(--line-2); font-weight: 550; }
+.pf-cards { margin: 0; padding: 0; list-style: none; }
+.pf-cards li + li { border-top: 1px solid var(--line); }
+.pf-cards li > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--text); font-size: 13.5px; text-align: start; cursor: pointer; }
+.pf-cards li[data-on] > button { font-weight: 600; }
+.pf-cards dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 0; padding: 2px 0 14px; }
+.pf-cards dt { font-size: 11.5px; color: var(--text-3); } .pf-cards dd { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pf-cards [data-tone="up"] { color: var(--up); } .pf-cards [data-tone="down"] { color: var(--down); }
+.pf-presets + .pf-presets { margin-top: 18px; }
+.pf-presets h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.pf-brand { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-2); }
+.pf-brand img { max-height: 36px; max-width: 200px; }
+.pf-words-card input, .pf-words-card textarea { width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; resize: vertical; }
+.pf-words-card textarea { font-size: 13.5px; line-height: 1.6; }
+.pf-words-card .card-h > .icon-btn { margin-inline-start: auto; }
+.pf-paper-only { display: none; }
+.pf-written { margin: 0; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; color: var(--text); }
+[data-shared] :is(.pf-pick, .pf-foot, .pf-top select, .pf-top button, .pf-view, .pf-dials) { display: none; }
+@media print {
+  .pf-paper { padding: 0 !important; }
+  .pf-paper .pf-btns, .pf-paper .card-h button, .pf-paper .cell-size, .pf-paper .pf-foot { display: none !important; }
+  .pf-paper .pf-words-card textarea { display: none; }
+  .pf-paper .pf-paper-only { display: block; margin: 0; white-space: pre-wrap; line-height: 1.6; }
+  .pf-paper .pf-title { font-size: 22px; }
+}
+.ws:has([data-shared]) :is(.ws-rail, .nav, [aria-label="Research features"], .pf-find) { display: none !important; }
+body:has([data-shared]) :is([data-panel-resize-handle-id], .ws-top nav) { display: none !important; }

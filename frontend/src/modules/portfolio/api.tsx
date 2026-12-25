@@ -35,7 +35,7 @@ export const useActive = create<{ id: string | null; set: (id: string | null) =>
 export const wholeOf = (id: string) => id.split("@")[0];
 
 /** What is open over the page: the editor, the import, or nothing. */
-export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null; file?: File } | { kind: "measures" } | { kind: "line" } | null;
+export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null; file?: File } | { kind: "measures" } | { kind: "line" } | { kind: "presets" } | null;
 export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()((set) => ({
   panel: null,
   // An account is changed in the portfolio it belongs to.
@@ -61,7 +61,7 @@ export function useDo() {
   const save = (id: string, doc: Doc, seen?: number, say?: string) => wrap(call<Saved>("PUT", `/portfolios/${id}${seen ? `?seen=${seen}` : ""}`, doc), say);
   return {
     fresh, save,
-    create: async (doc: Doc, say = "Portfolio saved") => { const p = await wrap(call<Saved>("POST", "/portfolios", doc), say); if (p) setActive(p.id); return p; },
+    create: async (given: Doc, say = "Portfolio saved") => { const mine = client.getQueryData<Record<string, number | string>>([KEY, "presets"]) ?? {}, doc = { ...given, benchmark: given.benchmark === EMPTY.benchmark && mine.benchmark ? String(mine.benchmark) : given.benchmark, limits: { ...given.limits, ...(given.limits.band === EMPTY.limits.band && mine.band ? { band: Number(mine.band) } : {}), ...(given.limits.holding == null && mine.holding ? { holding: Number(mine.holding) } : {}) } }; const p = await wrap(call<Saved>("POST", "/portfolios", doc), say); if (p) setActive(p.id); return p; },
     view: (id: string, ref: string, view: View | null) => wrap(call<Saved>("PUT", `/portfolios/${id}/views/${encodeURIComponent(ref)}`, view)),
     inside: (ref: string, text: string) => wrap(call("PUT", `/inside/${encodeURIComponent(ref)}`, { text }), "Saved"),
     undo: (id: string) => wrap(call<Saved>("POST", `/portfolios/${wholeOf(id)}/undo`), "Undone"),

@@ -386,6 +386,21 @@ def sliced(b: Book, text: str) -> Book:
     return _BOOKS[key]
 
 
+def without_sums(pid: str) -> Book:
+    """The same portfolio worth exactly 100, so that every sum on a page is a share of it and no real one can be read back."""
+    b = book(pid)
+    k = 100 / b.value
+    doc = b.doc.model_copy(deep=True)
+    for h in doc.holdings:
+        h.shares = None if h.shares is None else h.shares * k
+    doc.cash *= k
+    doc.value = 100.0
+    for t in doc.trades:
+        t.shares, t.amount, t.fee = t.shares * k, t.amount * k, t.fee * k
+    doc.views, doc.decisions = {}, []
+    return build(doc, pid, b.updated)
+
+
 def within(b: Book, since: str, until: str) -> Book:
     """The same portfolio with only some days of the past to look at. What it is worth and holds stays as it is today."""
     try:

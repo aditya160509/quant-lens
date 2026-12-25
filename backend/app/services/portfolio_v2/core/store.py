@@ -302,6 +302,11 @@ def kv(key: str, value: Any = None) -> Any:
     return json.loads(r["value"]) if r else None
 
 
+def drop(key: str) -> None:
+    with db() as con:
+        con.execute("DELETE FROM kv WHERE key = ?", (key,))
+
+
 TEMPLATES: list[tuple[str, list[tuple[tuple[str, ...], float, str]]]] = [
     ("60/40", [(("SPY", "VTI"), 0.6, "Shares"), (("AGG", "BND"), 0.4, "Bonds")]),
     ("Three funds", [(("VTI", "SPY"), 0.5, "Shares"), (("VXUS", "EFA"), 0.3, "Shares"), (("BND", "AGG"), 0.2, "Bonds")]),

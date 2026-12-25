@@ -12,10 +12,10 @@ from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from app.services.portfolio_v2 import pages, record, service
+from app.services.portfolio_v2 import pages, record, service, takeaway
 from app.services.portfolio_v2.core import figures, importer, panel, store
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
 from app.services.portfolio_v2.pages import measures as own_measures
@@ -141,6 +141,62 @@ async def look_at(request: Look) -> dict[str, Any]:
     return await _do(pages.run, request.page, request.payload, None, request.cards)
 
 
+class Shared(BaseModel):
+    name: str = Field(max_length=80)
+    page: dict[str, Any]
+    groups: list[dict[str, Any]] = Field(min_length=1, max_length=20)
+    days: int | None = Field(None, ge=1, le=3650)
+
+
+@router.get("/shares")
+async def shares() -> dict[str, Any]:
+    """The links that are open."""
+    return {"shares": await _do(lambda: store.kv("shares") or {})}
+
+
+@router.post("/shares")
+async def share(body: Shared) -> dict[str, Any]:
+    """Keep a page behind a link as it is now, every sum a share of the portfolio."""
+    if len(json.dumps(body.page)) > 1_500_000:
+        raise HTTPException(413, "The page is too large to share")
+    return await _do(takeaway.share, body.name, body.groups, body.page, body.days)
+
+
+@router.get("/shares/{token}")
+async def shared(token: str) -> dict[str, Any]:
+    return await _do(takeaway.shared, token)
+
+
+@router.delete("/shares/{token}")
+async def unshare(token: str) -> dict[str, Any]:
+    return await _do(takeaway.unshare, token)
+
+
+class Presets(BaseModel):
+    cost: float | None = Field(None, ge=0, le=200)
+    rate_short: float | None = Field(None, ge=0, le=0.7)
+    rate_long: float | None = Field(None, ge=0, le=0.7)
+    lots: str | None = Field(None, pattern="^(fifo|highest|least_tax)$")
+    window: int | None = Field(None, ge=120, le=5000)
+    estimator: str | None = Field(None, max_length=40)
+    inflation: float | None = Field(None, ge=-0.05, le=0.2)
+    fee: float | None = Field(None, ge=0, le=0.05)
+    benchmark: str | None = Field(None, max_length=80)
+    band: float | None = Field(None, gt=0, le=1)
+    holding: float | None = Field(None, gt=0, le=10)
+
+
+@router.get("/presets")
+async def presets() -> dict[str, Any]:
+    """Where the reader's settings start on every page, and what a new portfolio starts with."""
+    return {"presets": await _do(lambda: store.kv("presets") or {})}
+
+
+@router.put("/presets")
+async def set_presets(body: Presets) -> dict[str, Any]:
+    return {"presets": await _do(lambda: store.kv("presets", body.model_dump(exclude_none=True)))}
+
+
 # --- saved portfolios -------------------------------------------------------
 
 
@@ -223,6 +279,18 @@ async def file(pid: str) -> PlainTextResponse:
 
 class Trades(BaseModel):
     trades: list[store.Trade] = Field(max_length=20_000)
+
+
+@router.get("/portfolios/{pid}/workbook")
+async def workbook(pid: str) -> Response:
+    """An Excel file with formulas in it."""
+    return Response(await _do(takeaway.workbook, pid), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": 'attachment; filename="portfolio.xlsx"'})
+
+
+@router.get("/portfolios/{pid}/text", response_class=PlainTextResponse)
+async def text(pid: str, sums: bool = False) -> str:
+    """The portfolio in plain words, for an assistant. Without `sums` nothing says how much money there is."""
+    return await _do(takeaway.plain, pid, sums)
 
 
 @router.post("/portfolios/{pid}/trades")

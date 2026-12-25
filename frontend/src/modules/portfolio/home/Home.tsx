@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Redo2, Sigma, Undo2, SlidersHorizontal, ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
+import { FileText, Redo2, Sigma, Undo2, SlidersHorizontal, ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
 import { ChartScope } from "@/charts/ChartScope";
 import { KpiStrip } from "@/kit/KpiStrip";
 import { useCardSync } from "@/modules/research/cardSync";
@@ -15,11 +15,12 @@ import { said } from "../edit/Measures";
 import { metaOf, useExtra, useTrial } from "../card";
 import { TrialNote } from "../ContextBar";
 import { Filter } from "../Filter";
+import { copyText } from "../Palette";
 import { PortfolioSelect, useChosen } from "../Picker";
 import { OVERVIEW } from "../portfolioLab";
 import { day, dollars, gained, pct, purse, signed, tone } from "../views/parts";
 import { All } from "./All";
-import { OwnPage } from "./OwnPage";
+import { OwnPage, SharedPage } from "./OwnPage";
 import { usePages } from "./pages";
 import { Start } from "./Start";
 
@@ -27,7 +28,8 @@ type Figure = SummaryCard & { key: string; share?: number | null };
 const COLOR: Record<string, string> = { up: "var(--up)", down: "var(--down)" };
 
 export function Home({ features }: { features: FeatureSpec[] }) {
-  const show = useSearchParams()?.get("show"), page = usePages((s) => s.pages.find((p) => p.id === show));
+  const query = useSearchParams(), shared = query?.get("shared"), show = query?.get("show"), page = usePages((s) => s.pages.find((p) => p.id === show));
+  if (shared) return <SharedPage token={shared} features={features} />;
   return show === "all" ? <All /> : page ? <OwnPage key={page.id} page={page} features={features} /> : <One features={features} />;
 }
 
@@ -50,6 +52,10 @@ function One({ features }: { features: FeatureSpec[] }) {
         <MenuItem icon={<Undo2 size={13} />} hint="Ctrl Z" onClick={() => { if (id) void act.undo(id); }}>Undo the last change</MenuItem>
         <MenuItem icon={<Redo2 size={13} />} hint="Ctrl Shift Z" onClick={() => { if (id) void act.redo(id); }}>Bring it back</MenuItem>
         <MenuItem icon={<Download size={13} />} onClick={() => location.assign(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
+        <MenuItem icon={<Download size={13} />} onClick={() => location.assign(`${PORTFOLIO_BASE}/portfolios/${id}/workbook`)}>Workbook with formulas</MenuItem>
+        <MenuItem icon={<FileText size={13} />} onClick={() => { if (id) void copyText(id); }}>Copy for an assistant</MenuItem>
+        <div className="sep" />
+        <MenuItem icon={<SlidersHorizontal size={13} />} onClick={() => open({ kind: "presets" })}>Where settings start</MenuItem>
         <MenuItem icon={<Sigma size={13} />} onClick={() => open({ kind: "measures" })}>Your measures</MenuItem>
         <MenuItem icon={<SlidersHorizontal size={13} />} onClick={() => open({ kind: "line" })}>Change a line before use</MenuItem>
         {card?.parent ? null : <><div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => wholeOf(c.id) !== id)?.id ?? null); }}>Delete</MenuItem></>}

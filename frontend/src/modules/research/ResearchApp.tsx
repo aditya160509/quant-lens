@@ -416,7 +416,7 @@ function FeatureWorkspace({ feature }: { feature: FeatureSpec }) {
         if (e.shiftKey ? run.redo() : run.undo()) e.preventDefault();
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || document.querySelector("[role='dialog'], [role='menu']")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || document.querySelector("[role='dialog']:not([popover]), [role='menu']:not([popover]), :popover-open")) return;
       if (e.key === "[" || e.key === "]") {
         const pages = lab().pages.filter((p) => !p.hidden);
         const i = pages.findIndex((p) => p.id === pageOf(feature.id)?.id);
