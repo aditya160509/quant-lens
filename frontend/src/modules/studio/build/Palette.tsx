@@ -34,7 +34,7 @@ export function Palette({ open, onClose, commands, seed }: { open: boolean; onCl
             else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
             else if (e.key === "Enter") { e.preventDefault(); go(asking ?? shown[at]); }
           }} />
-        {asking ? <p className="pl-ask">{asking.label} · Enter to apply, Esc to cancel</p> : (
+        {asking ? <p className="pl-ask">{asking.label}, Enter to apply, Esc to cancel</p> : (
         <div className="pl-list" role="listbox" aria-label="Commands">
           {shown.map((c, i) => (
             <div key={c.id} role="option" tabIndex={-1} aria-selected={i === at} className={i === at ? "on" : ""} onMouseEnter={() => setAt(i)} onClick={() => go(c)} onKeyDown={(e) => e.key === "Enter" && go(c)}>

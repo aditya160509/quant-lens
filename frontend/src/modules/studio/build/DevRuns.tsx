@@ -54,7 +54,7 @@ export function DevRuns({ runs: all, onPin, onRename }: { runs: RunEntry[]; onPi
         ))}
       </div>
       {pair.length === 2 ? <>
-        <DataTable rows={METRICS.map(([name, get, f]) => { const [x, y] = [get(pair[0].run), get(pair[1].run)]; return { metric: name, [pair[0].label]: x == null ? "—" : f(x), [pair[1].label]: y == null ? "—" : f(y), change: x == null || y == null ? "—" : f(y - x), percent: x == null || y == null || !x ? "—" : `${(((y - x) / Math.abs(x)) * 100).toFixed(0)}%` }; })} />
+        <DataTable rows={METRICS.map(([name, get, f]) => { const [x, y] = [get(pair[0].run), get(pair[1].run)]; return { metric: name, [pair[0].label]: x == null ? "–" : f(x), [pair[1].label]: y == null ? "–" : f(y), change: x == null || y == null ? "–" : f(y - x), percent: x == null || y == null || !x ? "–" : `${(((y - x) / Math.abs(x)) * 100).toFixed(0)}%` }; })} />
         <div className="dv-plot"><b>Equity, rebased to 1</b><TimeSeries data={curve} height={200} series={[{ key: "a", label: pair[0].label, color: SERIES[0] }, { key: "b", label: pair[1].label, color: SERIES[1] }]} /></div>
       </> : <p className="dv-empty">Tick two runs to compare</p>}
     </div>

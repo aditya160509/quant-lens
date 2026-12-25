@@ -30,10 +30,10 @@ export function RunSummary({ quick, compact }: { quick: QuickRun; compact?: bool
     { label: "CAGR", value: pct(x.cagr) },
     { label: "Sharpe", value: x.sharpe?.toFixed(2).replace("-", "−") ?? "–", sub: d ? sign(d.sharpe, (v) => v.toFixed(2)) : undefined },
     { label: "Max drawdown", value: pct(x.max_drawdown), tone: "down" },
-    { label: "Win rate", ...thin(x.win_rate == null ? "—" : `${(x.win_rate * 100).toFixed(1)}%`) },
-    { label: "Profit factor", ...thin(x.profit_factor?.toFixed(2) ?? "—") },
+    { label: "Win rate", ...thin(x.win_rate == null ? "–" : `${(x.win_rate * 100).toFixed(1)}%`) },
+    { label: "Profit factor", ...thin(x.profit_factor?.toFixed(2) ?? "–") },
     { label: "Trades", value: String(n), sub: open ? `${open} open` : undefined, title: `${n} closed${open ? `, ${open} still open at the end` : ""}; trade stats count closed trades` },
-    { label: "Exposure", value: m.exposure?.time_in_market == null ? "—" : `${Math.round(m.exposure.time_in_market * 100)}%`, title: "Share of days with a position" },
+    { label: "Exposure", value: m.exposure?.time_in_market == null ? "–" : `${Math.round(m.exposure.time_in_market * 100)}%`, title: "Share of days with a position" },
   ];
   const curve = quick.result?.charts?.equity_curve ?? [];
   let peak = -Infinity;

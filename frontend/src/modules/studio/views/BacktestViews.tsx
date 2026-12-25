@@ -67,7 +67,7 @@ export function Equity({ rows, result, scope, keys }: ViewProps) {
   return (
     <div className="rs">
       <div className="rs-bar"><Segmented label="Show as" value={as} onChange={(v) => set({ as: v as Look["as"] })} options={[{ value: "money", label: "Money" }, { value: "pct", label: "Per cent" }, { value: "flat", label: "Constant size" }, ...(bench ? [{ value: "ratio", label: `Over ${name}` }] : [])]} />
-        <Pop label="Show" icon={<SlidersHorizontal size={14} />} bare end on={o.log || o.market || o.trades || o.risk || !o.gross}><div className="vs-set" role="group" aria-label="Show">{as === "flat" ? null : tick("log", "Log scale")}{m.costs_off || ratio ? null : tick("gross", "Before costs")}{bench ? tick("risk", `${name} at the same risk`) : null}{rows.some((r) => r.regime) ? tick("market", "Market states") : null}{tick("trades", "25 largest trades")}{versions.length ? tick("versions", "Versions saved") : null}</div></Pop></div>
+        <Pop panel label="Show" icon={<SlidersHorizontal size={14} />} bare end on={o.log || o.market || o.trades || o.risk || !o.gross}><div className="vs-set" role="group" aria-label="Show">{as === "flat" ? null : tick("log", "Log scale")}{m.costs_off || ratio ? null : tick("gross", "Before costs")}{bench ? tick("risk", `${name} at the same risk`) : null}{rows.some((r) => r.regime) ? tick("market", "Market states") : null}{tick("trades", "25 largest trades")}{versions.length ? tick("versions", "Versions saved") : null}</div></Pop></div>
       <TimeSeries data={data} series={series} height={300} log={o.log && as !== "flat"} format={show} notesKey={m.strategy?.id ? `st01:${m.strategy.id}` : `${scope}:${keys[0]}`} markers={marks} refLines={ratio ? [{ y: 1, dash: false, color: "var(--line-3)" }] : undefined} ribbon={o.market ? { key: "regime", label: "Market", colors: REGIME_COLORS } : undefined} />
       <DrawdownStrip rows={fallen} />
     </div>
@@ -100,7 +100,7 @@ export function CarriedBy({ rows }: ViewProps) {
           <b className="num">{pct(r.share, 0)}</b>
           <span />
           <span style={{ color: "var(--text-3)" }}>CAGR without them</span>
-          <b className={`num ${isNum(r.cagr_without) && r.cagr_without < 0 ? "st-down" : ""}`}>{isNum(r.cagr_without) ? pct(r.cagr_without) : "—"}</b>
+          <b className={`num ${isNum(r.cagr_without) && r.cagr_without < 0 ? "st-down" : ""}`}>{isNum(r.cagr_without) ? pct(r.cagr_without) : "–"}</b>
         </div>
       ))}
     </div>
@@ -164,7 +164,7 @@ export function Conditions({ rows }: ViewProps) {
         <tr key={String(r.condition)}>
           <td>{String(r.condition)}</td><td className="num">{pct(r.share_of_days, 0)}</td>
           <td className={`num ${isNum(r.annual_return) && r.annual_return < 0 ? "st-down" : ""}`}>{pct(r.annual_return, 1)}</td>
-          <td className={`num ${isNum(r.sharpe) && r.sharpe < 0 ? "st-down" : ""}`}>{isNum(r.sharpe) ? r.sharpe.toFixed(2) : "—"}</td><td className="num">{pct(r.hit_rate, 0)}</td>
+          <td className={`num ${isNum(r.sharpe) && r.sharpe < 0 ? "st-down" : ""}`}>{isNum(r.sharpe) ? r.sharpe.toFixed(2) : "–"}</td><td className="num">{pct(r.hit_rate, 0)}</td>
         </tr>
       ))}</tbody>
     </table>
@@ -213,9 +213,9 @@ export function SideEquity({ rows, result }: ViewProps) {
         <thead><tr><th>Side</th><th className="num">Trades</th><th className="num">Net P&amp;L</th><th className="num">Win rate</th><th className="num">Avg win</th><th className="num">Avg loss</th><th className="num">Profit factor</th><th className="num">Expectancy</th></tr></thead>
         <tbody>{stats.map((r) => (
           <tr key={String(r.side)}>
-            <td>{String(r.side)}</td><td className="num">{String(r.count)}</td><td className={`num ${isNum(r.net_pnl) && r.net_pnl < 0 ? "st-down" : ""}`}>{isNum(r.net_pnl) ? usd(r.net_pnl) : "—"}</td><td className="num">{isNum(r.win_rate) ? pct(r.win_rate, 0) : "—"}</td>
-            <td className="num">{isNum(r.avg_win) ? usd(r.avg_win) : "—"}</td><td className="num">{isNum(r.avg_loss) ? usd(r.avg_loss) : "—"}</td>
-            <td className="num">{isNum(r.profit_factor) ? r.profit_factor.toFixed(2) : "—"}</td><td className="num">{isNum(r.expectancy) ? pct(r.expectancy, 2) : "—"}</td>
+            <td>{String(r.side)}</td><td className="num">{String(r.count)}</td><td className={`num ${isNum(r.net_pnl) && r.net_pnl < 0 ? "st-down" : ""}`}>{isNum(r.net_pnl) ? usd(r.net_pnl) : "–"}</td><td className="num">{isNum(r.win_rate) ? pct(r.win_rate, 0) : "–"}</td>
+            <td className="num">{isNum(r.avg_win) ? usd(r.avg_win) : "–"}</td><td className="num">{isNum(r.avg_loss) ? usd(r.avg_loss) : "–"}</td>
+            <td className="num">{isNum(r.profit_factor) ? r.profit_factor.toFixed(2) : "–"}</td><td className="num">{isNum(r.expectancy) ? pct(r.expectancy, 2) : "–"}</td>
           </tr>
         ))}</tbody>
       </table>

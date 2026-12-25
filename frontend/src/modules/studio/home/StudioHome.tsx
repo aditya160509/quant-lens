@@ -211,7 +211,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
                     <>
                       <Spark values={s.last_run.spark} />
                       <div className="sh-fig"><b className={s.last_run.total_return >= 0 ? "st-up" : "st-down"}>{s.last_run.total_return > 0 ? "+" : ""}{Math.round(s.last_run.total_return * 100).toLocaleString("en-US")}%</b>
-                        <span>Sharpe {s.last_run.sharpe?.toFixed(2) ?? "—"}</span><span title={`Last run ${day(s.last_run.at)}, ${s.trials.raw} tries that count as ${s.trials.effective}`}>{s.last_run.trades} trades</span></div>
+                        <span>Sharpe {s.last_run.sharpe?.toFixed(2) ?? "–"}</span><span title={`Last run ${day(s.last_run.at)}, ${s.trials.raw} tries that count as ${s.trials.effective}`}>{s.last_run.trades} trades</span></div>
                     </>
                   ) : <div className="sh-unrun">Not run yet</div>}
                   <div className="sh-chips">

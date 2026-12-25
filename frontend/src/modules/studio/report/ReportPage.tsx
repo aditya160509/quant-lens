@@ -34,7 +34,7 @@ export default function ReportPage({ id, features }: { features: FeatureSpec[]; 
       <div className="rp">
         <header className="rp-hd"><h1>Reports</h1></header>
         {runs.length ? <div className="rp-list">{runs.map((r) => (
-          <Link key={r.job_id} href={`/studio/report/${r.job_id}`}><b>{r.strategy ?? "Untitled"}{r.version ? ` v${r.version}` : ""}</b><span>{r.headline}</span><time>{new Date(r.at * 1000).toLocaleString()}</time></Link>
+          <Link key={r.job_id} href={`/studio/report/${r.job_id}`}><b>{r.strategy ?? "Untitled"}{r.version ? ` v${r.version}` : ""}</b><span>{r.headline}</span><time>{new Date(r.at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time></Link>
         ))}</div> : <p className="dv-empty">{home.isLoading ? "Loading" : "No runs yet"}</p>}
       </div>
     );
@@ -62,7 +62,7 @@ export default function ReportPage({ id, features }: { features: FeatureSpec[]; 
           <button className="btn sm ghost" aria-label="Print or save as PDF" title="Print or save as PDF" disabled={printing} aria-busy={printing || undefined} onClick={() => void print()}>{printing ? <Loader2 size={14} className="spin" /> : <Printer size={14} />}</button>
         </span>
       </header>
-      {run.isLoading ? <p className="dv-empty">Loading</p> : run.error ? <p className="bd-find error"><b>Not found</b>{(run.error as Error).message}</p> : q?.status !== "completed" ? <p className="dv-empty">This run is {q?.status ?? "unknown"}</p> : (
+      {run.isLoading ? <p className="dv-empty">Loading</p> : run.error ? <p className="bd-find error">{(run.error as Error).message}</p> : q?.status !== "completed" ? <p className="dv-empty">This run is {q?.status ?? "unknown"}</p> : (
         <div className="rp-body">
           {tab === "Report" ? full && feature ? <ReportDocument id={id} feature={feature} result={full} /> : <p className="dv-empty">Loading</p> : null}
           {tab === "Summary" ? sweep ? <SweepReport result={sweep} /> : <RunSummary quick={q} /> : null}
@@ -73,7 +73,6 @@ export default function ReportPage({ id, features }: { features: FeatureSpec[]; 
           {tab === "Your page" && q.result?.report ? <ReportView report={q.result.report} onOpen={meta?.strategy?.id ? (sym, date) => router.push(`/studio/build/${meta.strategy!.id}?ui=dev&symbol=${encodeURIComponent(sym)}&debug=${date}`) : undefined} /> : null}
           {tab === "Certificate" ? (
             <div className="rp-cert">
-              <p>Re-run this job on the server from its stored settings and compare the result hash.</p>
               <button className="btn sm" disabled={cert === "loading"} onClick={reproduce}>{cert === "loading" ? "Reproducing…" : "Reproduce"}</button>
               {cert && cert !== "loading" ? (
                 <dl className="dv-kv">

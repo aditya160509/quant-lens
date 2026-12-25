@@ -58,7 +58,7 @@ export function HoldingsTimeline({ rows, onSelect }: { rows: Row[]; onSelect?: (
             {eps.filter((r) => String(r.ticker) === n).map((r, i) => {
               const a = (t(r.entry_date) - start) / span, b = ((r.exit_date ? t(r.exit_date) : end) - start) / span;
               const v = isNum(r.net_pnl_contribution) ? r.net_pnl_contribution : isNum(r.price_return) ? r.price_return : 0;
-              return <i key={i} className={v >= 0 ? "up" : "down"} data-open={!r.exit_date} style={{ left: `${a * 100}%`, width: `${Math.max(0.4, (b - a) * 100)}%` }} title={`${String(r.entry_date).slice(0, 10)} → ${r.exit_date ? String(r.exit_date).slice(0, 10) : "open"} · ${pct(v, 2)}`} />;
+              return <i key={i} className={v >= 0 ? "up" : "down"} data-open={!r.exit_date} style={{ left: `${a * 100}%`, width: `${Math.max(0.4, (b - a) * 100)}%` }} title={`${String(r.entry_date).slice(0, 10)} → ${r.exit_date ? String(r.exit_date).slice(0, 10) : "open"}, ${pct(v, 2)}`} />;
             })}
           </span>
         </div>

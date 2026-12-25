@@ -42,7 +42,7 @@ atlas data SPY              data coverage: first and last bar, gaps, issues
 atlas export trades.csv     download the preview's trades
 atlas task add <name> [--on-save] <cmd && cmd>   save a task (--on-save: run it on every save);  atlas task <name>  run it;  atlas task list | rm <name>
 clear                       clear the blocks;  reset  forget the Python session
-Ctrl+R search history · Ctrl+↑/↓ jump between commands
+Ctrl+R search history, Ctrl+↑/↓ jump between commands
 Anything else is Python, run in a session that keeps its variables; load, plot, sql, np and pd are ready.
 While the debugger is paused, plain input is a formula evaluated at the paused bar.`;
 const PRELUDE = "from studio.research import load, plot, sql\nimport numpy as np\nimport pandas as pd";
@@ -162,8 +162,8 @@ export function Terminal({ host }: { host: TerminalHost }) {
       if (syms.length < 2) return { status: "err", out: "atlas compare SPY,QQQ,IWM (2 to 12 symbols)" };
       type P = { status: string; reason?: string; total_return?: number; trades: { return: number }[] };
       const rows = await Promise.all(syms.map((symbol) => studio<P>("POST", "/preview", { spec: host.spec, symbol, repaint: false }).then((r) => [symbol, r] as const, (e: Error) => [symbol, { status: "error", reason: e.message, trades: [] }] as const)));
-      const pct = (x?: number) => (x == null ? "—" : `${(x * 100).toFixed(1)}%`);
-      const table = [["Symbol", "Return", "Trades", "Win rate"], ...rows.map(([sym, r]) => (r.status === "ok" ? [sym, pct(r.total_return), String(r.trades.length), r.trades.length ? pct(r.trades.filter((t) => t.return > 0).length / r.trades.length) : "—"] : [sym, r.reason ?? r.status, "", ""]))];
+      const pct = (x?: number) => (x == null ? "–" : `${(x * 100).toFixed(1)}%`);
+      const table = [["Symbol", "Return", "Trades", "Win rate"], ...rows.map(([sym, r]) => (r.status === "ok" ? [sym, pct(r.total_return), String(r.trades.length), r.trades.length ? pct(r.trades.filter((t) => t.return > 0).length / r.trades.length) : "–"] : [sym, r.reason ?? r.status, "", ""]))];
       const w = table[0]!.map((_, c) => Math.max(...table.map((r) => r[c]!.length)));
       return { status: "ok", out: table.map((r) => r.map((x, c) => (c ? x.padStart(w[c]!) : x.padEnd(w[c]!))).join("  ")).join("\n") };
     }
@@ -284,7 +284,7 @@ export function Terminal({ host }: { host: TerminalHost }) {
       {blocks.map((b) => (
         <section key={b.id} className="dv-term-block" data-st={b.status} tabIndex={-1} data-block={b.id}
           onKeyDown={(e) => { if (e.ctrlKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); hop(e.currentTarget, e.key === "ArrowUp" ? -1 : 1); } }}>
-          <header><span className="dv-con-q">› {b.cmd}</span><i>{b.status === "run" ? "running" : `${b.ms < 1000 ? `${Math.round(b.ms)} ms` : `${(b.ms / 1000).toFixed(1)} s`} · ${b.at}`}</i>
+          <header><span className="dv-con-q">› {b.cmd}</span><i>{b.status === "run" ? "running" : `${b.ms < 1000 ? `${Math.round(b.ms)} ms` : `${(b.ms / 1000).toFixed(1)} s`}, ${b.at}`}</i>
             <button className="icon-btn" aria-label="Run again" title="Run again" onClick={() => rerun(b.cmd)}><RotateCcw size={11} /></button>
             <button className="icon-btn" aria-label="Pin command" title={pins.includes(b.cmd) ? "Unpin" : "Pin to the top of history"} aria-pressed={pins.includes(b.cmd)} onClick={() => setPins((p) => (p.includes(b.cmd) ? p.filter((x) => x !== b.cmd) : [b.cmd, ...p]))}><Pin size={11} /></button>
             <button className="icon-btn" aria-label="Copy as Markdown" title="Copy as Markdown" onClick={() => void copyText(md(b))}><Copy size={11} /></button>
@@ -307,7 +307,7 @@ export function Terminal({ host }: { host: TerminalHost }) {
           e.preventDefault(); const qs = blocks.map((b) => b.cmd); const n = hist.current === -1 ? qs.length : hist.current; const k = Math.max(0, Math.min(qs.length, n + (e.key === "ArrowUp" ? -1 : 1)));
           hist.current = k; setInput(qs[k] ?? "");
         }} />
-        {session.length ? <button type="button" className="icon-btn" aria-label="Reset Python session" title={`Python session: ${session.length} statements · reset`} onClick={() => submit("reset")}><Trash2 size={11} /></button> : null}
+        {session.length ? <button type="button" className="icon-btn" aria-label="Reset Python session" title={`Python session: ${session.length} statements, reset`} onClick={() => submit("reset")}><Trash2 size={11} /></button> : null}
         <button type="button" className="icon-btn" aria-label="Rename terminal" title="Name and colour this terminal" onClick={relabel}><Tag size={11} /></button>
         {host.split ? <button type="button" className="icon-btn" aria-label="Split terminal" title="Split terminal" aria-pressed={host.split.on} onClick={host.split.toggle}><Columns2 size={11} /></button> : null}
         <datalist id={listId}>{[...new Set([...(symQ !== undefined ? syms.map((x) => input.replace(/[A-Za-z0-9.^-]*$/, x) + "')") : []), ...pins, ...COMMANDS, ...names, ...Object.keys(tasks).map((t) => `atlas task ${t}`), ...history.slice(0, 30)])].map((c) => <option key={c} value={c} />)}</datalist>

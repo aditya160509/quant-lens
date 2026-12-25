@@ -23,7 +23,7 @@ export function ChartPopout() {
     c.postMessage({ type: "hello" });
     return () => c.close();
   }, []);
-  useEffect(() => { document.title = st ? `${st.symbol} · Chart · ATLAS` : "Chart · ATLAS"; }, [st?.symbol]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { document.title = st ? `${st.symbol}, Chart, ATLAS` : "Chart, ATLAS"; }, [st?.symbol]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!st) return <p className="dv-empty" style={{ padding: 24 }}>Waiting for the Build window…</p>;
   return (
     <div className="dv-popout"><DevChart symbol={st.symbol} drawKey={st.drawKey} prev={st.prev} pausedAt={st.pausedAt} playing={playing} speed={speed} onPlay={setPlaying} onSpeed={setSpeed}

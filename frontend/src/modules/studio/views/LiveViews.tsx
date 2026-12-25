@@ -20,7 +20,7 @@ export function Orders({ result }: ViewProps) {
   if (!m.orders) return <Skipped reason={`no entries or exits on ${m.as_of}`} />;
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      {m.stale ? <span className="chip down">data {m.stale_days} days old</span> : null}
+      {m.stale ? <p className="bd-find error">The data is {m.stale_days} days old.</p> : null}
       <pre className="bd-code" style={{ margin: 0 }}>{m.orders}</pre>
       <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => void navigator.clipboard.writeText(m.orders).then(() => toast.success("Copied"))}>Copy orders</button>
     </div>
@@ -44,17 +44,23 @@ export function Paper({ result }: ViewProps) {
   return (
     <div style={{ display: "grid", gap: 10 }}>
       {f?.status === "ok" ? (
-        <>
-          <div className="st-fig"><b style={{ color: f.drift ? "var(--down)" : undefined }}>{pct(f.return, 1)}</b><span>paper since {f.from}{f.backdated ? " (backdated)" : ""} · expected {pct(f.expected, 1)} ± {pct(f.band, 1)}{f.drift ? ` · outside the band from ${f.drift_from}` : ""}</span></div>
-          {isNum(f.stop_below) ? <p className={`bd-find${f.stopped ? " error" : ""}`}><b>Stop below</b>{pct(f.stop_below, 1)}{f.stopped ? ", and it is below" : ` after ${f.days} days`}</p> : null}
-          <p className="bd-find"><b>Sharpe</b>{isNum(f.live_sharpe) ? f.live_sharpe.toFixed(2) : "—"} live vs {isNum(f.backtest_sharpe) ? f.backtest_sharpe.toFixed(2) : "—"} backtest</p>
-          {f.drawdown_odds ? <p className="bd-find"><b>This drawdown</b>{pct(f.drawdown_odds.at_backtest, 0)} likely if the backtest is right, {pct(f.drawdown_odds.at_half, 0)} if the edge is half</p> : null}
-        </>
+        <div className="rs">
+          {f.stopped ? <p className="bd-find error">Below the stop, {pct(f.stop_below, 1)}.</p> : f.drift ? <p className="bd-find warning">Outside its band since {f.drift_from}.</p> : null}
+          <dl className="rs-tiles">
+            <div><dt>Paper return</dt><dd className="num" data-tone={f.drift ? "down" : undefined}>{pct(f.return, 1)}</dd></div>
+            <div><dt>Expected</dt><dd className="num">{pct(f.expected, 1)} ± {pct(f.band, 1)}</dd></div>
+            {isNum(f.stop_below) ? <div><dt>Stop below</dt><dd className="num">{pct(f.stop_below, 1)}</dd></div> : null}
+            <div><dt>Sharpe on paper</dt><dd className="num">{isNum(f.live_sharpe) ? f.live_sharpe.toFixed(2) : "–"}</dd></div>
+            <div><dt>Sharpe tested</dt><dd className="num">{isNum(f.backtest_sharpe) ? f.backtest_sharpe.toFixed(2) : "–"}</dd></div>
+            {f.drawdown_odds ? <div title={`${pct(f.drawdown_odds.at_half, 0)} if the edge is half of what was tested`}><dt>Chance of this fall</dt><dd className="num">{pct(f.drawdown_odds.at_backtest, 0)}</dd></div> : null}
+            <div><dt>Since</dt><dd className="num">{f.from}{f.backdated ? ", backdated" : ""}</dd></div>
+          </dl>
+        </div>
       ) : f ? <Skipped reason={f.reason ?? "waiting"} /> : <Skipped reason="not frozen to paper" />}
       {stop ? <label className="bd-find warning"><b>{stop}</b><input className="input" aria-label="Why it should start anyway" value={why} onChange={(e) => setWhy(e.target.value)} /></label> : null}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <DatePick label="Backdate start" empty="From today" value={from} onChange={setFrom} />
-        <button className="btn" disabled={busy || !sid} onClick={freeze}>{busy ? "Freezing…" : `Freeze v${m.strategy?.version ?? ""} to paper`}</button>
+        <button type="button" className="btn" disabled={busy || !sid} onClick={freeze}>{busy ? "Freezing…" : `Freeze v${m.strategy?.version ?? ""} to paper`}</button>
         {f && !f.to && sid ? <button className="btn ghost" onClick={() => { if (window.confirm("Stop paper and close its paper positions?")) void studio("POST", `/strategies/${sid}/paper/stop`, { version: m.strategy?.version }).then(() => toast.success("Paper stopped. Run again to see the final record."), (e) => toast.error(e instanceof Error ? e.message : "Failed")); }}>Stop and flatten</button> : null}
         {sid ? <a className="btn ghost" href={`/studio/build/${sid}?ui=dev&debug=${m.as_of}`}>Debug {m.as_of} in Build</a> : null}
       </div>
@@ -72,7 +78,7 @@ export function Alerts({ result }: ViewProps) {
     .then((r) => r.sent.length ? r.sent.forEach((s) => (s.ok ? toast.success(`${s.channel} sent`) : toast.error(`${s.channel}: ${s.error}`))) : toast.error("No channels"), (e) => toast.error(e instanceof Error ? e.message : "Failed"));
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      <p className="bd-find"><b>Channels</b>{m.channels.length ? m.channels.join(", ") : "none"}</p>
+      <p className="bd-find"><b>Channels</b>{m.channels.length ? m.channels.join(", ") : "None"}</p>
       <textarea className="input" rows={2} aria-label="Channel URLs" placeholder="tgram://bot/chat  mailto://user:pass@gmail.com" value={urls} onChange={(e) => setUrls(e.target.value)} />
       <div style={{ display: "flex", gap: 8 }}>
         <button className="btn sm" disabled={!sid || !urls.trim()} onClick={save}>Save channels</button>
@@ -86,5 +92,5 @@ export function Alerts({ result }: ViewProps) {
 export function Reconcile({ result }: ViewProps) {
   const r = meta(result).reconcile;
   if (!r?.real) return <Skipped reason="paste real trades (date,symbol,side,price) in settings" />;
-  return <div className="st-fig"><b>{pct(r.same_share ?? 0, 0)}</b><span>{r.matched} of {r.model} strategy trades taken · {r.skipped} skipped · {r.extra} extra · fills {isNum(r.avg_fill_bps) ? `${r.avg_fill_bps.toFixed(0)} bps` : "—"} vs model</span></div>;
+  return <div className="rs"><dl className="rs-tiles">{([["Taken", pct(r.same_share ?? 0, 0)], ["Trades taken", `${r.matched} of ${r.model}`], ["Skipped", String(r.skipped)], ["Extra", String(r.extra)], ["Fill against the test", isNum(r.avg_fill_bps) ? `${r.avg_fill_bps.toFixed(0)} bps` : "–"]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl></div>;
 }

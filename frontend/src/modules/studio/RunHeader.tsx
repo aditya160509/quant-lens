@@ -87,7 +87,7 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
               {m.freshness ? <div className="st-limit"><b>Data</b><span data-testid="freshness" data-tone={m.freshness.tone === "red" ? "down" : m.freshness.tone === "amber" ? "warn" : undefined}>{m.freshness.label}</span></div> : null}
               {m.ledger ? <div className="st-limit"><b>Tries</b>{m.strategy?.id ? <details onToggle={() => setAbout(true)}><summary data-testid="trials">{tried(m.ledger)}<ChevronDown size={11} aria-hidden /></summary><Trials ledger={m.ledger} strategyId={m.strategy.id} open={about} /></details> : <span data-testid="trials">{tried(m.ledger)}</span>}</div> : null}
               {sweep?.run?.id && !sweep.source ? <RepeatSweep job={sweep.run.id} /> : null}
-              {printed.map((x) => <div key={String(x.limit)} className="st-limit"><b>{String(x.limit)}</b><span>{String(x.detail)}</span></div>)}
+              {printed.map((x) => <div key={String(x.limit)} className="st-limit"><b>{String(x.limit)}</b><span>{String(x.detail).replace(`${String(x.limit)}: `, "").replace(/^./, (c) => c.toUpperCase())}</span></div>)}
             </div>
           </Pop>
         ) : null}

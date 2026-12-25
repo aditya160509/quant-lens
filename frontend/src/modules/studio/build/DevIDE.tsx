@@ -230,7 +230,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
     </div>
   )) : <p className="dv-empty">None</p>;
   // Name the browser tab after the strategy.
-  useEffect(() => { document.title = spec.name ? `${spec.name} · Build · ATLAS` : "Build · ATLAS"; }, [spec.name]);
+  useEffect(() => { document.title = spec.name ? `${spec.name}, Build, ATLAS` : "Build, ATLAS"; }, [spec.name]);
   // Recent strategies (palette: "Open recent"), newest first.
   const [recentStrats, setRecentStrats] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
@@ -698,7 +698,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
         if (!r || !(r.files[active] ?? "").split("\n").some((x) => x.trim() === text)) break;
         from = v;
       }
-      toast(from ? `Line ${line} unchanged since v${from.version} · ${new Date(from.created * 1000).toLocaleDateString()} · ${from.actor}` : `Line ${line} is new in the draft`, { duration: 6000 });
+      toast(from ? `Line ${line} unchanged since v${from.version}, ${new Date(from.created * 1000).toLocaleDateString()}, ${from.actor}` : `Line ${line} is new in the draft`, { duration: 6000 });
     })();
   };
   const saveAndRun = () => { onSave(); setSavedTick((n) => n + 1); if (rc.runOnSave && !readOnly) runCode("quick"); };
@@ -803,7 +803,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
   for (let level = outline; ;) { const s0 = level.filter((x) => x.line <= cursor.line).at(-1); if (!s0) break; crumbs.push(s0); level = s0.children; }
   const outlineRows = (items: Sym[], depth = 0): ReactNode => items.map((s) => (
     <div key={`${s.name}${s.line}`}>
-      <button className="dv-item" style={{ paddingLeft: 10 + depth * 14 }} title={`${s.kind} · line ${s.line}`} onClick={() => goto(active, s.line, s.column)}><i className="dv-k" aria-hidden>{s.kind === "class" ? "◇" : "ƒ"}</i>{s.name}</button>
+      <button className="dv-item" style={{ paddingLeft: 10 + depth * 14 }} title={`${s.kind}, line ${s.line}`} onClick={() => goto(active, s.line, s.column)}><i className="dv-k" aria-hidden>{s.kind === "class" ? "◇" : "ƒ"}</i>{s.name}</button>
       {outlineRows(s.children, depth + 1)}
     </div>
   ));
@@ -892,7 +892,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
               {tab === "problems" ? <label className="dv-strict"><input type="checkbox" checked={strict} onChange={(e) => { setStrict(e.target.checked); try { localStorage.setItem("studio:dev:strict", e.target.checked ? "1" : "0"); } catch { /* blocked */ } }} />Strict</label> : null}
               {tab === "problems" ? <div className="seg dv-strict" role="group" aria-label="Scope">{(["file", "project"] as const).map((k) => <button key={k} type="button" aria-pressed={scope === k} onClick={() => (k === "project" && !report.length ? void inspectProject() : setScope(k))}>{k === "file" ? "Current file" : "Project"}</button>)}</div> : null}
               {tab === "problems" && scope === "project" ? (report.length ? Object.entries(Object.groupBy(report, (p) => p.file)).map(([f, list]) => (
-                <div key={f}><h4 className="dv-sub">{f} · {list!.length}</h4>
+                <div key={f}><h4 className="dv-sub">{f}, {list!.length}</h4>
                   {Object.entries(Object.groupBy(list!, (p) => p.code || "other")).map(([c, group]) => group!.map((p, i) => (
                     <button key={`${c}${i}`} className="dv-prob" onClick={() => { setScope("file"); goto(p.file, p.line, p.column); }}><b className={p.severity}>{p.severity}</b><span>{p.message}</span><i>{p.line}:{p.column} {c}</i></button>
                   )))}
@@ -939,7 +939,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
               {tab === "plots" ? (
                 <div className="dv-plotlist">
                   {plots.length ? <div className="dv-chips">{plots.map(([n], i) => <button key={n} className="pill" aria-pressed={plotsOn[n] !== false} onClick={() => setPlotsOn((o) => ({ ...o, [n]: o[n] === false }))}><i style={{ background: SERIES[i % SERIES.length] }} />{n}</button>)}{before ? <button className="pill" aria-pressed={showBefore} onClick={() => setShowBefore(!showBefore)}>Previous run</button> : null}</div> : null}
-                  {mainPlots.length && priceRows.length ? <div className="dv-plot"><b>Price · {symbol}</b><TimeSeries data={priceRows} height={200} legend={false}
+                  {mainPlots.length && priceRows.length ? <div className="dv-plot"><b>Price, {symbol}</b><TimeSeries data={priceRows} height={200} legend={false}
                     series={[{ key: "close", label: symbol, color: "var(--text-3)" }, ...mainPlots.filter(([n]) => plotsOn[n] !== false).map(([n]) => ({ key: n, label: n, color: SERIES[plots.findIndex(([x]) => x === n) % SERIES.length] }))]}
                     markers={(prev?.marks ?? []).filter((m) => m.symbol === symbol).map((m) => ({ date: m.date, label: m.label, color: "var(--accent)" }))} /></div> : null}
                   {plots.filter(([n]) => prev?.plot_charts?.[n] !== "main" && plotsOn[n] !== false).map(([name, pts]) => (
@@ -971,7 +971,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
               {tab === "cells" ? (cellOut === "running" ? <p className="dv-empty">Running…</p> : !cellOut ? <p className="dv-empty">Ctrl+Enter runs the cell at the cursor</p> : (
                 <div className="dv-cells">{cellOut.rows.map((r, i) => (
                   <section key={i}>
-                    <h4><button className="dv-item" onClick={() => r.line && goto(cellOut.file, r.line)}>{r.index === null ? "Cells" : `Cell ${r.index + 1}${cellOut.titles[r.index] ? ` · ${cellOut.titles[r.index]}` : ""}`}</button><i>{r.seconds.toFixed(3)} s</i></h4>
+                    <h4><button className="dv-item" onClick={() => r.line && goto(cellOut.file, r.line)}>{r.index === null ? "Cells" : `Cell ${r.index + 1}${cellOut.titles[r.index] ? `, ${cellOut.titles[r.index]}` : ""}`}</button><i>{r.seconds.toFixed(3)} s</i></h4>
                     {r.stdout ? <pre>{r.stdout}</pre> : null}
                     <CellPlots plots={r.plots} />
                     {r.error ? <p className="bd-find error"><b>{r.error_line ? <button className="dv-item" onClick={() => goto(cellOut.file, r.error_line!)}>line {r.error_line}</button> : "Error"}</b>{r.error}</p> : null}
@@ -1043,9 +1043,9 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
               {timeline.length ? [...timeline].reverse().map((v) => (
                 <div key={v.version} className="dv-ver" data-on={diff?.version === v.version || undefined}>
                   <button className="dv-tpl" onClick={(e) => (e.shiftKey && diff && diff.version !== v.version ? openDiff(diff.version, v.version) : diff?.version === v.version ? setDiff(null) : openDiff(v.version))} title="Shift-click another version to compare it with the open one">
-                    <b>v{v.version}{v.name ? ` ${v.name}` : ""}{v.locked ? <Lock size={11} style={{ marginLeft: 5 }} aria-label="Locked" /> : null} <span className="dv-muted">{new Date(v.created * 1000).toLocaleDateString()} · {v.actor}</span></b>
+                    <b>v{v.version}{v.name ? ` ${v.name}` : ""}{v.locked ? <Lock size={11} style={{ marginLeft: 5 }} aria-label="Locked" /> : null} <span className="dv-muted">{new Date(v.created * 1000).toLocaleDateString()}, {v.actor}</span></b>
                     {v.tags.length ? <span className="dv-tags">{v.tags.map((t) => <i key={t}>{t}</i>)}</span> : null}
-                    <span>{v.total_return != null ? `${pct(v.total_return)} · Sharpe ${v.sharpe?.toFixed(2) ?? "—"}` : "not run"}</span>
+                    <span>{v.total_return != null ? `${pct(v.total_return)}, Sharpe ${v.sharpe?.toFixed(2) ?? "–"}` : "not run"}</span>
                     {v.spark?.length > 1 ? <Spark values={v.spark} /> : null}
                     <WhyKept note={chosen[v.version]} />
                   </button>
@@ -1057,11 +1057,11 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
                   </div>
                 </div>
               )) : versions.length ? null : <p className="dv-empty">Save to start versions</p>}
-              {snaps.length ? <><h4 className="dv-sub">Local history · 7 days</h4>
+              {snaps.length ? <><h4 className="dv-sub">Local history, 7 days</h4>
                 {snaps.slice(0, 60).map((sn) => <button key={sn.at} className="dv-item" title="Restore these files into the draft" onClick={() => { replaceFiles(sn.files); undoable("Snapshot restored into the draft"); }}>
                   {new Date(sn.at * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}<span>{Object.keys(sn.files).length} file{Object.keys(sn.files).length === 1 ? "" : "s"}</span></button>)}</> : null}
               <div className="shelf-head"><h4 className="dv-sub">Shelf</h4><button className="btn sm ghost" disabled={!timeline.length} onClick={shelveChanges}>Shelve changes</button></div>
-              {shelf.map((s) => <div key={s.at} className="dv-file shelf-row"><span className="dv-item" title={`${s.name} · ${new Date(s.at).toLocaleString()}`}>{s.name}<span>{Object.keys(s.files).length} files</span></span>
+              {shelf.map((s) => <div key={s.at} className="dv-file shelf-row"><span className="dv-item" title={`${s.name}, ${new Date(s.at).toLocaleString()}`}>{s.name}<span>{Object.keys(s.files).length} files</span></span>
                 <button className="btn sm ghost" onClick={() => unshelve(s)}>Unshelve</button>
                 <button className="icon-btn" aria-label={`Delete shelf ${s.name}`} onClick={() => dropShelf(s)}><Trash2 size={12} /></button></div>)}
             </div>
@@ -1149,7 +1149,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
             </div>
           ))}
           {extra.map((v) => <div key={v} role="tab" aria-selected={view === v} className="dv-tab" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setView(v); } }} onClick={() => setView(v)}>{VIEW_LABEL[v]}<button className="icon-btn" aria-label={`Close ${v}`} onClick={(e) => { e.stopPropagation(); closeView(v); }}><X size={11} /></button></div>)}
-          {diff ? <div role="tab" aria-selected className="dv-tab">{diff.name ?? `v${diff.version}`} ↔ {diff.name ? active : <>{diff.to ? `v${diff.to.version}` : "draft"} · {active}</>}<button className="icon-btn" aria-label="Close diff" onClick={() => setDiff(null)}><X size={11} /></button></div> : null}
+          {diff ? <div role="tab" aria-selected className="dv-tab">{diff.name ?? `v${diff.version}`} ↔ {diff.name ? active : <>{diff.to ? `v${diff.to.version}` : "draft"}, {active}</>}<button className="icon-btn" aria-label="Close diff" onClick={() => setDiff(null)}><X size={11} /></button></div> : null}
           {view === "code" && !diff && crumbs.length ? <nav className="dv-crumbs" aria-label="Breadcrumbs">{crumbs.map((c) => <button key={`${c.name}${c.line}`} onClick={() => goto(active, c.line, c.column)}>{c.name}</button>)}</nav> : null}
         </div>
         <div className="dv-editor">
@@ -1207,7 +1207,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
         </div>
         {thread ? (
           <div className="dv-thread" role="dialog" aria-label={thread.date ? `Comments on ${thread.symbol ?? ""} bar ${thread.date}` : `Comments on ${thread.file}:${thread.line}`}>
-            <header><b>{thread.date ? `${thread.symbol ? thread.symbol + " · " : ""}${thread.date}` : `${thread.file}:${thread.line}`}</b>
+            <header><b>{thread.date ? `${thread.symbol ? thread.symbol + ", " : ""}${thread.date}` : `${thread.file}:${thread.line}`}</b>
               {(() => { const head = cmts.find((c) => inThread(c, thread)); return head ? <button className="btn sm ghost" onClick={() => resolveThread(head.thread_id, !head.resolved)}>{head.resolved ? "Reopen" : "Resolve"}</button> : null; })()}
               <button className="icon-btn" aria-label="Close thread" onClick={() => setThread(null)}><X size={12} /></button></header>
             {cmts.filter((c) => inThread(c, thread)).map((c) => (
@@ -1322,7 +1322,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
         <textarea className="input" id="dv-qc" placeholder={"class MyAlgo(QCAlgorithm):\n    def initialize(self):\n        …"} spellCheck={false} onChange={() => setQc(null)} />
         {qc ? (
           <div className="dv-qc">
-            <p><b className="st-up">{qc.converted.length} converted</b> <b className={qc.unconverted.length ? "warning" : "st-up"}>{qc.unconverted.length} not converted</b>{qc.symbols.length ? ` · ${qc.symbols.join(", ")}` : ""}</p>
+            <p><b className="st-up">{qc.converted.length} converted</b> <b className={qc.unconverted.length ? "warning" : "st-up"}>{qc.unconverted.length} not converted</b>{qc.symbols.length ? `, ${qc.symbols.join(", ")}` : ""}</p>
             {qc.unconverted.map((u, i) => <div key={i} className="sh-find"><b className="warning">line {u.line}</b><span><code>{u.source.trim()}</code> {u.reason}</span></div>)}
           </div>
         ) : null}

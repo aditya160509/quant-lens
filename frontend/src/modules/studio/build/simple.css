@@ -46,7 +46,7 @@
 .gx .gx { padding-left: 10px; margin-left: 11px; border-left: 1px solid color-mix(in oklab, var(--text) 14%, transparent); }
 .gx-head { display: flex; align-items: center; gap: 4px; min-height: 26px; } .gx-head .ch-seg button { height: 24px; font-size: 12px; } .gx-head > .icon-btn:last-child:not(:first-child) { margin-left: auto; }
 .gx-body { display: grid; gap: 4px; justify-items: start; } .gx-body > :is(.gx, .gx-row) { justify-self: stretch; }
-.gx-row { display: grid; grid-template-columns: 24px minmax(90px, var(--l, 1fr)) 114px minmax(64px, var(--r, 1fr)) 24px; gap: 4px; align-items: start; }
+.gx-row { display: grid; grid-template-columns: 24px minmax(90px, var(--l, 1fr)) 126px minmax(64px, var(--r, 1fr)) 24px; gap: 4px; align-items: start; }
 .gx-side { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; } .gx-side .input { min-width: 0; padding-inline: 7px; font: 12px var(--code, var(--mono)); } .gx-formula { grid-column: 2 / 5; }
 .gx-tools { opacity: 0; } .gx-row:is(:hover, :focus-within) .gx-tools { opacity: 1; }
 .gx-row[data-off] .input { opacity: .4; text-decoration: line-through; } .gx-row[data-empty] .input { opacity: 1; text-decoration: none; }
@@ -56,7 +56,7 @@
 .tr-dot { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; } i.tr-dot { width: 9px; height: 24px; cursor: default; }
 .tr-dot::before { content: ""; box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-4); } .tr-dot[data-state="true"]::before { border-color: var(--up); background: var(--up); } .tr-dot[data-state="off"]::before { height: 2px; border: 0; border-radius: 1px; background: var(--text-4); }
 button.tr-dot:hover { background: color-mix(in oklab, var(--text) 8%, transparent); }
-@container board (max-width: 440px) { .gx-row { grid-template-columns: 24px 114px minmax(0, 1fr) 24px; margin-bottom: 6px; } .gx-row > .gx-side:nth-child(2) { grid-column: 2 / 4; } .gx-row > select { grid-column: 2; } .gx-row > .gx-tools { grid-area: 1 / 4; } }
+@container board (max-width: 440px) { .gx-row { grid-template-columns: 24px 126px minmax(0, 1fr) 24px; margin-bottom: 6px; } .gx-row > .gx-side:nth-child(2) { grid-column: 2 / 4; } .gx-row > select { grid-column: 2; } .gx-row > .gx-tools { grid-area: 1 / 4; } }
 @media (hover: none) { .gx-tools, .tx-more, .rb-row > .icon-btn { opacity: 1; } }
 
 .ck { display: grid; gap: 14px; } .ck ul { display: grid; margin: 0; padding: 0; list-style: none; }

@@ -93,7 +93,7 @@ export function CardSettings({ name, check, opts, now, start, used, took, names,
   const everywhere = () => void studio("PUT", `/validation/options/${check}`, now).then(() => { void client.invalidateQueries({ queryKey: ["studio", "policy"] }); toast.success(changed.length ? "Every validation will use these" : "Every validation will use the start values"); }, (e: Error) => toast.error(e.message));
   const runs = opts.find((o) => o.key === "runs"), wait = took && runs ? took * (Number(now.runs) / Math.max(1, Number(used.runs))) : undefined, inUse = opts.every((o) => same(now[o.key], kept?.[o.key] ?? start[o.key]));
   return (
-    <Pop label={`Settings of ${name}`} icon={<SlidersHorizontal size={14} />} bare end on={changed.length > 0}>
+    <Pop panel label={`Settings of ${name}`} icon={<SlidersHorizontal size={14} />} bare end on={changed.length > 0}>
       <div className="vs-set" role="group" aria-label={name}>
         {opts.filter((o) => !o.needs || now[o.needs[0]] === o.needs[1]).map((o) => <Field key={o.key} o={o} v={now[o.key]} names={names} mark={!same(now[o.key], start[o.key])} onChange={(v) => put({ [o.key]: v })} />)}
         {error ? <p className="bd-find error" role="alert">{error}</p> : null}

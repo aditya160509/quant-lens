@@ -10,7 +10,7 @@ type RunSum = { total_return?: number; sharpe?: number | null; trades?: number }
 type Compared = { a: string; b: string; diffs: Record<string, string>; runs: Record<string, RunSum> };
 /** Growth of 1 over the finite points; null when there are under two or the first is not a positive level. */
 const norm = (c: number[]) => { const f = c.filter(Number.isFinite); return f.length > 1 && f[0]! > 0 ? f.map((v) => v / f[0]!) : null; };
-const pct = (v?: number) => (v === undefined ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
+const pct = (v?: number) => (v === undefined ? "–" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
 
 /** Compare this strategy with another (usually its branch or parent): file diffs, latest results side by side, and merge a branch back (B-128). */
 export function BranchDialog({ id, name, spec, onClose, onMerged }: { id: string; name: string; spec: Record<string, unknown>; onClose: () => void; onMerged: (target: string) => void }) {
@@ -48,7 +48,7 @@ export function BranchDialog({ id, name, spec, onClose, onMerged }: { id: string
         <b>{name} vs</b>
         <select className="input" aria-label="Compare with" value={other} onChange={(e) => { setOther(e.target.value); setConflicts(null); }} style={{ width: "auto" }}>
           <option value="">Pick a strategy…</option>
-          {list.map((s) => <option key={s.id} value={s.id}>{s.name} · v{s.version}</option>)}
+          {list.map((s) => <option key={s.id} value={s.id}>{s.name}, v{s.version}</option>)}
         </select>
         <span style={{ flex: 1 }} />
         {other ? <button className="btn sm primary" onClick={() => merge()}>Merge into {label(other)}</button> : null}
@@ -62,7 +62,7 @@ export function BranchDialog({ id, name, spec, onClose, onMerged }: { id: string
       {cmp ? (
         <div className="sh-compare-body">
           <div className="kpis">
-            {[cmp.a, cmp.b].map((sid) => <div key={sid} className="kpi"><span>{label(sid)}</span><b>{pct(cmp.runs[sid]?.total_return)}</b><i className="dv-delta">Sharpe {cmp.runs[sid]?.sharpe?.toFixed(2) ?? "—"} · {cmp.runs[sid]?.trades ?? "—"} trades</i></div>)}
+            {[cmp.a, cmp.b].map((sid) => <div key={sid} className="kpi"><span>{label(sid)}</span><b>{pct(cmp.runs[sid]?.total_return)}</b><i className="dv-delta">Sharpe {cmp.runs[sid]?.sharpe?.toFixed(2) ?? "–"}, {cmp.runs[sid]?.trades ?? "–"} trades</i></div>)}
           </div>
           {Object.values(curves).some((c) => c.length > 1) ? (() => {
             const n = [cmp.a, cmp.b].map((sid) => norm(curves[sid] ?? []));
@@ -72,7 +72,7 @@ export function BranchDialog({ id, name, spec, onClose, onMerged }: { id: string
               {n.map((c, k) => (c ? <path key={k} fill="none" strokeWidth="1.6" stroke={k ? "var(--s2)" : "var(--s1)"} d={c.map((v, i) => `${i ? "L" : "M"}${(i / (c.length - 1)) * W},${H - ((v - lo) / (hi - lo || 1)) * H}`).join("")} /> : null))}
             </svg><p className="bd-meta bd-legend"><i style={{ background: "var(--s1)" }} />{label(cmp.a)}<i style={{ background: "var(--s2)" }} />{label(cmp.b)}</p></section>;
           })() : null}
-          {fields.length ? <section><h3>Rules and settings</h3>{fields.map(([k, a, b]) => <div key={k} className="bd-diff"><span>{k}</span><del>{a || "—"}</del><ins>{b || "—"}</ins></div>)}</section> : null}
+          {fields.length ? <section><h3>Rules and settings</h3>{fields.map(([k, a, b]) => <div key={k} className="bd-diff"><span>{k}</span><del>{a || "–"}</del><ins>{b || "–"}</ins></div>)}</section> : null}
           {Object.keys(cmp.diffs).length ? Object.entries(cmp.diffs).map(([f, d]) => (
             <details key={f} open><summary>{f}</summary><pre className="bd-code bd-udiff">{d.split("\n").map((l, i) => <span key={i} data-k={l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : undefined}>{l}{"\n"}</span>)}</pre></details>
           )) : fields.length ? null : <p className="dv-empty">No differences</p>}
