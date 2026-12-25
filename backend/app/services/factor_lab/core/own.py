@@ -52,7 +52,7 @@ class Design:
     trim_share: float = 0.01
     trim_sd: float = 3.0
     scale: str = "rank"  # rank, z, sector_rank, sector_z
-    out: str = "none"  # none, sector, beta, size, all
+    out: str = "none"  # none, sector, industry, beta, size, all
     out_factors: tuple[str, ...] = ()
     how: str = "line"  # line, groups
     smooth: int = 0  # days after which a score counts half

@@ -317,7 +317,7 @@ async def drop_hidden(key: str) -> dict[str, str]:
 
 
 class Send(BaseModel):
-    to: str = Field(pattern="^(portfolio|screener|studio|research)$")
+    to: str = Field(pattern="^(portfolio|screener|studio|research|risk)$")
     name: str = Field("", max_length=80)
     payload: dict[str, Any] = {}
     mix: bool = False  # the payload is Combine's: its factors, by the ones built here
@@ -330,6 +330,8 @@ async def send_to(body: Send) -> dict[str, Any]:
     name = body.name.strip() or "My factor"
 
     def go() -> dict[str, Any]:
+        if body.to == "risk":
+            return send.risk_model(body.payload)
         if body.mix:
             from app.services.factor_lab.pages import mixing
 

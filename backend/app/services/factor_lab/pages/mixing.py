@@ -246,13 +246,15 @@ def states(c: Ctx, o: dict) -> Answer:
     return a
 
 
+# the days on which the National Bureau of Economic Research said that a recession had begun, and that it had ended
+CALLED = {"start_said": ("1980-06-03", "1982-01-06", "1991-04-25", "2001-11-26", "2008-12-01", "2020-06-08"), "end_said": ("1981-07-08", "1983-07-08", "1992-12-22", "2003-07-17", "2010-09-20", "2021-07-19")}
 PEAKS = ("1989-05-31", "1995-02-01", "2000-05-16", "2006-06-29", "2018-12-19", "2023-07-26")  # the last rise of each round by the Federal Reserve
 
 
 @card("combine", "fc_events", {"fc_events": out("Around events", "faEvents", day=("Months from the event", RATIO, "x"), average=("Average", PCT, "value"), now=("Now", PCT, "value")), "fc_cases": out("Each time", "faCases", event=("Event", TEXT, "group"), before=("Six months before", PCT, "value"), after=("Six months after", PCT, "value"))},
-      (Opt("what", "Around", "peaks", kind="choice", choices=(("peaks", "The last rate rise"), ("start", "The start of a recession"), ("end", "The end of a recession"), ("own", "My dates"))), Opt("dates", "My dates", "", kind="text", needs=("what", "own")), Opt("factor", "Factor", "", kind="text"), Opt("months", "Months each side", 6, 1, 24, 1)))
+      (Opt("what", "Around", "peaks", kind="choice", choices=(("peaks", "The last rate rise"), ("start", "The start of a recession"), ("end", "The end of a recession"), ("start_said", "The day a recession was announced"), ("end_said", "The day its end was announced"), ("own", "My dates"))), Opt("dates", "My dates", "", kind="text", needs=("what", "own")), Opt("factor", "Factor", "", kind="text"), Opt("months", "Months each side", 6, 1, 24, 1)))
 def events(c: Ctx, o: dict) -> Answer:
-    """What a factor, or the mix, made before and after each event, set to zero on its day, with the average and the months up to today laid over. A recession's start and end were announced many months later, and nobody knew on the day that a rate rise was the last."""
+    """What a factor, or the mix, made before and after each event, set to zero on its day, with the average and the months up to today laid over. A recession's start and end were announced many months later, on days that can be chosen too. Nobody knew on the day that a rate rise was the last."""
     a = Answer()
     p, _, fixed = base(c)
     keys = dict(zip(p.keys, p.names, strict=True))
@@ -268,6 +270,8 @@ def events(c: Ctx, o: dict) -> Answer:
             raise ValueError("Write one date or more")
     elif o["what"] == "peaks":
         days = [pd.Timestamp(x) for x in PEAKS]
+    elif o["what"] in CALLED:
+        days = [pd.Timestamp(x) for x in CALLED[o["what"]]]
     else:
         t = published.table("macro")
         if t is None:
@@ -298,7 +302,7 @@ def events(c: Ctx, o: dict) -> Answer:
 
 @card("combine", "fc_economy", {"fc_economy": out("Growth and inflation", "faEconomy", name=("Factor", TEXT, "group"), corner=("When", TEXT, "x"), yearly=("Return a year", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), months=("Months", COUNT, "group")), "fc_corners": out("The four corners", "faCorners", corner=("When", TEXT, "group"), months=("Months", COUNT, "value"), spells=("Separate spells", COUNT, "value"), now=("Now", BOOL, "group"))})
 def economy(c: Ctx, o: dict) -> Answer:
-    """Months are put in a corner by whether production and prices were growing faster than half a year before, as the figures of two months earlier said. The figures are today's, corrected since; those first published could have put some months elsewhere."""
+    """Months are put in a corner by whether production and prices were growing faster than half a year before, as the figures already out when the month began said. The figures are today's, corrected since; those first published could have put some months elsewhere."""
     a = Answer()
     p, _, fixed = base(c)
     m = p.r if p.per_year == 12 else pd.DataFrame({k: record.monthly(p.r[k].to_numpy(), p.r.index) for k in p.keys})

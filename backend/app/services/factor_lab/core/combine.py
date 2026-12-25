@@ -86,8 +86,18 @@ def fixed(p: Panel, how: str, typed: np.ndarray | None = None, months: int = 60)
     return out
 
 
-def corners(index: pd.DatetimeIndex, lag: int = 2) -> pd.Series | None:
-    """Whether growth and prices were speeding up, as the figures of two months before said: 0 to 3. Uses today's figures, which were corrected since."""
+def _known(s: pd.Series, code: str) -> pd.Series:
+    """The day each month's figure came out, from the archive where it reaches, else six weeks after the month's end."""
+    path, usual = market.FILES / "releases.parquet", pd.Series(s.index + pd.Timedelta(days=45), s.index)
+    if not path.exists():
+        return usual
+    t = pd.read_parquet(path)
+    t = t[t["series"].eq(code)]
+    return pd.Series(t["known"].to_numpy(), t["month"] + pd.offsets.MonthEnd(0)).reindex(s.index).fillna(usual)
+
+
+def corners(index: pd.DatetimeIndex) -> pd.Series | None:
+    """Whether growth and prices were speeding up, 0 to 3, as told by figures that were out before each month or day began. Uses today's figures, which were corrected since."""
     t = published.table("macro")
     if t is None:
         return None
@@ -95,8 +105,14 @@ def corners(index: pd.DatetimeIndex, lag: int = 2) -> pd.Series | None:
     made, price = (t[k].dropna().resample("ME").last() for k in ("indpro", "cpiaucsl"))
     g, i = made.pct_change(12), price.pct_change(12)
     s = pd.concat([(g > g.shift(6)).where(g.shift(6).notna()), (i > i.shift(6)).where(i.shift(6).notna())], axis=1).dropna().astype(int)
-    code = (s.iloc[:, 0] * 2 + s.iloc[:, 1]).shift(lag).dropna()
-    return code.reindex(index.to_period("M").to_timestamp("M").normalize()).set_axis(index)
+    code = s.iloc[:, 0] * 2 + s.iloc[:, 1]
+    out = pd.concat([_known(code, "indpro"), _known(code, "cpiaucsl")], axis=1).max(axis=1)
+    told = pd.Series(code.to_numpy(float), out.to_numpy()).sort_index()
+    told = told[~told.index.duplicated(keep="last")]
+    monthly = len(index) > 1 and (index[1:] - index[:-1]).days.to_numpy().mean() > 20
+    begins = index.to_period("M").to_timestamp() if monthly else index
+    at = told.index.searchsorted(begins, side="left") - 1  # out before it began
+    return pd.Series(np.where(at >= 0, told.to_numpy()[np.maximum(at, 0)], np.nan), index)
 
 
 CORNERS = {2: "Growth up, prices calm", 3: "Growth up, prices up", 0: "Growth down, prices calm", 1: "Growth down, prices up"}

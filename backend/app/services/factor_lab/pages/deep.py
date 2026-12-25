@@ -146,9 +146,9 @@ def world(c: Ctx, o: dict) -> Answer:
 COUNTRIES = {"USA": "United States", "GBR": "United Kingdom", "JPN": "Japan", "DEU": "Germany", "FRA": "France", "CAN": "Canada", "AUS": "Australia", "CHE": "Switzerland", "ITA": "Italy", "ESP": "Spain", "NLD": "Netherlands", "SWE": "Sweden", "NOR": "Norway", "DNK": "Denmark", "FIN": "Finland", "BEL": "Belgium", "AUT": "Austria", "IRL": "Ireland", "PRT": "Portugal", "GRC": "Greece", "POL": "Poland", "CZE": "Czechia", "HUN": "Hungary", "TUR": "Turkey", "RUS": "Russia", "ISR": "Israel", "SAU": "Saudi Arabia", "ARE": "United Arab Emirates", "QAT": "Qatar", "KWT": "Kuwait", "EGY": "Egypt", "ZAF": "South Africa", "NGA": "Nigeria", "KEN": "Kenya", "MAR": "Morocco", "IND": "India", "CHN": "China", "HKG": "Hong Kong", "TWN": "Taiwan", "KOR": "South Korea", "SGP": "Singapore", "MYS": "Malaysia", "THA": "Thailand", "IDN": "Indonesia", "PHL": "Philippines", "VNM": "Vietnam", "PAK": "Pakistan", "BGD": "Bangladesh", "LKA": "Sri Lanka", "NZL": "New Zealand", "BRA": "Brazil", "MEX": "Mexico", "CHL": "Chile", "COL": "Colombia", "PER": "Peru", "ARG": "Argentina", "ROU": "Romania", "BGR": "Bulgaria", "HRV": "Croatia", "SVN": "Slovenia", "EST": "Estonia", "LTU": "Lithuania", "LVA": "Latvia", "ISL": "Iceland", "LUX": "Luxembourg", "CYP": "Cyprus", "JOR": "Jordan", "OMN": "Oman", "BHR": "Bahrain", "LBN": "Lebanon", "TUN": "Tunisia", "MUS": "Mauritius", "BWA": "Botswana", "GHA": "Ghana", "ZWE": "Zimbabwe", "JAM": "Jamaica", "TTO": "Trinidad and Tobago", "UKR": "Ukraine", "SRB": "Serbia", "PSE": "Palestine", "CIV": "Ivory Coast", "ZMB": "Zambia", "IRN": "Iran", "SVK": "Slovakia", "MLT": "Malta", "NAM": "Namibia", "TZA": "Tanzania", "UGA": "Uganda", "VEN": "Venezuela"}
 
 
-@card("factor", "fl_funds", {"fl_funds": out("Funds that follow it", "faFollow", name=("Fund", TEXT, "group"), together=("Moves with it", RATIO, "value"), beta=("Exposure", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year against the market", PCT, "value"))}, (Opt("days", "Days", 1260, 252, 5040, 21, unit="days"), Opt("count", "Shown", 10, 3, 40, 1)))
+@card("factor", "fl_funds", {"fl_funds": out("Funds that follow it", "faFollow", name=("Fund", TEXT, "group"), together=("Moves with it", RATIO, "value"), beta=("Exposure", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year against the market", PCT, "value"), cost=("Costs a year", PCT, "value"))}, (Opt("days", "Days", 1260, 252, 5040, 21, unit="days"), Opt("count", "Shown", 10, 3, 40, 1)))
 def follow(c: Ctx, o: dict) -> Answer:
-    """Every fund with prices here, less the market at the fund's own beta, against the factor day by day. A fund that only buys can follow a factor half way at best. What a fund costs is in none of the files here."""
+    """Every fund with prices here, less the market at the fund's own beta, against the factor day by day. A fund that only buys can follow a factor half way at best. What each costs a year is what it says today."""
     a = Answer()
     r, dates, per, *_ = _of(c)
     m = market.market("fund")
@@ -166,7 +166,7 @@ def follow(c: Ctx, o: dict) -> Answer:
         u, v = (t[k] - z @ np.linalg.lstsq(z, t[k].to_numpy(), rcond=None)[0] for k in ("y", "x"))
         b = float(u @ v / (v @ v))
         se = float(np.sqrt(((v * (u - b * v)) ** 2).sum()) / (v @ v))
-        a.tables.setdefault("fl_funds", []).append({"name": name, "together": float(np.corrcoef(u, v)[0, 1]), "beta": b, "low": b - 1.645 * se, "high": b + 1.645 * se, "made": float((t["y"] - t["m"]).mean() * per)})
+        a.tables.setdefault("fl_funds", []).append({"name": name, "together": float(np.corrcoef(u, v)[0, 1]), "beta": b, "low": b - 1.645 * se, "high": b + 1.645 * se, "made": float((t["y"] - t["m"]).mean() * per), "cost": (market.about().get(name) or {}).get("cost")})
     if "fl_funds" not in a.tables:
         raise ValueError("No fund here has as many days in common with it")
     rows = sorted(a.tables["fl_funds"], key=lambda x: -x["together"])

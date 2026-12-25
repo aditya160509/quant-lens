@@ -31,7 +31,7 @@ INPUTS["try"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""), WINDOW, ESTI
 
 
 def measures(c: Ctx, refs: list[str], w: np.ndarray, x: np.ndarray, market: np.ndarray, idle: np.ndarray, replays: list[tuple[str, float]]) -> dict[str, float | None]:
-    cov = covariance(x, c.p["estimator"], c.p["half_life"])
+    cov = covariance(x, c.p["estimator"], c.p["half_life"], refs, c.dates[-len(x) :])
     mix = x @ w + idle * (1 - w.sum())
     share = risk.shares(cov, w)
     limit, short = risk.loss_now(mix, "scaled", 0.95)
@@ -72,7 +72,7 @@ def whatif(c: Ctx, o: dict) -> Answer:
     was, new = pair
     names = [("volatility", "Volatility", PCT), ("loss", "Daily loss, 1 day in 20", PCT), ("short", "Average of those days", PCT), ("beta", "Market beta", RATIO), ("fall", "Worst fall in these days", PCT), ("crisis", "Worst crisis", PCT), ("bets", "Bets by risk", RATIO), ("largest", "Largest share of the risk", PCT), ("cash", "Cash", PCT)]
     a.tables["whatif"] = [{"key": k, "measure": label, "now": was[k], "then": new[k], "unit": unit, "why": new["crisis_name"] if k == "crisis" else ""} for k, label, unit in names]
-    cov = covariance(x[-n:], c.p["estimator"], c.p["half_life"])
+    cov = covariance(x[-n:], c.p["estimator"], c.p["half_life"], refs, c.dates[-n:])
     s0, s1 = risk.shares(cov, now), risk.shares(cov, then)
     a.tables["whatif_weights"] = [{"ref": k, "name": nm, "now": now[j], "then": then[j], "money": (then[j] - now[j]) * b.value, "risk_now": s0[j], "risk_then": s1[j]} for j, (k, nm) in enumerate(zip(refs, whole.names))]
     idle_all, start = c.cash, c.start

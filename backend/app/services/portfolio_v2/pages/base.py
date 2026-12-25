@@ -178,7 +178,7 @@ class Ctx:
 
     @cached_property
     def cov(self) -> np.ndarray:
-        return covariance(self.x, self.p.get("estimator", "ledoit_wolf"), self.p.get("half_life", 63))
+        return covariance(self.x, self.p.get("estimator", "ledoit_wolf"), self.p.get("half_life", 63), self.book.refs, self.dates[-len(self.x) :])
 
     @cached_property
     def cash(self) -> np.ndarray:

@@ -318,27 +318,36 @@ def moved(c: Ctx, o_: dict) -> Answer:
     return a
 
 
-@card("exposure", "fe_funds", {"fe_funds": out("Funds like this one", "faFunds", name=("Fund", TEXT, "group"), apart=("Likely gap in a year", PCT, "value"), together=("Move together", RATIO, "value"), made=("Return a year", PCT, "value"), mine=("Yours", PCT, "was"))}, (Opt("days", "Days", 504, 252, 2520, 21, unit="days"), Opt("count", "Shown", 10, 3, 40, 1)))
+@card("exposure", "fe_funds", {"fe_funds": out("Funds like this one", "faFunds", name=("Fund", TEXT, "group"), apart=("Likely gap in a year", PCT, "value"), together=("Move together", RATIO, "value"), made=("Return a year", PCT, "value"), mine=("Yours", PCT, "was"), cost=("Costs a year", PCT, "value"))}, (Opt("days", "Days", 504, 252, 2520, 21, unit="days"), Opt("count", "Shown", 10, 3, 40, 1), Opt("cheap", "Only cheaper than my fund", False, kind="switch")))
 def funds(c: Ctx, o_: dict) -> Answer:
-    """Every fund with prices here by how far its return is likely to end from this one's in a year, from the difference in exposures alone. What a fund costs is not in any file here, so look that up before you switch."""
+    """Every fund with prices here by how far its return is likely to end from this one's in a year, from the difference in exposures alone. What each costs a year is what it says today."""
     a = Answer()
     o, fc, s = today(c)
     t = tools(o)
     b, _, known = by_returns(o, t.r, len(o.m.dates) - 1, int(o_["days"]))
     q = subject(c)
     mine = pd.Series(q.r, q.dates).reindex(o.m.dates).to_numpy()[-int(o_["days"]) :]
+    said = market.about()
+    price = lambda k: (said.get(k) or {}).get("cost")
+    held = {k: v for k, v in q.holds.items() if price(k) is not None}
+    share = sum(abs(v) for v in held.values())
+    pays = sum(abs(v) * price(k) for k, v in held.items()) / share if share else None
+    if o_["cheap"] and pays is None:
+        raise ValueError("What you hold has no yearly cost here, so no fund can be cheaper" if said else f"What a fund costs {market.ABOUT}")
     rows = []
     for j in np.flatnonzero(known):
+        if o_["cheap"] and not (price(t.names[j]) is not None and price(t.names[j]) < pays):
+            continue
         if len(q.holds) == 1 and t.names[j] in q.holds:
             continue
         d, y = s.b - b[j], t.r[-int(o_["days"]) :, j]
         ok = np.isfinite(y) & np.isfinite(mine)
         if ok.sum() > 120:
-            rows.append({"name": t.names[j], "apart": float(np.sqrt(max(d @ fc.cov[0] @ d, 0) * YEAR)), "together": float(np.corrcoef(y[ok], mine[ok])[0, 1]), "made": float(y[ok].mean() * YEAR), "mine": float(mine[ok].mean() * YEAR)})
+            rows.append({"name": t.names[j], "apart": float(np.sqrt(max(d @ fc.cov[0] @ d, 0) * YEAR)), "together": float(np.corrcoef(y[ok], mine[ok])[0, 1]), "made": float(y[ok].mean() * YEAR), "mine": float(mine[ok].mean() * YEAR), "cost": price(t.names[j])})
     if not rows:
-        raise ValueError("No funds have prices here for as many days")
+        raise ValueError("No fund here is cheaper" if o_["cheap"] else "No funds have prices here for as many days")
     a.tables["fe_funds"] = sorted(rows, key=lambda x: x["apart"])[: o_["count"]]
-    a.detail = {"nearest": a.tables["fe_funds"][0]["name"], "apart": a.tables["fe_funds"][0]["apart"], "of": len(rows)}
+    a.detail = {"nearest": a.tables["fe_funds"][0]["name"], "apart": a.tables["fe_funds"][0]["apart"], "of": len(rows), "pays": pays, "cost": a.tables["fe_funds"][0]["cost"]}
     return a
 
 

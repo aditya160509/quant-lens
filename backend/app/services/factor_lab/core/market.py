@@ -48,6 +48,20 @@ def known_names() -> dict[str, tuple[str, str]]:
     return _names(str(path), path.stat().st_mtime_ns) if path.exists() else {}
 
 
+@lru_cache(maxsize=1)
+def _about(path: str, stamp: int) -> dict[str, dict]:
+    return {r["ticker"]: r for r in pl.read_parquet(path).to_dicts()}
+
+
+def about() -> dict[str, dict]:
+    """Where each name is listed, its industry and what a fund costs a year, as they are today. Empty without the file."""
+    path = FILES / "about.parquet"
+    return _about(str(path), path.stat().st_mtime_ns) if path.exists() else {}
+
+
+ABOUT = "is not on this computer. Run scripts/company_files.py about to download it"
+
+
 def sector_of() -> dict[str, str]:
     """The sector of each name: from the fundamentals file, else from the list that comes with the factor files."""
     return {t: s for t, (_, s) in known_names().items()} | data_loader.sectors()
@@ -194,6 +208,27 @@ class Market:
         return sorted({of[n] for n in self.names if n in of})
 
     @cached_property
+    def industries(self) -> np.ndarray:
+        """A number for each name's industry. One with fewer than five names here goes with the rest of its sector."""
+        said, sectors = about(), sector_of()
+        if not any(r.get("industry") for r in said.values()):
+            raise ValueError(f"The industry of each name {ABOUT}")
+        of = [(said.get(n) or {}).get("industry") or "" for n in self.names]
+        many = {k: of.count(k) for k in set(of)}
+        labels = [k if k and many[k] >= 5 else f"The rest of {sectors.get(n, 'all')}" for k, n in zip(of, self.names, strict=True)]
+        at = {k: i for i, k in enumerate(sorted(set(labels)))}
+        return np.array([at[k] for k in labels])
+
+    @cached_property
+    def nyse(self) -> np.ndarray:
+        """Which names are listed on the New York Stock Exchange today."""
+        said = about()
+        its = np.array([(said.get(n) or {}).get("exchange") == "NYSE" for n in self.names])
+        if not said:
+            raise ValueError(f"Where each name is listed {ABOUT}")
+        return its
+
+    @cached_property
     def at(self) -> dict[str, int]:
         return {n: i for i, n in enumerate(self.names)}
 
@@ -303,8 +338,8 @@ def market(which: str = "share") -> Market:
 
 def version() -> tuple:
     """What every kept answer goes by: the files it came from, and the names and days looked at."""
-    names, v = FILES / "names.parquet", view()
-    return (*(() if v == WHOLE else (v,)), *data_loader.source_version(), names.stat().st_mtime_ns if names.exists() else 0, data_loader.FUNDAMENTALS.stat().st_mtime_ns if data_loader.FUNDAMENTALS.exists() else 0)
+    v = view()
+    return (*(() if v == WHOLE else (v,)), *data_loader.source_version(), *(p.stat().st_mtime_ns if p.exists() else 0 for p in (FILES / "names.parquet", FILES / "about.parquet")), data_loader.FUNDAMENTALS.stat().st_mtime_ns if data_loader.FUNDAMENTALS.exists() else 0)
 
 
 def label(name: str) -> str:

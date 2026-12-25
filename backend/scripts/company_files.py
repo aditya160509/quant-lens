@@ -1,9 +1,9 @@
 """Company figures as they were first filed, and the splits and dividends that market value on a past day needs. Free, from the SEC and Yahoo.
 
     .venv/bin/python scripts/company_files.py                 # everything, for the names in factor_files/names.parquet
-    .venv/bin/python scripts/company_files.py statements
+    .venv/bin/python scripts/company_files.py statements about hours
 
-Writes backend/data/factor_files/statements.parquet and actions.parquet. A figure that was corrected later stands twice, each time with the day it became known."""
+Writes statements, actions, about (where each name is listed, its industry, what each fund costs) and hours (closes by the hour, two years) into backend/data/factor_files. A figure that was corrected later stands twice, each time with the day it became known."""
 
 from __future__ import annotations
 
@@ -212,6 +212,66 @@ def actions() -> str:
     return f"actions: {t['ticker'].nunique()} names, {(t['split'] != 1).sum()} splits"
 
 
+EXCHANGES = {"N": "NYSE", "A": "NYSE American", "P": "NYSE Arca", "Z": "Cboe", "V": "IEX"}
+
+
+def _said(ticker: str) -> tuple[str, str | None, float | None]:
+    import yfinance as yf
+
+    for wait in (0, 3, 10):
+        time.sleep(wait)
+        try:
+            x = yf.Ticker(ticker.replace("_", "-")).info
+            cost = x.get("netExpenseRatio")
+            return ticker, x.get("industry"), cost / 100 if cost is not None else None
+        except Exception:  # noqa: S112 - the library raises many kinds; the name stays without them
+            continue
+    return ticker, None, None
+
+
+def about() -> str:
+    """Where each share is listed today, from Nasdaq's public list of symbols, with its industry and the yearly cost of each fund, from Yahoo."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from app.services.factor_lab.core.market import FUNDS
+
+    where: dict[str, str] = {}
+    for file in ("nasdaqlisted", "otherlisted"):
+        with urllib.request.urlopen(urllib.request.Request(f"https://www.nasdaqtrader.com/dynamic/SymDir/{file}.txt", headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
+            for line in r.read().decode().splitlines()[1:]:
+                cells = line.split("|")
+                if len(cells) > 6:
+                    where[re.sub(r"[.\-$]", "_", cells[0])] = "Nasdaq" if file == "nasdaqlisted" else EXCHANGES.get(cells[2], cells[2])
+    names = [*pd.read_parquet(HOME / "names.parquet")["ticker"], *sorted(FUNDS)]
+    with ThreadPoolExecutor(4) as pool:
+        t = pd.DataFrame(list(pool.map(_said, names)), columns=["ticker", "industry", "cost"])
+    t["exchange"] = t["ticker"].map(where)
+    t.to_parquet(HOME / "about.parquet", index=False)
+    return f"about: {t['exchange'].notna().sum()} listings, {t['industry'].notna().sum()} industries, {t['cost'].notna().sum()} fund costs, of {len(t)} names"
+
+
+def _hours(ticker: str) -> pd.Series | None:
+    got = fetch(f"{YAHOO}/{ticker.replace('_', '-')}?range=730d&interval=60m", 0.05)
+    try:
+        r = got["chart"]["result"][0]
+        s = pd.Series(r["indicators"]["quote"][0]["close"], pd.to_datetime(r["timestamp"], unit="s", utc=True).tz_convert("America/New_York").tz_localize(None), dtype="float32", name=ticker)
+    except (KeyError, TypeError, IndexError, ValueError):
+        return None
+    s = s[s.index.minute == 30]  # a quote at the close stands beside the bars
+    return s[~s.index.duplicated(keep="last")].dropna()
+
+
+def hours() -> str:
+    """The close of each trading hour over the past two years, as far as Yahoo keeps them. Adjusted for splits, not for dividends."""
+    names = list(pd.read_parquet(HOME / "names.parquet")["ticker"])
+    with ThreadPoolExecutor(6) as pool:
+        t = pd.concat([s for s in pool.map(_hours, names) if s is not None], axis=1, sort=True)
+    t = t[t.notna().mean(axis=1) > 0.5]
+    t.rename_axis("date").reset_index().to_parquet(HOME / "hours.parquet", index=False)
+    return f"hours: {t.shape[1]} names, {len(t):,} hours, {t.index[0]} to {t.index[-1]}"
+
+
+SETS = {"actions": actions, "statements": statements, "about": about, "hours": hours}
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["actions", "statements"]:
-        print({"actions": actions, "statements": statements}[name](), flush=True)
+    for name in sys.argv[1:] or SETS:
+        print(SETS[name](), flush=True)

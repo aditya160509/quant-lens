@@ -23,6 +23,7 @@ from ..core import (
 )
 from ..core.construction import METHODS, Infeasible, Limits
 from ..core.covariance import (
+    BY_FACTORS,
     ESTIMATORS,
     MEANS,
     black_litterman,
@@ -292,7 +293,7 @@ class Now:
         self.c, self.wide = c, widened(c)
         x, gap = self.wide.complete(slice(-c.p["window"], None), noise=True)
         self.x, self.gap = x, gap
-        self.cov = covariance(x, c.p["estimator"], c.p["half_life"])
+        self.cov = covariance(x, c.p["estimator"], c.p["half_life"], self.wide.refs, self.wide.dates[-len(x) :])
         self.idle = float(self.wide.cash[-len(x) :].mean())
         self.limits = limits_of(c, self.wide)
         self.extra = extra_of(c).at(slice(-len(x), None), np.ones(len(self.wide.refs), bool))
@@ -546,7 +547,7 @@ def walked(c: Ctx) -> dict:
     first = int(np.argmax(enough))
     L = limits_of(c, wide)
     L.current, L.turnover = None, None
-    walks = compare.walk(r, dates, list(methods_of(c)), L, recipe, c.p["every"], wide.cash, first, own=own_of(c) if c.p["method"] == "own" else None, bench=wide.benchmark)
+    walks = compare.walk(r, dates, list(methods_of(c)), L, recipe, c.p["every"], wide.cash, first, own=own_of(c) if c.p["method"] == "own" else None, bench=wide.benchmark, refs=wide.refs)
     rules = Rules(every=c.p["every"], cost=c.p["cost"] / 1e4)
     runs = {m: compare.run(r[first:], dates[first:], compare.Walk(w.targets, w.which[first:]), rules, wide.cash[first:]) for m, w in walks.items()}
     held, _ = wide.complete(slice(first, None))
@@ -623,6 +624,8 @@ def over_time(c: Ctx, o: dict) -> Answer:
 def estimates(c: Ctx, o: dict) -> Answer:
     from dataclasses import replace
 
+    from app.services.factor_lab.core.named import ready
+
     a, wide, recipe = Answer(), widened(c), recipe_of(c)
     r, dates = wide.returns, wide.dates
     L = limits_of(c, wide)
@@ -640,7 +643,21 @@ def estimates(c: Ctx, o: dict) -> Answer:
             said.append(math.sqrt(w @ cov @ w))
             return w
 
-        w = compare.walk(r, dates, ["min_variance"], L, replace(recipe, estimator="sample"), c.p["every"], wide.cash, first, choose)["min_variance"]
+        if e in BY_FACTORS:  # they know the names and the day, which `choose` is not told
+            try:
+                begins = int(dates.searchsorted(ready()))
+            except ValueError:  # too few names have prices here to make the model: the others are still compared
+                continue
+            if begins > first and len(r) - begins < 250:
+                continue
+            w = compare.walk(r, dates, ["min_variance"], L, replace(recipe, estimator=e), c.p["every"], wide.cash, first, refs=wide.refs)["min_variance"]
+            for i, t in enumerate(w.days):
+                full = np.isfinite(r[t - recipe.window + 1 : t + 1]).all(axis=0)
+                v = w.targets[i, full]
+                cov = covariance(r[t - recipe.window + 1 : t + 1][:, full], e, recipe.half_life, [k for k, on in zip(wide.refs, full, strict=True) if on], dates[t - recipe.window + 1 : t + 1])
+                said.append(math.sqrt(v @ cov @ v))
+        else:
+            w = compare.walk(r, dates, ["min_variance"], L, replace(recipe, estimator="sample"), c.p["every"], wide.cash, first, choose)["min_variance"]
         run = compare.run(r[first:], dates[first:], compare.Walk(w.targets, w.which[first:]), Rules(every=c.p["every"], cost=0), wide.cash[first:])
         cuts = [t - first for t in w.days] + [len(run.returns)]
         z = np.array([run.returns[a_ + 2 : b_ + 1].sum() / (s * math.sqrt(max(b_ - a_ - 1, 1))) for a_, b_, s in zip(cuts, cuts[1:], said) if b_ - a_ > 5])

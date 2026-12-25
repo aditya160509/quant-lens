@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from itertools import combinations
 
@@ -14,7 +15,7 @@ from app.services.shared import metrics as M
 
 from .aims import Aim
 from .construction import Limits, weights
-from .covariance import covariance, expected
+from .covariance import BY_FACTORS, covariance, expected
 from .methods import Extra
 from .simulate import Rules, Run, calendar, simulate
 
@@ -52,10 +53,14 @@ def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float 
     return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own, aim=recipe.aim, bench=bench, idle=cash, extra=extra or recipe.extra)
 
 
-def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None, own=None, bench: np.ndarray | None = None) -> dict[str, Walk]:
+def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None, own=None, bench: np.ndarray | None = None, refs: Sequence[str] = ()) -> dict[str, Walk]:
     """Choose weights again at the end of each period, from the `window` days before. A holding joins once it has a full window. `choose(method, x, limits)` replaces the built-in methods; `own(x, which, day, held)` answers for the method called own."""
     days, n = returns.shape
     first = recipe.window - 1 if first is None else first
+    if recipe.estimator in BY_FACTORS:  # the model has no word on the days before it began
+        from app.services.factor_lab.core.named import ready
+
+        first = max(first, int(dates.searchsorted(ready())))
     at = [first, *(t for t in np.flatnonzero(calendar(dates, every)) if t > first)] if first < days else []
     seen = np.cumsum(np.isfinite(returns), axis=0)
     out = {m: Walk(np.zeros((len(at), n)), np.full(days, -1)) for m in methods}
@@ -65,7 +70,7 @@ def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limit
         full = seen[t] - (seen[a - 1] if a > 0 else 0) == recipe.window
         idle = float(cash[a : t + 1].mean()) if cash is not None else 0.0
         x = returns[a : t + 1][:, full]
-        cov = covariance(x, recipe.estimator, recipe.half_life) if full.any() else None
+        cov = covariance(x, recipe.estimator, recipe.half_life, [refs[j] for j in np.flatnonzero(full)] if refs else (), dates[a : t + 1]) if full.any() else None
         for m in methods:
             w = out[m]
             w.which[t:] = k

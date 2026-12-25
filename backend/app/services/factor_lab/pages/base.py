@@ -50,7 +50,7 @@ RECIPE = (
     inp("Names", "most", "Only the names that trade most", 0, 0, 5000, 50, help="0 for all"), inp("Names", "dollars", "Least traded a day", 1.0, 0, 1000, 0.5, unit="$M"),
     inp("Names", "sector", "Only one sector", "", kind="text"),
     inp("Groups", "groups", "Groups", 5, 2, 20), inp("Groups", "weight", "Weights in a group", "equal", kind="choice", choices=(("equal", "Equal"), ("rank", "By rank"), ("traded", "By dollars traded"))),
-    inp("Groups", "cap", "Most in one name", 1.0, 0.005, 1, 0.005, kind="share"), inp("Groups", "neutral", "Take out", "none", kind="choice", choices=(("none", "Nothing"), ("sector", "Sector"), ("beta", "Beta"), ("size", "Dollars traded"), ("all", "Sector, beta and dollars traded"))),
+    inp("Groups", "cap", "Most in one name", 1.0, 0.005, 1, 0.005, kind="share"), inp("Groups", "neutral", "Take out", "none", kind="choice", choices=(("none", "Nothing"), ("sector", "Sector"), ("industry", "Industry"), ("beta", "Beta"), ("size", "Dollars traded"), ("all", "Sector, beta and dollars traded"))),
     inp("Trading", "every", "Change", "month", kind="choice", choices=(("week", "Every week"), ("month", "Every month"), ("quarter", "Every quarter"))),
     inp("Trading", "delay", "Days from score to trade", 1, 1, 21, unit="days"), inp("Trading", "cost", "Cost of a trade", 5.0, 0, 200, 0.5, unit="bps"),
 )
@@ -204,7 +204,7 @@ def _state() -> tuple:
     from ..core import ideas, statements
 
     paths = [Path(f"{p}{end}") for p in (ideas.DB_PATH, store.DB_PATH, studio.DB_PATH) for end in ("", "-wal")]
-    paths += [statements.FILED, statements.QUOTED, *(published.FILES / f"{n}.parquet" for n in ("shorts", "world", "assets", "managers"))]
+    paths += [statements.FILED, statements.QUOTED, *(published.FILES / f"{n}.parquet" for n in ("shorts", "world", "assets", "managers", "releases", "hours"))]
     return (market.version(), published.version(), *((p.stat().st_mtime_ns, p.stat().st_size) if p.exists() else 0 for p in paths))
 
 

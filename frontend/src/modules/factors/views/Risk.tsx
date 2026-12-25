@@ -47,11 +47,11 @@ const Bias = ({ rows, r, c }: { rows: ViewProps["rows"]; r: string; c: string })
 export function RiskYears({ rows, result }: ViewProps) { return <Card result={result} card="fr_check">{() => <Bias rows={rows} r="kind" c="year" />}</Card>; }
 export function RiskCrises({ rows, result }: ViewProps) { return <Card result={result} card="fr_check">{() => <Bias rows={rows} r="crisis" c="kind" />}</Card>; }
 
-type Contest = { best: string; calmest: string; calmest_swing: number; ours: number; of: number; periods: number };
+type Contest = { best: string; calmest: string; calmest_swing: number; ours: number; tied: boolean; of: number; periods: number };
 export function RiskModels({ rows, result, spec }: ViewProps) {
   const d = found<Contest>(result, "fr_models");
-  return <Card result={result} card="fr_models">{() => d ? <><Leads items={[[`${d.ours} of ${d.of}`, "Our model's place"], [p1(d.calmest_swing), `Swing of the calmest mix, by ${d.calmest.charAt(0).toLowerCase()}${d.calmest.slice(1)}`]]} />
-    <Grid rows={rows} fields={spec?.fields} on={(r) => r.model === "Our model"} cols={["model", { key: "loss", write: (v) => Number(v).toFixed(3) }, { key: "bias", write: f2 }, { key: "picked", write: f2 }, { key: "least", write: p1 }]} /></> : null}</Card>;
+  return <Card result={result} card="fr_models">{() => d ? <><Leads items={[[`${d.ours} of ${d.of}`, d.tied && d.ours > 1 ? "Our model's place, level with the best" : "Our model's place"], [p1(d.calmest_swing), `Swing of the calmest mix, by ${d.calmest.charAt(0).toLowerCase()}${d.calmest.slice(1)}`]]} />
+    <Grid rows={rows} fields={spec?.fields} on={(r) => r.model === "Our model"} cols={["model", { key: "loss", write: (v) => Number(v).toFixed(3) }, { key: "behind", write: (v, r) => (Number(v) ? `${Number(v).toFixed(3)} ± ${Number(r?.chance).toFixed(3)}` : "–") }, { key: "bias", write: f2 }, { key: "picked", write: f2 }, { key: "least", write: p1 }]} /></> : null}</Card>;
 }
 
 export function RiskExplains({ rows, result }: ViewProps) {

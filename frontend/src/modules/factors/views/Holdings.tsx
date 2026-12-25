@@ -10,7 +10,7 @@ import type { ViewProps } from "@/modules/research/outputs/types";
 import { useOpenFactor } from "../FactorPick";
 
 type Rows = ViewProps["rows"];
-const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: unknown) => signed(v, 1), s2 = (v: number) => `${v > 0.004 ? "+" : ""}${v.toFixed(2).replace(/^-(?=0\.00$)/, "")}`;
+const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), p2 = (v: unknown) => (v === null ? "–" : pct(v, 2)), s1 = (v: unknown) => signed(v, 1), s2 = (v: number) => `${v > 0.004 ? "+" : ""}${v.toFixed(2).replace(/^-(?=0\.00$)/, "")}`;
 const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 const grid = (rows: Rows, r: string, c: string, v: string) => { const rs = [...new Set(rows.map((x) => String(x[r])))], cs = [...new Set(rows.map((x) => String(x[c])))], at = new Map(rows.map((x) => [`${x[r]}|${x[c]}`, x[v] as number | null])); return { rows: rs, cols: cs, values: rs.map((a) => cs.map((b) => at.get(`${a}|${b}`) ?? null)) }; };
 const Choose = ({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) => <select className="input sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((n) => <option key={n}>{n}</option>)}</select>;
@@ -67,8 +67,8 @@ export function MovedView({ rows, result, spec }: ViewProps) {
     <Grid rows={rows} fields={spec?.fields} cols={["name", { key: "was", write: (v) => s2(Number(v)) }, { key: "now", write: (v) => s2(Number(v)) }, { key: "prices", heat: true, write: (v) => s2(Number(v)) }, { key: "trades", heat: true, write: (v) => s2(Number(v)) }, { key: "scores", heat: true, write: (v) => s2(Number(v)) }]} />{d.traded ? null : <Say>No trades are known, so the holdings are taken to have been left alone.</Say>}</> : null}</Card>;
 }
 export function FundsView({ rows, result, spec }: ViewProps) {
-  const d = found<{ nearest: string; apart: number }>(result, "fe_funds");
-  return <Card result={result} card="fe_funds">{() => d ? <><Leads items={[[d.nearest, `Likely to end ${p1(d.apart)} away in a year`]]} /><Grid rows={rows} fields={spec?.fields} cols={["name", { key: "apart", write: p1 }, { key: "together", heat: true, write: f2 }, { key: "made", tone: true, write: s1 }]} /></> : null}</Card>;
+  const d = found<{ nearest: string; apart: number; pays: number | null }>(result, "fe_funds"), [o, set] = useOptions("fe_funds", result);
+  return <Card result={result} card="fe_funds">{() => d ? <>{d.pays === null ? null : <div className="pf-top"><button type="button" className="btn sm" aria-pressed={Boolean(o.cheap)} onClick={() => set({ cheap: !o.cheap })}>Only cheaper</button></div>}<Leads items={[[d.nearest, `Likely to end ${p1(d.apart)} away in a year`], ...(d.pays === null ? [] : [[p2(d.pays), "Yours costs a year"] as [string, string]])]} /><Grid rows={rows} fields={spec?.fields} cols={["name", { key: "apart", write: p1 }, { key: "cost", write: p2 }, { key: "together", heat: true, write: f2 }, { key: "made", tone: true, write: s1 }]} /></> : null}</Card>;
 }
 
 type Share = { name: string; company: string; sector: string; themes: string[]; choices: string[] };

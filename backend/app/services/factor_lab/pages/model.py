@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ..core import hidden as H
-from ..core import mine
+from ..core import mine, named
 from ..core import risk_model as R
 from ..core.market import label
 from ..core.risk_model import Spec
@@ -88,19 +88,9 @@ def held(c: Ctx) -> Held:
 
 
 def by_returns(o: R.Model, r: np.ndarray, day: int, window: int = 504) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Exposures of what the model has no figures for, from a regression of its returns on the factors' over the days before. A little is taken off so that a short record says little."""
+    """Exposures of what the model has no figures for, from its returns over the days before."""
     a = max(day + 1 - window, o.begin)
-    f, b, own, known = o.f[a : day + 1], np.zeros((r.shape[1], o.f.shape[1])), np.zeros(r.shape[1]), np.zeros(r.shape[1], bool)
-    for j in range(r.shape[1]):
-        y = r[a : day + 1, j]
-        ok = np.isfinite(y)
-        if ok.sum() < 126:
-            continue
-        x = f[ok]
-        scale = (x**2).sum(0)
-        b[j] = np.linalg.solve(x.T @ x + np.diag(0.02 * scale + 1e-12), x.T @ y[ok])
-        own[j], known[j] = ((y[ok] - x @ b[j]) ** 2).mean(), True
-    return b, own, known
+    return named.by_returns(o.f[a : day + 1], r[a : day + 1])
 
 
 @dataclass(frozen=True)
@@ -247,7 +237,7 @@ def check(c: Ctx, o_: dict) -> Answer:
 MODELS = {"ours": "Our model", "plain": "Past links as they were", "shrunk": "Shrunk (Ledoit and Wolf)", "one": "Shrunk to one correlation", "hidden": "Ten hidden factors", "both": "Our model and shrunk, half each"}
 
 
-@card("risk", "fr_models", {"fr_models": out("Against other models", "faRiskModels", model=("Model", TEXT, "group"), loss=("Loss", RATIO, "value"), bias=("Bias, random mixes", RATIO, "value"), picked=("Bias, optimised mixes", RATIO, "value"), least=("Swing of its least risky mix", PCT, "value"), best=("Best", BOOL, "group"))},
+@card("risk", "fr_models", {"fr_models": out("Against other models", "faRiskModels", model=("Model", TEXT, "group"), loss=("Loss", RATIO, "value"), bias=("Bias, random mixes", RATIO, "value"), picked=("Bias, optimised mixes", RATIO, "value"), least=("Swing of its least risky mix", PCT, "value"), best=("Best", BOOL, "group"), behind=("Behind the best", RATIO, "value"), chance=("Give or take", RATIO, "low"))},
       (Opt("names", "Names", 150, 30, 400, 10), Opt("window", "Past days used by the others", 756, 252, 1260, 21, unit="days")))
 def contest(c: Ctx, o_: dict) -> Answer:
     """Each model forecasts the same mixes of the same names at the end of each quarter, and is judged on the quarter after. The loss is lowest for the model whose forecasts were closest. The last figure is how much each model's own least risky mix really swung: lower is better."""
@@ -298,11 +288,13 @@ def contest(c: Ctx, o_: dict) -> Answer:
         raise ValueError("Too few names have a whole record")
     rows = [{"model": MODELS[k], "loss": float(np.mean(v["loss"])), "bias": float(np.sqrt(np.mean(np.square(v["z"])))), "picked": float(np.sqrt(np.mean(np.square(v["zp"])))), "least": float(np.concatenate(v["least"]).std() * np.sqrt(YEAR))} for k, v in got.items()]
     rows.sort(key=lambda x: x["loss"])
+    said = {MODELS[k]: np.array(v["loss"]) for k, v in got.items()}
     for i, x in enumerate(rows):
-        x["best"] = i == 0
+        gap = said[x["model"]] - said[rows[0]["model"]]
+        x |= {"best": i == 0, "behind": float(gap.mean()), "chance": float(1.645 * gap.std(ddof=1) / np.sqrt(len(gap)))}
     a.tables["fr_models"] = rows
     calm = min(rows, key=lambda x: x["least"])
-    a.detail = {"best": rows[0]["model"], "calmest": calm["model"], "calmest_swing": calm["least"], "ours": next(i for i, x in enumerate(rows) if x["model"] == MODELS["ours"]) + 1, "of": len(rows), "periods": len(got["ours"]["loss"]), "from": str(o.m.dates[days[0]].date()), "to": str(o.m.dates[-1].date())}
+    a.detail = {"best": rows[0]["model"], "calmest": calm["model"], "calmest_swing": calm["least"], "ours": next(i for i, x in enumerate(rows) if x["model"] == MODELS["ours"]) + 1, "tied": next(x["behind"] <= x["chance"] for x in rows if x["model"] == MODELS["ours"]), "of": len(rows), "periods": len(got["ours"]["loss"]), "from": str(o.m.dates[days[0]].date()), "to": str(o.m.dates[-1].date())}
     return a
 
 

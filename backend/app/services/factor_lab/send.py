@@ -58,12 +58,23 @@ def buys(payload: dict[str, Any]) -> list[tuple[str, float]]:
     x = np.where(B.counted(m, got.at[-1:], d.recipe), got.score[-1:], np.nan)
     place = ranks(x)
     g = np.where(np.isfinite(place), np.minimum((np.nan_to_num(place) * d.recipe.groups).astype(int), d.recipe.groups - 1), -1)
-    if d.recipe.breaks == "large":
-        g = np.where(g >= 0, B.edges(x, m.traded[got.at[-1:]], d.recipe.groups), -1)
+    if d.recipe.breaks != "all":
+        g = np.where(g >= 0, B.edges(x, m.traded[got.at[-1:]], d.recipe.groups, m.nyse if d.recipe.breaks == "nyse" else None), -1)
     size = own.sizes(d.recipe, m, got.at[-1:])
     w = B.weigh(g, np.nan_to_num(place, nan=0.5), m.traded[got.at[-1:]] if size is None else size, d.recipe, x)[0]
     its = np.flatnonzero(g[0] == d.recipe.groups - 1)
     return sorted(((m.names[j], float(w[j])) for j in its if w[j] > 0), key=lambda t: -t[1])
+
+
+def risk_model(payload: dict[str, Any]) -> dict[str, Any]:
+    """The Risk model page's settings, for Portfolio to estimate risk by."""
+    from .core import named
+    from .core.risk_model import Spec
+    from .pages import Ctx, model
+
+    s = model.spec(Ctx("risk", payload))
+    named.send(s)
+    return {"href": "/portfolio/construct?estimator=factors", "said": f"Portfolio's factor model is now {'ours' if s == Spec() else 'yours'}. Choose it under Covariance"}
 
 
 def to_portfolio(payload: dict[str, Any], name: str, count: int) -> dict[str, Any]:

@@ -25,7 +25,7 @@ from .base import (
     market,
     out,
 )
-from .unnamed import NAMED, dates_of, est, known, label, model, picked, place, weeks
+from .unnamed import NAMED, dates_of, est, known, label, model, picked, place
 
 
 @card("hidden", "fh_loads", {"fh_loads": out("Every name", "faLoads", name=("Name", TEXT, "group"), sector=("Sector", TEXT, "group"), factor=("Factor", COUNT, "x"), load=("Link", RATIO, "value"))},
@@ -303,7 +303,7 @@ def named(c: Ctx, o: dict) -> Answer:
     _, _, m, _, k = model(c)
     have = known(mk.dates[-int(c.p["days"]) :], c.p["step"])
     if not have:
-        raise ValueError("The published factors do not reach these days, or their files are not on this computer")
+        raise ValueError("Named factors are published by day, so they cannot be set beside hours" if c.p["step"] == "hour" else "The published factors do not reach these days, or their files are not on this computer")
     for key, y in have.items():
         y = y[-len(m.x) :]
         ok = np.isfinite(y)
@@ -327,5 +327,5 @@ def kinds(c: Ctx, o: dict) -> Answer:
     names, all_ = np.array(label(who, mk)), [*mk.sector_names, "Other"]
     group = mk.sectors[who]
     a.tables["fh_kinds"] = [{"kind": all_[g], "names": ", ".join(names[group == g][:40]), "count": int((group == g).sum())} for g in np.unique(group)]
-    a.detail = {"missing": list(others.table().missing) if c.p["who"] == "assets" else [], "raw": list(others.table().raw) if c.p["who"] == "assets" else [], "asked": len(picked(c)), "used": len(who), "days": len(weeks(np.zeros(int(c.p["days"])), c.p["step"]))}
+    a.detail = {"missing": list(others.table().missing) if c.p["who"] == "assets" else [], "raw": list(others.table().raw) if c.p["who"] == "assets" else [], "asked": len(picked(c)), "used": len(who), "days": len(model(c)[0])}
     return a

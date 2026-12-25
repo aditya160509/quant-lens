@@ -231,7 +231,7 @@ def pace(c: Ctx, o: dict) -> Answer:
         raise ValueError(f"Needs {recipe.window} days to learn from and a year to be judged on")
     first, L = int(np.argmax(ready)), limits_of(c, wide)
     L.current, L.turnover = None, None
-    whole = compare.walk(r, dates, [m], L, recipe, c.p["every"], wide.cash, first, own=own_of(c) if m == "own" else None, bench=wide.benchmark)[m]
+    whole = compare.walk(r, dates, [m], L, recipe, c.p["every"], wide.cash, first, own=own_of(c) if m == "own" else None, bench=wide.benchmark, refs=wide.refs)[m]
     cash, rules, got = wide.cash[first:], Rules(every=c.p["every"], cost=o["cost"] / 1e4), []
     for part in PACES:
         w = compare.paced(whole, part)

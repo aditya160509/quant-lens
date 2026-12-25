@@ -29,11 +29,11 @@ class Recipe:
     groups: int = 5
     weight: str = "equal"  # equal, rank, traded, score, value
     cap: float = 1.0  # most of a side in one name
-    neutral: str = "none"  # none, sector, beta, size, all
+    neutral: str = "none"  # none, sector, industry, beta, size, all
     every: str = "month"  # day, week, month, quarter
     delay: int = 1  # days from the score to the trade
     cost: float = 0.0005  # of every dollar traded
-    breaks: str = "all"  # whose scores set the edges of the groups: all, or the half that trades most
+    breaks: str = "all"  # whose scores set the edges of the groups: all, the half that trades most (large), or those on the New York Stock Exchange (nyse)
 
 
 @dataclass
@@ -126,14 +126,14 @@ def changes(dates: pd.DatetimeIndex, every: str) -> np.ndarray:
 
 
 def neutral(x: np.ndarray, how: str, s: Scores) -> np.ndarray:
-    """Scores with a lean taken out: each sector ranked by itself, or what a straight line on beta or size explains removed."""
+    """Scores with a lean taken out: each sector or industry ranked by itself, or what a straight line on beta or size explains removed."""
     if how == "none":
         return x
     m, out = s.m, ranks(x)
-    if how in ("sector", "all"):
-        inside = np.full_like(out, np.nan)
-        for k in range(-1, len(m.sector_names)):
-            its = m.sectors == k
+    if how in ("sector", "industry", "all"):
+        inside, kinds = np.full_like(out, np.nan), m.industries if how == "industry" else m.sectors
+        for k in range(-1, kinds.max() + 1):
+            its = kinds == k
             if its.any():
                 inside[:, its] = ranks(x[:, its])
         out = inside
@@ -170,14 +170,16 @@ def counted(m: Market, at: np.ndarray, r: Recipe) -> np.ndarray:
     return ok
 
 
-def edges(x: np.ndarray, traded: np.ndarray, k: int) -> np.ndarray:
-    """Groups whose edges are set by the half of the names that trades most, so that small names do not decide them."""
+def edges(x: np.ndarray, traded: np.ndarray, k: int, who: np.ndarray | None = None) -> np.ndarray:
+    """Groups whose edges are set by `who`, or by the half of the names that trades most, so that small names do not decide them."""
     out = np.full(x.shape, -1, np.int8)
     for a in range(len(x)):
         ok = np.isfinite(x[a])
         if ok.sum() < k:
             continue
-        big = ok & (np.nan_to_num(traded[a]) >= np.median(np.nan_to_num(traded[a][ok])))
+        big = ok & (np.nan_to_num(traded[a]) >= np.median(np.nan_to_num(traded[a][ok])) if who is None else who)
+        if big.sum() < k:
+            continue
         out[a][ok] = np.searchsorted(np.quantile(x[a][big], np.arange(1, k) / k), x[a][ok], side="right")
     return out
 
@@ -235,8 +237,8 @@ def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores |
     start = at + r.delay
     live = start < len(m.dates) - 1
     group = np.where(np.isfinite(place) & np.isfinite(m.level[np.minimum(start, len(m.dates) - 1)]), np.minimum((np.nan_to_num(place) * r.groups).astype(int), r.groups - 1), -1).astype(np.int8)
-    if r.breaks == "large":
-        group = np.where(group >= 0, edges(x, m.traded[at], r.groups), -1).astype(np.int8)
+    if r.breaks != "all":
+        group = np.where(group >= 0, edges(x, m.traded[at], r.groups, m.nyse if r.breaks == "nyse" else None), -1).astype(np.int8)
     weight = weigh(group, np.nan_to_num(place, nan=0.5), m.traded[at] if value is None else value[first:], r, x)
     returns, traded, made = _hold(m.level, start[live], group[live], weight[live], r.groups)
     begin = int(start[0])

@@ -162,12 +162,15 @@ def series(key: str) -> Series:
         raise ValueError(f"The factor files are not on this computer. {HOW}")
     if column not in t:
         raise KeyError(f"No factor called {key}")
+    daily = table("jkp_daily") if group == "jkp_usa" else None
+    if daily is not None and column in daily:  # the same factor by day, where that file is here
+        t = daily
     x = t[column].dropna()
     if end := view().end:
         x = x[:end]
         if len(x) < 24:
             raise ValueError(f"{_about(key)[0]} has no record up to {end}")
-    return Series(key, *_about(key), x.index, x.to_numpy(float), 12 if group in MONTHLY else 252, SETS[group], log().get(group, {}).get("downloaded", ""))
+    return Series(key, *_about(key), x.index, x.to_numpy(float), 12 if group in MONTHLY and t is not daily else 252, SETS[group], log().get(group, {}).get("downloaded", ""))
 
 
 def twin(key: str) -> Series | None:

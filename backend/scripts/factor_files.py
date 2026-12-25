@@ -37,7 +37,7 @@ def get(url: str, name: str, group: str) -> bytes:
     for wait in (0, 3, 9):
         time.sleep(wait)
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0" if "fred" not in url else "curl/8"}), timeout=120) as answer:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "curl/8" if "stlouisfed" in url else "Mozilla/5.0"}), timeout=120) as answer:
                 raw = answer.read()
             break
         except OSError as exc:
@@ -171,11 +171,11 @@ def q5() -> list[str]:
 
 def jkp() -> list[str]:
     out = []
-    for region in ("usa", "ind"):
-        raw = get(f"https://jkpfactors-data.s3.amazonaws.com/public/%5B{region}%5D_%5Ball_factors%5D_%5Bmonthly%5D_%5Bvw_cap%5D.zip", f"{region}_monthly.zip", "jkp")
+    for name, region, step in (("jkp_usa", "usa", "monthly"), ("jkp_ind", "ind", "monthly"), ("jkp_daily", "usa", "daily")):
+        raw = get(f"https://jkpfactors-data.s3.amazonaws.com/public/%5B{region}%5D_%5Ball_factors%5D_%5B{step}%5D_%5Bvw_cap%5D.zip", f"{region}_{step}.zip", "jkp")
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             t = pd.read_csv(z.open(next(n for n in z.namelist() if n.endswith(".csv"))))
-        out.append(keep(f"jkp_{region}", t.pivot_table(index=pd.to_datetime(t["date"]), columns="name", values="ret")))
+        out.append(keep(name, t.pivot_table(index=pd.to_datetime(t["date"]), columns="name", values="ret")))
     code = "https://raw.githubusercontent.com/bkelly-lab/ReplicationCrisis/master/GlobalFactors/"
     theme = dict(csv.reader(io.StringIO(get(f"{code}Cluster%20Labels.csv", "themes.csv", "jkp").decode())))
     rows = sheet(get(f"{code}Factor%20Details.xlsx", "details.xlsx", "jkp"), "details")
@@ -270,7 +270,22 @@ def macro() -> list[str]:
     cache = DATA / "parquet_cache"
     cache.mkdir(parents=True, exist_ok=True)
     got.rename_axis("Date").reset_index().to_parquet(cache / "macro_fred.parquet", index=False)  # where the older labs look
-    return [keep("macro", got)]
+    return [keep("macro", got), releases()]
+
+
+def releases() -> str:
+    """The day each month's inflation, output and unemployment figure first came out, from the archive of the St. Louis Fed."""
+    rows = []
+    for code, rid in {"cpiaucsl": 10, "indpro": 13, "unrate": 50}.items():
+        said = pd.to_datetime(re.findall(r"^\d{4}-\d\d-\d\d", get(f"https://alfred.stlouisfed.org/release/downloaddates?rid={rid}&ff=txt", f"release_{rid}.txt", "macro").decode("utf-8", "ignore").replace("\r", ""), re.MULTILINE)).sort_values()
+        for month in pd.period_range(said[0], said[-1], freq="M"):
+            # yearly corrections come out in the first days of a month, before its figure does; employment is out on the first Friday
+            after = said[said >= month.end_time.normalize() + pd.Timedelta(days=1 if code == "unrate" else 9)]
+            if len(after) and (after[0] - month.end_time).days < 75:
+                rows.append((code, month.start_time, after[0]))
+    t = pd.DataFrame(rows, columns=["series", "month", "known"])
+    t.to_parquet(HOME / "releases.parquet", index=False)
+    return f"releases: {len(t)} figures, from {t['known'].min().date()}"
 
 
 def shorts(years: int = 3) -> list[str]:

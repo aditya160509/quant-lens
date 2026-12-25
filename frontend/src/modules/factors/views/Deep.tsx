@@ -13,7 +13,7 @@ import { Card, day, f2, found, Grid, Leads, Pairs, pct, Say, signed, tone } from
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Find, useOpenFactor } from "../FactorPick";
 
-const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: unknown) => signed(v, 1);
+const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), p2 = (v: unknown) => (v === null ? "–" : pct(v, 2)), s1 = (v: unknown) => signed(v, 1);
 const sum = (v: number) => (v >= 1e9 ? `$${(v / 1e9).toLocaleString("en", { maximumFractionDigits: 1 })} bn` : `$${(v / 1e6).toLocaleString("en", { maximumFractionDigits: 0 })} m`);
 const days = (v: unknown) => (Number(v) < 0.1 ? "Under 0.1" : Number(v).toFixed(1));
 const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
@@ -58,7 +58,7 @@ export function WorldView({ rows, result }: ViewProps) {
 export function FollowView({ rows, result }: ViewProps) {
   const d = found<{ best: string; together: number; of: number }>(result, "fl_funds");
   return <Card result={result} card="fl_funds">{() => d ? <><Leads items={[[d.best, `Closest of ${d.of} funds`], [f2(d.together), "Moves with it, market taken out"]]} />
-    <Pairs tones b="Moves with it" format={f2} rows={rows.map((r) => ({ label: String(r.name), b: Number(r.together), note: `Exposure ${f2(r.beta)}, ${f2(r.low)} to ${f2(r.high)}. ${s1(r.made)} a year against the market` }))} /></> : null}</Card>;
+    <Pairs tones b="Moves with it" format={f2} rows={rows.map((r) => ({ label: String(r.name), b: Number(r.together), note: `Exposure ${f2(r.beta)}, ${f2(r.low)} to ${f2(r.high)}. ${s1(r.made)} a year against the market${r.cost === null ? "" : `. Costs ${p2(r.cost)} a year`}` }))} /></> : null}</Card>;
 }
 
 export function StoryView({ rows, result }: ViewProps) {

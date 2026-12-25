@@ -34,7 +34,7 @@ INPUTS["hidden"] = (
     inp("Names", "list", "Tickers", "", kind="text", needs=("who", "list")), inp("Names", "portfolio_id", "Portfolio", "", kind="text", needs=("who", "portfolio")),
     inp("Factors", "days", "Days", 504, 120, 2520, 21, unit="days"), inp("Factors", "count", "Factors used", 0, 0, 30, 1, help="0 for the number that stands above noise"),
     inp("Estimate", "how", "Estimate", "plain", kind="choice", choices=(("plain", "Plain"), ("shrunk", "Shrunk"), ("robust", "Wild days pulled in"), ("recent", "Recent days first"))), inp("Estimate", "half", "A day counts half after", 126, 10, 1260, 1, unit="days", needs=("how", "recent")),
-    inp("Estimate", "scale", "Each name", "correlation", kind="choice", choices=(("correlation", "At the same swings"), ("covariance", "At its own swings"))), inp("Estimate", "step", "Returns", "day", kind="choice", choices=(("day", "By day"), ("week", "By week"))),
+    inp("Estimate", "scale", "Each name", "correlation", kind="choice", choices=(("correlation", "At the same swings"), ("covariance", "At its own swings"))), inp("Estimate", "step", "Returns", "day", kind="choice", choices=(("day", "By day"), ("week", "By week"), ("hour", "By hour, two years at most"))),
 )
 NAMED = {"french:Mkt-RF": "the market", "french:SMB": "small companies", "french:HML": "value", "french:RMW": "profitability", "french:CMA": "low investment", "french:Mom": "momentum"}
 
@@ -86,23 +86,47 @@ def est(c: Ctx) -> tuple:
 
 def weeks(r: np.ndarray, step: str) -> np.ndarray:
     """Returns over five days at a time, counted back from the last."""
-    if step == "day":
+    if step in ("day", "hour"):
         return r
     r = r[len(r) % 5 :]
     return np.prod(1 + r.reshape(-1, 5, *r.shape[1:]), axis=1) - 1
 
 
+@lru_cache(maxsize=2)
+def _hours(path: str, stamp: int, end: str) -> pd.DataFrame:
+    t = pd.read_parquet(path).set_index("date").sort_index()
+    return (t[: f"{end} 23:59"] if end else t).ffill(limit=2).pct_change(fill_method=None)
+
+
+def hours() -> pd.DataFrame:
+    """Returns by the hour. The first of a day holds the night before it."""
+    path = published.FILES / "hours.parquet"
+    if not path.exists():
+        raise ValueError("Prices by the hour are not on this computer. Run scripts/company_files.py hours to download them")
+    return _hours(str(path), path.stat().st_mtime_ns, market.view().end)
+
+
+def _by_hour(m, names: np.ndarray, days: int) -> tuple[np.ndarray, np.ndarray]:
+    """The returns of the hours of the last days, and of which names."""
+    t = hours()
+    t = t[t.index.normalize() >= t.index.normalize().unique()[-min(days, t.index.normalize().nunique() - 1)]]
+    its = np.array([j for j in names if m.names[j] in t.columns and t[m.names[j]].notna().mean() >= 0.98], int)
+    if len(its) < 8:
+        raise ValueError("Fewer than eight of these names have prices by the hour here")
+    return np.nan_to_num(t[[m.names[j] for j in its]].to_numpy(float)), its
+
+
 @lru_cache(maxsize=16)
 def _model(version: tuple, assets: bool, names: tuple, days: int, est_: tuple, step: str) -> tuple[np.ndarray, np.ndarray, H.Model, H.Counts]:
     m = others.table() if assets else market.market()
-    r, who = H.whole(m, np.array(names), days)
+    r, who = _by_hour(m, np.array(names), days) if step == "hour" else H.whole(m, np.array(names), days)
     r = weeks(r, step)
     if r.shape[1] < 8 or r.shape[0] < 60:
         raise ValueError("Needs eight names with sixty returns each")
     found = H.fit(r, *est_)
     year = int(np.flatnonzero(m.dates.year == m.dates[-1].year)[0])  # the same names at the turn of the year hold each factor's side still
     old = np.nan_to_num(np.asarray(m.r)[max(year - days, 0) : year][:, who]).astype(float)
-    if len(old) > 100:
+    if len(old) > 100 and step != "hour":
         found = H.steady(found, H.fit(weeks(old, step), *est_))
     return r, who, found, H.count(found)
 
@@ -115,6 +139,8 @@ def model(c: Ctx) -> tuple[np.ndarray, np.ndarray, H.Model, H.Counts, int]:
 
 def dates_of(c: Ctx, rows: int) -> pd.DatetimeIndex:
     """The last day of each return the factors were found from."""
+    if c.p["step"] == "hour":
+        return hours().index[-rows:]
     return place(c).dates[:: -5 if c.p["step"] == "week" else -1][:rows][::-1]
 
 
@@ -146,7 +172,7 @@ def strength(c: Ctx, o: dict) -> Answer:
 
 def known(dates: pd.DatetimeIndex, step: str = "day") -> dict[str, np.ndarray]:
     """Factors with names on the same days, where the files reach them."""
-    if (t := published.table("french")) is None:
+    if step == "hour" or (t := published.table("french")) is None:  # nobody publishes them by the hour
         return {}
     got = {k: weeks(t[k.split(":")[1]].reindex(dates).to_numpy(float), step) for k in NAMED if k.split(":")[1] in t}
     return {k: v for k, v in got.items() if np.isfinite(v).sum() > 100}
@@ -191,7 +217,7 @@ def what(c: Ctx, o: dict) -> Answer:
             name = f"{names[order[0]]} and {names[order[1]]} against {names[order[-1]]}"
         if any(x["name"] == name for x in rows):  # two factors part the same sectors: their names tell them apart
             name = f"{names[order[0]]} and {names[order[1]]} against {names[order[-1]]} and {names[order[-2]]}"
-        rows.append({"factor": i + 1, "name": name, "share": float(m.value[i] / m.value.sum()), "up": ", ".join(names[order[:5]]), "down": "" if one_way else ", ".join(names[order[::-1][:5]]), "like": (("" if alike > 0 else "The opposite of ") + best) if best and abs(alike) > 0.25 else "Nothing named", "alike": abs(alike) if best else None, "named": explained, "stays": float(back[i])})
+        rows.append({"factor": i + 1, "name": name, "share": float(m.value[i] / m.value.sum()), "up": ", ".join(names[order[:5]]), "down": "" if one_way else ", ".join(names[order[::-1][:5]]), "like": (("" if alike > 0 else "The opposite of ") + best) if best and abs(alike) > 0.25 else "Nothing named" if have else "Not known by the hour", "alike": abs(alike) if best else None, "named": explained, "stays": float(back[i])})
     a.tables["fh_what"] = rows
     a.detail = {"first": rows[0]["name"][0].lower() + rows[0]["name"][1:] if rows else None, "first_share": rows[0]["share"] if rows else None, "firm": sum(x["stays"] >= 0.8 for x in rows), "of": n}
     return a
