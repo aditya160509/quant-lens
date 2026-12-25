@@ -29,7 +29,7 @@ export function NameLimits({ rows, result }: ViewProps) {
   const [o, set] = useOptions("name_limits", result), d = found<Limited>(result, "name_limits"), text = (r: Row, v: unknown) => (r.unit === "ratio" ? f2(v) : pct(v, 1));
   return <Card result={result} card="name_limits">{() => d ? <>
     <Dial label="Most in one name" value={Number(o.one)} min={0} max={50} step={1} times={100} unit="%" onChange={(one) => set({ one })} />
-    <table className="ch-rows"><thead><tr><th scope="col" /><th scope="col">Without limits</th><th scope="col">With them</th></tr></thead><tbody>{rows.map((r) => <tr key={String(r.key)}><th scope="row">{String(r.measure)}</th><td>{text(r, r.now)}</td><td>{text(r, r.then)}</td></tr>)}</tbody></table>
+    <table className="ch-rows pf-few"><thead><tr><th scope="col" /><th scope="col">Without limits</th><th scope="col">With them</th></tr></thead><tbody>{rows.map((r) => <tr key={String(r.key)}><th scope="row">{String(r.measure)}</th><td>{text(r, r.now)}</td><td>{text(r, r.then)}</td></tr>)}</tbody></table>
     <Say>{`${d.who} has been as much as ${pct(d.largest, 0)}. ${d.days > 0 ? `The limits cut the portfolio on ${pct(d.days, 0)} of days and keep ${pct(d.keep, 0)} of it invested on average.` : "The limits never bind."}`}</Say>
   </> : null}</Card>;
 }

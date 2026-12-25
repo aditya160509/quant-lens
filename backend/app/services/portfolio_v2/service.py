@@ -144,7 +144,7 @@ def with_splits(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def preview(data: bytes | str, reading: str | None = None) -> dict[str, Any]:
     """What a file or pasted text would become, before anything is saved."""
-    got = importer.read(data, panel.known(), reading)
+    got = importer.read(data, panel.known() | panel.inner(), reading)
     if got["kind"] == "trades":
         got["splits"] = with_splits(got["rows"])
         doc = from_trades(Portfolio(name="Import", trades=[Trade(**r) for r in got["rows"]])) if got["rows"] else None
@@ -303,14 +303,14 @@ def exported(pid: str) -> str:
     last = b.prices.ffill().iloc[-1]
     text = io.StringIO()
     w = csv.writer(text)
-    w.writerow(["Ticker", "Shares", "Price", "Value", "Weight %", "Cost per share", "Target %", "Group", "Account"])
+    w.writerow(["Ticker", "Shares", "Price", "Value", "Weight %", "Cost per share", "Target %", "Group", "Account", "Name"])
     for h in doc.holdings:
         if h.off:
             continue
         price = float(last[h.ref])
         n = h.shares if h.shares is not None else (h.weight or 0) * doc.value / price
-        w.writerow([_plain(panel.label(h.ref) if panel.kind(h.ref) == "asset" else h.ref), f"{n:.6f}".rstrip("0").rstrip("."), f"{price:.4f}", f"{n * price:.2f}", f"{n * price / b.value * 100:.4f}", "" if h.cost is None else f"{h.cost:.4f}", "" if h.target is None else f"{h.target * 100:.4f}", _plain(h.group), _plain(h.account)])
-    w.writerow(["Cash", "", "", f"{b.cash_weight * b.value:.2f}", f"{b.cash_weight * 100:.4f}", "", "", "", ""])
+        w.writerow([_plain(panel.label(h.ref) if panel.kind(h.ref) == "asset" else h.ref), f"{n:.6f}".rstrip("0").rstrip("."), f"{price:.4f}", f"{n * price:.2f}", f"{n * price / b.value * 100:.4f}", "" if h.cost is None else f"{h.cost:.4f}", "" if h.target is None else f"{h.target * 100:.4f}", _plain(h.group), _plain(h.account), _plain(panel.label(h.ref))])
+    w.writerow(["Cash", "", "", f"{b.cash_weight * b.value:.2f}", f"{b.cash_weight * 100:.4f}", "", "", "", "", ""])
     return text.getvalue()
 
 

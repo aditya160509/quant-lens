@@ -217,7 +217,7 @@ function ResearchPanels() {
       </Panel>
       {bare ? null : <><Separator className="ws-sep" />
       <Panel id="inspector" panelRef={right.panelRef} onResize={right.onResize} defaultSize={right.defaultOpen ? 340 : 0} minSize={280} maxSize={560} collapsible collapsedSize={0}>
-        {feature ? <InspectorHost feature={feature} /> : <OverviewInspector runs={runs} />}
+        {feature ? <InspectorHost feature={feature} settings={L.inspectorClosed?.includes(feature.id)} /> : <OverviewInspector runs={runs} />}
       </Panel></>}
     </Group>
   );
@@ -443,7 +443,7 @@ function RunsPill({ runs }: { runs: RunRecord[] }) {
   return (
     <button type="button" className="runs-pill" aria-keyshortcuts="Meta+J" onClick={() => useLayout.getState().set("bottom", true, true)}>
       {live || failed ? <Dot live={live > 0} tone={failed ? "down" : null} /> : null}
-      <span>{live ? `${live} running` : `${runs.length} runs`}</span>
+      <span>{live ? `${live} running` : `${runs.length} run${runs.length === 1 ? "" : "s"}`}</span>
       {failed ? <b>{failed} failed</b> : null}
     </button>
   );

@@ -20,11 +20,11 @@ type View = "study" | "inspect";
 
 export function Inspector({ feature, run, initial = null }: { feature: FeatureSpec; run: FeatureRun; initial?: View | null }) {
   // The user's explicit choice wins; otherwise show results once there are any.
-  const [picked, setView] = useState<View | null>(initial);
+  const [picked, setView] = useState<View | null>(null);
   const selection = useSelection((s) => s.selection);
   const select = useSelection((s) => s.select);
   const running = ["submitting", "queued", "running"].includes(run.status);
-  const view: View = picked ?? (run.result ? "inspect" : "study");
+  const view: View = picked ?? initial ?? (run.result ? "inspect" : "study");
   const changedFromRun = !running && run.stale;
 
   useEffect(() => () => select(null), [feature.id, select]);

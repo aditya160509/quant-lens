@@ -46,6 +46,8 @@
 .pf-pick button[aria-checked="true"] { background: var(--hover); color: var(--text); font-weight: 550; }
 
 .pf-grid thead th { vertical-align: bottom; }
+.pf-few th { white-space: normal; line-height: 1.25; }
+.pf-few tbody th { padding-block: 5px; }
 .pf-grid .th-sort { max-width: 128px; white-space: normal; text-align: inherit; line-height: 1.25; }
 .pf-grid tr[data-click] { cursor: pointer; }
 .pf-grid tr[data-click]:hover > * { background: var(--panel-2); }
@@ -174,6 +176,7 @@
 .nav-sec button.nav-item[aria-pressed="true"] { background: var(--nav-on); color: var(--text); }
 
 @media (max-width: 760px) {
+  .pf-desk { display: none; }
   .pf-home { padding: 12px 12px 24px; }
   .pf-home .out-grid > div { grid-column: 1 / -1 !important; }
   .pf-whatif, .pf-two, .pf-form, .pf-limits { grid-template-columns: minmax(0, 1fr); }

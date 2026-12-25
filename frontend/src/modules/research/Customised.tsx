@@ -2,7 +2,7 @@
 
 import * as Popover from "@radix-ui/react-popover";
 import { RotateCcw, X } from "@/kit/icons";
-import { defaultsFor, type FormState } from "./StudyForm";
+import { defaultsFor, isChanged, type FormState } from "./StudyForm";
 import type { FeatureSpec } from "./types";
 
 const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v === "" || v === null || v === undefined ? "—" : String(v));
@@ -10,7 +10,7 @@ const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v === "" || v ==
 /** One marker when the settings differ from the defaults; it opens the list of what changed, each with its own reset. */
 export function Customised({ feature, form, setForm }: { feature: FeatureSpec; form: FormState; setForm: (f: (c: FormState) => FormState) => void }) {
   const base = defaultsFor(feature);
-  const diff = feature.inputs.filter((f) => JSON.stringify(form[f.key] ?? "") !== JSON.stringify(base[f.key] ?? ""));
+  const diff = feature.inputs.filter((f) => isChanged({ ...f, default: base[f.key] }, form[f.key]));
   if (!diff.length) return null;
   return (
     <Popover.Root>

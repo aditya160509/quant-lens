@@ -45,7 +45,7 @@ export function WorthIt({ rows, result }: ViewProps) {
   const d = found<Worth>(result, "worth_it"), text = (r: Row, v: unknown) => (r.unit === "ratio" ? f2(v) : pct(v, 1));
   return <Card result={result} card="worth_it">{() => d ? <>
     <Leads items={[[dollars(d.cost + Math.max(d.tax, 0)), `Costs and tax, ${pct(d.share, 2)} of the portfolio`], [`${pts(d.saved).replace("+", "")} points`, "Less it can stray from the plan in a year"]]} />
-    <table className="ch-rows"><thead><tr><th scope="col" /><th scope="col">Left alone</th><th scope="col">After the orders</th></tr></thead><tbody>{rows.map((r) => <tr key={String(r.key)}><th scope="row">{String(r.measure)}</th><td>{text(r, r.now)}</td><td>{text(r, r.then)}</td></tr>)}</tbody></table>
+    <table className="ch-rows pf-few"><thead><tr><th scope="col" /><th scope="col">Left alone</th><th scope="col">After the orders</th></tr></thead><tbody>{rows.map((r) => <tr key={String(r.key)}><th scope="row">{String(r.measure)}</th><td>{text(r, r.now)}</td><td>{text(r, r.then)}</td></tr>)}</tbody></table>
     <Say>{!d.trade ? "There is nothing to trade." : d.inside ? "Every holding is inside its band, so doing nothing is fine." : d.saved < d.share ? "The trades cost more than the drift is worth. Waiting, or using new money, is cheaper." : "A holding is outside its band, and the trades cost less than the drift they remove."}</Say>
   </> : null}</Card>;
 }

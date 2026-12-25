@@ -36,7 +36,7 @@ export function WhatIf({ rows, result }: ViewProps) {
     <div className="ch-split pf-whatif">
       <div><div className="pf-dials">{list.map((r) => <div key={r.ref}><Dial label={r.name} mark={mine[r.ref] !== undefined} value={Number(at(r).toFixed(3))} min={0} max={most} step={0.5} times={100} unit="%" onChange={(v) => put(r.ref, Math.abs(v - r.now) < 5e-4 ? null : Number(v.toFixed(5)))} />{r.now === 0 ? <button type="button" className="icon-btn" aria-label={`Take ${r.name} out`} onClick={() => put(r.ref, null)}><X size={12} /></button> : null}</div>)}</div>
         <div className="pf-foot"><TickerField label="Add a holding" onPick={(s) => put(s, 0.05)} /><span className="num" data-tone={cash < -0.001 ? "down" : undefined}>{cash < -0.001 ? `${pct(-cash, 1)} borrowed` : `${pct(cash, 1)} in cash`}</span>{reset ? <button type="button" className="btn sm ghost" onClick={reset}>Reset</button> : null}</div></div>
-      <div><table className="ch-rows"><thead><tr><th scope="col" /><th scope="col">Now</th><th scope="col">After</th></tr></thead>
+      <div><table className="ch-rows pf-few"><thead><tr><th scope="col" /><th scope="col">Now</th><th scope="col">After</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={String(r.key)}><th scope="row">{String(r.measure)}{r.why ? <em className="pf-em">{String(r.why)}</em> : null}</th><td>{text(r, r.now)}</td><td data-tone={good(r)}>{text(r, r.then)}</td></tr>)}</tbody></table>
         {d?.changed ? <Say>{`${dollars(d.bought)} to buy, ${dollars(d.sold)} to sell.`}</Say> : null}</div>
     </div>)}</Card>;

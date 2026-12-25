@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Pencil } from "@/kit/icons";
+import { Pencil, SlidersHorizontal } from "@/kit/icons";
 import type { FeatureRun } from "@/modules/research/ResearchApp";
 import type { FeatureSpec } from "@/modules/research/types";
+import { useLayout } from "@/workspace/layout";
 import { usePanel } from "./api";
 import { metaOf } from "./card";
 import { PortfolioSelect, useChosen } from "./Picker";
@@ -32,6 +33,7 @@ export function ContextBar({ feature, run }: { feature: FeatureSpec; run: Featur
   return (
     <div className="pf-ctx"><PortfolioSelect />
       <button type="button" className="btn sm ghost" onClick={() => open({ kind: "edit", id: card.id })}><Pencil size={13} />Edit</button>
+      {feature.inputs.length ? <button type="button" className="btn sm ghost pf-desk" onClick={() => useLayout.getState().toggle("right")}><SlidersHorizontal size={13} />Settings</button> : null}
       {m ? <span>Prices to {day(m.as_of)}</span> : null}{card.error ? <span className="pf-bad">{card.error}</span> : null}
       {run.stale && !BUSY.has(run.status) ? <button type="button" className="btn sm" onClick={run.run}>Run with the new settings</button> : null}</div>
   );

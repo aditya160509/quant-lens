@@ -60,7 +60,8 @@ Profile each before changing it. "Where to look" comes from reading or searching
 | Optimise page | Measured in development mode | Table tab, 0.7 s |
 | Studio validate | Shuffling and `sma` compiled; shuffled pasts are made and run on every core; Python children stay warm, 0.44 to 0.10 s a run | A Full run on 5,000 names, not yet measured |
 | Studio portfolio, live | Not profiled | |
-| Factors, Screener, Portfolio, Research, Volatility | Some Numba already, in `core/performance.py` or `core/stats.py` | `apply` and `iterrows` in `core` |
+| Portfolio | Weights, simulation, lots, plan and resampling compiled; every page answers in 0.1 to 1.3 s on 8 holdings (measured) | Smallest expected shortfall, 13 ms a solve in HiGHS |
+| Factors, Screener, Research, Volatility | Some Numba already, in `core/performance.py` or `core/stats.py` | `apply` and `iterrows` in `core` |
 | ML, PCA, Macro, Options | No Numba | `apply` and `iterrows` in ML |
 | Data loading | Not profiled | Columns read but not used |
 | Other pages | Not profiled | |
@@ -81,3 +82,11 @@ Four shared cores, 2026-12-24. Times are single runs.
 | `cross above` on 3,235 days by 100 names | 1.18 ms | 0.48 ms | Equal on random and real prices |
 | Backtest of a Python strategy, cost steps, start dates and survivors side by side | 4.0 s | 1.87 s | Every table and chart equal |
 | Signals left behind, the day's volume average kept between random picks | 12.9 s | 0.49 s | Every pick equal |
+
+Portfolio, four shared cores, 2026-12-25. Times are medians.
+
+| What | Before | After | Same numbers |
+|---|---|---|---|
+| Least-risk weights, 8 holdings, least and most limits (cvxpy to a compiled kernel) | 7.0 ms | 0.006 ms | Within 1e-8, `test_portfolio_v2_math.py` |
+| The same with group, borrowing or turnover limits (cvxpy to Clarabel called directly) | 7.0 ms | 0.38 ms | Same goal as cvxpy to 1e-5, for four sets of limits |
+| Construct page with a group limit, every method on 14 unseen years | 15.4 s | 2.3 s | From the line above |

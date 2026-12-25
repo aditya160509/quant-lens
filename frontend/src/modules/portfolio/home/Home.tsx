@@ -34,7 +34,7 @@ export function Home({ features }: { features: FeatureSpec[] }) {
           <button type="button" className="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 200, y: r.bottom + 6 }); }}><MoreHorizontal size={15} /></button></span></header>
       <PopMenu at={menu} onClose={() => setMenu(null)} width={200}>
         <MenuItem icon={<Copy size={13} />} onClick={() => { if (id && card) void act.copy(id, `${card.name} copy`.slice(0, 80)); }}>Make a copy</MenuItem>
-        <MenuItem icon={<Download size={13} />} onClick={() => window.open(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
+        <MenuItem icon={<Download size={13} />} onClick={() => location.assign(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
         <div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => c.id !== id)?.id ?? null); }}>Delete</MenuItem>
       </PopMenu>
       {overview.error && id ? <div className="pf-none"><p className="pf-why" role="alert">{(overview.error as Error).message}</p><button type="button" className="btn sm" onClick={() => open({ kind: "edit", id })}>Edit holdings</button></div> : null}

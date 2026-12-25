@@ -124,7 +124,7 @@ def limits_of(c: Ctx, wide: panel.Book, net: float | None = None) -> Limits:
     for name, text in pairs(p["group_caps"]):
         m = np.array([g.lower() == name.lower() for g in wide.groups])
         if not m.any():
-            raise ValueError(f"No holding is in the group {name}")
+            raise ValueError(f"No holding is in the group {name}. Groups: {', '.join(sorted({g for g in wide.groups if g}))}." if any(wide.groups) else "The holdings have no groups yet. Set them under Edit.")
         groups[name] = (m, *span(text))
     turn = p["turnover"] or None
     return Limits(least, most, 1 - p["cash"] if net is None else net, p["gross"] if p["short"] else None, groups, wide.weights if turn else None, turn)

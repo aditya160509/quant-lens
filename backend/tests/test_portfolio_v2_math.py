@@ -61,10 +61,35 @@ def test_fast_weights_equal_the_general_solver(x, method, most):
     cov = covariance(x)
     mu = expected(x, cov)
     fast = Limits.free(8, most)
-    everything = Limits(fast.least, fast.most, groups={"any": (np.arange(8) < 2, 0.0, 1.0)})  # a group limit that never binds goes to cvxpy
+    everything = Limits(fast.least, fast.most, groups={"any": (np.arange(8) < 2, 0.0, 1.0)})  # a group limit that never binds goes to the general solver
     a, b = (construction.weights(method, x, cov, mu, limit) for limit in (fast, everything))
     assert not fast.broken(a)
     np.testing.assert_allclose(a, b, atol=2e-4)
+
+
+@pytest.mark.parametrize("which", ["groups", "gross", "turnover", "all"])
+def test_weights_under_every_limit_match_cvxpy(x, which):
+    import cvxpy as cp
+
+    cov, current, half = covariance(x), np.arange(1, 9) / 36, np.arange(8) < 4
+    mu = expected(x, cov)
+    limit = Limits(np.full(8, 0.0 if which in ("groups", "turnover") else -0.15), np.full(8, 0.5), 0.95, gross=1.3 if which in ("gross", "all") else None,
+                   groups={"a": (half, 0.55, 0.6)} if which in ("groups", "all") else {}, current=current, turnover=0.35 if which in ("turnover", "all") else None)  # fmt: skip
+    v, level = cp.Variable(8), cp.Variable()
+    within = [cp.sum(v) == 0.95, v >= limit.least, v <= 0.5]
+    within += [cp.norm1(v) <= 1.3] * (which in ("gross", "all")) + [cp.sum(v[:4]) >= 0.55, cp.sum(v[:4]) <= 0.6] * (which in ("groups", "all")) + [cp.norm1(v - current) <= 0.7] * (which in ("turnover", "all"))
+    goals = {
+        "min_variance": cp.quad_form(v, cp.psd_wrap(cov * 1e4)),
+        "mean_variance": 2.5 * cp.quad_form(v, cp.psd_wrap(cov * 1e4)) - 1e4 * mu @ v,
+        "min_es": 100 * (level + cp.sum(cp.pos(-x @ v - level)) / (0.05 * len(x))),
+    }
+    for m, goal in goals.items():
+        w = construction.weights(m, x, cov, mu, limit)
+        assert not limit.broken(w, 1e-5), m
+        best = cp.Problem(cp.Minimize(goal), within).solve(solver="CLARABEL")
+        v.value = w
+        level.value = -np.quantile(x @ w, 0.05, method="inverted_cdf")
+        assert float(goal.value) == pytest.approx(best, rel=1e-5, abs=1e-5), m
 
 
 def test_methods_match_skfolio(x):

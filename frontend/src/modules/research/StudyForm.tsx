@@ -98,7 +98,7 @@ export function validate(feature: FeatureSpec, form: FormState): Record<string, 
   return errors;
 }
 
-const isChanged = (f: InputSpec, v: unknown) => JSON.stringify(v ?? "") !== JSON.stringify(f.default ?? "");
+export const isChanged = (f: InputSpec, v: unknown) => JSON.stringify(v ?? "") !== JSON.stringify(f.default ?? "") && !(typeof f.default === "number" && typeof v === "string" && v.trim() !== "" && Number(v) === f.default); // a number typed back is text
 
 export function StudyForm({ feature, form, setForm, errors: submittedErrors }: {
   feature: FeatureSpec;
@@ -312,7 +312,7 @@ export function Control({ field: f, value, onChange }: { field: InputSpec; value
       return <input className="input num" type="number" inputMode="decimal" value={String(value ?? "")} min={f.min} max={f.max} step="any" aria-label={f.label} onChange={(e) => onChange(e.target.value)} />;
     }
     case "date":
-      return <DatePick label={f.label} value={String(value ?? "")} onChange={onChange} />;
+      return <DatePick label={f.label} value={String(value ?? "")} onChange={onChange} empty={f.key.startsWith("start") ? "Earliest" : undefined} />;
     case "json":
       return <textarea className="input" rows={5} aria-label={f.label} spellCheck={false} value={typeof value === "string" ? value : value ? JSON.stringify(value, null, 2) : ""} onChange={(e) => onChange(e.target.value)} />;
     case "file":

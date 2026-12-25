@@ -74,12 +74,12 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
   const glassLook = useWorkspace().theme === "light" ? "light" : "dark";
   const hero = useRef<HTMLDivElement>(null);
   const running = RUNNING.has(run.status);
-  // A finished run needs the width more than the form does; the reader can reopen the panel.
+  // A finished run needs the width more than the form does; the reader can reopen the panel. Where the panel starts shut, the reader opened it to try settings, so it stays.
   const wasRunning = useRef(false);
   useEffect(() => {
-    if (wasRunning.current && !running && run.status === "completed") useLayout.getState().set("right", false, true);
+    if (wasRunning.current && !running && run.status === "completed" && !lab().inspectorClosed?.includes(feature.id)) useLayout.getState().set("right", false, true);
     wasRunning.current = running;
-  }, [running, run.status]);
+  }, [running, run.status, feature.id]);
   const result = run.result;
   const placeItems = (s: Section) => [...s.items, ...added.filter((a) => a.section === s.id).map((a) => ownItem(a.id, a.span))];
   const visible = (s: Section) => (result ? placeItems(s).filter((i) => (i.when?.(result) ?? true) && (i.always || i.keys.some((k) => out(result, k).length > 0)) && !repeatsKpis(result, i)) : s.items);

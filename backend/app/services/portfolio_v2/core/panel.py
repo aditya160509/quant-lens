@@ -31,6 +31,13 @@ def known() -> set[str]:
     return set(data_loader.available_symbols())
 
 
+def inner() -> set[str]:
+    """Every strategy, portfolio and series that can be held."""
+    from app.services.studio_v3.core import store as studio
+
+    return {f"s:{x['id']}" for x in studio.list_strategies()} | {f"p:{x['id']}" for x in store.listing()} | {f"x:{x['id']}" for x in store.all_series()}
+
+
 def label(ref: str) -> str:
     """The name a reader sees."""
     what = kind(ref)

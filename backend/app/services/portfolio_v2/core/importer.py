@@ -158,7 +158,10 @@ def _header(rows: list[list[str]]) -> tuple[int, dict[str, int]]:
 
 def _symbol(text: str, known: set[str]) -> tuple[str | None, str]:
     """The ref for a written name, or None with the reason."""
-    raw = str(text).strip().upper().strip("*").strip()
+    own = str(text).strip()
+    if own.split("@")[0] in known:  # a strategy, a portfolio or a series, as this app writes it
+        return own, ""
+    raw = own.upper().strip("*").strip()
     raw = raw.split(":")[-1] if ":" in raw and len(raw) < 20 else raw  # NYSE:KO
     ref = normalize_symbol(raw.replace("/", "_"))
     if ref in known:

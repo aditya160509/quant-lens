@@ -31,7 +31,7 @@ export function Follow() {
     const u = new URL(location.href);
     if (now) u.searchParams.set("p", now); else u.searchParams.delete("p");
     seen.current = now;
-    history.replaceState(history.state, "", u);
+    history.replaceState(null, "", u);
   }, [asked, cards, id, set, path]);
   return null;
 }

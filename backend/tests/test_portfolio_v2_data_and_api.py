@@ -195,6 +195,9 @@ def test_a_portfolio_and_a_series_inside_another(client):
     assert b.names == ["Inner", "Fund", "SPY"]
     np.testing.assert_allclose(b.weights, [0.5, 0.3, 0.2], atol=1e-9)
     assert b.value == pytest.approx(10_000)
+    back = client.post(f"{BASE}/import/text", json={"text": client.get(f"{BASE}/portfolios/{outer['id']}/file").text}).json()
+    assert (back["problems"], [r["name"] for r in back["rows"]]) == ([], ["Inner", "Fund", "SPY"])
+    np.testing.assert_allclose([r["value"] for r in back["rows"]], [5000, 3000, 2000], rtol=1e-4)
     loop = client.get(f"{BASE}/portfolios/{inner['id']}").json()
     loop["holdings"].append({"ref": f"p:{outer['id']}", "shares": 1})
     client.put(f"{BASE}/portfolios/{inner['id']}", json=loop)
