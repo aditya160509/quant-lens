@@ -3,7 +3,11 @@
 import { useEffect, useRef } from "react";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { useDesk } from "./desk";
+import { AlertBox } from "./AlertBox";
 import { Indicators } from "./Indicators";
+import { Layouts } from "./Layouts";
+import { Panels } from "./Panels";
+import { Replay } from "./Replay";
 import "./charts.css";
 
 export default function ChartPage() {
@@ -15,6 +19,7 @@ export default function ChartPage() {
     // the theme is changed in place below
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const ws = useDesk((s) => s.ws);
+  useEffect(() => { let off: (() => void) | undefined, on = true; if (ws) void Promise.all([import("./alerts"), import("./marks")]).then(([a, m]) => { if (!on) return; const x = a.watch(), y = m.mark(ws); off = () => { x(); y(); }; }); return () => { on = false; off?.(); }; }, [ws]);
   useEffect(() => { if (ws && host.current) void import("./boot").then((b) => { if (host.current) ws.setTheme(b.theme(host.current, dark) as never); }); }, [ws, dark]);
-  return <div className="cht"><div ref={host} className="cht-main" /><Indicators /></div>;
+  return <div className="cht"><div ref={host} className="cht-main" /><Indicators /><AlertBox /><Panels /><Layouts /><Replay /></div>;
 }

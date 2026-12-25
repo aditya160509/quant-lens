@@ -12,6 +12,9 @@ const DAILY = ["1D", "2D", "3D", "W", "2W", "1M", "3M", "6M", "12M"];
 /** Whether prices are adjusted for splits and dividends, for the whole page. */
 export const prices = { adjusted: true };
 
+/** The newest bar of every series the page has asked for, by "NAME|interval". */
+export const newest = new Map<string, Bar>();
+
 export class Prices implements DataProvider {
   info() { return { name: "ATLAS", supportedTimeframes: INTERVALS } as never; }
   async listSymbols() { return (await everyName()).map((n) => ({ ticker: n.symbol, description: n.name, type: n.kind })); }
@@ -22,7 +25,7 @@ export class Prices implements DataProvider {
   async getBars(ticker: string, timeframe: string, range: { from?: number; to?: number; limit?: number; session?: string }): Promise<Bar[]> {
     const session = range.session === "all" ? "extended" : range.session ?? "regular", { name, how } = parse(ticker);
     if (how) { const a = await about(name), all = make(await getBars(name, ours(timeframe), { session, adjusted: prices.adjusted }), how, a.tick), from = range.from ?? -Infinity, to = range.to ?? Infinity, some = all.filter((b) => b.time >= from && b.time <= to); return range.limit ? some.slice(-range.limit) : some; }
-    return getBars(ticker, ours(timeframe), { session, start: range.from, end: range.to, limit: range.limit, adjusted: prices.adjusted });
+    const got = await getBars(ticker, ours(timeframe), { session, start: range.from, end: range.to, limit: range.limit, adjusted: prices.adjusted }), last = got.at(-1), key = `${ticker}|${timeframe}`; if (last && !(newest.get(key)?.time! > last.time)) newest.set(key, last); return got;
   }
   /** The bar still forming, looked at every fifteen seconds while the page is on screen. */
   subscribe(ticker: string, timeframe: string, onBar: (b: Bar) => void, opts?: { session?: string }) {
