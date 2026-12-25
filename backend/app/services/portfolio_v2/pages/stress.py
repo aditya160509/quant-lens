@@ -188,7 +188,7 @@ def worst(c: Ctx, o: dict) -> Answer:
 FUNDS = ("AGG", "IEF", "TLT", "GLD", "SLV", "USO", "HYG", "LQD", "SPY", "QQQ", "IWM", "EFA", "EEM", "XLU", "XLP", "XLV", "XLE")
 
 
-@card("stress", "hedge", {"hedge": out("What would cut the loss", "pfHedge", fund=("Fund", TEXT, "group"), size=("Size", PCT, "value"), cut_after=("Loss cut, unseen years", PCT, "value"), cut_before=("Loss cut, years chosen on", PCT, "was"), return_change=("Return a year", PCT, "value"), fall_without=("Worst fall without", PCT, "was"), fall_with=("Worst fall with", PCT, "value"), vol_with=("Volatility with", PCT, "value"))},
+@card("stress", "hedge", {"hedge": out("What would cut the loss", "pfHedge", fund=("Fund", TEXT, "group"), size=("Size", PCT, "value"), cut_after=("Loss cut, unseen years", PCT, "value"), cut_before=("Loss cut, years chosen on", PCT, "was"), return_change=("Return a year, change", PCT, "value"), fall_without=("Worst fall without", PCT, "was"), fall_with=("Worst fall with", PCT, "value"), vol_with=("Volatility with", PCT, "value"))},
       (Opt("most", "Largest size", 0.3, 0.05, 1, 0.05, kind="share"), Opt("confidence", "Worst days", 0.95, 0.9, 0.99, 0.01, kind="share"), Opt("short", "Allow selling short", False, kind="switch")))
 def hedge(c: Ctx, o: dict) -> Answer:
     a = Answer()

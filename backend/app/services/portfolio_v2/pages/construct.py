@@ -484,7 +484,7 @@ def best_mix(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("construct", "add", {"add": out("What to add", "pfAdd", name=("Name", TEXT, "group"), sharpe=("Sharpe", RATIO, "value"), first=("Earlier half", RATIO, "low"), second=("Later half", RATIO, "high"), volatility=("Volatility", PCT, "value"), fall=("Worst fall", PCT, "value"), correlation=("With the portfolio", RATIO, "value"), both=("Better in both halves", TEXT, "group"))},
+@card("construct", "add", {"add": out("What to add", "pfAdd", name=("Name", TEXT, "group"), sharpe=("Sharpe, change", RATIO, "value"), first=("Earlier half", RATIO, "low"), second=("Later half", RATIO, "high"), volatility=("Volatility, change", PCT, "value"), fall=("Worst fall, change", PCT, "value"), correlation=("Correlation with it", RATIO, "value"), both=("Better in both halves", TEXT, "group"))},
       (FROM, Opt("names", "My list", "", kind="text", needs=("pool", "list")), Opt("size", "At a weight of", 0.1, 0.01, 0.5, 0.01, kind="share"), Opt("rank", "Best first by", "sharpe", kind="choice", choices=(("sharpe", "Sharpe"), ("volatility", "Volatility"), ("fall", "Worst fall")))))
 def add(c: Ctx, o: dict) -> Answer:
     a = Answer()
