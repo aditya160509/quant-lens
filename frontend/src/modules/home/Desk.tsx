@@ -5,7 +5,6 @@ import { Bell, Camera, ChevronDown, ChevronRight, Crosshair, Eraser, FlaskConica
 import { Mark } from "@/workspace/Mark";
 import answers from "./answers.json";
 import { Tester } from "./Tester";
-import { useSeen } from "./useSeen";
 
 type Bar = [string, number, number, number, number, number, number, number];
 const SPY = answers.spy as Bar[], W = 1000, H = 520, LOW = Math.min(...SPY.map((b) => Math.min(b[3], b[5]))), HIGH = Math.max(...SPY.map((b) => Math.max(b[2], b[7]))), STEP = W / SPY.length;
@@ -16,11 +15,11 @@ const MONTHS = SPY.flatMap((b, i) => (i > 5 && b[0].slice(5, 7) !== SPY[i - 1]![
 const TOOLS = [Crosshair, TrendingUp, RectangleHorizontal, Pencil, Tag, Eraser, ZoomIn, Lock, Trash2], RAIL = [Home, Search, CandlestickChart, PieChart, Layers, Waves, FlaskConical];
 
 /** Studio as it is, drawn in the page: real candles, with the tester open over it. */
-export function Desk() {
-  const [box, seen] = useSeen<HTMLDivElement>(0.3), [hot, setHot] = useState<number | null>(null), at = hot ?? SPY.length - 1, b = SPY[at]!, last = SPY[SPY.length - 1]!, move = b[4] / (SPY[at - 1]?.[4] ?? b[1]) - 1;
+export function Desk({ go }: { go: boolean }) {
+  const [hot, setHot] = useState<number | null>(null), at = hot ?? SPY.length - 1, b = SPY[at]!, last = SPY[SPY.length - 1]!, move = b[4] / (SPY[at - 1]?.[4] ?? b[1]) - 1;
   const point = (e: PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); setHot(Math.min(Math.max(Math.floor(((e.clientX - r.left) / r.width) * SPY.length), 0), SPY.length - 1)); };
   return (
-    <div className="hm-desk" ref={box} data-seen={seen || undefined}>
+    <div className="hm-desk" data-go={go || undefined}>
       <div className="win">
         <div className="rail"><Mark />{RAIL.map((I, i) => <span key={i} data-on={i === 2 || undefined}><I size={17} /></span>)}</div>
         <aside>
@@ -42,7 +41,7 @@ export function Desk() {
                 <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Daily candles of SPY with a 20-day band">
                   {STEPS.map((v) => <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} className="grid" />)}
                   <path d={band} className="band" /><path d={line(7)} className="edge" /><path d={line(5)} className="edge" /><path d={line(6)} className="mid" />
-                  {SPY.map((c, i) => { const up = c[4] >= c[1], t = y(Math.max(c[1], c[4])); return <g key={c[0]} className={up ? "up" : "down"}><line x1={x(i)} x2={x(i)} y1={y(c[2])} y2={y(c[3])} /><rect x={x(i) - STEP * 0.32} width={STEP * 0.64} y={t} height={Math.max(1.5, Math.abs(y(c[1]) - y(c[4])))} /></g>; })}
+                  {SPY.map((c, i) => { const up = c[4] >= c[1], t = y(Math.max(c[1], c[4])); return <g key={c[0]} data-candle className={up ? "up" : "down"}><line x1={x(i)} x2={x(i)} y1={y(c[2])} y2={y(c[3])} /><rect x={x(i) - STEP * 0.32} width={STEP * 0.64} y={t} height={Math.max(1.5, Math.abs(y(c[1]) - y(c[4])))} /></g>; })}
                   <line x1={0} x2={W} y1={y(last[4])} y2={y(last[4])} className="last" />{hot === null ? null : <><line x1={x(at)} x2={x(at)} y1={0} y2={H} className="cross" /><line x1={0} x2={W} y1={y(b[4])} y2={y(b[4])} className="cross" /></>}
                 </svg>
                 <div className="scale">{STEPS.map((v) => <span key={v} style={{ top: `${(y(v) / H) * 100}%` }}>{v.toFixed(2)}</span>)}<b style={{ top: `${(y(last[4]) / H) * 100}%` }}>{last[4].toFixed(2)}</b>{hot === null ? null : <i style={{ top: `${(y(b[4]) / H) * 100}%` }}>{b[4].toFixed(2)}</i>}</div>
@@ -52,7 +51,7 @@ export function Desk() {
           </div>
         </div>
       </div>
-      <Tester go={seen} />
+      <Tester go={go} />
     </div>
   );
 }
