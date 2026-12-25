@@ -36,8 +36,8 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 |---|---|---|---|---|
 | Portfolios and import | 15 | 0 | 0 | 3 |
 | Overview | 7 | 0 | 0 | 1 |
-| Performance | 11 | 1 | 0 | 0 |
-| Risk | 11 | 2 | 0 | 1 |
+| Performance | 12 | 0 | 0 | 0 |
+| Risk | 13 | 0 | 0 | 1 |
 | Stress | 8 | 0 | 0 | 0 |
 | Construct | 15 | 0 | 0 | 0 |
 | Backtest | 11 | 0 | 0 | 0 |
@@ -48,7 +48,7 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Engines | 9 | 0 | 0 | 1 |
 | Second pass | 97 | 3 | 0 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 219 | 7 | 0 | 21 |
+| **Total** | 222 | 4 | 0 | 21 |
 
 ## Next
 

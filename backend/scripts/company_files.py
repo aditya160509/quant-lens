@@ -37,8 +37,8 @@ FLOW = {
     "op_cash": ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
 }
 SHARES = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted", "WeightedAverageNumberOfDilutedSharesOutstanding")
-# companies that filed under another name and number before: Google Inc., and the old Walt Disney Company
-BEFORE = {"GOOGL": "0001288776", "GOOG": "0001288776", "DIS": "0001001039"}
+# companies that filed under another name and number before: Google Inc., the old Walt Disney Company and the old Exxon Mobil
+BEFORE = {"GOOGL": "0001288776", "GOOG": "0001288776", "DIS": "0001001039", "XOM": "0000034088"}
 _turn, _last = threading.Lock(), [0.0]
 
 
