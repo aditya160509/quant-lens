@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import astuple, replace
 from functools import lru_cache
-from itertools import product
+from itertools import pairwise, product
 
 import numpy as np
 import pandas as pd
@@ -266,15 +266,61 @@ def ways(c: Ctx, o: dict) -> Answer:
     return a
 
 
+def scored(c: Ctx) -> np.ndarray:
+    """The scores at each change as they were traded. A built factor keeps only its last ones, so they are made again."""
+    b, m = c.built, market.market()
+    at = b.starts + len(m.dates) - len(b.dates) - b.recipe.delay
+    s = Scores(m, at)
+    return B.neutral(np.where(b.group[: len(at)] >= 0, library.ALL[c.key].make(s, Statements(m, at)), np.nan), b.recipe.neutral, s)
+
+
+def slower(c: Ctx, cost: float) -> list[tuple[str, float, np.ndarray, np.ndarray]]:
+    """The page's factor traded less at each change: names kept until they fall well out of their group, or only a part of the way to the new weights. For each: its name, dollars traded a year, and its daily returns before and after `cost` on every dollar traded."""
+    b, m, r = c.built, market.market(), c.recipe
+    at = b.starts + len(m.dates) - len(b.dates)
+    x, level = scored(c), pd.DataFrame(np.asarray(m.level)[at[0] :]).ffill().to_numpy()  # one that stops trading is worth its last price until the next change
+    p, traded = ranks(x), m.traded[at - r.delay]
+    start, days = at - at[0], len(m.dates) - at[0]
+
+    def weights(stay: float) -> np.ndarray:
+        g = np.where(np.isfinite(p), np.minimum((np.nan_to_num(p) * r.groups).astype(int), r.groups - 1), -1)
+        for a in range(1, len(g)):  # one that was bought stays while its place is within `stay` groups of the edge
+            here = np.isfinite(p[a])
+            g[a] = np.where(here & (g[a - 1] == r.groups - 1) & (p[a] * r.groups >= r.groups - 1 - stay), r.groups - 1, np.where(here & (g[a - 1] == 0) & (p[a] * r.groups < 1 + stay), 0, g[a]))
+        return B.weigh(g, np.nan_to_num(p, nan=0.5), traded, r, x), g
+
+    def run(want: np.ndarray, part: float) -> tuple[np.ndarray, np.ndarray]:
+        """One side: a dollar held, its daily returns, and what it traded on the day after each change."""
+        made, turned, have = np.zeros(days), np.zeros(days), None
+        for a, s in enumerate(start):
+            e = start[a + 1] if a + 1 < len(start) else days - 1
+            new = want[a] if have is None else have + part * (want[a] - have)
+            if have is not None:
+                turned[min(s + 1, days - 1)] += np.abs(new - have).sum()
+            its = new > 0
+            path = np.nan_to_num(level[s : e + 1, its] / level[s, its], nan=1.0)
+            value = path @ new[its]
+            made[s + 1 : e + 1] = value[1:] / value[:-1] - 1
+            have = np.zeros_like(new)
+            have[its] = new[its] * path[-1] / value[-1]
+        return made, turned
+
+    out = []
+    for said, stay, part in (("Every change in full", 0.0, 1.0), ("Leaves half a group late", 0.5, 1.0), ("Leaves a group late", 1.0, 1.0), ("Half of the way", 0.0, 0.5), ("A third of the way", 0.0, 1 / 3)):
+        if stay >= (r.groups - 1) / 2:  # the two ends would meet
+            continue
+        w, g = weights(stay)
+        (up, bought), (down, sold) = (run(np.where(g == i, w, 0.0), part) for i in (r.groups - 1, 0))
+        out.append((said, float((bought + sold).sum() / (days / 252)), up - down, up - down - (bought + sold) * cost))
+    return out
+
+
 @card("factor", "fl_fading", {"fl_fading": out("Decay", "faFading", days=("Days later", DAYS, "x"), ic=("Rank agreement", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year if held so long", PCT, "value"))})
 def fading(c: Ctx, o: dict) -> Answer:
     """Agreement between the score and the return over the following days, for longer and longer spans. Spans that overlap are allowed for in the bands."""
     a, b, m = Answer(), c.built, market.market()
     at = b.starts + len(m.dates) - len(b.dates)
-    # the score as it was traded, by its group; the full rank is kept for the last day only, so it is made again
-    s = Scores(m, at - b.recipe.delay)
-    x = B.neutral(np.where(b.group[: len(at)] >= 0, library.ALL[c.key].make(s, Statements(m, at - b.recipe.delay)), np.nan), b.recipe.neutral, s)
-    p = ranks(x)
+    p = ranks(scored(c))
     rows = []
     step = float(np.median(np.diff(at)))
     for n in (1, 5, 10, 21, 42, 63, 126, 189, 252):
@@ -290,22 +336,30 @@ def fading(c: Ctx, o: dict) -> Answer:
         gap = [np.nanmean(np.where(g[i] == k - 1, made[i], np.nan)) - np.nanmean(np.where(g[i] == 0, made[i], np.nan)) for i in range(len(made))]
         rows.append({"days": n, "ic": float(ic.mean()), "low": float(ic.mean() - 1.645 * se), "high": float(ic.mean() + 1.645 * se), "made": float(np.nanmean(gap) * 252 / n)})
     a.tables["fl_fading"] = rows
-    # strength of a day's agreement at each lag: what a further day adds
-    lag = [0, 1, 2, 3, 5, 10, 15, 21, 42, 63, 126, 189, 251]
-    day = []
-    for n in lag:
-        ok = at + n + 1 < len(m.dates)
-        ic = B._ic(p[ok], m.level[at[ok] + n + 1] / m.level[at[ok] + n] - 1)
-        day.append(float(np.nanmean(ic)))
+    # how strong it still is some days on: agreement with the days between two marks alone, made alike for their number
+    marks, still = (0, 5, 10, 21, 42, 63, 126, 189, 252), []
+    for lo, hi in pairwise(marks):
+        ok = at + hi < len(m.dates)
+        ic = B._ic(p[ok], m.level[at[ok] + hi] / m.level[at[ok] + lo] - 1)
+        ic = ic[np.isfinite(ic)] / np.sqrt(hi - lo)
+        if len(ic) >= 24:
+            still.append(((lo + hi) / 2, float(ic.mean()), record.error(ic, max(int(np.ceil((hi - lo) / step)), 1))))
+    half = None
+    if still and abs(still[0][1]) > 1.645 * still[0][2]:  # only what began above luck can fade
+        first = still[0][1]
+        for (d0, v0, _), (d1, v1, _) in pairwise(still):
+            if v1 / first <= 0.5:
+                half = float(np.interp(0.5, [v1 / first, v0 / first], [d1, d0]))
+                break
     best = max(rows, key=lambda q: abs(q["ic"]) / max((q["high"] - q["low"]), 1e-9)) if rows else None
-    a.detail = {"best": best["days"] if best else None, "first": rows[0]["ic"] if rows else None, "sure": any(q["low"] > 0 or q["high"] < 0 for q in rows), "every": b.recipe.every, "sign": "with" if rows and rows[-1]["ic"] > 0 else "against"}
+    a.detail = {"best": best["days"] if best else None, "first": rows[0]["ic"] if rows else None, "half": half, "begins": bool(still and abs(still[0][1]) > 1.645 * still[0][2]), "sure": any(q["low"] > 0 or q["high"] < 0 for q in rows), "every": b.recipe.every, "sign": "with" if rows and rows[-1]["ic"] > 0 else "against"}
     return a
 
 
-@card("factor", "fl_trading", {"fl_trading": out("Return after costs", "faTrading", cost=("Cost of a trade", RATIO, "x"), yearly=("Return a year", PCT, "value"), sharpe=("Sharpe", RATIO, "value")), "fl_less": out("Rebalancing less often", "faLess", way=("Way", TEXT, "group"), traded=("Traded a year", PCT, "value"), gross=("Before costs", PCT, "value"), net=("After costs", PCT, "value"), sharpe=("Sharpe after costs", RATIO, "value"))},
+@card("factor", "fl_trading", {"fl_trading": out("Return after costs", "faTrading", cost=("Cost of a trade", RATIO, "x"), yearly=("Return a year", PCT, "value"), sharpe=("Sharpe", RATIO, "value")), "fl_less": out("Rebalancing less often", "faLess", way=("Way", TEXT, "group"), traded=("Traded a year", PCT, "value"), gross=("Before costs", PCT, "value"), net=("After costs", PCT, "value"), sharpe=("Sharpe after costs", RATIO, "value")), "fl_band": out("Trading less each time", "faLess", way=("Way", TEXT, "group"), traded=("Traded a year", PCT, "value"), gross=("Before costs", PCT, "value"), net=("After costs", PCT, "value"), sharpe=("Sharpe after costs", RATIO, "value"))},
       (Opt("cost", "Cost of a trade", 10.0, 0, 200, 1, unit="bps"),))
 def trading(c: Ctx, o: dict) -> Answer:
-    """Return after costs as a trade costs more, and what changing less often saves. A trade's cost is taken off every dollar bought and sold on both sides."""
+    """Return after costs as a trade costs more, and what changing less often, leaving a group later than entering it, or going only part of the way saves. A trade's cost is taken off every dollar bought and sold on both sides."""
     a, b = Answer(), c.built
     gross = b.side()
     zero = replace(b.recipe, cost=0.0)
@@ -328,6 +382,8 @@ def trading(c: Ctx, o: dict) -> Answer:
         x = _costed(q, o["cost"] / 1e4)
         g = q.side()
         a.tables.setdefault("fl_less", []).append({"way": said, "traded": float(q.traded[1:, [0, -1]].sum() / (len(q.dates) / 252)), "gross": float(g.mean() * 252), "net": float(x.mean() * 252), "sharpe": float(x.mean() / x.std() * np.sqrt(252))})
+    for said, turned, g, x in slower(c, o["cost"] / 1e4):
+        a.tables.setdefault("fl_band", []).append({"way": said, "traded": turned, "gross": float(g.mean() * 252), "net": float(x.mean() * 252), "sharpe": float(x.mean() / x.std() * np.sqrt(252))})
     a.detail = {"traded": traded, "nothing": free / traded * 1e4 if free > 0 and traded > 0 else None, "gross": free, "net": float(_costed(b, o["cost"] / 1e4).mean() * 252), "cost": o["cost"], "best": max(a.tables.get("fl_less", []), key=lambda q: q["net"], default={}).get("way")}
     return a
 
@@ -440,12 +496,35 @@ def adds(c: Ctx, o: dict) -> Answer:
         mean = x.mean(0)
         return float(np.sqrt(max(mean @ np.linalg.pinv(np.cov(x.T).reshape(len(mean), -1)) @ mean, 0) * 12))
 
+    grs = None
+    try:
+        b = c.built if c.key in library.ALL and not c.indian else None
+    except ValueError:
+        b = None
+    if b is not None and (cash := published.table("french")) is not None:
+        q = pd.DataFrame({i: record.monthly(b.returns[:, i], b.dates) for i in range(b.recipe.groups)}).sub(record.monthly(cash["RF"].dropna().to_numpy(), cash["RF"].dropna().index), axis=0)
+        j = q.join(pd.DataFrame(xs), how="inner").dropna()
+        if len(j) > 60:
+            grs = {**unexplained(j[list(range(b.recipe.groups))].to_numpy(), j[list(xs)].to_numpy()), "groups": b.recipe.groups}
     without, with_ = best(t.drop(columns="y").to_numpy()), best(t.to_numpy())
-    a.detail = {"left": left, "low": left - 1.645 * se, "high": left + 1.645 * se, "total": float(t["y"].mean() * 12), "explained": float(fit.rsquared), "luck": float(fit.pvalues["const"]), "without": without, "with": with_, "months": len(t), "from": str(t.index[0].date()), "to": str(t.index[-1].date()), "model": said}
+    a.detail = {"left": left, "low": left - 1.645 * se, "high": left + 1.645 * se, "total": float(t["y"].mean() * 12), "explained": float(fit.rsquared), "luck": float(fit.pvalues["const"]), "without": without, "with": with_, "months": len(t), "from": str(t.index[0].date()), "to": str(t.index[-1].date()), "model": said, "grs": grs}
     return a
 
 
-@card("factor", "fl_twin", {"fl_twin": out("Built here against published", "faTwin", date=("Month", DATE, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value")), "fl_twin_line": out("Year by year", "faTwinYears", year=("Year", TEXT, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value"))})
+def unexplained(y: np.ndarray, x: np.ndarray) -> dict[str, float]:
+    """Whether what the factors `x` leave of every column of `y` could all be nothing at once (Gibbons, Ross and Shanken 1989)."""
+    from scipy.stats import f as F
+
+    t, n, k = len(y), y.shape[1], x.shape[1]
+    z = np.column_stack([np.ones(t), x])
+    coef = np.linalg.lstsq(z, y, rcond=None)[0]
+    e = y - z @ coef
+    mean, cov = x.mean(0), np.cov(x.T, ddof=0).reshape(k, k)
+    stat = (t - n - k) / n * float(coef[0] @ np.linalg.solve(e.T @ e / t, coef[0])) / (1 + float(mean @ np.linalg.solve(cov, mean)))
+    return {"stat": stat, "luck": float(F.sf(stat, n, t - n - k))}
+
+
+@card("factor", "fl_twin", {"fl_twin": out("Built here against published", "faTwin", date=("Month", DATE, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value")), "fl_twin_line": out("Year by year", "faTwinYears", year=("Year", TEXT, "x"), ours=("Built here", PCT, "value"), theirs=("Published", PCT, "value")), "fl_twin_why": out("What brings it closer", "faTwinWhy", way=("Changed", TEXT, "group"), together=("Move together", RATIO, "value"))})
 def twin(c: Ctx, o: dict) -> Answer:
     """Monthly returns of the two in the months both have. They use other names, weights and dates, so they should move together without being equal."""
     a, b = Answer(), c.built
@@ -461,7 +540,21 @@ def twin(c: Ctx, o: dict) -> Answer:
     a.tables["fl_twin"] = [{"date": str(d.date()), "ours": float(u), "theirs": float(v)} for d, u, v in t.itertuples()]
     y_ = t.groupby(t.index.year).apply(lambda q: (1 + q).prod() - 1)
     a.tables["fl_twin_line"] = [{"year": str(i), "ours": float(u), "theirs": float(v)} for i, u, v in y_.itertuples()]
-    a.detail = {"together": float(t.corr().iloc[0, 1]), "ours": float(t.ours.mean() * 12), "theirs": float(t.theirs.mean() * 12), "months": len(t), "name": s.name, "source": s.source, "from": str(t.index[0].date()), "to": str(t.index[-1].date())}
+    close = float(t.corr().iloc[0, 1])
+    if close < 0.9:  # which of our choices keeps it away
+        r0 = c.recipe
+        a.tables["fl_twin_why"] = [{"way": "As it is", "together": close}]
+        for said, r in (("Weights by dollars traded", replace(r0, weight="traded")), ("Edges set by the half that trades most", replace(r0, breaks="large")), ("The 500 that trade most", replace(r0, most=500)), ("Three groups", replace(r0, groups=3)), ("Ten groups", replace(r0, groups=10)), ("Weights by dollars traded, edges by the half that trades most", replace(r0, weight="traded", breaks="large"))):
+            if r == r0:
+                continue
+            try:
+                q = B.one(c.key, r)
+            except ValueError:
+                continue
+            u = record.monthly(q.side(), q.dates).reindex(t.index)
+            a.tables["fl_twin_why"].append({"way": said, "together": float(u.corr(t.theirs))})
+        a.tables["fl_twin_why"].sort(key=lambda x: -x["together"])
+    a.detail = {"together": close, "close": close >= 0.9, "ours": float(t.ours.mean() * 12), "theirs": float(t.theirs.mean() * 12), "months": len(t), "name": s.name, "source": s.source, "from": str(t.index[0].date()), "to": str(t.index[-1].date())}
     return a
 
 

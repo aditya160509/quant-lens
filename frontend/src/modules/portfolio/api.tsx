@@ -51,7 +51,7 @@ export const useSaved = (id: string | null) => useQuery({ queryKey: [KEY, "one",
 export const useOverview = (id: string | null, extra: Record<string, string> = NO_EXTRA) => useQuery({ queryKey: [KEY, "overview", id, extra], enabled: Boolean(id), queryFn: () => call<FeatureResult>("GET", `/portfolios/${id}/overview${Object.keys(extra).length ? `?${new URLSearchParams(extra)}` : ""}`), staleTime: 60_000, retry: false });
 export const useTemplates = () => useQuery({ queryKey: [KEY, "templates"], queryFn: () => call<{ templates: Template[] }>("GET", "/templates").then((d) => d.templates), staleTime: Infinity });
 export const useSeries = () => useQuery({ queryKey: [KEY, "series"], queryFn: () => call<{ series: { id: string; name: string }[] }>("GET", "/series").then((d) => d.series), staleTime: 60_000 });
-export const searchTickers = (q: string) => call<{ symbols: { symbol: string; name: string }[] }>("GET", `/symbols?q=${encodeURIComponent(q)}&limit=8`).then((d) => d.symbols);
+export const searchTickers = (q: string, limit = 8) => call<{ symbols: { symbol: string; name: string }[] }>("GET", `/symbols?q=${encodeURIComponent(q)}&limit=${limit}`).then((d) => d.symbols);
 
 /** Everything a reader does to a saved portfolio. Each one refreshes what shows it and says what went wrong. */
 export function useDo() {

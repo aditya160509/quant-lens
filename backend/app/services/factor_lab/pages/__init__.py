@@ -7,8 +7,9 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..core import ideas
-from . import (  # noqa: F401  holdings and watch add their cards to Exposure and Overview
+from . import (  # noqa: F401  holdings, watch and deep add their cards to other pages
     bets,
+    deep,
     holdings,
     mixing,
     model,

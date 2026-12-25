@@ -118,3 +118,9 @@
 .fa-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
 .fa-inline input { width: 60px; text-align: right; }
 @media (max-width: 760px) { .fa-spells button { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 44px; } .fa-spells i, .fa-spells button > span.num:nth-of-type(2) { display: none; } .fa-news button { min-height: 44px; } .fa-inline input { font-size: 16px; } }
+.fa-story { display: grid; gap: 20px; margin: 0; max-width: 72ch; }
+.fa-story dt { font-size: 13px; font-weight: 550; }
+.fa-story dd { margin: 4px 0 0; font-size: 14px; line-height: 1.55; color: var(--text-2); text-wrap: pretty; }
+.fa-dot { width: 8px; height: 8px; border-radius: 50%; }
+.fa-part:not(:has(button, input, select)) { padding-inline-end: 10px; }
+.fa-inline select { width: auto; }

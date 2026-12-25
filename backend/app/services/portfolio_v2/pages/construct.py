@@ -160,8 +160,8 @@ def refs_of(text: str) -> list[str]:
     for word in re.split(r"[,;\s]+", text or ""):
         if not word:
             continue
-        ref = word if word[:2] in ("s:", "p:", "x:") else panel.data_loader.normalize_symbol(word)
-        if ref[:2] not in ("s:", "p:", "x:") and ref not in known:
+        ref = word if word[:2] in ("s:", "p:", "x:") else word.upper() if word[:2].upper() == "F:" else panel.data_loader.normalize_symbol(word)
+        if ref[:2] not in ("s:", "p:", "x:", "F:") and ref not in known:
             raise ValueError(f"No prices for {word}")
         out.append(ref)
     return list(dict.fromkeys(out))

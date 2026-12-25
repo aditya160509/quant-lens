@@ -53,9 +53,9 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Area | Items | Top | Done | Partly | Dropped, blocked or later |
 |---|---|---|---|---|---|
 | Fix first | 32 | 4 | 8 | 0 | 24 |
-| Data | 19 | 3 | 6 | 6 | 0 |
+| Data | 19 | 3 | 12 | 3 | 0 |
 | Overview | 15 | 3 | 14 | 1 | 0 |
-| Library | 22 | 6 | 8 | 9 | 0 |
+| Library | 22 | 6 | 21 | 1 | 0 |
 | Test | 25 | 6 | 22 | 3 | 0 |
 | Exposure | 25 | 8 | 24 | 1 | 0 |
 | Risk model | 17 | 6 | 14 | 3 | 0 |
@@ -65,9 +65,9 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Every page | 16 | 4 | 3 | 2 | 0 |
 | Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
 | Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
-| **Total** | 235 | 47 | 125 | 32 | 36 |
+| **Total** | 235 | 47 | 144 | 21 | 36 |
 
-199 to build: 125 done, 32 partly, 42 not started.
+199 to build: 144 done, 21 partly, 34 not started.
 
 ## Order of work
 
@@ -121,21 +121,21 @@ Seen in the code again on 2026-12-25: the lines on noise, average returns, the f
 What each factor can honestly be built from. The build machine has prices for 127 names only; the owner's machine has about 4,158 names from 1996, statements for 2021 to 2025, and the French, AQR and macro files.
 
 - [x] FA-33 **Top** `[files]` One loader for factor returns: French, AQR, our own. Dates, units, risk-free rate and missing days checked on load, with a plain message when a file is absent
-- [ ] FA-34 **Top** `[free]` The day a factor file was downloaded is kept and printed, and older downloads are kept too. A dollar in the French value factor from 1926 to 2005 is $25 in the 2005 file and $40 in the 2022 file ([Akey, Robertson, Simutin](https://revfin.org/noisy-factors-the-retroactive-impact-of-methodological-changes-on-the-fama-french-factors)). **Partly**: the older downloads are kept; the date is not on the card yet
-- [ ] FA-35 `[free]` What changed between two downloads: which factor, which years, by how much
+- [x] FA-34 **Top** `[free]` The day a factor file was downloaded is kept and printed, and older downloads are kept too. A dollar in the French value factor from 1926 to 2005 is $25 in the 2005 file and $40 in the 2022 file ([Akey, Robertson, Simutin](https://revfin.org/noisy-factors-the-retroactive-impact-of-methodological-changes-on-the-fama-french-factors))
+- [x] FA-35 `[free]` What changed between two downloads: which factor, which years, by how much
 - [x] FA-36 **Top** `[free]` Statements as they were first filed, from the SEC's company facts: filing date, first value, later value, restated or not. Takes value, quality and investment factors from five years of history to about fifteen, and removes the fixed 90-day guess
-- [ ] FA-37 `[free]` Order of tags for each statement line, since companies change tags; signs, sizes and duplicates checked, with the rows that failed listed. **Partly**: tags in order and share counts in a wrong unit caught; failed rows are not listed
-- [ ] FA-38 `[free]` Global Factor Data (Jensen, Kelly, Pedersen): 153 factors in 13 themes and 93 countries, daily and monthly, to compare ours with. **Partly**: United States and India, monthly
-- [ ] FA-39 `[free]` Open Source Asset Pricing: 212 signals and their portfolios, October 2026 release, CC BY 4.0
+- [x] FA-37 `[free]` Order of tags for each statement line, since companies change tags; signs, sizes and duplicates checked, with the rows that failed listed
+- [ ] FA-38 `[free]` Global Factor Data (Jensen, Kelly, Pedersen): 153 factors in 13 themes and 93 countries, daily and monthly, to compare ours with. **Partly**: every one of the 71 countries in the publisher's file, monthly; not daily
+- [x] FA-39 `[free]` Open Source Asset Pricing: 212 signals and their portfolios, October 2026 release, CC BY 4.0
 - [x] FA-40 `[free]` q-factors (Hou, Xue, Zhang) and their fifth factor
 - [x] FA-41 `[free]` AQR: value with current prices (HML Devil), quality minus junk, betting against beta
-- [ ] FA-42 `[free]` India: IIM Ahmedabad (market, size, value, momentum, daily from 1993, three releases a year) and Invespar (43 sets, monthly). **Partly**: IIM Ahmedabad is in, Invespar is not
+- [ ] FA-42 `[free]` India: IIM Ahmedabad (market, size, value, momentum, daily from 1993, three releases a year) and Invespar (43 sets, monthly). **Partly**: IIM Ahmedabad is in. Invespar asks programs to stay away, so its files are read once saved by hand
 - [x] FA-43 `[free]` Short interest by name, twice a month, from FINRA, dated by when it was published and not by when it settled
 - [ ] FA-44 `[free]` Large managers' holdings each quarter from the SEC's 13F sets, dated by filing
 - [ ] FA-45 `[free]` Rates, credit spreads, dollar, oil, gold, inflation and growth from FRED, dated by release where the release date is known. **Partly**: in, without release dates
 - [ ] FA-46 `[fund]` Shares and market value on each past date, so size and value weights are not today's
-- [ ] FA-47 `[prices]` Names that stopped trading are kept to their last day. Until the file has them, every result says how many names it is missing in kind: today none has left
-- [ ] FA-48 `[prices]` Guard against bad prints: a move of more than 8 times next to its neighbour, a price that has not changed for 15 days, a factor that moves more than 10% in a day with the names that did it (Factor Watch's rules). **Partly**: 8 times and 15 days are in
+- [x] FA-47 `[prices]` Names that stopped trading are kept to their last day. Until the file has them, every result says how many names it is missing in kind: today none has left
+- [x] FA-48 `[prices]` Guard against bad prints: a move of more than 8 times next to its neighbour, a price that has not changed for 15 days, a factor that moves more than 10% in a day with the names that did it (Factor Watch's rules)
 - [ ] FA-49 `[prices]` Which names count: size, price and dollar volume floors, countries, sectors, any saved universe from the Screener, or a list
 - [ ] FA-50 `[built]` Upload: a factor's returns, or a score by name and date, in CSV or Excel, with columns recognised and problems listed row by row
 - [x] FA-51 `[files]` Rights: the French library states no licence and names CRSP, so its numbers are read from the reader's own download and not shipped with the product
@@ -165,27 +165,27 @@ Question: which factors are working, and is that unusual? Chart that answers it:
 Question: what is this factor, does it work, and does it still? Chart: growth of the factor before and after it was published, gross and after costs.
 
 - [x] FA-67 **Top** `[prices]` A catalogue with search: name, plain meaning, exact formula, theme, paper and year, what data it needs, whether it can be built here, and its record. The list to build is at the end of this file
-- [ ] FA-68 **Top** `[prices]` Factor page: growth, yearly return, swings, Sharpe with its error, worst fall, longest wait, best and worst years, by decade. **Partly**: without best and worst years
+- [x] FA-68 **Top** `[prices]` Factor page: growth, yearly return, swings, Sharpe with its error, worst fall, longest wait, best and worst years, by decade
 - [x] FA-69 **Top** `[prices]` Before and after: the paper's own years, after them, after publication, and since 2005, side by side. The average factor earned 0.68% a month in its paper's years, 0.44% after costs, 0.09% after publication and 0.04% after 2005 ([Chen and Velikov](https://ideas.repec.org/a/cup/jfinqa/v58y2023i3p968-1004_2.html))
-- [ ] FA-70 **Top** `[prices]` After costs, at the reader's cost and at three published ones: half the measured spread, the 0.10% a large manager really paid, and one that grows with size (Frazzini, Israel, Moskowitz). **Partly**: at the reader's cost, not the three published ones
+- [x] FA-70 **Top** `[prices]` After costs, at the reader's cost and at three published ones: half the measured spread, the 0.10% a large manager really paid, and one that grows with size (Frazzini, Israel, Moskowitz)
 - [x] FA-71 **Top** `[prices]` The range of answers: the same factor built every reasonable way (groups, weights, small names in or out, sector neutral or not, how often), as a cloud with the reader's choice marked. The way a factor is built moves its return as much as chance does: 0.16% a month ([Walter, Weber, Weiss](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4164117)); across 23,040 ways, the best against the worst is 3.5% a year ([Scheuch and Voigt](https://arxiv.org/abs/2612.01559))
 - [x] FA-72 `[prices]` Which choice matters most for this factor, in points a year
 - [x] FA-73 **Top** `[prices]` What is in it today: long and short names with weight, score, days in the book, and the names that came and went at each change
 - [x] FA-74 `[prices]` Return by group, five or ten, with the number of names in each, a test that they rise in order, and the whole spread inside each group
 - [x] FA-75 `[prices]` Long side and short side apart. Most of a factor's use to a long-only reader is in one of them ([Blitz, Baltussen, van Vliet](https://www.tandfonline.com/doi/abs/10.1080/0015198X.2020.1779560))
 - [x] FA-76 `[prices]` In large, middle and small names; in each sector; in rising and falling markets
-- [ ] FA-77 `[prices]` How fast it fades: return and rank agreement (IC) at 1 day to 1 year, with bands that allow for overlap, and the day it is half as strong. **Partly**: without the day it is half as strong
-- [ ] FA-78 `[prices]` Trading it: share replaced each time, cost a year, the cost at which it earns nothing, and how much money it can hold. **Partly**: without how much money it can hold
-- [ ] FA-79 `[prices]` Trading it less: a wider band to leave than to enter, fewer changes, part of the way each time, with what each saves and loses. **Partly**: weekly, monthly, quarterly; no wider band to leave yet
-- [ ] FA-80 `[files]` What it adds to the others: return left after the factors the reader names, and whether the best mix improves (spanning regression, GRS, squared Sharpe). **Partly**: without GRS
-- [ ] FA-81 `[files]` Ours against the published one: correlation, average and swing, for the same months. Below 0.9 it is marked and the reason sought. **Partly**: correlation, average and swing are shown; below 0.9 is not marked
-- [ ] FA-82 `[prices]` Funds that follow it, with how closely, and what they cost where known
-- [ ] FA-83 `[free]` In 93 countries, from Global Factor Data. **Partly**: two of 93
-- [ ] FA-84 `[prices]` The pure version, with every other factor taken out, beside the plain one (Bloomberg pure factors, Fama and MacBeth slopes)
-- [ ] FA-85 `[prices]` Its story: what is said to cause it, the case against, and what would show it is gone
-- [ ] FA-86 `[prices]` Compare up to six factors on every measure above
-- [ ] FA-87 `[prices]` Themes: 13 groups, the average of each, and a map of which factors move together. **Partly**: averages by theme and nearest factors; no map
-- [ ] FA-88 `[prices]` Any factor used as a symbol in Studio's chart, as a benchmark, or as a driver in Portfolio, by name
+- [x] FA-77 `[prices]` How fast it fades: return and rank agreement (IC) at 1 day to 1 year, with bands that allow for overlap, and the day it is half as strong
+- [x] FA-78 `[prices]` Trading it: share replaced each time, cost a year, the cost at which it earns nothing, and how much money it can hold
+- [x] FA-79 `[prices]` Trading it less: a wider band to leave than to enter, fewer changes, part of the way each time, with what each saves and loses
+- [x] FA-80 `[files]` What it adds to the others: return left after the factors the reader names, and whether the best mix improves (spanning regression, GRS, squared Sharpe)
+- [x] FA-81 `[files]` Ours against the published one: correlation, average and swing, for the same months. Below 0.9 it is marked and the reason sought
+- [ ] FA-82 `[prices]` Funds that follow it, with how closely, and what they cost where known. **Partly**: what a fund costs is in none of the files here
+- [x] FA-83 `[free]` In 93 countries, from Global Factor Data (the file has 71)
+- [x] FA-84 `[prices]` The pure version, with every other factor taken out, beside the plain one (Bloomberg pure factors, Fama and MacBeth slopes)
+- [x] FA-85 `[prices]` Its story: what is said to cause it, the case against, and what would show it is gone
+- [x] FA-86 `[prices]` Compare up to six factors on every measure above
+- [x] FA-87 `[prices]` Themes: 13 groups, the average of each, and a map of which factors move together
+- [x] FA-88 `[prices]` Any factor used as a symbol in Studio's chart, as a benchmark, or as a driver in Portfolio, by name
 
 ## Test: build and judge your own
 

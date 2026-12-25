@@ -19,6 +19,8 @@ type Props = {
   yLabel?: string;
   /** Hide category labels when there are too many to read. */
   hideLabels?: boolean;
+  /** Which of many bars keep their label, such as every tenth year. */
+  labelled?: (label: string) => boolean;
   /** What the whiskers are. */
   rangeLabel?: string;
   limits?: [number | null, number | null];
@@ -39,7 +41,7 @@ function barPath(x: number, w: number, y: number, zero: number) {
 }
 
 /** Vertical bars with optional confidence whiskers, reference lines and per-bar readout. */
-function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed = true, valueLabels, yLabel, hideLabels, rangeLabel = "95% range", limits }: Props) {
+function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed = true, valueLabels, yLabel, hideLabels, labelled, rangeLabel = "95% range", limits }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const names = useMemo(() => bars.map((b) => b.label), [bars]), { lit, pick } = usePicked(names);
@@ -54,7 +56,7 @@ function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed 
   const tintOf = new Map(bars.filter((b) => b.muted && !b.color).map((b, i) => [b, `var(--tint-${(i % 5) + 1})`]));
   const color = (b: BarDatum) => b.color ?? (b.muted ? tintOf.get(b) ?? "var(--ctl)" : signed ? (b.value >= 0 ? "var(--up)" : "var(--down)") : "var(--s1)");
   const hb = hover === null ? null : bars[hover];
-  const labels = !hideLabels && bars.length <= 24;
+  const labels = !hideLabels && (Boolean(labelled) || bars.length <= 24);
   // Bars never grow fatter than 56 px: wide bars read as blocks, not as values.
   const bw = Math.min(56, xs.bandwidth());
   const off = (xs.bandwidth() - bw) / 2;
@@ -90,7 +92,7 @@ function BarsImpl({ bars, height = 240, format = fmtTick, refLines = [], signed 
                   const clipped = b.value < 0 && below > height - M.bottom - 2, inside = clipped && y - ys(0) >= 16;
                   return <text x={x + w / 2} y={b.value >= 0 ? Math.min(y, ys(b.hi ?? b.value)) - 5 : inside ? y - 5 : clipped ? ys(0) - 5 : below} textAnchor="middle" fontSize={10.5} fill={inside ? "var(--panel)" : "var(--text-2)"} fontWeight={inside ? 600 : undefined}>{format(b.value)}</text>;
                 })() : null}
-                {labels ? <text x={x + w / 2} y={height - M.bottom + 16} textAnchor="middle" fontSize={10.5} fill={active ? "var(--text)" : "var(--text-3)"} style={{ fontFamily: "var(--font)" }}>{b.label.length > maxChars ? `${b.label.slice(0, maxChars - 1)}…` : b.label}</text> : null}
+                {labels && (labelled?.(b.label) ?? true) ? <text x={x + w / 2} y={height - M.bottom + 16} textAnchor="middle" fontSize={10.5} fill={active ? "var(--text)" : "var(--text-3)"} style={{ fontFamily: "var(--font)" }}>{!labelled && b.label.length > maxChars ? `${b.label.slice(0, maxChars - 1)}…` : b.label}</text> : null}
               </g>
             );
           })}

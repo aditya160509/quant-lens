@@ -21,20 +21,73 @@ FIELDS = {  # what each figure is called in the fundamentals file, best first
 }
 
 
+def split_by(who: pd.Series, when: pd.Series) -> np.ndarray:
+    """How many of today's shares one share of that day has become."""
+    out = np.ones(len(who))
+    if not QUOTED.exists():
+        return out
+    t = pd.read_parquet(QUOTED, columns=["ticker", "date", "split"], filters=[("split", "!=", 1)])
+    t = t[(t["split"] > 0) & t["split"].notna()].sort_values(["ticker", "date"])
+    rows = pd.Series(np.arange(len(who))).groupby(who.to_numpy()).indices
+    for name, its in t.groupby("ticker"):
+        if name in rows:
+            total = np.r_[1.0, np.cumprod(its["split"].to_numpy(float))]
+            out[rows[name]] = total[-1] / total[np.searchsorted(its["date"].to_numpy(), when.to_numpy()[rows[name]], side="right")]
+    return out
+
+
 def honest(shares: pd.Series, who: pd.Series) -> pd.Series:
-    """Counts without those filed in the wrong unit: more than thirty times off the company's own middle, or five times off its neighbours, is taken as not known."""
-    middle = shares.groupby(who).transform("median")
-    near = shares.groupby(who).transform(lambda x: x.rolling(5, center=True, min_periods=1).median())
-    with np.errstate(divide="ignore", invalid="ignore"):
-        off, step = np.abs(np.log(shares / middle)), np.abs(np.log(shares / near))
-    return shares.where((off < np.log(30)) & (step < np.log(5)))
+    """Counts, with splits already taken out, without those filed in the wrong unit. No company here has under half a million. A step of about a thousand times, or a million, starts another unit, and the one a company filed most often in is kept. One that is five times off its neighbours goes too."""
+    x = np.log(shares.where(shares >= 5e5))
+    seen = x.dropna()
+    step = seen.groupby(who).diff().fillna(0)
+    size = (step / np.log(1000)).round()
+    unit = size.where((step - size * np.log(1000)).abs() < np.log(4), 0).groupby(who).cumsum()
+    x = seen.where(unit == unit.groupby(who).transform(lambda u: u.mode().iloc[0])).reindex(shares.index)
+    near = x.groupby(who).transform(lambda v: v.rolling(5, center=True, min_periods=1).median())
+    return shares.where((x - near).abs() < np.log(5))
+
+
+def faults(t: pd.DataFrame) -> list[tuple[str, np.ndarray, tuple[str, ...]]]:
+    """What cannot be right in the filed figures, which rows, and the fields that are left out there. `t` is sorted by name and day."""
+    def jumps(field: str) -> np.ndarray:  # filed in thousands or millions as if in dollars: thirty times off its neighbours
+        x = t[field].where(t[field] > 0)
+        near = x.groupby(t["ticker"]).transform(lambda v: v.rolling(5, center=True, min_periods=3).median())
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return (np.abs(np.log(x / near)) > np.log(30)).to_numpy()
+
+    return [
+        ("Shares in the wrong unit", (t["shares"].notna() & honest(t["shares"] * split_by(t["ticker"], t["known"]), t["ticker"]).isna()).to_numpy(), ("shares",)),
+        ("Assets in the wrong unit", jumps("assets"), ("assets",)),
+        ("Sales in the wrong unit", jumps("revenue"), ("revenue",)),
+        ("Sales below zero", (t["revenue"] < 0).to_numpy(), ("revenue",)),
+        ("Equity above assets", (t["equity"] > t["assets"] * 1.01).to_numpy(), ("equity", "assets")),
+        ("Gross profit above sales", ((t["gross_profit"] > t["revenue"] * 1.01) & (t["revenue"] > 0)).to_numpy(), ("gross_profit", "revenue")),
+    ]
+
+
+def _filed(path: str) -> pd.DataFrame:
+    return pd.read_parquet(path).sort_values(["ticker", "known", "end"]).reset_index(drop=True)
+
+
+@lru_cache(maxsize=1)
+def _failed(path: str, stamp: int) -> list[dict]:
+    t = _filed(path)
+    out = [{"name": t["ticker"].iat[i], "end": str(t["end"].iat[i].date()), "what": f.replace("_", " ").capitalize(), "value": float(t[f].iat[i]), "why": why} for why, its, fields in faults(t) for i in np.flatnonzero(its) for f in fields[:1]]
+    return sorted(out, key=lambda x: x["end"], reverse=True)
+
+
+def failed() -> list[dict]:
+    """The filed figures that are left out, the newest first."""
+    return _failed(str(FILED), FILED.stat().st_mtime_ns) if FILED.exists() else []
 
 
 @lru_cache(maxsize=1)
 def _table(path: str, stamp: int) -> pd.DataFrame:
     if path == str(FILED):
-        t = pd.read_parquet(path)
-        t["shares"] = honest(t["shares"], t["ticker"])
+        t = _filed(path)
+        for _, its, fields in faults(t):
+            t.loc[its, list(fields)] = np.nan
     else:
         raw = pd.read_parquet(path)
         if "periodType" in raw:

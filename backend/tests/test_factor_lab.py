@@ -227,9 +227,23 @@ def test_statements_as_known(world, monkeypatch):
 
 
 def test_counts_filed_in_the_wrong_unit():
-    x = pd.Series([100.0, 101, 102_000, 103, 104, 30, 31, 32, 33, 34])
-    got = statements.honest(x, pd.Series(["A"] * 5 + ["B"] * 5))
-    assert np.isnan(got[2]) and got.drop(2).tolist() == x.drop(2).tolist()
+    m = 1e6
+    grown = [10 * m, 25 * m, 60 * m, 150 * m, 400 * m]  # forty times as many, honestly
+    x = pd.Series([100 * m, 101 * m, 102_000 * m, 103 * m, 104 * m, 30 * m, 31 * m, 32 * m, 33_000 * m, 34_000 * m, *grown, 3000.0, 3100, 3 * m])
+    got = statements.honest(x, pd.Series(["A"] * 5 + ["B"] * 5 + ["C"] * 5 + ["D"] * 3))
+    wrong = [2, 8, 9, 15, 16]
+    assert got[wrong].isna().all() and got.drop(wrong).tolist() == x.drop(wrong).tolist()
+
+
+def test_figures_that_cannot_be_right(tmp_path, monkeypatch):
+    row = lambda i, **o: {"ticker": "A", "end": pd.Timestamp("2020-01-01") + pd.DateOffset(months=3 * i), "known": pd.Timestamp("2020-02-01") + pd.DateOffset(months=3 * i), "shares": 1e8, "assets": 5e9, "equity": 2e9, "revenue": 1e9, "gross_profit": 4e8, **o}
+    t = pd.DataFrame([row(0), row(1, assets=5e6, equity=2e6), row(2), row(3, revenue=-1.0), row(4), row(5, gross_profit=2e9), row(6)])
+    t.to_parquet(tmp_path / "statements.parquet")
+    monkeypatch.setattr(statements, "FILED", tmp_path / "statements.parquet")
+    monkeypatch.setattr(statements, "QUOTED", tmp_path / "none.parquet")
+    assert [(x["end"], x["why"]) for x in statements.failed()] == [("2021-04-01", "Gross profit above sales"), ("2020-10-01", "Sales below zero"), ("2020-04-01", "Assets in the wrong unit")]
+    got = statements.table()
+    assert np.isnan(got["assets"][1]) and np.isnan(got["revenue"][3]) and np.isnan(got["gross_profit"][5]) and got["assets"][2] == 5e9
 
 
 def test_every_card_answers(client):
@@ -249,10 +263,10 @@ def test_every_card_answers(client):
                 time.sleep(0.1)
             assert now["status"] == "completed", now["error"]
             m, tables = now["result"]["meta"], now["result"]["tables"]
-            assert m["headline"] and (key != "mom_12" or not set(m["refused"]) - {"f_cheap", "f_mine", "f_caught"}), m["refused"]  # these need company figures or a portfolio
+            assert m["headline"] and (key != "mom_12" or not set(m["refused"]) - {"f_cheap", "f_mine", "f_caught", "fl_funds", "fl_world"}), m["refused"]  # these need company figures, a portfolio or other files
             fields = {o["key"]: o["fields"] for o in f["outputs"]}
             for k, rows in tables.items():
-                assert k in ("f_news", "f_alerts") or (rows and not set(fields[k]) - set(rows[0])), (k, set(fields[k]) - set(rows[0]))
+                assert k in ("f_news", "f_alerts", "fl_changed", "fl_jumps", "fl_failed", "fl_twin_why") or (rows and not set(fields[k]) - set(rows[0])), (k, set(fields[k]) - set(rows[0]))
     # a published factor has no names here, and says so
     assert "published by" in m["refused"]["fl_names"] and "fl_record" in m["detail"]
 
@@ -952,3 +966,56 @@ def test_lines_the_reader_sets(client):
     news = ask("f_news", since=str((crossed - pd.Timedelta(days=1)).date()))["tables"]["f_news"]
     assert any(x["kind"] == "line" and str(crossed.date()) in x["what"] for x in news)
     assert ask("f_news", since="2030-01-01")["detail"]["f_news"]["days"] == 0
+
+
+def test_factors_as_symbols(client, world, monkeypatch):
+    from app.services.factor_lab.core import symbols
+    from app.services.portfolio_v2.core import panel
+    from app.services.portfolio_v2.pages.construct import refs_of
+    from app.services.studio_v3.core import data
+
+    symbols._all.cache_clear()
+    for name in ("market", "sector_of"):
+        monkeypatch.setattr(symbols.market, name, (lambda which="share": world) if name == "market" else dict)
+    line = symbols.line("f:mom_6")
+    b = build.build(["mom_6"], Recipe())["mom_6"]
+    assert line.pct_change().dropna().to_numpy() == pytest.approx(b.side()[1:]) and symbols.label("F:MOM_6") == "Momentum, 6 months"
+    assert [x["symbol"] for x in symbols.matching("6 months")] == ["F:MOM_6"] and refs_of("f:mom_6") == ["F:MOM_6"]
+    p = data.panel(["f:mom_6"])  # on the days the market file has
+    seen = line.reindex(p.dates).dropna()
+    got = pd.Series(p.close[:, 0], p.dates)[seen.index]
+    assert len(seen) > 100 and (got / got.iloc[0]).to_numpy() == pytest.approx((seen / seen.iloc[0]).to_numpy())
+    assert panel.kind("F:MOM_6") == "factor" and panel.label("F:NOTHING") == "Missing factor"
+    with pytest.raises(ValueError, match="No factor called"):
+        symbols.line("F:NOTHING")
+    symbols._all.cache_clear()
+
+
+def test_trading_less(client):
+    ask = lambda card, **o: client.post(f"{BASE}/ask/{card}", json={"page": "factor", "payload": {"dollars": 0, "factor": "rev_1m"}, "options": o}).json()
+    got = ask("fl_trading")["tables"]
+    full, half, whole, part, third = got["fl_band"]
+    month = next(x for x in got["fl_less"] if x["way"] == "Every month")
+    assert (full["gross"], full["traded"]) == pytest.approx((month["gross"], month["traded"])) and full["traded"] > half["traded"] > whole["traded"] and full["traded"] > part["traded"] > third["traded"]
+    costs = ask("fl_costs", yours=0)["tables"]["fl_costs"]
+    assert costs[0]["yearly"] == pytest.approx(costs[1]["yearly"]) == pytest.approx(full["gross"]) and costs[-1]["each"] > costs[-2]["each"] > 0
+    assert costs[0]["yearly"] - costs[2]["yearly"] == pytest.approx(full["traded"] * 0.001, rel=0.02)
+    years = ask("fl_years")["tables"]["fl_years"]
+    b = build.build(["rev_1m"], Recipe(dollars=0))["rev_1m"]
+    r = pd.Series(b.side(), b.dates)
+    assert {x["year"]: x["made"] for x in years}["2019"] == pytest.approx(np.prod(1 + r["2019"]) - 1)
+
+
+def test_nothing_left_by_the_others():
+    """The test of Gibbons, Ross and Shanken, against the F test of one line, and on returns that hold nothing of their own."""
+    import statsmodels.api as sm
+
+    from app.services.factor_lab.pages.shelf import unexplained
+
+    g = np.random.default_rng(1)
+    x = g.normal(0.005, 0.04, (400, 3))
+    y = x @ g.normal(size=(3, 5)) + g.normal(0, 0.02, (400, 5))
+    one = sm.OLS(y[:, 0] + 0.002, sm.add_constant(x)).fit()
+    assert unexplained(y[:, :1] + 0.002, x)["luck"] == pytest.approx(one.pvalues[0], abs=1e-9)
+    nothing = [unexplained(x @ g.normal(size=(3, 5)) + g.normal(0, 0.02, (400, 5)), x)["luck"] < 0.05 for _ in range(400)]
+    assert 0.025 < np.mean(nothing) < 0.08 and unexplained(y + 0.004, x)["luck"] < 0.05

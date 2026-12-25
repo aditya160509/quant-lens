@@ -365,13 +365,19 @@ def _plain(text: str) -> str:
 
 
 def search(q: str, limit: int = 25) -> list[dict[str, Any]]:
-    """Tickers for what was typed: the exact one, then those that begin with it, then those that hold it. Names with more history come first."""
+    """Tickers for what was typed: the exact one, then those that begin with it, then those that hold it. Names with more history come first. Factors that match keep three of the places, and `F:` lists them all."""
+    from app.services.factor_lab.core import symbols
+
+    factors = symbols.matching(q)
+    if q.strip().upper().startswith(symbols.MARK):
+        return factors[:limit]
     key = panel.data_loader.normalize_symbol(q)
     every = panel.data_loader.available_symbols()
     rank = {s: i for i, s in enumerate(every)}
     found = [s for s in every if key in s] if key else list(every)
     found.sort(key=lambda s: (s != key, not s.startswith(key), len(s) if key else 0, rank[s]))
-    return [{"symbol": s, "name": panel.label(s)} for s in found[:limit]]
+    kept = factors[: max(3, limit - len(found))] if key else []
+    return [*({"symbol": s, "name": panel.label(s)} for s in found[: limit - len(kept)]), *kept]
 
 
 def made_line(ref: str, *, times: float = 1.0, fee: float = 0.0, borrow: float = 0.015, most: float | None = None, least: float | None = None, lag: int = 0, before: str = "") -> dict[str, Any]:

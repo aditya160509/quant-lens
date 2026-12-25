@@ -106,7 +106,7 @@ class Ctx:
 
     @property
     def indian(self) -> bool:
-        return self.key.startswith(("india:", "jkp_ind:"))
+        return self.key.startswith(("india:", "jkp_ind:", "invespar:"))
 
     @property
     def today(self):

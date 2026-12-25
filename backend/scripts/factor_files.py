@@ -1,7 +1,7 @@
-"""Published factor returns, macro series and short interest from their own sites: `.venv/bin/python scripts/factor_files.py [french aqr q5 jkp india macro shorts names]`.
+"""Published factor returns, macro series and short interest from their own sites: `.venv/bin/python scripts/factor_files.py [french aqr q5 jkp osap india invespar macro shorts names world]`.
 
 Each download is kept as it came under backend/data/factor_files/raw/<set>/<day>/, because the publishers change the past: a dollar in the French value factor from 1926 to 2005 is $25 in one file and $40 in a later one.
-What the app reads is written next to it, one tidy parquet for each set. The rights stay with the publishers: the files are for the machine that fetched them and are not shipped."""
+What the app reads is written next to it, one tidy parquet for each set, and what a new download changed about the past goes to changes.json. The rights stay with the publishers: the files are for the machine that fetched them and are not shipped."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ HOME = DATA / "factor_files"
 TODAY = date.today().isoformat()
 FRENCH = {"ff5": "F-F_Research_Data_5_Factors_2x3_daily", "ff3": "F-F_Research_Data_Factors_daily", "momentum": "F-F_Momentum_Factor_daily", "short_reversal": "F-F_ST_Reversal_Factor_daily", "long_reversal": "F-F_LT_Reversal_Factor_daily", "industries": "12_Industry_Portfolios_daily"}
 AQR = {"QMJ": "Quality-Minus-Junk-Factors-Daily", "BAB": "Betting-Against-Beta-Equity-Factors-Daily", "HML Devil": "The-Devil-in-HMLs-Details-Factors-Daily"}
-MACRO = ["VIXCLS", "DGS3MO", "DGS2", "DGS10", "T10YIE", "BAMLH0A0HYM2", "BAA10Y", "DCOILWTICO", "DTWEXBGS", "CPIAUCSL", "INDPRO", "UNRATE", "USREC"]
+MACRO = ["VIXCLS", "DGS3MO", "DGS2", "DGS10", "T10YIE", "BAMLH0A0HYM2", "BAA10Y", "DCOILWTICO", "DTWEXBGS", "FEDFUNDS", "CPIAUCSL", "INDPRO", "UNRATE", "USREC"]
 
 
 def get(url: str, name: str, group: str) -> bytes:
@@ -49,14 +49,33 @@ def get(url: str, name: str, group: str) -> bytes:
     return raw
 
 
+def changed(name: str, table: pd.DataFrame, before: str) -> None:
+    """What the new file says differently about days the old one had: by column, how much a dollar would have become in each, and the year that moved most."""
+    path = HOME / f"{name}.parquet"
+    if not path.exists() or before == TODAY:
+        return
+    old = pd.read_parquet(path).set_index("date").sort_index()
+    days, rows = old.index.intersection(table.index), []
+    for c in old.columns.intersection(table.columns):
+        t = pd.DataFrame({"old": old.loc[days, c], "new": table.loc[days, c]}).dropna()
+        d = t["new"] - t["old"]
+        if len(t) and (d.abs() > 1e-6).any():
+            years = d.groupby(t.index.year).sum()
+            rows.append({"set": name, "column": str(c), "before": before, "after": TODAY, "days": int((d.abs() > 1e-6).sum()), "of": len(t), "old": float((1 + t["old"]).prod()), "new": float((1 + t["new"]).prod()), "year": int(years.abs().idxmax()), "by": float(years[years.abs().idxmax()]), "first": int(t.index[(d.abs() > 1e-6).to_numpy()][0].year)})
+    file = HOME / "changes.json"
+    said = json.loads(file.read_text()) if file.exists() else []
+    file.write_text(json.dumps([*said, *rows][-5000:]))
+
+
 def keep(name: str, table: pd.DataFrame) -> str:
     """Write a set with a `date` index, daily returns as shares."""
     table = table[~table.index.duplicated(keep="last")].sort_index().dropna(how="all")
     if table.empty:
         raise ValueError(f"{name}: nothing could be read")
-    table.rename_axis("date").reset_index().to_parquet(HOME / f"{name}.parquet", index=False)
     log = HOME / "log.json"
     seen = json.loads(log.read_text()) if log.exists() else {}
+    changed(name, table, seen.get(name, {}).get("downloaded", ""))
+    table.rename_axis("date").reset_index().to_parquet(HOME / f"{name}.parquet", index=False)
     seen[name] = {"downloaded": TODAY, "from": str(table.index[0].date()), "to": str(table.index[-1].date()), "columns": len(table.columns)}
     log.write_text(json.dumps(seen, indent=1))
     return f"{name}: {len(table.columns)} columns, {table.index[0].date()} to {table.index[-1].date()}"
@@ -166,6 +185,63 @@ def jkp() -> list[str]:
     return [*out, f"jkp_names: {len(said)}"]
 
 
+def osap() -> list[str]:
+    """Open Source Asset Pricing (Chen and Zimmermann), CC BY 4.0: each signal's bought side less its sold one, by month."""
+    base = "https://huggingface.co/datasets/OpenSourceAP/CrossSection/resolve/main"
+    page = json.loads(get("https://huggingface.co/api/datasets/OpenSourceAP/CrossSection/refs", "refs.json", "osap"))
+    newest = max(b["name"] for b in page["branches"] if b["name"].startswith("Data-Release-"))
+    base = base.replace("main", newest)
+    t = pd.read_parquet(io.BytesIO(get(f"{base}/Portfolios/Full%20Sets%20OP/PredictorLSretWide.parquet", "PredictorLSretWide.parquet", "osap")))
+    doc = pd.read_csv(io.BytesIO(get(f"{base}/SignalDoc.csv", "SignalDoc.csv", "osap")))
+    day = next(c for c in t.columns if c.lower() in ("date", "yyyymm"))
+    t.index = pd.to_datetime(t.pop(day)) + pd.offsets.MonthEnd(0)
+    doc = doc[doc["Acronym"].isin(t.columns)]
+    pd.DataFrame({"key": doc["Acronym"], "name": doc["LongDescription"], "theme": doc["Cat.Economic"], "paper": doc["Authors"], "year": doc["Year"], "first": doc["SampleStartYear"], "last": doc["SampleEndYear"]}).to_parquet(HOME / "osap_names.parquet", index=False)
+    return [keep("osap", t.apply(pd.to_numeric, errors="coerce") / 100), f"osap: {newest}"]
+
+
+INVESPAR = {"ff6": ["SMB5", "HML", "RMW", "CMA", "WML", "MF"], "low_risk_factors": None, "f2_week_high": None, "cms_portfolios": ["CMS"], "fi_factors": None}
+
+
+def invespar() -> list[str]:
+    """Indian factors by month from invespar.com/research. The site asks programs to stay away, so nothing is fetched: save the files you want from there by hand into factor_files/raw/invespar/ and they are read."""
+    folder, parts = HOME / "raw" / "invespar", {}
+    for file in sorted(folder.glob("*.csv")):
+        name = file.stem
+        if name not in INVESPAR:
+            continue
+        lines = file.read_text("utf-8-sig", "ignore").splitlines()
+        top = next(i for i, x in enumerate(lines) if x.lower().startswith("date"))  # a title may stand above
+        end = next((i for i, x in enumerate(lines) if i > top and not re.match(r"\d{4}-\d{2}-\d{2}", x)), len(lines))
+        t = pd.read_csv(io.StringIO("\n".join(lines[top:end])), index_col=0, parse_dates=True).apply(pd.to_numeric, errors="coerce")
+        for c in t.columns:
+            if (INVESPAR[name] is None or c in INVESPAR[name]) and c not in parts and c.upper() not in ("RF", "RM", "MKT"):
+                parts[c] = t[c] / 100
+    if not parts:
+        raise ValueError(f"save {', '.join(f'{n}.csv' for n in INVESPAR)} from invespar.com/research into {folder}")
+    return [keep("invespar", pd.DataFrame(parts))]
+
+
+def world() -> list[str]:
+    """Global Factor Data for every country and region, by month. One file of about 180 MB, read and not kept."""
+    out = []
+    for kind in ("countries", "regions"):
+        url = f"https://jkpfactors-data.s3.amazonaws.com/public/%5Ball_{kind}%5D_%5Ball_factors%5D_%5Bmonthly%5D_%5Bvw_cap%5D.zip"
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=600) as answer:
+            raw = answer.read()
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            t = pd.read_csv(z.open(next(n for n in z.namelist() if n.endswith(".csv"))), usecols=["location", "name", "date", "ret"], dtype={"location": "category", "name": "category", "ret": "float32"})
+        out.append(t.assign(date=pd.to_datetime(t["date"])))
+    t = pd.concat(out, ignore_index=True)
+    t[["location", "name"]] = t[["location", "name"]].astype("category")
+    t.sort_values(["name", "location", "date"]).to_parquet(HOME / "world.parquet", index=False, row_group_size=200_000)
+    log = HOME / "log.json"
+    seen = json.loads(log.read_text()) if log.exists() else {}
+    seen["world"] = {"downloaded": TODAY, "from": str(t["date"].min().date()), "to": str(t["date"].max().date()), "columns": int(t["location"].nunique())}
+    log.write_text(json.dumps(seen, indent=1))
+    return [f"world: {t['location'].nunique()} countries and regions, {t['name'].nunique()} factors"]
+
+
 def india() -> list[str]:
     page = get("https://faculty.iima.ac.in/iffm/Indian-Fama-French-Momentum/", "index.html", "india").decode("utf-8", "ignore")
     file = max(set(re.findall(r"DATA/[\d-]+_FourFactors_and_Market_Returns_Daily_SurvivorshipBiasAdjusted\.csv", page)))
@@ -217,7 +293,7 @@ def names() -> list[str]:
     return [f"names: {len(rows)}"]
 
 
-SETS: dict[str, Callable[[], list[str]]] = {"french": french, "aqr": aqr, "q5": q5, "jkp": jkp, "india": india, "macro": macro, "shorts": shorts, "names": names}
+SETS: dict[str, Callable[[], list[str]]] = {"french": french, "aqr": aqr, "q5": q5, "jkp": jkp, "osap": osap, "india": india, "invespar": invespar, "macro": macro, "shorts": shorts, "names": names, "world": world}
 
 if __name__ == "__main__":
     for want in sys.argv[1:] or SETS:
