@@ -64,6 +64,13 @@ def best_by_luck(excess: np.ndarray, draws: int = 1000, block: float = 21, seed:
     return p_best, alone
 
 
+def at_same_risk(r: np.ndarray, base: np.ndarray, cash: np.ndarray) -> np.ndarray:
+    """Daily returns above `base` once `r` holds as much more or less cash as makes it equally volatile. Its mean is above zero exactly when its Sharpe ratio is the higher one."""
+    over, than = r - cash, base - cash
+    spread = over.std()
+    return over * (than.std() / spread if spread > 0 else 1.0) - than
+
+
 def years_needed(excess: np.ndarray, confidence: float = 0.95) -> float | None:
     """Years of record after which an edge of this size would stand out from chance."""
     ratio = M.sharpe(excess)

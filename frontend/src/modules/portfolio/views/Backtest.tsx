@@ -27,6 +27,7 @@ export function VerdictView({ rows, result }: ViewProps) {
     <Forest format={(v) => pts(v / 100)} refLabel="The same" rows={rows.map((r) => ({ label: String(r.against), estimate: Number(r.apart) * 100, lo: Number(r.low) * 100, hi: Number(r.high) * 100, tone: r.verdict === "Better" ? "up" : r.verdict === "Worse" ? "down" : "muted" }))} />
     <ul className="pf-lines">{rows.map((r) => <li key={String(r.against)}><b>{`${r.verdict === "Better" ? "Better than" : r.verdict === "Worse" ? "Worse than" : r.verdict === "The same" ? "The same as" : "Not proven against"} ${String(r.against).replace("Equal weight", "equal weight")}`}</b>
       <span>{r.verdict === "The same" ? "Every day matches." : `${odds(r.luck)} chance of a gap this size by luck${r.verdict === "Not proven" && isNum(r.years_needed) ? r.years_needed < 300 ? `; about ${Math.ceil(r.years_needed)} years would settle it, there are ${d.years.toFixed(0)}` : "; no length of record would settle it" : ""}.`}</span></li>)}</ul>
+    <Say>Compared at the same risk: the calmer one is scaled up.</Say>
     {isNum(d.sure) ? <Say>{d.tries > 1 ? `${odds(d.sure)} sure that its Sharpe ratio of ${f2(d.sharpe)} is more than the best of ${d.tries} tries would show by luck.` : `${odds(d.sure)} sure that its Sharpe ratio of ${f2(d.sharpe)} is really above zero.`}</Say> : null}
   </> : null}</Card>;
 }

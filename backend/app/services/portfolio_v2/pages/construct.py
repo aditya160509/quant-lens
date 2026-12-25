@@ -334,7 +334,7 @@ def trial(c: Ctx, what: str, *more) -> str:
     return hashlib.sha256(json.dumps([what, keep, sorted(widened(c).refs), *more], sort_keys=True, default=str).encode()).hexdigest()[:20]
 
 
-@card("construct", "methods", {"methods": out("Every method on unseen years", "pfMethods", method=("Method", TEXT, "group"), yearly=("Return a year", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), fall=("Worst fall", PCT, "value"), apart=("Against equal weight", PCT, "value"), luck=("Chance it is luck", PCT, "value"), turnover=("Traded a year", PCT, "value"), cost=("Cost a year", PCT, "value")),
+@card("construct", "methods", {"methods": out("Every method on unseen years", "pfMethods", method=("Method", TEXT, "group"), yearly=("Return a year", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), fall=("Worst fall", PCT, "value"), apart=("Against equal weight", PCT, "value"), same_risk=("At the same risk", PCT, "value"), luck=("Chance it is luck", PCT, "value"), turnover=("Traded a year", PCT, "value"), cost=("Cost a year", PCT, "value")),
                                "method_lines": out("Growth on unseen years", "pfMethodLines", date=("Date", DATE, "x"), method=("Method", TEXT, "group"), value=("Growth", RATIO, "value"))},
       (Opt("draws", "Redraws", 1000, 200, 5000, 100), Opt("block", "Days kept together", 21, 1, 126, 1, unit="days")))
 def methods(c: Ctx, o: dict) -> Answer:
@@ -343,14 +343,14 @@ def methods(c: Ctx, o: dict) -> Answer:
     years = len(cash) / 252
     base = runs["equal"].returns
     others = [m for m in METHODS if m != "equal"]
-    excess = np.column_stack([runs[m].returns - base for m in others])
+    excess = np.column_stack([evidence.at_same_risk(runs[m].returns, base, cash) for m in others])
     luck, alone = evidence.best_by_luck(excess, int(o["draws"]), o["block"])
-    by = dict(zip(others, alone))
+    by, even = dict(zip(others, alone)), dict(zip(others, excess.mean(axis=0) * 252))
     rows = []
     for m in [*METHODS, "held"]:
         run = runs[m]
         s = compare.summary(run.returns, cash)
-        rows.append({"key": m, "method": METHODS.get(m, "As held now"), **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - compare.summary(base)["yearly"] if m != "equal" else 0.0, "luck": by.get(m), "turnover": float((run.traded / run.value[:-1]).sum() / 2 / years), "cost": float((run.cost / run.value[:-1]).sum() / years)})
+        rows.append({"key": m, "method": METHODS.get(m, "As held now"), **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - compare.summary(base)["yearly"] if m != "equal" else 0.0, "same_risk": even.get(m), "luck": by.get(m), "turnover": float((run.traded / run.value[:-1]).sum() / 2 / years), "cost": float((run.cost / run.value[:-1]).sum() / years)})
     s = compare.summary(k["bench"], cash)
     rows.append({"key": "benchmark", "method": c.benchmark_name, **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - rows[0]["yearly"], "luck": None, "turnover": None, "cost": None})
     a.tables["methods"] = rows
@@ -360,7 +360,7 @@ def methods(c: Ctx, o: dict) -> Answer:
     best = ranked[0]
     tried = store.count_tries(c.book.id, [(trial(c, m), (runs[m].returns - cash).mean() / runs[m].returns.std()) for m in METHODS])
     chosen = runs[c.p["method"]].returns - cash
-    gap = runs[best["key"]].returns - base if best["key"] != "equal" else None
+    gap = excess[:, others.index(best["key"])] if best["key"] != "equal" else None
     a.detail = {"best": best["key"], "best_name": best["method"], "luck": luck, "equal_wins": best["key"] == "equal", "equal_rank": next(i for i, r in enumerate(ranked) if r["key"] == "equal") + 1, "ranked": len(ranked), "from": str(k["dates"][0].date()), "to": str(k["dates"][-1].date()), "tries": len(tried),
                 "sure": evidence.deflated(float(chosen.mean() / chosen.std()), chosen, tried), "years_needed": evidence.years_needed(gap) if gap is not None else None, "years": years, "chosen": c.p["method"], "failed": {METHODS[m]: w.failed for m, w in k["walks"].items() if w.failed}, "benchmark": c.benchmark_name}
     return a
@@ -516,7 +516,7 @@ def headline(c: Ctx, detail: dict) -> str:
         return f"{METHODS[c.p['method']]} on {len(widened(c).refs)} holdings"
     if d["equal_wins"]:
         return f"Equal weight did best of {d['ranked']} methods on {d['years']:.0f} unseen years, after costs"
-    return f"{d['best_name']} did best on {d['years']:.0f} unseen years; the chance that this is luck is {d['luck']:.0%}"
+    return f"{d['best_name']} did best on {d['years']:.0f} unseen years, " + ("by more than chance" if d["luck"] < 0.05 else "but not by more than chance")
 
 
 __all__ = ["COUNT", "headline"]

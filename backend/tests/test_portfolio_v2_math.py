@@ -565,3 +565,17 @@ def test_orders_of_two_strategies_become_one():
     rows, saved = inside.netted([{"symbol": "KO", "through": "A", "shares": 100, "price": 50.0}, {"symbol": "KO", "through": "B", "shares": -60, "price": 50.0}, {"symbol": "PEP", "through": "B", "shares": 0.3, "price": 100.0}])
     assert [(r["symbol"], r["side"], r["shares"]) for r in rows] == [("KO", "Buy", 40)]
     assert saved == pytest.approx(6000 / 8030)
+
+
+def test_methods_are_compared_at_the_same_risk():
+    """The gap is above zero exactly when the Sharpe ratio is the higher one, and calmer methods with the same Sharpe ratio are not called better than chance allows."""
+    rng, cash = np.random.default_rng(12), np.full(1500, 0.0001)
+    sharpe = lambda x: (x - cash).mean() / x.std()
+    called = 0
+    for i in range(200):
+        z = rng.standard_normal((1500, 9)) + 0.03
+        r = cash[:, None] + z * np.r_[0.01, np.linspace(0.003, 0.02, 8)]
+        gaps = np.column_stack([evidence.at_same_risk(r[:, j], r[:, 0], cash) for j in range(1, 9)])
+        assert all((gaps[:, j].mean() > 0) == (sharpe(r[:, j + 1]) > sharpe(r[:, 0])) for j in range(8))
+        called += evidence.best_by_luck(gaps, 200, 5, seed=i)[0] < 0.1
+    assert called / 200 < 0.16  # one in ten is what was asked for

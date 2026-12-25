@@ -154,13 +154,13 @@ def result(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("backtest", "verdict", {"bt_verdict": out("Better, or luck", "pfVerdict", against=("Against", TEXT, "group"), apart=("Apart a year", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), luck=("Chance it is luck", PCT, "value"), years_needed=("Years needed", COUNT, "value"), verdict=("Verdict", TEXT, "group"))},
+@card("backtest", "verdict", {"bt_verdict": out("Better, or luck", "pfVerdict", against=("Against", TEXT, "group"), apart=("Apart a year, at the same risk", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), luck=("Chance it is luck", PCT, "value"), years_needed=("Years needed", COUNT, "value"), verdict=("Verdict", TEXT, "group"))},
       (Opt("draws", "Redraws", 2000, 200, 10000, 100), Opt("block", "Days kept together", 21, 1, 126, 1, unit="days"), Opt("bar", "Call it better below", 0.05, 0.01, 0.2, 0.01, kind="share")))
 def verdict(c: Ctx, o: dict) -> Answer:
     a, t, run = Answer(), test(c), main(c)
     rows = []
     for name, other in (("Equal weight", equal(c).returns), (c.benchmark_name, t.bench)):
-        rows.append(judge(run.returns - other, name, int(o["draws"]), o["block"], o["bar"]))
+        rows.append(judge(evidence.at_same_risk(run.returns, other, t.cash), name, int(o["draws"]), o["block"], o["bar"]))
     a.tables["bt_verdict"] = rows
     over = run.returns - t.cash
     s = float(over.mean() / over.std()) if over.std() > 0 else 0.0
@@ -197,7 +197,7 @@ def _hash(c: Ctx) -> str:
 
 
 def judge(excess: np.ndarray, name: str = "", draws: int = 2000, block: float = 21, bar: float = 0.05) -> dict:
-    """Is the difference real? Better or worse only when chance alone would show it less often than `bar`."""
+    """Is the difference real? `excess` is measured at the same risk, so a calmer mix is not called worse for being calmer. Better or worse only when chance alone would show it less often than `bar`."""
     apart = float(excess.mean() * 252)
     if np.ptp(excess) < 1e-12:
         return {"against": name, "apart": 0.0, "low": 0.0, "high": 0.0, "luck": 1.0, "years_needed": None, "verdict": "The same"}
@@ -330,7 +330,7 @@ def weights_time(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("backtest", "switches", {"bt_switches": out("Rules that switch", "pfSwitches", rule=("Rule", TEXT, "group"), **_R, apart=("Against the plain mix", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), luck=("Chance it is luck", PCT, "value"), verdict=("Verdict", TEXT, "group")), "bt_switch_lines": out("Rules that switch, growth", "pfSwitchLines", date=("Date", DATE, "x"), rule=("Rule", TEXT, "group"), value=("Growth", RATIO, "value"))},
+@card("backtest", "switches", {"bt_switches": out("Rules that switch", "pfSwitches", rule=("Rule", TEXT, "group"), **_R, apart=("Against the plain mix, at the same risk", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), luck=("Chance it is luck", PCT, "value"), verdict=("Verdict", TEXT, "group")), "bt_switch_lines": out("Rules that switch, growth", "pfSwitchLines", date=("Date", DATE, "x"), rule=("Rule", TEXT, "group"), value=("Growth", RATIO, "value"))},
       (Opt("top", "Hold the strongest", 3, 1, 20, 1), Opt("look", "Strength over", 126, 21, 504, 21, unit="days"), Opt("average", "Market above its average of", 200, 20, 400, 10, unit="days"), Opt("fall", "Cut after a fall of", 0.1, 0.02, 0.5, 0.01, kind="share"), Opt("cut", "Cut to", 0.5, 0, 1, 0.05, kind="share")))
 def switches(c: Ctx, o: dict) -> Answer:
     """Every signal is known at a close and traded at the next one, with the same costs as the plain mix."""
@@ -384,8 +384,8 @@ def switches(c: Ctx, o: dict) -> Answer:
     for name, targets, idx in plans:
         run = simulate(t.r, targets, t.dates, t.rules, which=idx, cash=t.cash)
         s = t.stats(run)
-        j = judge(run.returns - plain.returns, name, 1000)
-        a.tables["bt_switches"].append({"rule": name, **{q: s[q] for q in _R}, "apart": s["yearly"] - base["yearly"], "low": j["low"], "high": j["high"], "luck": j["luck"], "verdict": j["verdict"]})
+        j = judge(evidence.at_same_risk(run.returns, plain.returns, t.cash), name, 1000)
+        a.tables["bt_switches"].append({"rule": name, **{q: s[q] for q in _R}, "apart": j["apart"], "low": j["low"], "high": j["high"], "luck": j["luck"], "verdict": j["verdict"]})
         g = np.cumprod(1 + run.returns)
         a.tables["bt_switch_lines"] += [{"date": str(t.dates[i].date()), "rule": name, "value": float(g[i])} for i in at]
     a.detail = {"out": float(1 - above.mean()), "cut": float(1 - state.mean())}
