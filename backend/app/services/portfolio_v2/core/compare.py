@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 
 import numpy as np
@@ -33,6 +33,7 @@ class Recipe:
     blend: float = 0.0
     aim: Aim | None = None
     extra: Extra | None = None
+    pace: float = 1.0  # how much of the way to the new weights is traded each time
 
 
 @dataclass
@@ -81,7 +82,18 @@ def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limit
                 got = held[m][full] if held[m].any() else np.full(full.sum(), limits.net / full.sum())
             w.targets[k, full] = got
             held[m] = w.targets[k]
-    return out
+    return {m: paced(w, recipe.pace) for m, w in out.items()} if recipe.pace < 1 else out
+
+
+def paced(w: Walk, part: float) -> Walk:
+    """The same choices, going only `part` of the way to each new one: what a view that fades and trades that cost money call for (Garleanu and Pedersen 2013). A name that can no longer be held goes at once."""
+    t = w.targets.copy()
+    for k in range(1, len(t)):
+        want = w.targets[k]
+        if not np.abs(t[k - 1]).sum() > 0:
+            continue
+        t[k] = t[k - 1] + part * (want - t[k - 1])
+    return replace(w, targets=t)
 
 
 def run(returns: np.ndarray, dates: pd.DatetimeIndex, w: Walk, rules: Rules, cash: np.ndarray | None = None) -> Run:

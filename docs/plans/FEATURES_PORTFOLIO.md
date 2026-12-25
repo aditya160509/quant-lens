@@ -46,13 +46,17 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 93 | 5 | 2 | 7 |
+| Second pass | 95 | 5 | 0 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 215 | 9 | 2 | 21 |
+| **Total** | 217 | 9 | 0 | 21 |
 
 ## Next
 
-The second pass (PF-200 on) is being built, its **Top** items first.
+The second pass (PF-200 on) is built. Nine of its items are partly done; each says what is left. The largest:
+
+1. What your sizes did against the sizes your views asked for (PF-216). Every change of a view is now kept, so this can be judged once there are some months of them.
+2. The line held and the line tried together on every chart (PF-296). The Try page draws both; other pages show the trial alone.
+3. Weights by market value for an index of your own (PF-239), which need the owner's full files.
 
 The first pass is built. What is left of it needs the owner's full data:
 
@@ -282,7 +286,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-228 Built against a benchmark: least distance from it, most return for that distance, limits on over and underweights (Bloomberg PORT, Barra)
 - [x] PF-229 Long and short: neutral in money or in beta, each side with its own limits and borrowing cost (Barra, Axioma. Shorts and the longs plus shorts limit exist)
 - [x] PF-230 Trading costs and tax inside the choice, so a small gain is not bought with a large sale (Axioma, cvxportfolio)
-- [ ] PF-231 Several steps ahead: the path of trades when a view fades and trading costs money (cvxportfolio, free. Try after the item above; keep only if it wins on unseen years)
+- [x] PF-231 Several steps ahead: the path of trades when a view fades and trading costs money (cvxportfolio, free. Try after the item above; keep only if it wins on unseen years)
 - [x] PF-232 Views of any kind: on return, swings, correlation or order (A above B), with your trust in each (skfolio and fortitudo.tech, entropy pooling. PF-84 takes views on return)
 - [x] PF-233 Your own assumptions saved as sets, as ranges and not points, and a mix that holds up across all of them (Venn forecasts; testfolio Monte Carlo optimiser)
 - [x] PF-234 Three more methods: nested clusters, hierarchical equal risk, Schur (PortfoliosLab Max, $75 a month for two of them. No evidence that they beat equal weight; the unseen years test says so on the page)
@@ -309,7 +313,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-252 Each holding's figures beside the whole, over the same days (testfolio Asset Stats, Pro)
 - [x] PF-253 How long you had to wait: worst, middle and best for each length of holding, and the length that never lost (portfolio-lab.net Entry timing. PF-103 has the map of years)
 - [x] PF-254 Any line changed before use: borrowed, with a fee, capped, delayed, or joined to a stand-in you choose, with how well the stand-in fits (testfolio ticker modifiers)
-- [ ] PF-255 A portfolio as a symbol in Build, Chart and every benchmark box (testfolio Pro)
+- [x] PF-255 A portfolio as a symbol in Build, Chart and every benchmark box (testfolio Pro)
 - [x] PF-256 Up to ten portfolios in one ranked table, with the after-tax winner named first (testfolio My Leaderboard, Pro; ArthaPilot. PF-173 has two)
 
 ### Risk and stress

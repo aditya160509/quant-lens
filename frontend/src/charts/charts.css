@@ -49,6 +49,7 @@
 .chart-direct-values i { width: 8px; height: 8px; }
 .chart-empty { margin: 0; padding: 4px 0 8px; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
 .calendar-scroll { overflow-x: auto; }
+.calendar-chart { position: relative; overflow-x: auto; }
 .calendar-table { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 620px; font-family: var(--mono); font-size: 11px; }
 .calendar-table caption { text-align: left; font-family: var(--font); color: var(--text-2); padding-bottom: 12px; }
 .calendar-table th { font-weight: 500; color: var(--text-2); padding: 5px; }

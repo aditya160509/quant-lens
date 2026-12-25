@@ -136,6 +136,7 @@ class Portfolio(_Model):
     limits: Guard = Field(default_factory=Guard)
     paper: Paper | None = None
     views: dict[str, View] = Field(default_factory=dict, max_length=500)
+    past_views: list[tuple[str, View]] = Field(default_factory=list, max_length=5000)  # what was thought before, to be judged one day
     decisions: list[Decision] = Field(default_factory=list, max_length=2000)
 
     @field_validator("name")

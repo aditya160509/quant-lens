@@ -431,6 +431,8 @@ def set_inside(ref: str, text: str) -> dict[str, dict[str, float]]:
 def set_view(pid: str, ref: str, view: store.View | None) -> dict[str, Any]:
     """Write down, change or forget what the reader expects of a holding. The day and the price are the last ones known here."""
     doc = Portfolio(**store.get(pid))
+    if (before := doc.views.get(ref)) is not None and (view is None or any(getattr(before, k) != getattr(view, k) for k in ("good", "likely", "bad", "p_good", "p_bad", "months"))):
+        doc.past_views = [*doc.past_views, (ref, before)][-5000:]
     if view is None:
         doc.views.pop(ref, None)
     else:

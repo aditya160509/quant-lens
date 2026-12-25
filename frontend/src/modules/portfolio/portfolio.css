@@ -373,3 +373,7 @@ h1.pf-name:hover { background: none; }
 }
 .ws:has([data-shared]) :is(.ws-rail, .nav, [aria-label="Research features"], .pf-find) { display: none !important; }
 body:has([data-shared]) :is([data-panel-resize-handle-id], .ws-top nav) { display: none !important; }
+@media (max-width: 760px) {
+  .pf-scales li > button { grid-template-columns: minmax(0, 1fr) 56px 56px; column-gap: 10px; row-gap: 0; padding: 6px 0; }
+  .pf-scales .pf-scale { grid-column: 1 / -1; grid-row: 2; }
+}

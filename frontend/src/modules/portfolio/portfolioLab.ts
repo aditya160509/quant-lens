@@ -44,6 +44,7 @@ registerViews({
   pfYardsticks: Q.Yardsticks, pfYardstickLines: Q.YardstickLines, pfLookInside: K.LookInside,
   pfSpread: N.SpreadView, pfInto: N.IntoView, pfBeats: N.BeatsView, pfContest: N.ContestView,
   pfCheck: G.CheckView, pfSchedule: G.ScheduleView, pfSale: G.SaleView, pfSaleWays: G.SaleWays, pfBuyBack: G.BuyBack, pfAccounts: G.AccountsView, pfAccountMix: G.AccountMix, pfConduct: G.ConductView, pfSellingDry: G.SellingDry,
+  pfPace: D.PaceView,
   pfWhy: D.WhyView, pfHowFar: D.HowFar, pfWorlds: D.WorldsView, pfWorldWeights: D.WorldWeights, pfCopy: D.CopyView, pfCopyCount: D.CopyCount, pfCopyLine: D.CopyLine, pfSlide: D.Slide,
   pfQuilt: Q.QuiltView, pfBeside: Q.BesideView, pfWaiting: Q.WaitingView, pfThrough: Q.ThroughView, pfThroughShares: Q.ThroughShares, pfLeadLine: Q.LeadLine, pfLeadPhases: Q.LeadPhases, pfLeadHoldings: Q.LeadHoldings, pfScales: Q.ScalesView, pfIncome: Q.IncomeView, pfIncomeBy: Q.IncomeBy,
   pfSpendWays: L.SpendWays, pfSpendLines: L.SpendLines,
@@ -71,7 +72,7 @@ const LAYOUTS: Record<string, FeatureLayout> = {
   pfperformance: { sections: [
     { id: "return", label: "Return", items: [put("earned", "earned", 7), put("years", "periods", 5), put("periods", "periods", 12), put("growth", "earned", 12, { when: traded }), put("months", "months", 12), put("waiting", "waiting", 12)] },
     { id: "holdings", label: "What made it", items: [put("added", "added", 12), put("sources", "sources", 5, { when: traded }), put("untouched", "untouched", 7, { when: traded }), put("lots", "lots", 12, { when: traded }), put("quilt", "quilt", 12), put("beside", "beside", 12)] },
-    { id: "income", label: "Income", items: [put("income", "income", 7, { when: traded }), also("income_by", "income", 5, { when: traded })] },
+    { id: "income", label: "Income", items: [put("income", "income", 7, { when: has("income") }), also("income_by", "income", 5, { when: has("income") })] },
     { id: "decisions", label: "Decisions", items: [put("trade_skill", "trade_skill", 6, { when: traded }), put("sizes", "sizes", 6, { when: traded }), also("trade_list", "trade_skill", 12, { when: traded }), put("conduct", "conduct", 12, { when: traded }), put("decisions", "decisions", 12)] },
     { id: "benchmark", label: "Against the benchmark", items: [put("yardsticks", "yardsticks", 7), also("yardstick_lines", "yardsticks", 5), put("skill", "skill", 12), put("factors", "factors", 12, { when: has("factors") }), put("by_group", "by_group", 12), also("lead_line", "lead", 7), also("lead_holdings", "lead", 5), put("lead_phases", "lead", 12)] },
     { id: "falls", label: "Falls", items: [also("under", "falls", 12), put("falls", "falls", 12), put("rolling", "rolling", 12)] },
@@ -92,7 +93,7 @@ const LAYOUTS: Record<string, FeatureLayout> = {
   ] },
   pfconstruct: { sections: [
     { id: "weights", label: "Weights", items: [put("weights", "weights", 6), put("frontier", "frontier", 6), put("method_weights", "weights", 12), also("frontier_mixes", "frontier", 12), put("why", "why", 12, { when: (r) => Object.values((r.meta as { detail?: { why?: { moved?: Record<string, number> } } }).detail?.why?.moved ?? {}).some((v) => v > 5e-4) }), put("binding", "binding", 12, { always: false }), put("how_far", "how_far", 12), put("near", "near", 12), put("result_risks", "result_risks", 12)] },
-    { id: "unseen", label: "On unseen years", items: [put("methods", "methods", 12), also("method_lines", "methods", 8), put("jumps", "over_time", 4), put("weights_time", "over_time", 6), put("estimates", "estimates", 6)] },
+    { id: "unseen", label: "On unseen years", items: [put("methods", "methods", 12), also("method_lines", "methods", 12), put("pace", "pace", 8), put("jumps", "over_time", 4), put("weights_time", "over_time", 6), put("estimates", "estimates", 6)] },
     { id: "views", label: "Your views", items: [put("ideas", "ideas", 12)] },
     { id: "choose", label: "Choose from more", items: [put("best_mix", "best_mix", 12), also("mix_points", "best_mix", 5), put("add", "add", 7)] },
     { id: "worlds", label: "Several futures", items: [put("worlds", "worlds", 7), also("world_weights", "worlds", 5)] },

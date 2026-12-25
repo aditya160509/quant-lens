@@ -9,8 +9,9 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from ..core import compare, construction, orders, panel
+from ..core import compare, construction, evidence, orders, panel
 from ..core.construction import Infeasible, Limits
+from ..core.simulate import Rules
 from .base import (
     COUNT,
     DATE,
@@ -210,3 +211,39 @@ def copy(c: Ctx, o: dict) -> Answer:
     a.detail = {"fund": panel.label(target), "ref": target, "unseen": apart(got, y[cut:]), "learned": apart(x[:cut] @ chosen, y[:cut]), "correlation": float(np.corrcoef(got, y[cut:])[0, 1]), "yearly": float(s["yearly"][1]), "fund_yearly": float(s["yearly"][0]), "from": str(days[cut].date()), "pool": len(pool), "weights": {r["ref"]: round(r["weight"], 6) for r in a.tables["copy"]}}
     return a
 
+
+
+PACES = (1.0, 0.75, 0.5, 0.25, 0.1)
+
+
+@card("construct", "pace", {"pace": out("How fast to follow the method", "pfPace", part=("Of the way each time", PCT, "x"), yearly=("Return a year", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), fall=("Worst fall", PCT, "value"), turnover=("Traded a year", PCT, "value"), cost=("Cost a year", PCT, "value"), apart=("Against all the way, at the same risk", PCT, "value"), luck=("Chance it is luck", PCT, "value"))},
+      (Opt("cost", "Cost of a trade", 5.0, 0, 200, 0.5, unit="bps"),))
+def pace(c: Ctx, o: dict) -> Answer:
+    """The method's own choices on unseen years, traded all the way or only part of it each time. Luck counts all the paces tried."""
+    from .construct import limits_of, methods_of, own_of, recipe_of
+
+    a, wide, recipe, m = Answer(), widened(c), replace(recipe_of(c), pace=1.0), c.p["method"]
+    if m == "equal":
+        raise ValueError("Equal weight has nowhere new to go. Pick another method.")
+    r, dates = wide.returns, wide.dates
+    ready = (np.isfinite(r).cumsum(axis=0) >= recipe.window).sum(axis=1) >= max(2, min(len(wide.refs), int(np.ceil(len(wide.refs) * 0.5))))
+    if not ready.any() or len(r) - int(np.argmax(ready)) < 250:
+        raise ValueError(f"Needs {recipe.window} days to learn from and a year to be judged on")
+    first, L = int(np.argmax(ready)), limits_of(c, wide)
+    L.current, L.turnover = None, None
+    whole = compare.walk(r, dates, [m], L, recipe, c.p["every"], wide.cash, first, own=own_of(c) if m == "own" else None, bench=wide.benchmark)[m]
+    cash, rules, got = wide.cash[first:], Rules(every=c.p["every"], cost=o["cost"] / 1e4), []
+    for part in PACES:
+        w = compare.paced(whole, part)
+        got.append(compare.run(r[first:], dates[first:], compare.Walk(w.targets, w.which[first:]), rules, cash))
+    gaps = np.column_stack([evidence.at_same_risk(q.returns, got[0].returns, cash) for q in got[1:]])
+    alone = evidence.best_by_luck(gaps, 1000)[1]
+    years = len(cash) / 252
+    for i, (part, q) in enumerate(zip(PACES, got, strict=True)):
+        s = compare.summary(q.returns, cash)
+        a.tables.setdefault("pace", []).append({"part": part, **{k: s[k] for k in ("yearly", "volatility", "sharpe", "fall")}, "turnover": float((q.traded / q.value[:-1]).sum() / 2 / years), "cost": float((q.cost / q.value[:-1]).sum() / years), "apart": float(gaps[:, i - 1].mean() * 252) if i else None, "luck": float(alone[i - 1]) if i and gaps[:, i - 1].mean() > 0 else None})
+    best = max(a.tables["pace"], key=lambda q: q["sharpe"] or -9)
+    held, want = np.array(wide.weights, float), now(c).weights(m)
+    move = held + best["part"] * (want - held)
+    a.detail = {"best": best["part"], "used": c.p["pace"], "method": methods_of(c)[m], "every": c.p["every"], "from": str(dates[first].date()), "sharpe": best["sharpe"], "whole": a.tables["pace"][0]["sharpe"], "luck": best["luck"], "weights": {x: round(float(v), 6) for x, v in zip(wide.refs, move, strict=True)}, "cash": float(1 - move.sum())}
+    return a

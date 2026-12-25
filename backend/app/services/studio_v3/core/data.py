@@ -60,8 +60,59 @@ def _panel(symbols: tuple[str, ...], start: str | None, end: str | None, version
     return Panel(pd.DatetimeIndex(dates), tuple(runs["value"].to_list()), *out)
 
 
+OWN = "P:"  # a saved portfolio read as a symbol: P: and its name
+
+
+def own_symbols() -> dict[str, tuple[str, str]]:
+    """The saved portfolios as symbols, each with the name of its portfolio and the ref the portfolio engine knows it by."""
+    import re
+
+    from app.services.portfolio_v2.core import store
+
+    out: dict[str, tuple[str, str]] = {}
+    for p in store.listing():
+        if p["holdings"]:
+            slug = OWN + (re.sub(r"[^A-Z0-9]+", "_", p["name"].upper()).strip("_") or p["id"].upper())
+            while slug in out:
+                slug += "_2"
+            out[slug] = (p["name"], f"p:{p['id']}")
+    return out
+
+
+def _own(symbols: list[str], start: str | None, end: str | None) -> pd.DataFrame:
+    """Closes of the reader's portfolios, at today's weights put back every quarter, from 100."""
+    from app.services.portfolio_v2.core import panel as book
+
+    known, out = own_symbols(), {}
+    known |= {OWN + ref[2:].upper(): (name, ref) for name, ref in known.values()}  # also by its id, which a new name does not change
+    for s in symbols:
+        if s in known:
+            try:
+                line = book.prices([known[s][1]])[known[s][1]].dropna()
+            except (ValueError, KeyError):
+                continue
+            if len(line):
+                out[s] = line / float(line.iloc[0]) * 100
+    frame = pd.DataFrame(out)
+    return frame.loc[(frame.index >= pd.Timestamp(start or "1900-01-01")) & (frame.index <= pd.Timestamp(end or "2200-01-01"))] if out else frame
+
+
 def panel(symbols, start: str | None = None, end: str | None = None) -> Panel:
-    return _panel(performance.symbol_key(symbols), start, end, performance._market_version())
+    keys = performance.symbol_key(symbols)
+    mine = [k for k in keys if k.startswith(OWN)]
+    if not mine:
+        return _panel(keys, start, end, performance._market_version())
+    rest = _panel(tuple(k for k in keys if not k.startswith(OWN)), start, end, performance._market_version()) if len(mine) < len(keys) else None
+    line = _own(mine, start, end)
+    if line.empty:
+        return rest if rest is not None else Panel(pd.DatetimeIndex([]), (), *(np.empty((0, 0)) for _ in FIELDS))
+    dates = line.index if rest is None or not len(rest.dates) else rest.dates.union(line.index)
+    close = line.reindex(dates)
+    wide = {f: close for f in ("open", "high", "low", "close")} | {"volume": close * np.nan}  # only a close is known, so a trade at the open is one at that day's close
+    if rest is not None and len(rest.symbols):
+        wide = {f: pd.concat([pd.DataFrame(getattr(rest, f), index=rest.dates, columns=list(rest.symbols)).reindex(dates), wide[f]], axis=1) for f in FIELDS}
+    order = sorted(wide["close"].columns)
+    return Panel(pd.DatetimeIndex(dates), tuple(order), *(wide[f][order].to_numpy(float) for f in FIELDS))
 
 
 @lru_cache(maxsize=2)

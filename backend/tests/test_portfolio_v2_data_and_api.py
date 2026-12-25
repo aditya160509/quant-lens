@@ -723,6 +723,21 @@ def _has(name: str) -> bool:
     return importlib.util.find_spec(name) is not None
 
 
+def test_a_portfolio_is_a_symbol_in_studio(client):  # PF-255
+    from app.services.studio_v3.core import data
+
+    pid = client.post(f"{BASE}/portfolios", json={"name": "My 60/40", "benchmark": "SPY", "value": 1000, "holdings": [{"ref": "SPY", "weight": 0.6}, {"ref": "AGG", "weight": 0.4}]}).json()["id"]
+    symbol = next(s for s, (_, ref) in data.own_symbols().items() if ref == f"p:{pid}")
+    assert symbol.startswith("P:MY_60_40")
+    got = data.panel([symbol], "2020-01-01", "2020-12-31")
+    line = panel.prices([f"p:{pid}"])[f"p:{pid}"]
+    want = line.loc[got.dates[-1]] / line.loc[got.dates[0]] - 1
+    assert got.close[-1, 0] / got.close[0, 0] - 1 == pytest.approx(want, rel=1e-6) and got.dates[0].year == got.dates[-1].year == 2020
+    assert (got.open == got.close).all() and np.isnan(got.volume).all()
+    assert data.panel([f"P:{pid.upper()}"], "2020-01-01", "2020-12-31").close == pytest.approx(got.close)  # by its id too
+    assert data.panel(["P:NOBODY"]).symbols == ()
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]

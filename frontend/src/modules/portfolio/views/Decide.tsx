@@ -11,7 +11,7 @@ import { useDo } from "../api";
 import { metaOf, useOptions } from "../card";
 import { TickerField } from "../edit/TickerField";
 import { Box } from "./Moves";
-import { Card, day, dollars, f2, found, Grid, Leads, Pairs, pct, pts, rowsOf, Say, signed, tone } from "./parts";
+import { Card, day, dollars, f2, found, Grid, Leads, odds, Pairs, pct, pts, rowsOf, Say, signed, tone } from "./parts";
 
 const KINDS: Record<string, string> = { holding: "limits on holdings", group: "limits on groups", risk: "limits on the risk", trading: "limits on trading", few: "how many and how small" };
 export function WhyView({ rows, result, spec }: ViewProps) {
@@ -79,4 +79,15 @@ export function Slide({ rows, result }: ViewProps) {
     <div className="pf-top"><Leads items={[[pct(r.volatility, 1), "Volatility"], [pct(r.return, 1), "Expected a year"], [f2(r.sharpe), "Sharpe ratio"], [pct(r.past, 1), "Made in the past"], [pct(r.fall, 0), "Worst fall then"]]} /><button type="button" className="btn sm" onClick={() => void act.targets(id, weights, Math.max(0, 1 - Object.values(weights).reduce((s, v) => s + v, 0)))}>Use as targets</button></div>
     <Pairs a="Held" b="On the line" top={Math.max(...rows.flatMap((q) => Object.values(q.weights as unknown as Record<string, number>)))} format={(v) => pct(v, 0)} rows={order.map((k) => ({ label: String(held.get(k)?.name ?? k.replace(/_/g, "-")), a: Number(held.get(k)?.now ?? 0), b: weights[k] ?? 0 }))} />
   </>}</Card>;
+}
+
+type Pace = { best: number; used: number; method: string; every: string; from: string; sharpe: number; whole: number; luck: number | null; weights: Record<string, number>; cash: number };
+/** Going part of the way each time against going all of it, on unseen years. */
+export function PaceView({ rows, result, spec }: ViewProps) {
+  const d = found<Pace>(result, "pace"), act = useDo(), id = metaOf(result).portfolio.id, p1 = (v: unknown) => pct(v, 1);
+  return <Card result={result} card="pace">{() => d ? <>
+    <div className="pf-top"><Leads items={[[d.best === 1 ? "All the way" : pct(d.best, 0), d.best === 1 ? "Did best" : "Of the way each time did best"], [`${f2(d.sharpe)} against ${f2(d.whole)}`, "Sharpe ratio, and going all the way"], isNum(d.luck) ? [odds(d.luck), "Chance that is luck", d.luck < 0.05 ? "up" : undefined] : null]} /><button type="button" className="btn sm" onClick={() => void act.targets(id, d.weights, d.cash)}>Use the next step as targets</button></div>
+    <Grid rows={rows} fields={spec?.fields} on={(r) => r.part === d.best} cols={[{ key: "part", write: (v) => pct(v, 0) }, { key: "yearly", write: p1 }, { key: "volatility", write: p1 }, "sharpe", { key: "fall", write: (v) => pct(v, 0) }, { key: "turnover", write: (v) => pct(v, 0) }, { key: "cost", write: (v) => pct(v, 2) }, { key: "apart", tone: true, write: (v) => (isNum(v) ? pts(v) : "") }, { key: "luck", write: (v) => (isNum(v) ? odds(v) : "") }]} />
+    <Say>{`${d.method}, on days it had not seen since ${day(d.from)}.`}</Say>
+  </> : null}</Card>;
 }

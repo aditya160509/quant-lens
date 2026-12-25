@@ -93,7 +93,7 @@ CAPS = (
     inp("Limits on the risk", "flat", "No exposure to", "", kind="text", help="Tickers whose moves the mix should not follow, for example: TLT, USO"), inp("Limits on the risk", "flat_band", "Within a beta of", 0.05, 0.005, 0.5, 0.005),
     inp("Limits on the risk", "near_most", "Away from the benchmark portfolio, at most", 0.0, 0, 1, 0.005, kind="share", help="For each holding. Works when the benchmark is one of your portfolios; 0 is off"),
 )
-TRADING = (inp("Unseen years", "every", "Chosen again", "quarter", kind="choice", choices=tuple((k, v) for k, v in EVERY.items() if k not in ("never", "day", "week"))), inp("Unseen years", "cost", "Cost of a trade", 5.0, 0, 200, 0.5, unit="bps"))
+TRADING = (inp("Unseen years", "every", "Chosen again", "quarter", kind="choice", choices=tuple((k, v) for k, v in EVERY.items() if k not in ("never", "day", "week"))), inp("Unseen years", "cost", "Cost of a trade", 5.0, 0, 200, 0.5, unit="bps"), inp("Unseen years", "pace", "Of the way traded each time", 1.0, 0.05, 1, 0.05, kind="share"))
 INPUTS["construct"] = (
     inp("Portfolio", "portfolio_id", "Portfolio", ""), inp("Portfolio", "add", "Also consider", "", kind="text", help="Tickers to choose from beside what is held"),
     *PARTS, *RESULT, *CAPS, WINDOW, ESTIMATOR, HALF_LIFE,
@@ -226,7 +226,7 @@ def limits_of(c: Ctx, wide: panel.Book, net: float | None = None) -> Limits:
 
 def recipe_of(c: Ctx) -> compare.Recipe:
     p = c.p
-    return compare.Recipe(p["window"], p["estimator"], p["half_life"], p.get("mean") if p.get("mean") in ("shrunk", "sample") else "shrunk", p["aversion"], p["confidence"], p["linkage"], p["blend"], aim_of(c), extra_of(c))
+    return compare.Recipe(p["window"], p["estimator"], p["half_life"], p.get("mean") if p.get("mean") in ("shrunk", "sample") else "shrunk", p["aversion"], p["confidence"], p["linkage"], p["blend"], aim_of(c), extra_of(c), p.get("pace", 1.0))
 
 
 def between(text: str, scale: float = 1.0) -> tuple[float, float]:

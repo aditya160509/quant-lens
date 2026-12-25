@@ -920,3 +920,14 @@ def test_orders_leave_marked_holdings_alone():  # PF-276
     left = go(may_sell=[False, True, True], may_buy=[False, True, False])
     assert left.shares[0] == 0 and left.shares[2] <= 0
     assert go(may_buy=[True, True, False]).shares[2] <= 0
+
+
+def test_going_part_of_the_way():  # PF-231
+    w = compare.Walk(np.array([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]), np.array([0, 1, 2]))
+    assert compare.paced(w, 0.5).targets == pytest.approx(np.array([[1, 0], [0.5, 0.5], [0.25, 0.75]])) and compare.paced(w, 1.0).targets == pytest.approx(w.targets)
+    assert compare.paced(w, 0.25).targets.sum(axis=1) == pytest.approx(1)
+    r = np.random.default_rng(8).normal(0.0004, [0.01, 0.012, 0.008], (900, 3))
+    d = pd.bdate_range("2018-01-01", periods=900)
+    slow, fast = (compare.walk(r, d, ["max_sharpe"], Limits.free(3), compare.Recipe(window=250, pace=p), "month")["max_sharpe"] for p in (0.2, 1.0))
+    moved = lambda q: np.abs(np.diff(q.targets, axis=0)).sum()
+    assert moved(slow) < 0.5 * moved(fast) and slow.targets.sum(axis=1) == pytest.approx(1) and slow.targets[0] == pytest.approx(fast.targets[0])

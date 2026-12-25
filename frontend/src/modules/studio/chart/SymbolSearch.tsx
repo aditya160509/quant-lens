@@ -4,7 +4,7 @@ import { GitCompareArrows, Search, Star } from "@/kit/icons";
 import { useEffect, useRef, useState } from "react";
 import { studio } from "../api";
 
-type Row = { symbol: string; first?: string; last?: string };
+type Row = { symbol: string; name?: string; first?: string; last?: string };
 
 /** Pick a symbol: type anywhere on the chart, Enter opens the first match. Without a query it lists the run's symbols and the watchlist. */
 export function SymbolSearch({ seed, current, held, watch, compare, onPick, onCompare, onWatch, onClose }: {
@@ -15,7 +15,7 @@ export function SymbolSearch({ seed, current, held, watch, compare, onPick, onCo
   useEffect(() => {
     if (!q.trim()) { setFound(null); return; }
     const request = new AbortController();
-    const t = setTimeout(() => void studio<{ symbols: Row[] }>("GET", `/data/symbols?q=${encodeURIComponent(q.trim())}&limit=30`, undefined, request.signal).then((r) => {
+    const t = setTimeout(() => void studio<{ symbols: Row[] }>("GET", `/data/symbols?q=${encodeURIComponent(q.trim())}&limit=30&own=true`, undefined, request.signal).then((r) => {
       const w = q.trim().toUpperCase(), rank = (s: string) => (s === w ? 0 : s.startsWith(w) ? 1 : 2);
       setFound(r.symbols.toSorted((a, b) => rank(a.symbol) - rank(b.symbol) || a.symbol.localeCompare(b.symbol)));
     }, () => { if (!request.signal.aborted) setFound([]); }), 90);
@@ -34,7 +34,7 @@ export function SymbolSearch({ seed, current, held, watch, compare, onPick, onCo
       <div className="ch-search-list" role="listbox" aria-label="Symbols" ref={list}>
         {rows.map((r, i) => (
           <div key={r.symbol} role="option" aria-selected={i === at} onMouseMove={() => setAt(i)}>
-            <button type="button" tabIndex={-1} onClick={() => pick(r.symbol)}><b>{r.symbol}</b>{r.first ? <span>{r.first.slice(0, 4)} to {r.last?.slice(0, 4)}</span> : null}</button>
+            <button type="button" tabIndex={-1} onClick={() => pick(r.symbol)}><b>{r.symbol}</b>{r.name ? <span>{r.name}, your portfolio</span> : r.first ? <span>{r.first.slice(0, 4)} to {r.last?.slice(0, 4)}</span> : null}</button>
             <button type="button" className="icon-btn" aria-pressed={watch.includes(r.symbol)} aria-label={`${watch.includes(r.symbol) ? "Remove" : "Add"} ${r.symbol} ${watch.includes(r.symbol) ? "from" : "to"} watchlist`} title="Watchlist" onClick={() => onWatch(r.symbol)}><Star size={14} /></button>
             <button type="button" className="icon-btn" aria-pressed={compare.includes(r.symbol)} disabled={r.symbol === current} aria-label={`Compare with ${r.symbol}`} title="Compare" onClick={() => onCompare(r.symbol)}><GitCompareArrows size={14} /></button>
           </div>

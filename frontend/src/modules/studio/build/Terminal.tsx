@@ -115,7 +115,7 @@ export function Terminal({ host }: { host: TerminalHost }) {
   const [syms, setSyms] = useState<string[]>([]);
   useEffect(() => {
     if (symQ === undefined) return;
-    const t = setTimeout(() => void studio<{ symbols: { symbol: string }[] }>("GET", `/data/symbols?q=${encodeURIComponent(symQ)}&limit=20`).then((r) => setSyms(r.symbols.map((x) => x.symbol)), () => undefined), 150);
+    const t = setTimeout(() => void studio<{ symbols: { symbol: string }[] }>("GET", `/data/symbols?q=${encodeURIComponent(symQ)}&limit=20&own=true`).then((r) => setSyms(r.symbols.map((x) => x.symbol)), () => undefined), 150);
     return () => clearTimeout(t);
   }, [symQ]);
   useEffect(() => { save("studio:termhist", history); }, [history]);
