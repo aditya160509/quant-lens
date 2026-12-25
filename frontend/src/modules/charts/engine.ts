@@ -4,6 +4,7 @@ import type { Asked, Bar } from "@/pine/run";
 import { type Fetches, runJob } from "@/pine/client";
 import type { Answer, Done, Job } from "@/pine/job";
 import { about, ask, forScripts, getBars, kept } from "./api";
+import { parse } from "./bricks";
 import { ours, prices } from "./provider";
 
 /** Our scripts on the chart: the chart gives the bars, a worker runs the script, and what it drew goes back. */
@@ -41,7 +42,7 @@ export class ScriptEngine implements ScriptingEngine {
   execute(req: ExecutionRequest, on: ExecutionHandlers): ExecutionSession {
     const { source, _id: id } = req.prepared.token as { source: string; _id: string }; let values = { ...(req.inputs ?? {}) } as Record<string, string | number | boolean>, props = { ...(req.props ?? {}) } as Record<string, string | number | boolean>, view = req.visibleRange as unknown as { from: number; to: number } | undefined, alive = true, busy = false, again = false, last: Done | null = null, wait: ReturnType<typeof setTimeout> | undefined; const got: Pick<Job, "series" | "figures" | "libraries"> = { series: {}, figures: {}, libraries: {} }, sent = new Set<string>(); let first = true;
     const run = async () => {
-      if (!alive) return; if (busy) { again = true; return; } busy = true; const bars = (req.getBars?.() ?? req.bars) as Bar[], symbol = req.market.symbol.replace(/^[a-z]+:/, "").split(";")[0]!, tf = ours(req.market.timeframe);
+      if (!alive) return; if (busy) { again = true; return; } busy = true; const bars = (req.getBars?.() ?? req.bars) as Bar[], symbol = parse(req.market.symbol.replace(/^atlas:/, "")).name.split(";")[0]!, tf = ours(req.market.timeframe);
       try {
         const facts = await about(symbol).then(forScripts).catch(() => ({ ticker: symbol })); if (!alive) return;
         const keep: Fetches = { bars: async (s, t, j) => (got.series[`${s}|${t}`] = await fetches.bars(s, t, j).catch(() => null)), figure: async (s, w) => (got.figures[`${s}|${w}`] = await fetches.figure(s, w).catch(() => null)), library: async (p) => (got.libraries[p] = await fetches.library(p)) };

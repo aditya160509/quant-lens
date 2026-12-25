@@ -7,6 +7,8 @@ import { desk, useDesk, type Window_ } from "./desk";
 import { ScriptEngine } from "./engine";
 import { INTERVALS, Prices } from "./provider";
 import { register } from "./scripts";
+import { parse, spell, type How } from "./bricks";
+import { BRICK, brickWatch, look, registerTypes } from "./types";
 
 /** Everything the chart library must know before the first chart: our buttons, panels, chart types and studies. */
 
@@ -18,7 +20,7 @@ const ICONS: Record<string, string> = {
 let done = false;
 const button = (id: string, label: string, icon: string, w: Exclude<Window_, null>, order: number, align: "left" | "right" = "right") => registerWidgetAction({ id, target: "topbar", label, icon, iconOnly: align === "right", align, order, mobile: "menu", run: (ctx: WidgetContext) => { const b = ctx.host.querySelector<HTMLElement>(`[data-action-id="${id}"]`)?.getBoundingClientRect(); const s = desk(); if (s.open === w) s.show(null); else s.show(w, b ? { x: b.left, y: b.bottom + 6 } : null); } });
 function once() {
-  if (done) return; done = true; for (const [k, v] of Object.entries(ICONS)) registerIcon(k, v); register();
+  if (done) return; done = true; for (const [k, v] of Object.entries(ICONS)) registerIcon(k, v); register(); registerTypes();
   registerWidgetAction({ id: "indicators", target: "topbar", label: "Indicators", icon: "indicators", align: "left", run: () => desk().show("indicators") });
   button("atlas.layouts", "Layouts", "a-save", "layouts", 5); button("atlas.replay", "Replay", "a-back", "replay", 3);
   registerWidgetAction({ id: "atlas.code", target: "topbar", label: "Code", icon: "a-code", align: "left", order: 40, mobile: "menu", run: () => useDesk.setState((s) => ({ dock: s.dock === "editor" ? null : "editor" })) });
@@ -28,10 +30,15 @@ function once() {
 export const theme = (el: Element, dark: boolean) => createTheme({ base: dark ? "dark" : "light", colors: { background: cv("--island", el), text: cv("--text", el), accent: cv("--accent", el), up: cv("--up", el), down: cv("--down", el) }, tokens: { font: getComputedStyle(el).fontFamily } as never });
 
 export function open(el: HTMLElement, dark: boolean): VelaWorkspace {
-  once(); const up = cv("--up", el), down = cv("--down", el);
-  return new VelaWorkspace(el, {
+  once(); const up = (look.up = cv("--up", el)), down = (look.down = cv("--down", el));
+  const ws = new VelaWorkspace(el, {
     layout: "1", symbol: "AAPL", timeframe: "1D", bars: 5000, live: true, theme: theme(el, dark), upColor: up, downColor: down, timezone: "exchange", timeframes: INTERVALS, sidebar: { top: ["list", "about", "alerts", "dates"], bottom: ["objects", "dataWindow"] }, autofocus: true,
     topbar: { left: ["symbol", "compare", "timeframes", "style", "indicators", "atlas.code", "layout", "undo-redo"], right: ["atlas.replay", "atlas.layouts", "screenshot", "fullscreen"] },
     providers: { atlas: () => new Prices() }, engines: { pine: () => new ScriptEngine() }, persist: "atlas-charts", animations: { intro: false }, defaultLanguage: "pine",
   } as never);
+  // a type built from price changes what the symbol is made of, and leaving it changes that back
+  const set = (cell: (typeof ws)["active"], id: string, s: Record<string, unknown>) => { const kind = BRICK[id] as How["kind"] | undefined; cell.chart.renderer.set({ countdown: !kind }); const { name } = parse(cell.symbol.replace(/^atlas:/, "")), by = (s.by as How["by"]) ?? "atr", next = kind ? `${name} ${spell({ kind, by, size: Number(s[by] ?? (by === "atr" ? 14 : by === "price" ? 2 : 1)), back: Number(s.back ?? 3) })}` : name; if (cell.symbol.replace(/^atlas:/, "") !== next) cell.setSymbol(kind ? `atlas:${next}` : next); };
+  brickWatch.ask = (symbol, id, s) => { const cell = ws.cells().find((c) => c.symbol.replace(/^atlas:/, "") === symbol.replace(/^atlas:/, "") && c.priceStyle === id); if (cell) setTimeout(() => set(cell, id, s)); };
+  ws.on("cell:priceStyle", ({ id, to }) => { if (!BRICK[to]) setTimeout(() => { const c = ws.cell(id); if (c && !BRICK[c.priceStyle]) set(c, "", {}); }); });
+  return ws;
 }
