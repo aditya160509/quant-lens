@@ -11,7 +11,7 @@ import type { ViewProps } from "@/modules/research/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useOptions } from "../card";
 import { TickerField } from "../edit/TickerField";
-import { Card, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick, rowsOf, Say, type Row } from "./parts";
+import { Card, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick, rowsOf, Say, type Row, day } from "./parts";
 
 type Shares = { volatility: number; beta: number | null; bets_money: number; bets_risk: number; bets_independent: number; holdings: number };
 /** The money beside the risk, one line for each holding. */
@@ -43,12 +43,13 @@ export function WhatIf({ rows, result }: ViewProps) {
 }
 
 export function DriversView({ rows, result }: ViewProps) {
-  const [o, set] = useOptions("drivers", result), d = found<{ explained: number; days: number; choices: [string, string][] }>(result, "drivers");
+  const [o, set] = useOptions("drivers", result), d = found<{ explained: number; days: number; choices: [string, string][]; by: string; to: string; behind: number }>(result, "drivers");
   return <Card result={result} card="drivers">{() => d ? <>
     <div className="pf-top"><Leads items={[[pct(d.explained, 0), "Of its moves explained by these"], [pct(1 - d.explained, 0), "Its own"]]} />
       <select className="input sm" aria-label="Of" value={String(o.of ?? "")} onChange={(e) => set({ of: e.target.value })}><option value="">The whole portfolio</option>{d.choices.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
-    <div className="rs-scroll"><table className="ch-rows pf-ways"><thead><tr><th scope="col">When this moves 1%</th><th scope="col">It moves</th><th scope="col">Range</th><th scope="col">Of the risk</th><th scope="col" aria-hidden="true" /></tr></thead>
+    <div className="rs-scroll"><table className="ch-rows pf-ways"><thead><tr><th scope="col">When this moves {d.by === "macro" ? "1 point" : "1%"}</th><th scope="col">It moves</th><th scope="col">Range</th><th scope="col">Of the risk</th><th scope="col" aria-hidden="true" /></tr></thead>
       <tbody>{rows.map((r) => <tr key={String(r.driver)} data-idle={r.clear === false || undefined}><th scope="row">{String(r.driver)}</th><td>{f2(r.beta)}%</td><td>{f2(r.low)} to {f2(r.high)}</td><td>{pct(r.share, 0)}</td><td aria-hidden="true"><span className="pf-bar"><i style={{ width: `${Math.max(0, Math.min(100, Number(r.share) * 100))}%` }} /></span></td></tr>)}</tbody></table></div>
+    {d.behind > 10 ? <Say>{`These end on ${day(d.to)}.`}</Say> : null}
   </> : null}</Card>;
 }
 

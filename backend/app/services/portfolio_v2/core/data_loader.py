@@ -71,12 +71,34 @@ def sectors() -> dict[str, str]:
     return _sectors((str(FUNDAMENTALS), FUNDAMENTALS.stat().st_mtime_ns)) if FUNDAMENTALS.exists() else {}
 
 
+FACTOR_NAMES = {"mkt_rf": "Market", "smb": "Size (SMB)", "hml": "Value (HML)", "rmw": "Profitability (RMW)", "cma": "Investment (CMA)", "umd": "Momentum (UMD)"}
+MACRO_NAMES = {"vixcls": "Volatility index (VIX)", "dgs10": "Ten-year rate", "bamlh0a0hym2": "High-yield spread"}
+
+
 def factor_returns() -> pd.DataFrame | None:
-    """Daily Fama-French factors and momentum as shares, or None where the files are not on this computer."""
-    if not FACTORS.exists():
+    """Daily Fama-French factors and momentum as shares, by name, or None where the files are not on this computer. Research reads the files as Ken French gives them; a parquet copy wins."""
+    if FACTORS.exists():
+        out = pd.read_parquet(FACTORS)
+        if MOMENTUM.exists():
+            out = out.merge(pd.read_parquet(MOMENTUM), on="date", how="left", validate="one_to_one")
+    else:
+        from app.services.research_v2.core.data_loader import load_factor_returns
+
+        out = load_factor_returns()
+    out = out.rename(columns=lambda c: {"mom": "umd"}.get(c.strip().lower().replace("-", "_"), c.strip().lower().replace("-", "_")))
+    return _dated(out, FACTOR_NAMES)
+
+
+def macro_moves() -> pd.DataFrame | None:
+    """Daily changes of the volatility index, the ten-year rate and the high-yield spread, one point as 0.01, or None without the macro file."""
+    from app.services.research_v2.core.data_loader import load_macro
+
+    got = _dated(load_macro().rename(columns=str.lower), MACRO_NAMES)
+    return None if got is None else got.dropna(how="all").ffill(limit=5).diff() / 100
+
+
+def _dated(table: pd.DataFrame, names: dict[str, str]) -> pd.DataFrame | None:
+    have = {c: n for c, n in names.items() if c in table}
+    if table.empty or not have:
         return None
-    out = pd.read_parquet(FACTORS).rename(columns={"mkt-rf": "mkt_rf"})
-    if MOMENTUM.exists():
-        out = out.merge(pd.read_parquet(MOMENTUM), on="date", how="left", validate="one_to_one")
-    out["date"] = pd.to_datetime(out["date"])
-    return out.set_index("date").sort_index()
+    return table.assign(date=pd.to_datetime(table["date"])).set_index("date").sort_index()[list(have)].rename(columns=have)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import numpy as np
+import pandas as pd
 
 from ..core import evidence, panel, risk, stress
 from ..core.construction import tree
@@ -118,6 +119,23 @@ def whatif(c: Ctx, o: dict) -> Answer:
     return a
 
 
+def known_factors() -> pd.DataFrame:
+    got = panel.data_loader.factor_returns()
+    if got is None:
+        raise ValueError("The factor files are not on this computer yet")
+    return got
+
+
+def by_factors(r: np.ndarray, dates: pd.DatetimeIndex, moves: pd.DataFrame, days: int | None = None) -> tuple[list[dict], float, pd.Timestamp, int, dict]:
+    """Returns against factors on the last days both have, which can end before the prices do."""
+    x = moves.reindex(dates)
+    ok = np.flatnonzero(x.notna().all(axis=1).to_numpy())[-(days or len(dates)) :]
+    if len(ok) < 120:
+        raise ValueError("Needs half a year of days that the factors cover too")
+    rows, explained, rest = risk.drivers(r[ok], {n: x[n].to_numpy()[ok] for n in x})
+    return rows, explained, dates[ok[-1]], len(ok), rest
+
+
 def driver_moves(c: Ctx, rows: slice) -> dict[str, np.ndarray]:
     known = panel.known()
     wanted: dict[str, tuple[str, str | None]] = {}
@@ -133,13 +151,21 @@ def driver_moves(c: Ctx, rows: slice) -> dict[str, np.ndarray]:
 
 
 @card("risk", "drivers", {"drivers": out("What it moves with", "pfDrivers", driver=("Driver", TEXT, "group"), beta=("Moves", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), share=("Of the risk", PCT, "value"), clear=("Clear", BOOL, "group"))},
-      (Opt("days", "Days", 504, 120, 2520, 21, unit="days"), Opt("of", "Of", "", kind="text")))
+      (Opt("days", "Days", 504, 120, 2520, 21, unit="days"), Opt("of", "Of", "", kind="text"), Opt("by", "Measured with", "funds", kind="choice", choices=(("funds", "Funds"), ("factors", "Fama-French factors"), ("macro", "Volatility, rates and credit")))))
 def drivers(c: Ctx, o: dict) -> Answer:
-    a, n = Answer(), min(int(o["days"]), len(c.mix))
-    r = c.mix if not o["of"] else c.full[0][:, c.book.refs.index(o["of"])] if o["of"] in c.book.refs else c.mix
-    rows, explained = risk.drivers(r[-n:], driver_moves(c, slice(-n, None)))
+    a = Answer()
+    r = c.full[0][:, c.book.refs.index(o["of"])] if o["of"] in c.book.refs else c.mix
+    if o["by"] == "funds":
+        n = min(int(o["days"]), len(r))
+        rows, explained, _ = risk.drivers(r[-n:], driver_moves(c, slice(-n, None)))
+        to = c.dates[-1]
+    else:
+        moves = known_factors() if o["by"] == "factors" else panel.data_loader.macro_moves()
+        if moves is None:
+            raise ValueError("The macro file is not on this computer yet")
+        rows, explained, to, n = by_factors(r - (c.cash if o["by"] == "factors" else 0), c.dates, moves, int(o["days"]))[:4]
     a.tables["drivers"] = sorted(({**x, "clear": bool(x["low"] * x["high"] > 0)} for x in rows), key=lambda x: -abs(x["share"]))
-    a.detail = {"explained": explained, "days": n, "choices": [[x, nm] for x, nm in zip(c.book.refs, c.names)]}
+    a.detail = {"explained": explained, "days": n, "by": o["by"], "to": str(to.date()), "behind": int((c.dates[-1] - to).days), "choices": [[x, nm] for x, nm in zip(c.book.refs, c.names)]}
     return a
 
 

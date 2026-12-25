@@ -7,6 +7,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.api as sm
 
 from app.services.portfolio_v2.core import (
     compare,
@@ -383,9 +384,12 @@ def test_risk_shares_drivers_and_bets(x):
     np.testing.assert_allclose(risk.shares(cov, w), np.array(moved) / np.sqrt(w @ cov @ w), atol=1e-4)
     assert risk.bets(np.eye(4), np.full(4, 0.25)) == {"money": 4.0, "risk": 4.0, "independent": pytest.approx(4.0)}
     y = 0.8 * x[:, 0] - 0.3 * x[:, 1] + np.random.default_rng(1).normal(0, 0.002, 900)
-    rows, explained = risk.drivers(y, {"a": x[:, 0], "b": x[:, 1]})
-    assert rows[0]["beta"] == pytest.approx(0.8, abs=0.03)
-    assert sum(q["share"] for q in rows) == pytest.approx(explained)
+    rows, explained, rest = risk.drivers(y, {"a": x[:, 0], "b": x[:, 1]})
+    fit = sm.OLS(y, sm.add_constant(x[:, :2])).fit()
+    np.testing.assert_allclose([rest["left"], rows[0]["beta"], rows[1]["beta"]], fit.params, atol=1e-12)
+    np.testing.assert_allclose([rest["error"], *((q["high"] - q["low"]) / 3.92 for q in rows)], fit.bse, rtol=1e-9)
+    assert explained == pytest.approx(fit.rsquared) == pytest.approx(sum(q["share"] for q in rows))
+    assert rest["left"] + sum(q["made"] for q in rows) == pytest.approx(y.mean())
 
 
 # --- stress -----------------------------------------------------------------

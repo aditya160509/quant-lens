@@ -86,6 +86,17 @@ export function SkillView({ rows, result }: ViewProps) {
   </> : null}</Card>;
 }
 
+type Factors = { explained: number; left: number; low: number; high: number; total: number; to: string; years: number; behind: number };
+export function FactorsView({ rows, result }: ViewProps) {
+  const d = found<Factors>(result, "factors");
+  return <Card result={result} card="factors">{() => d ? <>
+    <Leads items={[[pts(d.left), `A year the factors do not explain, ${pts(d.low)} to ${pts(d.high)}`, d.low > 0 ? "up" : d.high < 0 ? "down" : undefined], [pts(d.total), "A year above cash"], [pct(d.explained, 0), "Of its moves explained"]]} />
+    <div className="rs-scroll"><table className="ch-rows pf-ways"><thead><tr><th scope="col">Factor</th><th scope="col">Exposure</th><th scope="col">Range</th><th scope="col">Return a year</th><th scope="col">Of the risk</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={String(r.driver)} data-idle={Number(r.low) * Number(r.high) <= 0 || undefined}><th scope="row">{String(r.driver)}</th><td>{f2(r.beta)}</td><td>{f2(r.low)} to {f2(r.high)}</td><td data-tone={/[1-9]/.test(pts(r.made)) ? tone(r.made) : undefined}>{pts(r.made)}</td><td>{pct(r.share, 0)}</td></tr>)}</tbody></table></div>
+    <Say>{d.low > 0 ? "More than the factors explain." : d.high < 0 ? "Less than the factors explain." : `Not more than chance would show in ${d.years.toFixed(0)} years.`}{d.behind > 10 ? ` The factors end on ${day(d.to)}.` : ""}</Say>
+  </> : null}</Card>;
+}
+
 export function UntouchedView({ rows, result }: ViewProps) {
   const [o, set] = useOptions("untouched", result), d = found<{ apart: number; from: string; trades: number }>(result, "untouched");
   return <Card result={result} card="untouched">{() => d ? <>

@@ -30,7 +30,7 @@ const V = group(() => import("./views/Overview") as Promise<Record<string, unkno
 const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>);
 registerViews({
   pfValue: V.ValueLine, pfActions: V.Actions, pfHoldings: V.Holdings, pfAllocation: V.Allocation, pfChanges: V.ChangesView, pfGuard: V.GuardView,
-  pfEarned: P.EarnedView, pfGrowth: P.GrowthView, pfPeriods: P.PeriodsView, pfYears: P.YearsView, pfMonths: P.MonthsView, pfAdded: P.AddedView, pfSources: P.SourcesView, pfByGroup: P.ByGroupView, pfSkill: P.SkillView, pfUntouched: P.UntouchedView, pfFalls: P.FallsView, pfUnder: P.UnderView, pfRolling: P.RollingView, pfLots: P.LotsView,
+  pfEarned: P.EarnedView, pfGrowth: P.GrowthView, pfPeriods: P.PeriodsView, pfYears: P.YearsView, pfMonths: P.MonthsView, pfAdded: P.AddedView, pfSources: P.SourcesView, pfByGroup: P.ByGroupView, pfSkill: P.SkillView, pfFactors: P.FactorsView, pfUntouched: P.UntouchedView, pfFalls: P.FallsView, pfUnder: P.UnderView, pfRolling: P.RollingView, pfLots: P.LotsView,
   pfShares: R.SharesView, pfSharesTable: R.SharesTable, pfWhatIf: R.WhatIf, pfDrivers: R.DriversView, pfVolatility: R.VolatilityView, pfVolLine: R.VolLine, pfLoss: R.LossView, pfLossLine: R.LossLine, pfFallChance: R.FallChance, pfCorrelation: R.CorrelationView, pfTree: R.TreeView, pfTail: R.TailView, pfTailHoldings: R.TailHoldings, pfOneBet: R.OneBet, pfSelling: R.Selling,
   pfCrises: S.CrisesView, pfCrisisHoldings: S.CrisisHoldings, pfCrisisPath: S.CrisisPath, pfScenario: S.ScenarioView, pfScenarios: S.ScenariosView, pfReverse: S.ReverseView, pfJump: S.JumpView, pfWorst: S.WorstView, pfHedge: S.HedgeView,
   pfWeights: C.WeightsView, pfMethodWeights: C.MethodWeights, pfBinding: C.BindingView, pfFrontier: C.FrontierView, pfMethods: C.MethodsView, pfMethodLines: C.MethodLines, pfWeightsTime: C.WeightsTime, pfJumps: C.JumpsView, pfEstimates: C.EstimatesView, pfBestMix: C.BestMix, pfMixPoints: C.MixPoints, pfAdd: C.AddOne, pfBet: C.BetSize,
@@ -55,7 +55,7 @@ const LAYOUTS: Record<string, FeatureLayout> = {
   pfperformance: { sections: [
     { id: "return", label: "Return", items: [put("earned", "earned", 7), put("years", "periods", 5), put("periods", "periods", 12), put("growth", "earned", 12, { when: traded }), put("months", "months", 12)] },
     { id: "holdings", label: "What made it", items: [put("added", "added", 12), put("sources", "sources", 5, { when: traded }), put("untouched", "untouched", 7, { when: traded }), put("lots", "lots", 12, { when: traded })] },
-    { id: "benchmark", label: "Against the benchmark", items: [put("skill", "skill", 12), put("by_group", "by_group", 12)] },
+    { id: "benchmark", label: "Against the benchmark", items: [put("skill", "skill", 12), put("factors", "factors", 12, { when: has("factors") }), put("by_group", "by_group", 12)] },
     { id: "falls", label: "Falls", items: [also("under", "falls", 12), put("falls", "falls", 12), put("rolling", "rolling", 12)] },
   ] },
   pfrisk: { sections: [

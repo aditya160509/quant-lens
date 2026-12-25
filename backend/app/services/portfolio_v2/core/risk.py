@@ -243,8 +243,8 @@ DRIVERS = [("Market", ("SPY", "VTI"), None), ("Technology", ("QQQ", "XLK"), "SPY
            ("Long rates", ("TLT", "IEF"), None), ("Credit", ("HYG", "LQD"), "IEF"), ("Gold", ("GLD",), None), ("Oil", ("USO",), None)]
 
 
-def drivers(r: np.ndarray, moves: dict[str, np.ndarray]) -> tuple[list[dict], float]:
-    """How the returns split over the things they move with. Shares are of the variance and add up to the part explained."""
+def drivers(r: np.ndarray, moves: dict[str, np.ndarray]) -> tuple[list[dict], float, dict[str, float]]:
+    """How the returns split over the things they move with, the part explained, and what is left over. Shares are of the variance and add up to the part explained; `made` is of the mean, and with `left` it adds up to it."""
     names = list(moves)
     x = np.column_stack([moves[n] for n in names])
     ok = np.isfinite(x).all(axis=1) & np.isfinite(r)
@@ -256,10 +256,11 @@ def drivers(r: np.ndarray, moves: dict[str, np.ndarray]) -> tuple[list[dict], fl
     rest = yc - xc @ coef
     var = yc @ yc
     s2 = rest @ rest / (len(y) - len(names) - 1)
-    error = np.sqrt(np.diag(np.linalg.inv(xc.T @ xc)) * s2)
+    inverse, mean = np.linalg.inv(xc.T @ xc), x.mean(axis=0)
+    error = np.sqrt(np.diag(inverse) * s2)
     part = coef * (xc.T @ yc) / var
-    rows = [{"driver": n, "beta": float(coef[i]), "low": float(coef[i] - 1.96 * error[i]), "high": float(coef[i] + 1.96 * error[i]), "share": float(part[i])} for i, n in enumerate(names)]
-    return rows, float(1 - rest @ rest / var)
+    rows = [{"driver": n, "beta": float(coef[i]), "low": float(coef[i] - 1.96 * error[i]), "high": float(coef[i] + 1.96 * error[i]), "share": float(part[i]), "made": float(coef[i] * mean[i])} for i, n in enumerate(names)]
+    return rows, float(1 - rest @ rest / var), {"left": float(y.mean() - coef @ mean), "error": float(np.sqrt(s2 * (1 / len(y) + mean @ inverse @ mean))), "days": len(y)}
 
 
 def tail_correlation(x: np.ndarray, market: np.ndarray, share: float = 0.1) -> dict[str, float]:

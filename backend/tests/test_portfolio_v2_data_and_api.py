@@ -96,7 +96,7 @@ def test_every_page_answers_every_card(client, page):
         time.sleep(0.1)
     assert got["status"] == "completed", got["error"]
     result = got["result"]
-    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders"}  # trades, or strategies
+    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors"}  # trades, strategies, or a file
     assert set(result["meta"]["refused"]) <= needs, result["meta"]["refused"]
     assert result["meta"]["headline"]
     spec = next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == f"pf{page}")
@@ -148,6 +148,29 @@ def test_the_whole_period_is_one_number_on_every_card(client):
     assert every["portfolio"] == pytest.approx(d["earned"]["total"], rel=1e-9) == pytest.approx(d["added"]["total"], rel=1e-9)
     assert every["benchmark"] == pytest.approx(d["earned"]["benchmark_total"], rel=1e-9)
     assert np.prod([1 + r["portfolio"] for r in got["tables"]["years"]]) == pytest.approx(1 + every["portfolio"], rel=1e-9)
+
+
+def test_factors_from_a_file_as_ken_french_gives_it(client, tmp_path, monkeypatch):
+    from app.services.research_v2.core import data_loader as research
+
+    p = _make(client, cash=0, holdings=[{"ref": "SPY", "weight": 0.8}, {"ref": "IWM", "weight": 0.2}])
+    ask = lambda page, card, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": p["id"]}, "options": o})
+    assert "not on this computer" in ask("performance", "factors").json()["detail"]
+    r = panel.prices(["SPY", "IWM", "BIL"]).pct_change().dropna().iloc[:-30]  # the published factors end before the prices do
+    lines = ["This file was made by hand", "", ",Mkt-RF,SMB,RF", *(f"{d:%Y%m%d},{100 * (x.SPY - x.BIL):.6f},{100 * (x.IWM - x.SPY):.6f},{100 * x.BIL:.6f}" for d, x in r.iterrows())]
+    (tmp_path / "ff.csv").write_text("\n".join(lines))
+    monkeypatch.setattr(research, "FF5_DAILY", tmp_path / "ff.csv")
+    monkeypatch.setattr(research, "MOM_DAILY", tmp_path / "none.csv")
+    research.load_factor_returns.cache_clear()
+    got = ask("performance", "factors").json()
+    rows, d = {x["driver"]: x for x in got["tables"]["factors"]}, got["detail"]["factors"]
+    assert rows["Market"]["beta"] == pytest.approx(1, abs=0.02)
+    assert rows["Size (SMB)"]["beta"] == pytest.approx(0.2, abs=0.02)
+    assert d["left"] + sum(x["made"] for x in rows.values()) == pytest.approx(d["total"])
+    assert d["behind"] > 30
+    again = ask("risk", "drivers", by="factors").json()
+    assert {x["driver"] for x in again["tables"]["drivers"]} == {"Market", "Size (SMB)"}
+    research.load_factor_returns.cache_clear()
 
 
 def test_an_own_method_in_python_is_tried_like_the_others(client):
@@ -223,7 +246,7 @@ def test_import_trades_twice_adds_nothing_and_edits_join_the_record(client):
     doc = client.put(f"{BASE}/portfolios/{p['id']}", json=doc).json()
     assert len(doc["trades"]) == 4
     result = pages.run("performance", {"portfolio_id": p["id"]})
-    assert set(result["meta"]["refused"]) == {"by_group"}  # no targets yet
+    assert set(result["meta"]["refused"]) == {"by_group", "factors"}  # no targets yet, and no factor file
     d = result["meta"]["detail"]["earned"]
     assert d["gain"] == pytest.approx(sum(r["money"] for r in result["tables"]["added"]), rel=1e-6)
     assert sum(r["added"] for r in result["tables"]["added"]) == pytest.approx(d["total"], rel=1e-9)

@@ -31,6 +31,7 @@ from .base import (
     lines,
     out,
 )
+from .risk import by_factors, known_factors
 from .track import PERIODS, Track, added, first_day, own_rate, track, yearly
 
 INPUTS["performance"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""), inp("Period", "period", "Period", "all", kind="choice", choices=PERIODS))
@@ -256,6 +257,17 @@ def skill(c: Ctx, o: dict) -> Answer:
     te = float(apart.std(ddof=1) * math.sqrt(252))
     a.detail = {"alpha": alpha, "low": alpha - 1.645 * error, "high": alpha + 1.645 * error, "beta": beta, "sharpe": s["sharpe"], "benchmark_sharpe": z["sharpe"], "yearly": s["yearly"], "same_risk": k["yearly"], "te": te, "ir": float(apart.mean() * 252 / te) if te > 1e-9 else None,
                 "years_needed": evidence.years_needed(rest) if alpha > 0 else None, "years": len(r) / 252, "benchmark": c.benchmark_name, "explained": float(np.corrcoef(y, m)[0, 1] ** 2) if m.std() > 0 else None}
+    return a
+
+
+@card("performance", "factors", {"factors": out("Return explained by factors", "pfFactors", driver=("Factor", TEXT, "group"), beta=("Exposure", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), made=("Return a year", PCT, "value"), share=("Of the risk", PCT, "value"))})
+def factors(c: Ctx, o: dict) -> Answer:
+    t, a = _t(c), Answer()
+    live = t.base > 1e-9
+    rows, explained, to, n, rest = by_factors((t.returns - t.cash)[live], t.dates[live], known_factors())
+    a.tables["factors"] = [{**x, "made": x["made"] * 252} for x in rows]
+    left, error = rest["left"] * 252, rest["error"] * 252
+    a.detail = {"explained": explained, "left": left, "low": left - 1.645 * error, "high": left + 1.645 * error, "total": left + sum(x["made"] for x in a.tables["factors"]), "to": str(to.date()), "years": n / 252, "behind": int((t.dates[-1] - to).days)}
     return a
 
 
