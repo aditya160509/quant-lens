@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import answers from "./answers.json";
 import { stage } from "./stage";
-import { tunnel } from "./tunnel";
+import { tunnel } from "./tunnelScene";
 
 // Studio's own backtests of three of its templates, and SPY over the same days (December 2026).
 const STORMS = [["China and oil", 2015, -0.13], ["Euro debt", 2011, -0.186], ["Late 2018", 2018, -0.193], ["Covid crash", 2020, -0.337], ["Dot-com bust", 2000, -0.475], ["Financial crisis", 2008, -0.552]] as const;
