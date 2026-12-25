@@ -25,12 +25,13 @@ type Run = { job_id: string; version: number | null; at: number; headline: strin
 const jobOf = (r: FeatureResult) => (r.meta as { run?: { id?: string } }).run?.id;
 const day = (at: number) => new Date(at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const titleOf = (r: Run) => r.name || `${r.version ? `Version ${r.version}` : "Draft"}, ${day(r.at)}`;
-const useRunList = (result: FeatureResult) => { const sid = metaOf(result).strategy.id ?? "imported"; return { sid, q: useQuery({ queryKey: ["studio", "run-list", sid], staleTime: 10_000, queryFn: () => studio<{ runs: Run[] }>("GET", `/strategies/${sid}/runs`) }) }; };
+const useRunList = (result: FeatureResult) => { const sid = metaOf(result).strategy.id ?? "imported"; return { sid, q: useQuery({ queryKey: ["studio", "run-list", sid], staleTime: 10_000, queryFn: () => studio<{ runs: Run[]; baseline?: string | null }>("GET", `/strategies/${sid}/runs`) }) }; };
 
 /** Every backtest of this strategy, with a name, a note and a star to find it by, and a way in for records from other tools. */
 export function RunList({ result }: ViewProps) {
   const { sid, q } = useRunList(result), client = useQueryClient(), here = jobOf(result), [picked, pick] = useAskSettings("against"), [starred, setStarred] = useState(false), rows = (q.data?.runs ?? []).filter((r) => !starred || r.star), many = (q.data?.runs ?? []).some((r) => r.star);
-  const keep = (id: string, change: Partial<Run>) => { client.setQueryData<{ runs: Run[] }>(["studio", "run-list", sid], (d) => (d ? { runs: d.runs.map((r) => (r.job_id === id ? { ...r, ...change } : r)) } : d)); void studio("PUT", `/jobs/${id}/note`, change).catch((e: Error) => toast.error(e.message)); };
+  const keep = (id: string, change: Partial<Run>) => { client.setQueryData<{ runs: Run[] }>(["studio", "run-list", sid], (d) => (d ? { ...d, runs: d.runs.map((r) => (r.job_id === id ? { ...r, ...change } : r)) } : d)); void studio("PUT", `/jobs/${id}/note`, change).catch((e: Error) => toast.error(e.message)); };
+  const base = q.data?.baseline, setBase = (job_id: string) => { client.setQueryData<{ runs: Run[]; baseline?: string | null }>(["studio", "run-list", sid], (d) => (d ? { ...d, baseline: job_id || null } : d)); void studio("PUT", `/strategies/${sid}/baseline`, { job_id }).then(() => client.invalidateQueries({ queryKey: ["studio", "change"] }), (e: Error) => toast.error(e.message)); };
   if (q.error) return <Skipped reason={(q.error as Error).message} />;
   return (
     <div className="rs"><div className="rs-bar">{many ? <button type="button" className="btn sm ghost" aria-pressed={starred} onClick={() => setStarred(!starred)}><Star size={12} weight={starred ? "fill" : "regular"} />Starred</button> : null}<BringIn /></div>
@@ -38,7 +39,7 @@ export function RunList({ result }: ViewProps) {
         <tbody>{rows.map((r) => <tr key={r.job_id} data-on={r.job_id === here || undefined}>
           <th scope="row"><button type="button" className="icon-btn" aria-pressed={!!r.star} aria-label={r.star ? "Remove the star" : "Star"} title={r.star ? "Remove the star" : "Star"} onClick={() => keep(r.job_id, { star: !r.star })}><Star size={13} weight={r.star ? "fill" : "regular"} /></button><Typed label="Name" value={r.name ?? ""} start={titleOf({ ...r, name: undefined })} onDone={(name) => keep(r.job_id, { name })} /></th>
           <td>{r.spark && r.spark.length > 1 ? <Spark values={r.spark} width={84} height={22} color="var(--text-3)" /> : null}</td><td data-tone={tone(r.total_return)}>{signed(r.total_return, 0)}</td><td>{f2(r.sharpe)}</td><td>{whole(r.trades)}</td><td><Typed label="Note" value={r.note ?? ""} start="–" onDone={(note) => keep(r.job_id, { note })} /></td>
-          <td>{r.job_id === here ? "this run" : <><Link href={`/studio/backtest?run=${r.job_id}`}>Open</Link> <button type="button" className="as-link" data-on={picked.run === r.job_id || undefined} onClick={() => pick({ run: r.job_id })}>Compare</button></>}</td></tr>)}</tbody></table></div> : <p className="chart-empty">{q.isLoading ? "Loading" : "No runs kept yet."}</p>}</div>
+          <td>{sid === "imported" ? null : <><button type="button" className="as-link" data-on={r.job_id === base || undefined} title={r.job_id === base ? "Later runs are measured against this one" : "Measure later runs against this one"} onClick={() => setBase(r.job_id === base ? "" : r.job_id)}>Baseline</button> </>}{r.job_id === here ? "this run" : <><Link href={`/studio/backtest?run=${r.job_id}`}>Open</Link> <button type="button" className="as-link" data-on={picked.run === r.job_id || undefined} onClick={() => pick({ run: r.job_id })}>Compare</button></>}</td></tr>)}</tbody></table></div> : <p className="chart-empty">{q.isLoading ? "Loading" : "No runs kept yet."}</p>}</div>
   );
 }
 
@@ -72,7 +73,7 @@ const LESS = new Set(["annual_vol", "ulcer", "max_drawdown_bars", "time_under_wa
 
 /** This run beside another: the settings that differ, the statistics, and the trades only one of them has. */
 export function AgainstRun({ result }: ViewProps) {
-  const { q: list } = useRunList(result), here = jobOf(result), [picked, pick] = useAskSettings("against"), others = (list.data?.runs ?? []).filter((r) => r.job_id !== here), other = String((picked.run as string | undefined) && picked.run !== here ? picked.run : others[0]?.job_id ?? "");
+  const { q: list } = useRunList(result), here = jobOf(result), [picked, pick] = useAskSettings("against"), others = (list.data?.runs ?? []).filter((r) => r.job_id !== here), other = String((picked.run as string | undefined) && picked.run !== here ? picked.run : (others.find((r) => r.job_id === list.data?.baseline) ?? others[0])?.job_id ?? "");
   const q = useQuery({ queryKey: ["studio", "against", here, other], enabled: !!here && !!other, staleTime: Infinity, retry: false, queryFn: () => studio<Against>("GET", `/jobs/${here}/against/${other}`) }), d = q.data;
   if (!other) return <Skipped reason={list.isLoading ? "loading the runs" : "there is no other run to compare with"} />;
   const name = others.find((r) => r.job_id === other), stats = d ? savedStats().filter((k) => k in STAT).concat(["annual_vol", "calmar"]).filter((k, i, a) => a.indexOf(k) === i).flatMap((k) => { const s = d.statistics.find((x) => x.metric === k); return s && isNum(s.this) && isNum(s.other) ? [{ label: STAT[k].label, a: s.other, b: s.this, format: (v: number) => formatStat(STAT[k], v), better: LESS.has(k) ? "low" as const : "high" as const, neutral: ["trades", "volume_traded"].includes(k) }] : []; }) : [];

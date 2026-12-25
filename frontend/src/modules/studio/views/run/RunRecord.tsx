@@ -13,6 +13,7 @@ import type { ViewProps } from "@/modules/research/outputs/types";
 import type { Row } from "@/modules/research/types";
 import { Segmented } from "@/workspace/ui";
 import { studio } from "../../api";
+import { Pop } from "../../chart/Pop";
 import { STUDIO_BASE } from "../../base";
 import { money } from "../../leads";
 import { metaOf } from "../../types";
@@ -39,7 +40,7 @@ export function RunRecord({ result }: ViewProps) {
       <div className="rs-bar">
         {x.run?.id ? <button type="button" className="btn sm" disabled={cert === "busy"} onClick={reproduce}><RefreshCcw size={12} />{cert === "busy" ? "Running again" : "Reproduce"}</button> : null}
         {m.strategy.id ? <button type="button" className="btn sm" onClick={copy}><Copy size={12} />Duplicate and edit</button> : null}
-        {x.run?.id ? <a className="btn sm" href={`${STUDIO_BASE}/jobs/${x.run.id}/workbook.xlsx`} download><Download size={12} />Excel</a> : null}
+        {x.run?.id ? <Pop label="Download" icon={<Download size={12} />} text="Download"><a role="menuitem" href={`${STUDIO_BASE}/jobs/${x.run.id}/workbook.xlsx`} download>Excel, every output</a><a role="menuitem" href={`${STUDIO_BASE}/jobs/${x.run.id}/python.zip`} download>Python, for quantstats and pyfolio</a></Pop> : null}
         {cert && cert !== "busy" ? <span role="status" className={`chip ${cert.match ? "up" : "down"}`}>{cert.match ? "Same result" : `Different result, ${cert.reproduced_hash}`}</span> : null}
       </div>
       <dl className="rs-kv">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>

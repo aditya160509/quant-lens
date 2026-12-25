@@ -63,7 +63,7 @@ export function Equity({ rows, result, scope, keys }: ViewProps) {
     <div className="rs">
       <div className="rs-bar"><Segmented label="Show as" value={as} onChange={(v) => set({ as: v as Look["as"] })} options={[{ value: "money", label: "Money" }, { value: "pct", label: "Per cent" }, { value: "flat", label: "Constant size" }, ...(bench ? [{ value: "ratio", label: `Over ${name}` }] : [])]} />
         <Pop label="Show" icon={<SlidersHorizontal size={14} />} bare end on={o.log || o.market || o.trades || o.risk || !o.gross}><div className="vs-set" role="group" aria-label="Show">{as === "flat" ? null : tick("log", "Log scale")}{m.costs_off || ratio ? null : tick("gross", "Before costs")}{bench ? tick("risk", `${name} at the same risk`) : null}{rows.some((r) => r.regime) ? tick("market", "Market states") : null}{tick("trades", "25 largest trades")}</div></Pop></div>
-      <TimeSeries data={data} series={series} height={300} log={o.log && as !== "flat"} format={show} notesKey={`${scope}:${keys[0]}`} markers={marks} refLines={ratio ? [{ y: 1, dash: false, color: "var(--line-3)" }] : undefined} ribbon={o.market ? { key: "regime", label: "Market", colors: REGIME_COLORS } : undefined} />
+      <TimeSeries data={data} series={series} height={300} log={o.log && as !== "flat"} format={show} notesKey={m.strategy?.id ? `st01:${m.strategy.id}` : `${scope}:${keys[0]}`} markers={marks} refLines={ratio ? [{ y: 1, dash: false, color: "var(--line-3)" }] : undefined} ribbon={o.market ? { key: "regime", label: "Market", colors: REGIME_COLORS } : undefined} />
       <DrawdownStrip rows={fallen} />
     </div>
   );

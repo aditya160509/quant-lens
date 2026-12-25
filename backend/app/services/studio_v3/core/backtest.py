@@ -616,7 +616,7 @@ def report_on(spec: Strategy, settings: Settings, prep: Prepared, r: engine.Resu
     costs_off = not any(getattr(costs_used, k) for k in ("commission_bps", "commission_share", "commission_min", "slippage_bps", "slippage_range", "spread", "impact"))
     alerts = analyse.warnings(closed=len(closed), few=FEW_TRADES, carried=carried, costs_off=costs_off, cost_share=cost_share, same_close=costs_used.fill == FILLS["same_close"], dead=int(dead.sum()), picked=bool(settings.symbols),
                               gaps=int((np.isfinite(prep.sig_bars["close"]) & ~np.isfinite(p.close)).sum()), params=spec.params, thirds=thirds, unfilled=r.unfilled, holdout_from=prep.holdout_from,
-                              free_leverage=0.0 if costs_used.financing_bps else float(r.gross_exposure.mean()), findings=found["findings"], more=analyse.doubts(r, p, closed, dates))
+                              free_leverage=0.0 if costs_used.financing_bps else float(r.gross_exposure.mean()), findings=found["findings"], more=[*analyse.doubts(r, p, closed, dates), *analyse.fixed_prices(spec)])
     sign = lambda v: f"{'+' if v > 0 else ''}{v * 100:.0f}%"
     total = float(r.equity[-1] / cap - 1)
     headline = ", ".join(x for x in [

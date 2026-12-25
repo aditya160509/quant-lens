@@ -91,6 +91,13 @@ const RM = group(() => import("./views/run/Money") as Promise<Record<string, unk
 const RI = group(() => import("./views/run/Times") as Promise<Record<string, unknown>>);
 const RC = group(() => import("./views/run/Compare") as Promise<Record<string, unknown>>);
 registerViews({ stRunList: RC.RunList, stAgainst: RC.AgainstRun });
+const RD = group(() => import("./views/run/Decide") as Promise<Record<string, unknown>>);
+const RX = group(() => import("./views/run/Draws") as Promise<Record<string, unknown>>);
+const RA = group(() => import("./views/run/Across") as Promise<Record<string, unknown>>);
+registerViews({ stDecisions: RD.Decisions, stAfterExit: RD.AfterExit, stLife: RD.TradeLife, stBets: RD.BetSizes, stCapture: RD.Capture, stSides: RD.RandomSides, stTwoValues: RD.TwoValues, stClaim: RD.ClaimPath,
+  stCopies: RX.Copies, stFork: RX.ForkRun, stChoices: RX.DayChoices, stDoubtful: RX.DoubtfulPrices, stBeforeAfter: RX.BeforeAfter, stLimitUse: RX.LimitUse, stRoomYears: RX.RoomYears, stShortCosts: RX.ShortCosts, stBlend: RX.BlendSettings,
+  stRuleMemory: RA.RuleMemory, stFollowed: RA.Followed, stAfterUpdate: RA.AfterUpdate, stRealFills: RA.RealFills, stQuestions: RA.InvestorQuestions, stClock: RA.OneClock },
+  ["stAfterExit", "stLife", "stBets", "stCapture", "stSides", "stClaim", "stCopies", "stFork", "stBeforeAfter", "stLimitUse", "stRoomYears", "stShortCosts", "stBlend", "stClock"]);
 registerViews({ stRules: RW.RuleValue, stSeparators: RW.Separators, stEntryValue: RW.EntryValue, stSkipped: RW.LeftBehind, stBetween: RW.MadeBy, stDay: RW.BookDay, stInside: RW.InsideTrade, stEdgeRatio: RW.EdgeRatio, stExitMap: RW.ExitMap, stTiming: RW.TradeTiming,
   stSizes: RM.AccountSizes, stOrderSizes: RM.OrderSizes, stFills: RM.FillPrices, stSizing: RM.OtherSizes, stOverlay: RM.Overlay, stCashflow: RM.Cashflow, stTax: RM.AfterTax, stRebalance: RM.RebalanceDay,
   stPeriods: RI.Stretches, stPeriodTable: RI.StretchTable, stWhen: RI.WhenTrue, stCalendarDays: RI.CalendarDays, stYears: RI.Years, stMonths: RI.MonthsAgainst },
@@ -125,15 +132,21 @@ export const STUDIO_LAB: LabConfig = {
         { id: "overview", label: "Overview", items: [
           { keys: ["statistics"], span: 12, view: "stStats", title: "Statistics" },
           { keys: ["equity_curve"], span: 12, view: "stEquity", title: "Equity and drawdown" },
+          { keys: ["copy_band", "copy_ranges", "copies"], span: 12, view: "stCopies", title: "The same run, many times", always: true, opts: { ask: "copies" } },
           { keys: ["warnings"], span: 12, view: "stWarnings", title: "Reasons to doubt it" },
           { keys: ["years"], span: 12, view: "stYears", title: "Each year" },
           { keys: ["side_equity"], span: 12, view: "stSideEquity", title: "Long and short", when: (r) => ["long", "short"].every((side) => ((r.tables.side_stats ?? []) as { side: string; count: number }[]).some((x) => x.side === side && x.count > 0)) },
         ] },
         { id: "why", label: "Why", items: [
+          { keys: ["decision_skill"], span: 12, view: "stDecisions", title: "Skill by decision", always: true, opts: { ask: "decisions" } },
           { keys: ["rule_value"], span: 12, view: "stRules", title: "What each rule adds", always: true, opts: { ask: "rules" } },
           { keys: ["separators"], span: 12, view: "stSeparators", title: "What separates winners", always: true, opts: { ask: "separators" } },
           { keys: ["entry_groups", "entry_points", "entry_range"], span: 12, view: "stEntryValue", title: "Value at entry", always: true, opts: { ask: "entry_value" } },
           { keys: ["skipped_groups", "random_picks", "skipped"], span: 12, view: "stSkipped", title: "Signals left behind", always: true, opts: { ask: "skipped" } },
+          { keys: ["capture"], span: 12, view: "stCapture", title: "From signal to profit", always: true, opts: { ask: "capture" } },
+          { keys: ["claim_path", "claim_events"], span: 12, view: "stClaim", title: "One condition on its own", always: true, opts: { ask: "claim" } },
+          { keys: ["two_values"], span: 12, view: "stTwoValues", title: "Two values at entry", always: true, opts: { ask: "two_values" } },
+          { keys: ["day_choices"], span: 12, view: "stChoices", title: "Choices on one day", always: true, opts: { ask: "choices" } },
         ] },
         { id: "trades", label: "Trades", items: [
           { keys: ["trades"], span: 12, view: "stTrades", title: "Trades" },
@@ -144,6 +157,10 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["exit_map"], span: 12, view: "stExitMap", title: "Stops against targets", always: true, opts: { ask: "exit_map" } },
           { keys: ["trades"], span: 12, view: "stWhatIf", title: "Other exits" },
           { keys: ["timing"], span: 12, view: "stTiming", title: "Entry and exit timing", always: true, opts: { ask: "timing" } },
+          { keys: ["after_exit", "after_lines"], span: 12, view: "stAfterExit", title: "After the exit", always: true, opts: { ask: "after_exit" } },
+          { keys: ["trade_life", "life_years"], span: 12, view: "stLife", title: "Life of a trade", always: true, opts: { ask: "life" } },
+          { keys: ["bet_sizes"], span: 12, view: "stBets", title: "Trades by size", always: true, opts: { ask: "bets" } },
+          { keys: ["random_sides"], span: 12, view: "stSides", title: "Sides dealt at random", always: true, opts: { ask: "sides" }, when: (r) => ["long", "short"].every((side) => ((r.tables.side_stats ?? []) as { side: string; count: number }[]).some((x) => x.side === side && x.count > 0)) },
           { keys: ["orders", "statistics"], span: 12, view: "stOrderOutcomes", title: "Orders", when: (r) => ((r.tables.orders ?? []) as unknown[]).length > 0 },
         ] },
         { id: "returns", label: "Returns", items: [
@@ -162,9 +179,12 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["by_regime"], span: 7, view: "stByRegime", title: "By regime" },
           { keys: ["conditions"], span: 5, view: "stConditions", title: "Conditions" },
           { keys: ["exposure"], span: 12, view: "stDrivers", title: "What drove the return" },
+          { keys: ["limit_use", "limit_breaches", "limit_line"], span: 12, view: "stLimitUse", title: "Limits through the run", always: true, opts: { ask: "limits" } },
+          { keys: ["doubtful_trades", "doubtful_days", "doubtful_line"], span: 12, view: "stDoubtful", title: "Doubtful prices", always: true, opts: { ask: "doubtful" } },
           { keys: ["run_ups"], span: 12, view: "dataTable", title: "Run-ups" },
         ] },
         { id: "holdings", label: "Holdings", items: [
+          { keys: ["equity_curve"], span: 12, view: "stClock", title: "One clock" },
           { keys: ["exposure"], span: 12, view: "stHoldings", title: "Holdings and exposure" },
           { keys: ["per_name"], span: 5, view: "stNameMap", title: "Profit map" },
           { keys: ["per_name"], span: 7, view: "stPerName", title: "Per-name results" },
@@ -174,6 +194,8 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["equity_curve"], span: 12, view: "stCostLab", title: "Costs" },
           { keys: ["account_sizes"], span: 12, view: "stSizes", title: "Results by account size", always: true, opts: { ask: "sizes" } },
           { keys: ["order_sizes"], span: 12, view: "stOrderSizes", title: "Orders against volume", always: true, opts: { ask: "orders" } },
+          { keys: ["room_years"], span: 12, view: "stRoomYears", title: "Room by year", always: true, opts: { ask: "room" } },
+          { keys: ["short_names", "short_line"], span: 12, view: "stShortCosts", title: "Cost of being short", always: true, opts: { ask: "short_costs" }, when: (r) => ((r.tables.side_stats ?? []) as { side: string; count: number }[]).some((x) => x.side === "short" && x.count > 0) },
           { keys: ["fill_prices", "fill_lines"], span: 12, view: "stFills", title: "Other fills", always: true, opts: { ask: "fills" } },
           { keys: ["sizing", "sizing_lines"], span: 12, view: "stSizing", title: "Other ways to size", always: true, opts: { ask: "sizing" } },
           { keys: ["overlay", "overlay_levels"], span: 12, view: "stOverlay", title: "At another size", always: true, opts: { ask: "overlay" } },
@@ -181,6 +203,8 @@ export const STUDIO_LAB: LabConfig = {
           { keys: ["after_tax", "tax_years"], span: 12, view: "stTax", title: "After fees and tax", always: true, opts: { ask: "after_tax" } },
         ] },
         { id: "paths", label: "Luck", items: [
+          { keys: ["fork_line", "fork_trades"], span: 12, view: "stFork", title: "Without one trade", always: true, opts: { ask: "fork" } },
+          { keys: ["blend_line", "blend_settings"], span: 12, view: "stBlend", title: "Settings around it, together", always: true, opts: { ask: "blend" }, when: (r) => ((r.tables.run_settings ?? []) as { group: string }[]).some((x) => x.group === "Parameters") },
           { keys: ["trade_mc"], span: 12, view: "stMonteCarlo", title: "Trade Monte Carlo" },
           { keys: ["start_dates"], span: 12, view: "stStartDates", title: "Start dates" },
           { keys: ["rebalance_days", "rebalance_lines"], span: 12, view: "stRebalance", title: "Rebalance day", always: true, opts: { ask: "rebalance" } },
@@ -190,10 +214,16 @@ export const STUDIO_LAB: LabConfig = {
         { id: "compare", label: "Compare", items: [
           { keys: ["run_settings"], span: 12, view: "stRunList", title: "Every run" },
           { keys: ["run_settings"], span: 12, view: "stAgainst", title: "Against another run" },
+          { keys: ["before_after", "split_line"], span: 12, view: "stBeforeAfter", title: "Before and after a date", always: true, opts: { ask: "before_after" } },
+          { keys: ["run_settings"], span: 12, view: "stRealFills", title: "Your broker's fills" },
+          { keys: ["run_settings"], span: 12, view: "stFollowed", title: "Versions since they were saved" },
+          { keys: ["run_settings"], span: 12, view: "stRuleMemory", title: "What each kind of rule has done" },
           { keys: ["run_settings"], span: 12, view: "stBatch", title: "Several runs at once" },
         ] },
         { id: "run", label: "Run", items: [
           { keys: ["run_settings"], span: 12, view: "stRecord", title: "Record" },
+          { keys: ["run_settings"], span: 12, view: "stAfterUpdate", title: "On today's prices" },
+          { keys: ["run_settings"], span: 12, view: "stQuestions", title: "An investor's questions" },
           { keys: ["run_settings"], span: 12, view: "stCode", title: "Code" },
           { keys: ["run_settings"], span: 12, view: "stRunSettings", title: "Run settings" },
         ] },

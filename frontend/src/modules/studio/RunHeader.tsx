@@ -10,6 +10,7 @@ import type { FeatureRun } from "@/modules/research/ResearchApp";
 import type { FeatureSpec, InputSpec, Row } from "@/modules/research/types";
 import { studio, useHome, type Freshness, type Ledger } from "./api";
 import { metaOf, type LimitRow } from "./types";
+import { RunVerdict } from "./views/run/Across";
 import { ParamButton, type Param } from "./views/sweep/ParamPanel";
 import { SweepEstimate } from "./views/sweep/SearchSpace";
 import { OutOfDate, RepeatSweep, SweepsMenu } from "./views/sweep/Sweeps";
@@ -77,6 +78,7 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
           {sweep?.strategy?.id && sweep.run?.id ? <OutOfDate strategyId={sweep.strategy.id} job={sweep.run.id} /> : null}
           <span style={{ flex: 1 }} />
           {feature.id === "st02" ? <SweepsMenu run={run} /> : null}
+          {feature.id === "st01" ? <RunVerdict result={r} /> : null}
           {m.costs_off ? <span className="chip warn" data-testid="costs-off">costs off</span> : null}
           {m.few_trades ? <span className="chip warn" title="Fewer than 30 trades: every statistic here is weak">few trades</span> : null}
           <details className="st-pop right">

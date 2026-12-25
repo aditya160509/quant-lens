@@ -18,7 +18,7 @@ from app.services.studio_v3.core import store, strategy_tests
 from app.services.studio_v3.registry import get_feature
 
 router = APIRouter(prefix="/studio-v3")
-PARTS = ("configs", "templates", "lens", "prefs", "pins", "settings", "portfolio")  # what a browser keeps about cards
+PARTS = ("configs", "templates", "lens", "prefs", "pins", "settings", "portfolio", "notes")  # what a browser keeps about cards
 MOST = 4_000_000
 KINDS = ("line", "area", "step", "stacked", "calendar", "bars", "hbars", "rank", "dumbbell", "ranges", "waterfall", "radar", "histogram", "box", "violin", "dots", "scatter", "heatmap", "treemap", "pivot", "table")
 

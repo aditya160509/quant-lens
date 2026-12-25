@@ -49,6 +49,8 @@ def ask(run, key, **given):
 def test_every_question_answers_with_the_columns_it_promises(run):
     spec = {**asks.described()}
     for key, outputs in asks.HOLDS.items():
+        if key in ("sides", "short_costs", "blend"):  # this strategy is never short and has no settings; test_studio_v3_decisions.py asks one that is and one that has
+            continue
         a = ask(run, key)
         got = {**a["tables"], **a["charts"]}
         assert set(got) <= set(outputs) and any(got.values()), key
@@ -297,6 +299,9 @@ def test_a_record_can_be_asked_everything_but_to_trade_again(run):
     for key in asks.ASKS:
         if key in asks.TRADES:
             with pytest.raises(Refusal, match="no rule"):
+                ask(r, key)
+        elif key == "sides":
+            with pytest.raises(Refusal, match="one side"):
                 ask(r, key)
         else:
             assert ask(r, key)["took"] >= 0

@@ -44,9 +44,10 @@ export const Way = ({ v, most }: { v: number; most: number }) => <span className
 
 /** Accounts measured the same way, one row each, the run's own marked. */
 export function Accounts({ rows, name, head, extra = [] }: { rows: Rows; name: string; head: string; extra?: [key: string, label: string, write: (v: unknown) => string][] }) {
+  const counted = rows.some((r) => isNum(r.trades));
   return (
-    <div className="rs-scroll"><table className="ch-rows"><thead><tr><th scope="col">{head}</th><th scope="col">Sharpe</th><th scope="col">Return a year</th><th scope="col">Worst fall</th><th scope="col">Trades</th>{extra.map(([k, l]) => <th key={k} scope="col">{l}</th>)}</tr></thead>
-      <tbody>{rows.map((r) => <tr key={String(r[name])} data-on={r.used === true || undefined}><th scope="row">{String(r[name])}</th><td>{f2(r.sharpe)}</td><td>{share(r.cagr, 1)}</td><td>{share(r.max_drawdown, 0)}</td><td>{whole(r.trades)}</td>{extra.map(([k, , write]) => <td key={k}>{write(r[k])}</td>)}</tr>)}</tbody></table></div>
+    <div className="rs-scroll"><table className="ch-rows"><thead><tr><th scope="col">{head}</th><th scope="col">Sharpe</th><th scope="col">Return a year</th><th scope="col">Worst fall</th>{counted ? <th scope="col">Trades</th> : null}{extra.map(([k, l]) => <th key={k} scope="col">{l}</th>)}</tr></thead>
+      <tbody>{rows.map((r) => <tr key={String(r[name])} data-on={r.used === true || undefined}><th scope="row">{String(r[name])}</th><td>{f2(r.sharpe)}</td><td>{share(r.cagr, 1)}</td><td>{share(r.max_drawdown, 0)}</td>{counted ? <td>{whole(r.trades)}</td> : null}{extra.map(([k, , write]) => <td key={k}>{write(r[k])}</td>)}</tr>)}</tbody></table></div>
   );
 }
 

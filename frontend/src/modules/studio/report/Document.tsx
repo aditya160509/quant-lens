@@ -106,7 +106,7 @@ function Sheet({ id, feature, result, kept, set }: { id: string; feature: Featur
           <header className="rd-top">
             {kept.logo || kept.firm ? <div className="rd-firm">{/* eslint-disable-next-line @next/next/no-img-element */}{kept.logo ? <img src={kept.logo} alt="" /> : null}{kept.firm ? <b>{kept.firm}</b> : null}<time>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</time></div> : null}
             <h2>{title}</h2>
-            <p className="rd-line">{[m.period?.join(" to "), m.headline].filter(Boolean).join(". ")}</p>
+            <p className="rd-line">{[`${(m as { imported?: unknown }).imported ? "From a file" : feature.id === "st05" ? "Paper" : "Simulated"}, ${m.period?.join(" to ") ?? ""}`, m.headline].filter(Boolean).join(". ")}</p>
             {said.note ? <p className="rd-intro">{said.note}</p> : null}
           </header>
           <div className="out-grid" style={{ zoom: kept.size }}>{cards.map((c, at) => { const i = items.get(c.id) as Item, span = c.span ?? (kept.turned ? i.span : 12), resize = (n: number) => lay(cards.map((x) => (x.id === c.id ? { ...x, span: n } : x))); return (

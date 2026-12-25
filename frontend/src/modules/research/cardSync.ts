@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { API_BASE_URL } from "@/lib/apiBase";
+import { useNotes } from "@/charts/annotations";
 import { useCardPrefs, usePins } from "./cardPrefs";
 import { useLens } from "./OutputCard";
 import { useExplore } from "./outputs/explore";
@@ -17,6 +18,7 @@ const PARTS: Record<string, Part> = {
   templates: { get: () => useExplore.getState().templates, set: (templates: never) => useExplore.setState({ templates }), subscribe: useExplore.subscribe, empty: (v: object) => !Object.keys(v).length },
   lens: { get: () => useLens.getState().lens, set: (lens: never) => useLens.setState({ lens }), subscribe: useLens.subscribe, empty: (v: object) => !Object.keys(v).length },
   prefs: { get: () => { const { prefs, added, layouts } = useCardPrefs.getState(); return { prefs, added, layouts }; }, set: (v: never) => useCardPrefs.setState(v), subscribe: useCardPrefs.subscribe, empty: none },
+  notes: { get: () => useNotes.getState().notes, set: (notes: never) => useNotes.setState({ notes }), subscribe: useNotes.subscribe, empty: none },
   pins: { get: () => usePins.getState().pins, set: (pins: never) => usePins.setState({ pins }), subscribe: usePins.subscribe, empty: (v: unknown[]) => !v.length },
 };
 /** A lab with settings of its own on cards adds them here. */

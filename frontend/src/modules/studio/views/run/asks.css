@@ -52,7 +52,15 @@
 .tr-wide { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .as-runs th[scope="row"] { display: flex; align-items: center; gap: 4px; }
 .as-runs td:last-child a, .as-runs td:last-child button { color: var(--text-2); }
-.as-runs td:last-child button { margin-inline-start: 10px; }
+.as-runs td:last-child :is(a, button) { margin-inline-start: 10px; }
 .as-runs td:last-child button[data-on] { color: var(--text); font-weight: 600; }
 .as-typed { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .as-diff td { max-width: 240px; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; }
+.as-qa { display: grid; gap: 14px; margin: 0; }
+.as-qa > div { display: grid; grid-template-columns: minmax(180px, 300px) minmax(0, 1fr); gap: 4px 20px; align-items: start; }
+.as-qa dt { padding-top: 6px; font-size: 12.5px; color: var(--text-2); }
+.as-qa dd { margin: 0; }
+.as-qa textarea.input { width: 100%; height: auto; min-height: 32px; padding: 6px 8px; font: inherit; font-size: 12.5px; line-height: 1.5; resize: vertical; field-sizing: content; }
+.as-clock svg { display: block; touch-action: pan-y; cursor: crosshair; user-select: none; }
+.as-clock .as-sum { min-height: 26px; margin: 0; }
+@media (max-width: 760px) { .as-qa > div { grid-template-columns: minmax(0, 1fr); } }

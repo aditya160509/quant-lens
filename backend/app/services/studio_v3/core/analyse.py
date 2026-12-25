@@ -6,6 +6,7 @@ Everything reads the stored result (daily curves and the trade list), so the ans
 from __future__ import annotations
 
 import io
+import itertools
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -317,6 +318,40 @@ def doubts(r: engine.Result, p: data.Panel, closed: np.ndarray, dates: pd.Dateti
         if unclear > max(3, 0.02 * len(closed)):
             out.append(("medium", f"{unclear} trades ended on a day that held both the stop and the target", "Daily bars cannot say which came first; the stop is assumed."))
     return out
+
+
+_KEEPS = {"sma", "ema", "wma", "highest", "lowest", "delay", "std", "atr", "abs", "weekly", "monthly", "median"}  # give back something in the units they are handed
+_PRICES = {"open", "high", "low", "close", "market"}
+
+
+def fixed_prices(spec) -> list[tuple[str, str, str]]:
+    """A rule that compares a price with a fixed amount. Past prices are adjusted for later splits and dividends, so `close > 5` reads a number nobody saw that day."""
+    import ast
+
+    def power(n) -> int:  # 1 for a price, 0 for a ratio or a plain number
+        if isinstance(n, ast.Name):
+            return 9 if n.id == "volume" else int(n.id in _PRICES)  # dollars traded are not a price
+        if isinstance(n, ast.BinOp):
+            a, b = power(n.left), power(n.right)
+            return a - b if isinstance(n.op, ast.Div) else a + b if isinstance(n.op, ast.Mult) else max(a, b)
+        if isinstance(n, ast.UnaryOp):
+            return power(n.operand)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _KEEPS:
+            return 1 if n.func.id == "atr" else power(n.args[0]) if n.args else 0
+        return 0
+
+    fixed = lambda n: isinstance(n, ast.Constant) and n.value or isinstance(n, ast.Name) and n.id in spec.params
+    found = []
+    for role in ("entry_long", "entry_short", "exit_long", "exit_short", "market_filter", "scale_in"):
+        try:
+            tree = ast.parse(getattr(spec, role).strip() or "0", mode="eval")
+        except SyntaxError:
+            continue
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Compare):
+                sides = [n.left, *n.comparators]
+                found += [ast.unparse(n) for a, b in itertools.pairwise(sides) if (power(a) == 1 and fixed(b)) or (power(b) == 1 and fixed(a))]
+    return [("high", f"{'; '.join(dict.fromkeys(found))} compares a price with a fixed amount", "Old prices are adjusted for splits and dividends that came later, so this reads the future. Use a ratio, or dollars traded.")] if found else []
 
 
 def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cost_share: float | None, same_close: bool, dead: int, picked: bool, gaps: int, params: dict, thirds: list, unfilled: int,
