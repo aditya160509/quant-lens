@@ -12,6 +12,7 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { Treemap } from "@/charts/Treemap";
 import { XYPlot } from "@/charts/XYPlot";
 import { PlotlyChart } from "@/components/ui/plotly-chart";
+import { DatePick } from "@/kit/DatePick";
 import { SETTINGS, useOptions } from "@/modules/portfolio/card";
 import { Card, day, found, Grid, Leads, Pairs, Pick, Ranges, Say, tone, type Row } from "@/modules/portfolio/views/parts";
 import { isNum } from "@/modules/research/format";
@@ -27,7 +28,7 @@ type Mark = { y: number; label?: string };
 export type Drawn = {
   kind: string; fmt: string; x?: string; y?: string; series?: Line[]; band?: [string, string, string]; refs?: Mark[] | null; regions?: { from: string; to?: string; label?: string }[]; markers?: { date: string; label: string }[]; log?: boolean; log_x?: boolean; limits?: [number | null, number | null]; height?: number; robust?: boolean;
   ribbon?: string; fx?: string; fy?: string; x_said?: string; y_said?: string; label?: string; value?: string; lo?: string; hi?: string; at?: string; mark?: string; band_said?: string; note?: string; zero?: boolean; signed?: boolean; flat?: boolean; a?: string; b?: string; a_said?: string; b_said?: string; top?: number;
-  row?: string; col?: string; centered?: boolean; diagonal?: boolean; size?: string; group?: string; said?: string; normal?: boolean; observed?: number; cols?: Col[]; link?: string; rows?: [string, string][]; quadrants?: [string, string, string, string]; name_points?: boolean; outline?: string; dots?: string; dots_y?: string; dots_said?: string; z?: string; sums?: string[]; points?: boolean;
+  row?: string; col?: string; centered?: boolean; diagonal?: boolean; size?: string; group?: string; said?: string; normal?: boolean; observed?: number; cols?: Col[]; link?: string; rows?: [string, string][]; quadrants?: [string, string, string, string]; name_points?: boolean; outline?: string; dots?: string; dots_y?: string; dots_said?: string; z?: string; sums?: string[]; points?: boolean; even?: boolean;
 };
 type Lead = [string, string, ("up" | "down")?];
 type Detail = { draw?: Record<string, Drawn>; lead?: Record<string, { leads: Lead[]; say?: string }>; choices?: [string, string][]; chosen?: string[] };
@@ -59,7 +60,7 @@ function Picture({ d, rows, fields, open }: { d: Drawn; rows: Row[]; fields?: Fi
   if (!rows.length) return null;
   if (d.kind === "lines") {
     const colours = (d.series ?? []).map((s, i) => ({ ...s, color: s.muted ? "var(--text-4)" : SERIES[i % SERIES.length] }));
-    return <TimeSeries data={rows} x={d.x} height={d.height ?? 300} format={g} log={d.log} limits={d.limits} robust={d.robust ?? false} refLines={refs(d)} regions={d.regions} markers={d.markers} pointLabels={d.points}
+    return <TimeSeries data={rows} x={d.x} height={d.height ?? 300} format={g} log={d.log} limits={d.limits} robust={d.robust ?? false} refLines={refs(d)} regions={d.regions} markers={d.markers} pointLabels={d.points} said={typeof d.said === "string" ? d.said : undefined}
       band={d.band ? { lo: d.band[0], hi: d.band[1], label: d.band[2] } : undefined} ribbon={d.ribbon ? { key: d.ribbon, colors: STATES } : undefined}
       series={colours.map(({ fmt, ...s }) => ({ ...s, muted: undefined, width: s.muted ? 1 : undefined, format: fmt ? writer(fmt) : undefined }))} legend={(d.series?.length ?? 0) > 1 || Boolean(d.band)} />;
   }
@@ -79,7 +80,7 @@ function Picture({ d, rows, fields, open }: { d: Drawn; rows: Row[]; fields?: Fi
   if (d.kind === "pairs") return <Pairs a={d.a_said} b={d.b_said ?? ""} top={d.top} format={f} rows={rows.map((r) => ({ label: t(d.label)(r), a: n(d.a)(r), b: n(d.b)(r) }))} />;
   if (d.kind === "hist") return <Distribution values={rows.map((r) => Number(r[d.value!]))} xLabel={d.said} format={f} normal={d.normal} observed={d.observed ?? null} own height={d.height ?? 240} />;
   if (d.kind === "stack") return <StackedArea data={rows} keys={(d.series ?? []).map((s) => s.key)} labels={Object.fromEntries((d.series ?? []).map((s) => [s.key, s.label]))} colors={Object.fromEntries((d.series ?? []).map((s, i) => [s.key, SERIES[i % SERIES.length]]))} format={f} title="" height={d.height ?? 260} />;
-  if (d.kind === "tiles") return <Treemap bare title="" sizeLabel={fields?.[d.size!]?.label ?? ""} colorLabel={fields?.[d.value!]?.label} colorFormat={f} colorAggregate="mean" items={rows.map((r) => ({ label: t(d.label)(r), group: t(d.group)(r), size: Number(r[d.size!]) || 0, colorValue: num(r[d.value!]) ?? undefined }))} />;
+  if (d.kind === "tiles") return <Treemap bare title="" sizeLabel={fields?.[d.size!]?.label ?? ""} format={(v) => `$${v.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })}`} colorLabel={fields?.[d.value!]?.label} colorFormat={f} colorAggregate="mean" colorScale={d.even ? "sequential" : "diverging"} items={rows.map((r) => ({ label: t(d.label)(r), group: t(d.group)(r), size: Number(r[d.size!]) || 0, colorValue: num(r[d.value!]) ?? undefined }))} />;
   if (d.kind === "scatter") return <XYPlot height={d.height ?? 340} xLabel={d.x_said ?? ""} yLabel={d.y_said ?? ""} formatX={short(d.fx)} formatY={short(d.fy)} logX={d.log_x} logY={d.log} diagonal={d.diagonal} quadrants={d.quadrants} labelPoints={d.name_points ?? rows.length <= 40} refY={refs(d)}
     points={rows.filter((r) => isNum(r[d.x!]) && isNum(r[d.y!])).map((r) => ({ x: Number(r[d.x!]), y: Number(r[d.y!]), label: t(d.label)(r), group: d.group ? t(d.group)(r) : undefined, size: d.size ? num(r[d.size]) ?? undefined : undefined }))} />;
   if (d.kind === "heat" || d.kind === "surface") {
@@ -103,6 +104,7 @@ function Controls({ card, result, d }: { card: string; result: ViewProps["result
     if (x.kind === "choice") return x.choices!.length > 9 ? <select key={x.key} className="input sm" aria-label={x.label} value={String(v)} onChange={(e) => set({ [x.key]: e.target.value })}>{x.choices!.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : <Pick key={x.key} label={x.label} value={String(v)} options={x.choices as [string, string][]} onChange={(k) => set({ [x.key]: k })} />;
     if (x.kind === "switch") return <label key={x.key} className="pf-inline"><input type="checkbox" checked={Boolean(v)} onChange={(e) => set({ [x.key]: e.target.checked })} />{x.label}</label>;
     if (x.key === "inputs" && d.choices) return <div key={x.key} className="vo-chips" role="group" aria-label={x.label}>{d.choices.map(([k, l]) => { const on = d.chosen?.includes(k); return <button key={k} type="button" aria-pressed={on} onClick={() => { const next = on ? d.chosen!.filter((z) => z !== k) : [...(d.chosen ?? []), k]; if (next.length) set({ inputs: next.join(", ") }); }}>{l}</button>; })}</div>;
+    if (x.key === "day" || x.key === "date") return <span key={x.key} className="pf-inline">{x.label}<DatePick sm label={x.label} value={String(v ?? "")} empty={x.key === "day" ? "The last one" : "The next Fed day"} onChange={(n) => set({ [x.key]: n ?? "" })} /></span>;
     return <Typed key={`${x.key}${String(v ?? "")}`} label={x.label} value={v} kind={x.kind} unit={x.unit} long={x.key === "text"} onChange={(n) => set({ [x.key]: n })} />;
   })}</div>;
 }

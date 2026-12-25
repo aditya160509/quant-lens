@@ -20,7 +20,8 @@ export const MODULES: ModuleLink[] = [
     { label: "Overview", href: "/factors" }, { label: "Library", href: "/factors/library" }, { label: "Factor", href: "/factors/factor" }, { label: "Test", href: "/factors/test" },
     { label: "Exposure", href: "/factors/exposure" }, { label: "Risk model", href: "/factors/risk" }, { label: "Combine", href: "/factors/combine" }, { label: "Hidden factors", href: "/factors/hidden" }] },
   { id: "volatility", blurb: "How much things move, and how much they will", label: "Volatility", href: "/volatility", icon: Waves, pages: [
-    { label: "Name", href: "/volatility" }, { label: "Forecast", href: "/volatility/forecast" }] },
+    { label: "Overview", href: "/volatility" }, { label: "Screen", href: "/volatility/screen" }, { label: "Name", href: "/volatility/name" }, { label: "Forecast", href: "/volatility/forecast" },
+    { label: "Options", href: "/volatility/options" }, { label: "Events", href: "/volatility/events" }, { label: "Together", href: "/volatility/together" }, { label: "Size", href: "/volatility/size" }] },
   { id: "ml", blurb: "Models, risk and allocation", label: "ML", href: "/ml", icon: BrainCircuit, pages: [
     { label: "Overview", href: "/ml" },
     { label: "Validate", href: "/ml/validate" }, { label: "Alpha", href: "/ml/alpha" }, { label: "Volatility & risk", href: "/ml/volatility" },

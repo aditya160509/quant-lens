@@ -9,11 +9,17 @@ from typing import Any
 import pandas as pd
 
 from ..core import files, forecast, panel
-from . import name, outlook
+from . import events, links, name, now, options, outlook, screen, size
 from .base import CARDS, INPUTS, INSIDE, UNITS, Ctx, answer, clean
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
+    "now": ("Overview", "How nervous is the market, and is that unusual?", now.headline),
+    "screen": ("Screen", "Which names are loud or quiet for them?", screen.headline),
     "name": ("Name", "How much does this move, and how much will it?", name.headline),
+    "options": ("Options", "What does the market charge for movement?", options.headline),
+    "events": ("Events", "What does this date add?", events.headline),
+    "together": ("Together", "Do things move at once?", links.headline),
+    "size": ("Size", "What should I do about it?", size.headline),
     "forecast": ("Forecast", "How right is the forecast?", outlook.headline),
 }
 FILES = {"now": ("cboe", "news"), "options": ("cboe", "futures", "india", "crypto"), "events": ("earnings", "events"), "together": ("cboe",), "name": ("earnings", "bars"), "forecast": ("earnings", "models")}

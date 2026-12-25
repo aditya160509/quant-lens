@@ -209,6 +209,7 @@ class Ctx:
         if self.kind not in panel.KINDS or self.unit not in UNITS:
             raise ValueError("That measure or unit is not known")
         self.text = str(payload.get("name") or "SPY")
+        self.chain = str(payload.get("chain") or "NIFTY")[:40]
         self.notes: list[str] = []
 
     @cached_property

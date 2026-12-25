@@ -32,7 +32,10 @@ def _rows(p: Panel, when: pd.Series) -> np.ndarray:
 def _reports(family: str, stamp: tuple) -> tuple[np.ndarray, np.ndarray, pd.DataFrame]:
     p = panel(family)
     t = files.table("earnings")
-    t = t[t["ticker"].isin(p.at)].copy()
+    t = t[t["ticker"].isin(p.at)].sort_values(["ticker", "at"])
+    # some companies file early figures, such as deliveries, weeks before the results themselves: of two within 45 days the later one is the results
+    soon = t.groupby("ticker")["at"].shift(-1) - t["at"]
+    t = t[~(soon < pd.Timedelta(days=45))].copy()
     t["col"] = t["ticker"].map(p.at)
     t["row"] = _rows(p, t["at"])
     shape = (len(p.dates), len(p.names))
