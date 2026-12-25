@@ -265,7 +265,7 @@ def test_every_card_answers(client):
                 time.sleep(0.1)
             assert now["status"] == "completed", now["error"]
             m, tables = now["result"]["meta"], now["result"]["tables"]
-            assert m["headline"] and (key != "mom_12" or not set(m["refused"]) - {"f_cheap", "f_mine", "f_caught", "fl_funds", "fl_world"}), m["refused"]  # these need company figures, a portfolio or other files
+            assert m["headline"] and (key != "mom_12" or not set(m["refused"]) - {"f_cheap", "f_mine", "f_caught", "f_held", "fl_funds", "fl_world"}), m["refused"]  # these need company figures, a portfolio or other files
             fields = {o["key"]: o["fields"] for o in f["outputs"]}
             for k, rows in tables.items():
                 assert k in ("f_news", "f_alerts", "fl_changed", "fl_jumps", "fl_failed", "fl_twin_why") or (rows and not set(fields[k]) - set(rows[0])), (k, set(fields[k]) - set(rows[0]))
@@ -1192,3 +1192,88 @@ def test_words_and_tools_for_an_assistant(client):
     assert call("ask", card="nope")["isError"] and say("tools/call", name="drop")["error"]["code"] == -32602 and say("other")["error"]["code"] == -32601
     look = client.post(f"{BASE}/look", json={"page": "now", "payload": {"dollars": 0}, "cards": ["f_ranked"]}).json()
     assert set(look["tables"]) == {"f_ranked"} and client.post(f"{BASE}/look", json={"page": "now", "cards": ["fl_years"]}).status_code == 404
+
+
+def test_large_managers_from_the_secs_files(client, world, monkeypatch, tmp_path):
+    import sys
+    import zipfile
+
+    sys.path.insert(0, "scripts")
+    import factor_files as files
+
+    monkeypatch.setattr(files, "HOME", tmp_path)
+    monkeypatch.delenv("SEC_CONTACT", raising=False)
+    with pytest.raises(ValueError, match="SEC_CONTACT"):
+        files.managers()
+    raw = tmp_path / "raw" / "managers"
+    code = lambda j: f"{j:09d}"
+    with zipfile.ZipFile(raw / "cnsfails202001a.zip", "w") as z:
+        z.writestr("cnsfails202001a.txt", "SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE\n" + "\n".join(f"20200102|{code(j)}|{n}|5|X|1.0" for j, n in enumerate(world.names)))
+    winners = np.argsort(-build.build(["mom_6"], Recipe(dollars=0))["mom_6"].score)
+    top = set(winners[: len(world.names) // 5].tolist())
+    for end in ("31-MAR-2019", "30-JUN-2019"):
+        rows = [f"{i}\t{i}{j}\tX\tCOM\t{code(j)}\t1\t10\t{'SH' if i else 'PRN'}\t{'Put' if i == 1 else ''}" for i in range(10) for j in range(len(world.names)) if j in top or i < 4]
+        with zipfile.ZipFile(raw / f"{end}_form13f.zip", "w") as z:
+            z.writestr("SUBMISSION.tsv", "ACCESSION_NUMBER\tFILING_DATE\tSUBMISSIONTYPE\tCIK\tPERIODOFREPORT\n" + "\n".join(f"{i}\t01-AUG-2019\t13F-HR\t{100 + i}\t{end}" for i in range(10)))
+            z.writestr("INFOTABLE.tsv", "ACCESSION_NUMBER\tINFOTABLE_SK\tNAMEOFISSUER\tTITLEOFCLASS\tCUSIP\tVALUE\tSSHPRNAMT\tSSHPRNAMTTYPE\tPUTCALL\n" + "\n".join(rows))
+    files.managers()
+    t = pd.read_parquet(tmp_path / "managers.parquet")
+    assert set(t["holders"]) == {2, 8} and set(t["managers"]) == {8}  # bonds and options are not shares held
+    monkeypatch.setattr(market, "FILES", tmp_path)
+    got = client.post(f"{BASE}/ask/f_held", json={"page": "now", "payload": {"dollars": 0}}).json()
+    mine = next(x for x in got["tables"]["f_held"] if x["key"] == "mom_6")
+    assert mine["buys"] == 1.0 and mine["sells"] == 0.25 and got["detail"]["f_held"]["end"] == "2019-06-30"
+
+
+def test_noise_is_called_a_factor_as_seldom_as_said():
+    from app.services.factor_lab.core import hidden as H
+
+    g = np.random.default_rng(8)
+    over = [np.linalg.eigvalsh(np.cov(x.T, bias=True))[-1] > H.fair(x, 40, seed) for seed, x in enumerate(g.normal(size=(600, 60, 6)))]
+    assert 0.02 < np.mean(over) < 0.085  # one in twenty, give or take what 600 tries allow
+
+
+def test_monthly_slopes_by_linearmodels():
+    """The slopes that every hidden kind must beat are those of Fama and MacBeth."""
+    from linearmodels.panel import FamaMacBeth
+
+    g = np.random.default_rng(9)
+    months, names = 40, 80
+    z = np.concatenate([np.ones((months, names, 1)), g.normal(size=(months, names, 2))], axis=2)
+    y = z @ np.array([0.01, 0.02, -0.01]) + g.normal(0, 0.05, (months, names))
+    at = pd.MultiIndex.from_product([range(names), pd.date_range("2020-01-31", periods=months, freq="ME")])
+    flat = lambda v: v.transpose(1, 0, 2).reshape(-1, v.shape[2])
+    theirs = FamaMacBeth(pd.DataFrame(flat(y[:, :, None]), at, ["y"]), pd.DataFrame(flat(z), at, ["a", "b", "c"])).fit()
+    w, x = np.einsum("tni,tnj->tij", z, z) / names, np.einsum("tni,tn->ti", z, y) / names
+    slopes = np.linalg.solve(w, x[:, :, None])[:, :, 0]
+    assert slopes.mean(0) == pytest.approx(theirs.params.to_numpy(), abs=1e-12)
+    assert slopes.mean(0) / (slopes.std(0, ddof=1) / np.sqrt(months)) == pytest.approx(theirs.tstats.to_numpy(), rel=0.02)
+
+
+def test_a_copy_is_called_a_copy(desk, world):
+    got = desk.post(f"{BASE}/ask/ft_alike", json={"page": "test", "payload": {"parts": "", "formula": "delay(close, 21) / delay(close, 252) - 1", "dollars": 0}}).json()
+    rows = got["tables"]["ft_alike"]
+    assert rows[0]["key"] == "mom_12" and rows[0]["together"] > 0.999 and got["detail"]["ft_alike"]["copies"] >= 1
+
+
+def test_a_split_changes_nothing_but_the_count(tmp_path, monkeypatch):
+    """Prices here have splits taken out. A company of 100 shares at $80 that splits four for one is worth the same after, and paid the same dividend."""
+    days = 700
+    paid = np.zeros(days)
+    paid[[300, 500, 600]] = 0.01
+    price = np.full(days, 20.0) * np.cumprod(np.r_[1.0, np.full(days - 1, 1.0002)])  # in today's shares, dividends left in the past
+    total = price * np.cumprod(1 + paid)
+    m = made(np.column_stack([total / total[-1] * price[-1]] * 2).astype(float))
+    split = m.dates[450]
+    first = m.dates.to_period("M").to_timestamp().unique()
+    rows = pd.DataFrame({"ticker": m.names[0], "date": first, "split": 1.0, "close": [price[m.dates.to_period("M").to_timestamp() == d][-1] for d in first]})
+    pd.concat([rows, pd.DataFrame({"ticker": [m.names[0]], "date": [split], "split": [4.0], "close": [price[450]]})]).to_parquet(tmp_path / "actions.parquet")
+    filed = pd.DataFrame({"ticker": m.names[0], "end": m.dates[[100, 200, 460]], "known": m.dates[[110, 210, 470]], "shares": [1e8, 1e8, 4e8], "assets": 5e9, "equity": 2e9, "revenue": 1e9, "gross_profit": 4e8})
+    filed.to_parquet(tmp_path / "statements.parquet")
+    monkeypatch.setattr(statements, "FILED", tmp_path / "statements.parquet")
+    monkeypatch.setattr(statements, "QUOTED", tmp_path / "actions.parquet")
+    at = np.array([400, 455, 480, 650])
+    s = statements.Statements(m, at)
+    assert s("shares")[:, 0] == pytest.approx([4e8] * 4) and s.value[:, 0] / price[at] == pytest.approx([4e8] * 4, rel=1e-3)  # also between the split and the next filing
+    assert s.paper_price[:, 0] / price[at] == pytest.approx([4, 1, 1, 1], rel=1e-3)
+    assert s.paid[2:, 0] == pytest.approx([1.01 - 1, 1.01**2 - 1], abs=2e-3)

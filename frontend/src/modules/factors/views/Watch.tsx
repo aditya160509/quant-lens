@@ -88,3 +88,10 @@ export function CaughtView({ rows, result, spec }: ViewProps) {
   return <Card result={result} card="f_caught">{() => d ? <><Leads items={[[p0(d.share), "Of the money is in names that crowded factors buy"], ...(d.longest === null ? [] : [[`${d.longest.toFixed(0)} days`, `To sell ${d.slowest} if others sell too`] as [string, string]])]} />
     {rows.length ? <Grid rows={rows} fields={spec?.fields} label="Holdings" cols={["name", { key: "weight", write: p1 }, { key: "factors", wide: true }, { key: "score", heat: true, write: sd }, { key: "alone", write: many }, { key: "crowd", write: many }]} /> : null}</> : null}</Card>;
 }
+
+export function HeldView({ rows, result }: ViewProps) {
+  const d = found<{ end: string; managers: number; most: string; least: string }>(result, "f_held"), go = useOpenFactor();
+  return <Card result={result} card="f_held">{() => d ? <><Leads items={[[d.most, "Large managers lean towards it most"], [d.least, "Against it most"]]} />
+    <Pairs a="What it sells" b="What it buys" format={(v) => pct(v, 0)} onPick={(name) => { const r = rows.find((x) => x.name === name); if (r) go(String(r.key)); }} rows={rows.map((r) => ({ label: String(r.name), a: Number(r.sells), b: Number(r.buys), note: r.moved === null ? undefined : `Apart ${signed(r.gap, 1)}, a year before ${signed(r.moved, 1)}` }))} />
+    <Say>{`Share of ${d.managers.toLocaleString("en-US")} managers who hold the usual name, on ${day(d.end)}. Reported up to 45 days later.`}</Say></> : null}</Card>;
+}

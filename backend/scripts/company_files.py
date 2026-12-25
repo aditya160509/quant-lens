@@ -50,7 +50,7 @@ def fetch(url: str, gap: float = 0.13) -> dict | None:
             time.sleep(max(0.0, _last[0] + gap - time.time()))
             _last[0] = time.time()
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "factor-files/1.0" if "sec.gov" in url else "Mozilla/5.0"}), timeout=60) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 404:

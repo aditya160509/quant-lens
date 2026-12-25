@@ -28,9 +28,9 @@ def covariance(x: np.ndarray, method: str = "ledoit_wolf", half_life: float = 63
     if len(x) < 2 or not np.isfinite(x).all():
         raise ValueError("Covariance needs two or more complete days")
     if method == "ledoit_wolf":
-        cov = LedoitWolf().fit(x).covariance_
+        cov = LedoitWolf(store_precision=False).fit(x).covariance_
     elif method == "oas":
-        cov = OAS().fit(x).covariance_
+        cov = OAS(store_precision=False).fit(x).covariance_
     elif method == "ewma":
         w = decay_weights(len(x), half_life)
         d = x - w @ x
@@ -60,8 +60,12 @@ def _gerber(x: np.ndarray, sd: np.ndarray, threshold: float = 0.5) -> np.ndarray
 def positive_definite(cov: np.ndarray, floor: float = 1e-8) -> np.ndarray:
     """Lift eigenvalues below `floor` times the average variance; the diagonal is kept."""
     cov = (cov + cov.T) / 2
-    values, vectors = np.linalg.eigh(cov)
     low = max(floor * np.trace(cov) / len(cov), 1e-14)
+    try:  # it has a root once `low` is taken off only when every eigenvalue is above that, and a root is quick to find
+        np.linalg.cholesky(cov - low * np.eye(len(cov)))
+        return cov
+    except np.linalg.LinAlgError:
+        values, vectors = np.linalg.eigh(cov)
     if values[0] >= low:
         return cov
     fixed = (vectors * np.maximum(values, low)) @ vectors.T

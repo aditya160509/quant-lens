@@ -266,7 +266,7 @@ def fair(x: np.ndarray, draws: int = 40, seed: int = 7, sure: float = 0.95) -> f
     for _ in range(draws):
         y = small * rng.choice((-1.0, 1.0), small.shape)
         top.append(np.linalg.eigvalsh(y.T @ y / x.shape[0])[-1])
-    return float(np.quantile(top, sure))
+    return float(np.sort(top)[min(math.ceil(sure * (draws + 1)), draws) - 1])  # so many of `draws` + 1 equal chances lie below it, no more
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,7 @@ from numba import njit, prange
 from . import build as B
 from .market import Market, market, version
 from .scores import BETA, DOWN, OWN, Scores
-from .statements import Statements, source
+from .statements import Statements, quoted, source
 
 YEAR = 252
 
@@ -50,6 +50,7 @@ STYLES: dict[str, tuple[str, str, Callable[[Scores, Statements], np.ndarray], bo
     "season": ("Seasonality", "Did well in the coming month in earlier years", lambda s, f: s.same_month(), False),
     "size": ("Size", "Large", lambda s, f: np.log(f.value), True),
     "value": ("Value", "Cheap against book, earnings, sales and cash flow", lambda s, f: f.together("book", "earnings", "sales", "cash_flow"), True),
+    "yield": ("Yield", "Pays much in dividends", lambda s, f: f.paid if quoted() is not None else np.full((len(f.at), len(f.m.names)), np.nan), True),
     "growth": ("Growth", "Sales grow", lambda s, f: f.growth("revenue"), True),
     "quality": ("Quality", "Makes much from what it owns", lambda s, f: f.together("gross_profit", "op_profit", "low_accruals"), True),
     "leverage": ("Leverage", "Owes much against its value", lambda s, f: f("debt") / f.value, True),

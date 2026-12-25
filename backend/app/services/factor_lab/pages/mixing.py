@@ -369,6 +369,8 @@ def _holdings(c: Ctx, o: dict, mode: str) -> dict:
             mid = np.sqrt(lo * hi)
             w = best(mid)
             far = float(np.sqrt((w - bench) @ cov @ (w - bench)))
+            if abs(far / o["apart"] - 1) < 1e-3:
+                break  # a thousandth off the distance asked for
             lo, hi = (mid, hi) if far > o["apart"] else (lo, mid)
     except Infeasible as e:
         raise ValueError(str(e)) from e

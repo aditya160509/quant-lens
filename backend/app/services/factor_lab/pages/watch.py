@@ -335,6 +335,34 @@ def before(c: Ctx, o: dict) -> Answer:
     return a
 
 
+@card("now", "f_held", {"f_held": out("Large managers", "faHeld", name=("Factor", TEXT, "group"), buys=("Hold what it buys", PCT, "value"), sells=("Hold what it sells", PCT, "was"), gap=("Apart", PCT, "value"), moved=("Apart a year before", PCT, "was"))})
+def large_managers(c: Ctx, o: dict) -> Answer:
+    """The share of managers with over $100 million who hold the usual name on each side, from their quarterly reports to the SEC (form 13F). They report up to 45 days after a quarter ends, so this is what they held then, not now, and they do not report what they sold short."""
+    from ..core.market import FILES
+
+    path = FILES / "managers.parquet"
+    if not path.exists():
+        raise ValueError("The reports of large managers are not on this computer. Set SEC_CONTACT and run scripts/factor_files.py managers")
+    a, m = Answer(), market.market()
+    t = pd.read_parquet(path)
+    t = t[t["known"] <= m.dates[-1]]
+    if t.empty:
+        raise ValueError("No report of large managers was out by then")
+    share = (t["holders"] / t["managers"]).groupby([t["end"], t["ticker"]]).last().unstack().reindex(columns=list(m.names))
+    now, then = share.iloc[-1].to_numpy(float), share[share.index <= share.index[-1] - pd.Timedelta(days=350)]
+    was = then.iloc[-1].to_numpy(float) if len(then) else np.full(len(now), np.nan)
+    side = lambda x, its: float(np.median(np.nan_to_num(x[its]))) if its.any() else np.nan  # one that nobody reports is held by none
+    for k, b in c.all.items():
+        g = b.group[-1]
+        up, down = g == b.recipe.groups - 1, g == 0
+        gap = side(now, up) - side(now, down)
+        a.tables.setdefault("f_held", []).append({"key": k, "name": library.ALL[k].name, "buys": side(now, up), "sells": side(now, down), "gap": gap, "moved": side(was, up) - side(was, down) if len(then) else None})
+    rows = a.tables["f_held"]
+    rows.sort(key=lambda x: -x["gap"])
+    a.detail = {"end": str(share.index[-1].date()), "managers": int(t.loc[t["end"] == share.index[-1], "managers"].iloc[0]), "most": rows[0]["name"], "least": rows[-1]["name"]}
+    return a
+
+
 @card("now", "f_caught", {"f_caught": out("Your holdings in crowded factors", "faCaught", name=("Holding", TEXT, "group"), weight=("Weight", PCT, "value"), factors=("Bought by", TEXT, "group"), score=("Highest score", RATIO, "value"), alone=("Days to sell alone", RATIO, "was"), crowd=("If others sell too", RATIO, "value"))}, (Opt("portfolio", "Portfolio", "", kind="text"), Opt("above", "Crowded above", 0.5, -1, 3, 0.1), Opt("others", "Others sell, of the company", 0.01, 0, 0.2, 0.0025, kind="share"), Opt("part", "Of a day's volume at most", 0.1, 0.01, 0.5, 0.01, kind="share")))
 def caught(c: Ctx, o: dict) -> Answer:
     """Holdings that a factor with a high score buys, and how long it would take to sell them at a share of each day's volume: alone, and when holders of a share of the company sell on the same days."""

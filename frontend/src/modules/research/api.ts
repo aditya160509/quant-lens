@@ -70,7 +70,7 @@ const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 
 /** Headline numbers of a finished run, by summary-card label. */
 export const metricsOf = (result: FeatureResult): Record<string, number> =>
-  Object.fromEntries((result.summary_cards ?? []).filter((c) => typeof c.value === "number" && Number.isFinite(c.value)).map((c) => [c.label, c.value as number]));
+  Object.fromEntries(((result.summary_cards?.length ? result.summary_cards : (result.meta as { figures?: FeatureResult["summary_cards"] }).figures ?? []) ?? []).filter((c) => typeof c.value === "number" && Number.isFinite(c.value)).map((c) => [c.label, c.value as number]));
 
 /** Polls every unfinished run except the one on screen, so sweeps and background jobs complete in the dock. */
 export function useBackgroundRuns(features: FeatureSpec[] | undefined, activeJob: string | null, verdict: (f: FeatureSpec, r: FeatureResult) => { headline: string | null; tone: RunRecord["tone"] | null }) {

@@ -88,6 +88,7 @@ def _table(path: str, stamp: int) -> pd.DataFrame:
         t = _filed(path)
         for _, its, fields in faults(t):
             t.loc[its, list(fields)] = np.nan
+        t["shares"] *= split_by(t["ticker"], t["known"])  # in today's shares, as every price here is, so that a split changes neither a company's value nor its count
     else:
         raw = pd.read_parquet(path)
         if "periodType" in raw:
@@ -172,7 +173,7 @@ class Statements:
 
     @property
     def value(self) -> np.ndarray:
-        """Market value: shares last reported times the price that was quoted. Our prices have later dividends taken off, so the quoted price is that of the last month's end moved by our own returns since. Without the file of quoted prices ours are used as they are, which makes past values of dividend payers too small."""
+        """Market value: shares last reported times the price that was quoted. Both are in today's shares, with every split taken out. Our prices have later dividends taken off too, so the quoted price is that of the last month's end moved by our own returns since. Without the file of quoted prices ours are used as they are, which makes past values of dividend payers too small."""
         shares = self("shares")
         with np.errstate(invalid="ignore"):
             v = shares * self.price
@@ -194,6 +195,22 @@ class Statements:
         use = ok[:, None] & np.isfinite(exact)
         out[use] = exact[use]
         return out
+
+    @property
+    def paper_price(self) -> np.ndarray:
+        """The price as the papers printed it that day, before any split since."""
+        n = len(self.m.names)
+        who, when = pd.Series(np.tile(np.array(self.m.names, object), len(self.at))), pd.Series(np.repeat(self.m.dates[self.at].to_numpy(), n))
+        return self.price * split_by(who, when).reshape(len(self.at), n)
+
+    @property
+    def paid(self) -> np.ndarray:
+        """Dividends of the past year as a share of the price: what holding returned beyond the price itself."""
+        far = np.maximum(self.at - 252, 0)
+        level = np.asarray(self.m.level)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            got = level[self.at] / level[far] / (self.price / Statements(self.m, far).price) - 1
+        return np.where((self.at >= 252)[:, None] & (got > -0.005) & (got < 0.4), np.maximum(got, 0), np.nan)  # further out is a spin-off or a bad print
 
     def positive(self, field: str) -> np.ndarray:
         x = self(field)

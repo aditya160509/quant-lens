@@ -1,4 +1,4 @@
-"""Published factor returns, macro series and short interest from their own sites: `.venv/bin/python scripts/factor_files.py [french aqr q5 jkp osap india invespar macro assets shorts names world]`.
+"""Published factor returns, macro series and short interest from their own sites: `.venv/bin/python scripts/factor_files.py [french aqr q5 jkp osap india invespar macro assets shorts names world managers]`.
 
 Each download is kept as it came under backend/data/factor_files/raw/<set>/<day>/, because the publishers change the past: a dollar in the French value factor from 1926 to 2005 is $25 in one file and $40 in a later one.
 What the app reads is written next to it, one tidy parquet for each set, and what a new download changed about the past goes to changes.json. The rights stay with the publishers: the files are for the machine that fetched them and are not shipped."""
@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -290,6 +291,49 @@ def shorts(years: int = 3) -> list[str]:
     return [f"shorts: {t['ticker'].nunique()} names, {t['settled'].min()} to {t['settled'].max()}"]
 
 
+def managers() -> list[str]:
+    """How many large managers hold each share, by quarter, from the SEC's 13F data sets. www.sec.gov answers programs only when they name somebody to write to: set SEC_CONTACT to your own address and the last twelve quarters are fetched, or save the form13f and cnsfails zips by hand into factor_files/raw/managers."""
+    folder, who = HOME / "raw" / "managers", os.environ.get("SEC_CONTACT", "").strip()
+    folder.mkdir(parents=True, exist_ok=True)
+    if who:
+        def ask(url: str) -> bytes:
+            time.sleep(0.2)
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": f"factor-files/1.0 {who}"}), timeout=300) as answer:
+                return answer.read()
+
+        for page, want, most in (("form-13f-data-sets", r'href="([^"]*form13f[^"]*\.zip)"', 12), ("fails-deliver-data", r'href="([^"]*cnsfails[^"]*\.zip)"', 6)):
+            for link in re.findall(want, ask(f"https://www.sec.gov/data-research/sec-markets-data/{page}").decode("utf-8", "ignore"))[:most]:
+                file = folder / link.rsplit("/", 1)[1]
+                if not file.exists():
+                    file.write_bytes(ask(f"https://www.sec.gov{link}" if link.startswith("/") else link))
+    codes: dict[str, str] = {}  # the lists of late deliveries give both the CUSIP and the ticker of a share
+    for file in sorted(folder.glob("cnsfails*.zip")):
+        with zipfile.ZipFile(file) as z:
+            for line in z.read(z.namelist()[0]).decode("latin-1").splitlines()[1:]:
+                cells = line.split("|")
+                if len(cells) > 2 and len(cells[1]) == 9:
+                    codes[cells[1]] = re.sub(r"[.\-]", "_", cells[2].strip())
+    got = []
+    for file in sorted(folder.glob("*form13f*.zip")):
+        with zipfile.ZipFile(file) as z:
+            part = lambda name, columns, z=z: pd.read_csv(z.open(next(n for n in z.namelist() if n.upper().endswith(name))), sep="\t", usecols=columns, dtype=str)
+            sent = part("SUBMISSION.TSV", ["ACCESSION_NUMBER", "SUBMISSIONTYPE", "CIK", "PERIODOFREPORT"])
+            sent = sent[sent["SUBMISSIONTYPE"].eq("13F-HR")]
+            held = part("INFOTABLE.TSV", ["ACCESSION_NUMBER", "CUSIP", "SSHPRNAMT", "SSHPRNAMTTYPE", "PUTCALL"])
+        held = held[held["SSHPRNAMTTYPE"].eq("SH") & held["PUTCALL"].isna()].merge(sent, on="ACCESSION_NUMBER")
+        held["ticker"] = held["CUSIP"].str.upper().map(codes)
+        got.append(held.dropna(subset=["ticker"]).assign(end=lambda t: pd.to_datetime(t["PERIODOFREPORT"], format="mixed", dayfirst=False), shares=lambda t: pd.to_numeric(t["SSHPRNAMT"], errors="coerce"))[["ticker", "end", "CIK", "shares"]])
+    if not got or not codes:
+        raise ValueError(f"set SEC_CONTACT to your own address, or save the form13f and cnsfails zips from sec.gov into {folder}")
+    t = pd.concat(got).drop_duplicates(["ticker", "end", "CIK"], keep="last")
+    whole = t.groupby("end")["CIK"].nunique()
+    whole = whole[whole > 0.2 * whole.max()]  # late filings for older quarters are not a quarter
+    out = t.groupby(["ticker", "end"], as_index=False).agg(holders=("CIK", "nunique"), shares=("shares", "sum"))
+    out = out[out["end"].isin(whole.index)].assign(managers=lambda x: x["end"].map(whole), known=lambda x: x["end"] + pd.Timedelta(days=46))
+    out.to_parquet(HOME / "managers.parquet", index=False)
+    return [f"managers: {out['ticker'].nunique()} shares, {len(whole)} quarters"]
+
+
 def names() -> list[str]:
     """Sector and SEC number of the S&P 500, 400 and 600, from Wikipedia. Used where the fundamentals file is not on this machine."""
     rows = {}
@@ -304,7 +348,7 @@ def names() -> list[str]:
     return [f"names: {len(rows)}"]
 
 
-SETS: dict[str, Callable[[], list[str]]] = {"french": french, "aqr": aqr, "q5": q5, "jkp": jkp, "osap": osap, "india": india, "invespar": invespar, "macro": macro, "assets": assets, "shorts": shorts, "names": names, "world": world}
+SETS: dict[str, Callable[[], list[str]]] = {"french": french, "aqr": aqr, "q5": q5, "jkp": jkp, "osap": osap, "india": india, "invespar": invespar, "macro": macro, "assets": assets, "shorts": shorts, "names": names, "world": world, "managers": managers}
 
 if __name__ == "__main__":
     for want in sys.argv[1:] or SETS:

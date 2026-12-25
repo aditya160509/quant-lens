@@ -12,8 +12,8 @@ import math
 import numpy as np
 import pandas as pd
 from hmmlearn.hmm import GaussianHMM
+from numba import njit
 from scipy import stats
-from scipy.special import logsumexp
 from sklearn.cluster import KMeans
 from .analytics import volatility_estimators
 from .performance import sjm_viterbi
@@ -55,25 +55,36 @@ def _emissions(model, values):
     ).sum(axis=2)
 
 
+@njit(cache=True)
+def _log_sum(x):
+    top = x.max()
+    return top + np.log(np.exp(x - top).sum()) if np.isfinite(top) else top
+
+
+@njit(cache=True)
+def _forward(emission, log_transition, log_previous, moved):
+    """Each day's chance of every state from that day and the ones before it."""
+    days, states = emission.shape
+    output = np.empty((days, states))
+    now = log_previous.copy()
+    for t in range(days):
+        if t or moved:
+            now = np.array([_log_sum(now + log_transition[:, k]) for k in range(states)])
+        now = now + emission[t]
+        now = now - _log_sum(now)
+        output[t] = np.exp(now)
+    return output
+
+
 def _filter(model, values, initial=None):
     emission = _emissions(model, values)
     log_transition = np.log(np.maximum(model.transmat_, np.finfo(float).tiny))
-    output = np.empty((len(values), model.n_components))
     log_previous = np.log(
         np.maximum(
             initial if initial is not None else model.startprob_, np.finfo(float).tiny
         )
     )
-    for t in range(len(values)):
-        prior = (
-            logsumexp(log_previous[:, None] + log_transition, axis=0)
-            if t or initial is not None
-            else log_previous
-        )
-        posterior = prior + emission[t]
-        log_previous = posterior - logsumexp(posterior)
-        output[t] = np.exp(log_previous)
-    return output
+    return _forward(emission, log_transition, log_previous, initial is not None)
 
 
 def _fit_hmm(values, states, restarts, date):

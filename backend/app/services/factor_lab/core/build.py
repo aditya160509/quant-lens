@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import astuple, dataclass, field, replace
-from functools import cached_property
+from functools import cached_property, lru_cache
 from threading import RLock
 
 import numpy as np
@@ -159,7 +159,7 @@ def counted(m: Market, at: np.ndarray, r: Recipe) -> np.ndarray:
     if m.price or m.size:  # as they were then, not as they are now
         then = Statements(m, at)
         with np.errstate(invalid="ignore"):
-            ok &= (then.price >= m.price) if m.price else True
+            ok &= (then.paper_price >= m.price) if m.price else True
             ok &= (then.value >= m.size) if m.size else True
     if r.sector:
         if r.sector not in m.sector_names:
@@ -294,6 +294,28 @@ _BUILT: OrderedDict[tuple, Built] = OrderedDict()
 _LOCK = RLock()
 
 
+@lru_cache(maxsize=4)
+def _made(v: tuple, every: str, at: bytes) -> tuple[Scores, dict[str, np.ndarray]]:
+    m, days = market(), np.frombuffer(at, np.int64)
+    return Scores(m, days), {"_figures": Statements(m, days)}
+
+
+def _scores(v: tuple, m: Market, every: str, at: np.ndarray):
+    """Scores on the days of one calendar, worked out once: how names are grouped, weighted and traded does not change them."""
+    s, kept = _made(v, every, at.astype(np.int64).tobytes())
+    if s.m is not m:  # the prices were read again under the same name
+        _made.cache_clear()
+        s, kept = _made(v, every, at.astype(np.int64).tobytes())
+
+    def raw(k: str) -> np.ndarray:
+        if k not in kept:
+            with np.errstate(all="ignore"):
+                kept[k] = library.ALL[k].make(s, kept["_figures"])
+        return kept[k]
+
+    return s, raw
+
+
 def build(keys: list[str], r: Recipe) -> dict[str, Built]:
     """Several factors by one recipe. What they share is worked out once, and each is kept."""
     m, v = market(), version()
@@ -302,11 +324,10 @@ def build(keys: list[str], r: Recipe) -> dict[str, Built]:
         if missing:
             at = changes(m.dates, r.every)
             at = at[at >= max(60, m.begin)]
-            s, f = Scores(m, at), Statements(m, at)
+            s, raw = _scores(v, m, r.every, at)
             for k in missing:
                 try:
-                    with np.errstate(all="ignore"):
-                        got = grouped(library.ALL[k].make(s, f), m, at, r, s)
+                    got = grouped(raw(k), m, at, r, s)
                 except ValueError as why:
                     got = why
                 _BUILT[v, k, astuple(r)] = got

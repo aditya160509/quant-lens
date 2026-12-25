@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from functools import cached_property
+from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import numpy as np
@@ -175,7 +179,33 @@ class Ctx:
 
 def answer(c: Ctx, key: str, given: Mapping[str, Any] | None = None) -> dict[str, Any]:
     with market.looking(c.view):
-        return _answer(c, key, given)
+        asked = (_state(), c.page, key, json.dumps([c.payload, dict(given or {})], sort_keys=True, default=str))
+        with _LOCK:
+            if asked in _ANSWERS:
+                _ANSWERS.move_to_end(asked)
+                return {**_ANSWERS[asked]}
+        got = _answer(c, key, given)
+        with _LOCK:
+            _ANSWERS[asked] = got
+            while len(_ANSWERS) > 300:
+                _ANSWERS.popitem(last=False)
+        return {**got}
+
+
+_ANSWERS: OrderedDict[tuple, dict[str, Any]] = OrderedDict()
+_LOCK = Lock()
+
+
+def _state() -> tuple:
+    """Everything outside the settings that an answer can rest on: prices, files, and what the reader has saved in this lab, in Portfolio and in Studio. A change to any of them makes every answer new."""
+    from app.services.portfolio_v2.core import store
+    from app.services.studio_v3.core import store as studio
+
+    from ..core import ideas, statements
+
+    paths = [Path(f"{p}{end}") for p in (ideas.DB_PATH, store.DB_PATH, studio.DB_PATH) for end in ("", "-wal")]
+    paths += [statements.FILED, statements.QUOTED, *(published.FILES / f"{n}.parquet" for n in ("shorts", "world", "assets", "managers"))]
+    return (market.version(), published.version(), *((p.stat().st_mtime_ns, p.stat().st_size) if p.exists() else 0 for p in paths))
 
 
 def _answer(c: Ctx, key: str, given: Mapping[str, Any] | None) -> dict[str, Any]:
