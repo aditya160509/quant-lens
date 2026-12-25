@@ -8,14 +8,16 @@ from concurrent.futures import TimeoutError as Waited
 from threading import Lock, Thread
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from app.services.factor_lab import pages
-from app.services.factor_lab.core import build, library, market, published
+from app.services.factor_lab import pages, send
+from app.services.factor_lab.core import build, ideas, library, market, published
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
 from app.services.studio.jobs import JobStore
+from app.services.studio_v3.core import formula as studio_formula
 
 router = APIRouter(prefix="/labs/factors/v3", tags=["factors"])
 JOBS = JobStore(path=BACKEND_DATA / "factor_lab/jobs.json")
@@ -29,6 +31,8 @@ async def _do(fn, *args, **k) -> Any:
         return await run_in_threadpool(fn, *args, **k)
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]) if e.args else "Not found") from e
+    except ideas.Frozen as e:
+        raise HTTPException(409, str(e)) from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -144,3 +148,109 @@ async def ask(card: str, request: Ask) -> dict[str, Any]:
 @router.get("/sectors")
 async def sectors() -> dict[str, Any]:
     return {"sectors": await _do(lambda: market.market().sector_names)}
+
+
+# --- factors of the reader's own --------------------------------------------
+
+
+class Idea(BaseModel):
+    name: str | None = Field(None, max_length=80)
+    payload: dict[str, Any] | None = None
+
+
+@router.get("/ideas")
+async def listing() -> dict[str, Any]:
+    return {"ideas": await _do(ideas.listing)}
+
+
+@router.post("/ideas")
+async def create_idea(body: Idea) -> dict[str, Any]:
+    return await _do(ideas.create, body.name or "", body.payload or {}, str((body.payload or {}).get("idea") or ideas.NEW))
+
+
+@router.get("/ideas/{iid}")
+async def idea(iid: str) -> dict[str, Any]:
+    return await _do(ideas.get, iid)
+
+
+@router.put("/ideas/{iid}")
+async def save_idea(iid: str, body: Idea) -> dict[str, Any]:
+    return await _do(ideas.save, iid, body.payload, body.name)
+
+
+@router.post("/ideas/{iid}/freeze")
+async def freeze(iid: str) -> dict[str, Any]:
+    """Follow it from today on days that have not happened yet. It cannot be edited after."""
+    return await _do(ideas.freeze, iid)
+
+
+@router.delete("/ideas/{iid}")
+async def trash_idea(iid: str) -> dict[str, str]:
+    await _do(ideas.trash, iid)
+    return {"id": iid}
+
+
+@router.post("/ideas/{iid}/restore")
+async def restore_idea(iid: str) -> dict[str, str]:
+    await _do(ideas.trash, iid, True)
+    return {"id": iid}
+
+
+@router.post("/fresh")
+async def fresh() -> dict[str, str]:
+    """A new idea starts with no tries counted."""
+    await _do(ideas.fresh)
+    return {"status": "ok"}
+
+
+@router.get("/files")
+async def kept_files() -> dict[str, Any]:
+    return {"files": await _do(ideas.files)}
+
+
+@router.post("/files")
+async def upload(file: UploadFile) -> dict[str, Any]:
+    """Scores by name and date, or one factor's returns, in CSV or Excel."""
+    data = await file.read()
+
+    def keep() -> dict[str, Any]:
+        return ideas.keep_file(file.filename or "Scores", ideas.read_file(data, set(market.market().names)))
+
+    return await _do(keep)
+
+
+@router.get("/formula")
+def words() -> dict[str, Any]:
+    """The words of Studio's language, for the formula field."""
+    return {"fields": list(studio_formula.FIELDS), "functions": list(studio_formula.OPERATORS)}
+
+
+class Send(BaseModel):
+    to: str = Field(pattern="^(portfolio|screener|studio|research)$")
+    name: str = Field("", max_length=80)
+    payload: dict[str, Any] = {}
+    count: int = Field(500, ge=1, le=500)
+
+
+@router.post("/send")
+async def send_to(body: Send) -> dict[str, Any]:
+    """Hand the factor to another lab. Gives back where it opens and what was sent."""
+    name = body.name.strip() or "My factor"
+
+    def go() -> dict[str, Any]:
+        if body.to == "portfolio":
+            return send.to_portfolio(body.payload, name, body.count)
+        if body.to == "screener":
+            return send.to_screener(body.payload, name)
+        if body.to == "studio":
+            return send.to_studio(body.payload, name)
+        from app.api.research_v2 import UPLOAD_DIR
+
+        return send.to_research(body.payload, UPLOAD_DIR)
+
+    return await _do(go)
+
+
+@router.post("/scores", response_class=PlainTextResponse)
+async def scores_file(body: Send) -> PlainTextResponse:
+    return PlainTextResponse(await _do(send.scores_csv, body.payload), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="scores.csv"'})

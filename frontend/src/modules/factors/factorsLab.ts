@@ -1,25 +1,27 @@
 import { createElement } from "react";
-import { BookOpen, Layers, LayoutGrid, PieChart, Sigma } from "@/kit/icons";
+import { BookOpen, FlaskConical, Layers, LayoutGrid, PieChart, Sigma } from "@/kit/icons";
 import { About, ASK, INSIDE, SETTINGS, usePortfolioCard } from "@/modules/portfolio/card";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureLayout, Item } from "@/modules/research/layouts";
 import { group, registerAlternates, registerViews } from "@/modules/research/outputs/registry";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
-import { ask, FACTORS_BASE, useFactor } from "./api";
+import { ask, FACTORS_BASE, useFactor, useOwn } from "./api";
 import { ContextBar } from "./ContextBar";
-import { SavedPortfolio, SectorSelect } from "./Fields";
+import { FactorList, SavedPortfolio, SectorSelect } from "./Fields";
 
 /** Every page is a feature with an `fa` id. The API lists its settings, its cards and what each column means; this file says where the cards go. */
 const CATALOG: Record<string, FeatureMeta> = {
   fanow: { name: "Overview", slug: "overview", icon: LayoutGrid, question: "Which factors are working now, and is that unusual?" },
   falibrary: { name: "Library", slug: "library", icon: BookOpen, question: "Which factors are there, and which still work?" },
+  fatest: { name: "Test", slug: "test", icon: FlaskConical, question: "Is my factor real?" },
   faexposure: { name: "Exposure", slug: "exposure", icon: PieChart, question: "Which factors am I betting on, and did they pay?" },
   fahidden: { name: "Hidden factors", slug: "hidden", icon: Sigma, question: "What moves these names that nobody named?" },
   fafactor: { name: "Factor", slug: "factor", icon: Layers, question: "What is this factor, and does it still work?" },
 };
 const page = (id: string): Page => ({ id, label: CATALOG[`fa${id}`].name, icon: CATALOG[`fa${id}`].icon, question: CATALOG[`fa${id}`].question, features: [`fa${id}`] });
 
+const T = group(() => import("./views/Test") as Promise<Record<string, unknown>>);
 const N = group(() => import("./views/Now") as Promise<Record<string, unknown>>), L = group(() => import("./views/Library") as Promise<Record<string, unknown>>), F = group(() => import("./views/Factor") as Promise<Record<string, unknown>>), E = group(() => import("./views/Exposure") as Promise<Record<string, unknown>>), H = group(() => import("./views/Hidden") as Promise<Record<string, unknown>>);
 registerViews({
   faRanked: N.RankedView, faQuilt: N.QuiltView, faSwings: N.SwingsView, faLinks: N.LinksView, faTurned: N.TurnedView, faSeason: N.SeasonView, faRoom: N.RoomView, faCrowd: N.CrowdView,
@@ -27,10 +29,12 @@ registerViews({
   faGrowth: F.GrowthView, faRecord: F.RecordView, faRecordTable: F.RecordTable, faGroups: F.GroupsView, faSides: F.SidesView, faNames: F.NamesView, faCame: F.CameView, faWays: F.WaysView, faChoice: F.ChoiceView,
   faFading: F.FadingView, faTrading: F.TradingView, faLess: F.LessView, faWhere: F.WhereView, faAdds: F.AddsView, faTwin: F.TwinView, faTwinYears: F.TwinYears, faAlike: F.AlikeView, faThemes: F.ThemesView,
   faStrength: H.StrengthView, faWhat: H.WhatView, faSectors: H.SectorsView, faNamesMap: H.NamesMap, faFew: H.FewView, faGrip: H.GripView, faStretched: H.StretchedView, faTraded: H.TradedView, faTradedYears: H.TradedYears, faLeftPairs: H.LeftPairs,
+  faVerdict: T.VerdictView, faTestGroups: T.TestGroups, faSteps: T.StepsView, faTestGrowth: T.TestGrowth, faTestYears: T.TestYears, faTestRolling: T.TestRolling, faRandom: T.RandomView, faDayLuck: T.DaysView, faTestAlike: T.TestAlike, faTestAdds: T.TestAdds, faTestBeside: T.BesideView,
+  faAgree: T.AgreeView, faAgreeKinds: T.KindsView, faTwoWay: T.TwoView, faTestNames: T.TestNames, faSmooth: T.SmoothView, faMixes: T.MixesView, faMixWeights: T.MixWeights, faMany: T.ManyView, faSince: T.SinceView,
   faExposure: E.ExposureView, faStyles: E.StylesView, faHolds: E.HoldsView, faBoth: E.BothView, faSplit: E.SplitView, faSplitLine: E.SplitLine, faExposureTime: E.ExposureTime, faMacro: E.MacroView,
-}, ["faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
+}, ["faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
 registerAlternates({ faRecord: [{ label: "Every figure", view: "faRecordTable" }] });
-Object.assign(INSIDE, { fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
+Object.assign(INSIDE, { ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
 ASK.factors = ask;
 
 /** One output in its place. `card` is the question that answers it. It stays on the page when there are no rows, to say why. */
@@ -40,6 +44,9 @@ const also = (key: string, card: string, span: number, more: Partial<Item> = {})
 /** Left out where the factor is one this app does not build: a published record has no names in it. */
 const built = (r: FeatureResult) => Boolean((r.meta as { factor?: { ours: boolean } }).factor?.ours);
 const own = { when: built };
+const mixed = { when: (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.ft_mixes };
+/** Settings of Test that its own bar holds, so the panel leaves them out. */
+const IN_BAR = new Set(["idea", "parts", "formula", "file", "mix"]);
 const LAYOUTS: Record<string, FeatureLayout> = {
   fanow: { sections: [
     { id: "now", label: "Now", items: [put("f_ranked", 12), put("f_quilt", 12)] },
@@ -48,6 +55,16 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "season", label: "Months", items: [put("f_season", 12)] },
   ] },
   falibrary: { sections: [{ id: "all", label: "List", items: [put("fl_all", 12)] }, { id: "after", label: "After publication", items: [also("fl_map", "fl_all", 7), also("fl_themes_all", "fl_all", 5)] }] },
+  fatest: { sections: [
+    { id: "verdict", label: "Verdict", items: [put("ft_verdict", 5), put("ft_groups", 7), put("ft_since", 12, { when: (r) => Boolean((r.meta as { run?: { payload?: { idea?: string } } }).run?.payload?.idea) })] },
+    { id: "record", label: "Record", items: [put("ft_growth", 12), also("ft_years", "ft_growth", 6), also("ft_rolling", "ft_growth", 6)] },
+    { id: "luck", label: "Luck", items: [put("ft_random", 6), put("ft_days", 6)] },
+    { id: "new", label: "Is it new?", items: [put("ft_alike", 6), put("ft_adds", 6), also("ft_beside", "ft_adds", 12)] },
+    { id: "strength", label: "Strength", items: [put("ft_agree", 7), also("ft_kinds", "ft_agree", 5), put("ft_two", 12)] },
+    { id: "names", label: "Names", items: [put("ft_names", 12)] },
+    { id: "build", label: "How it is built", items: [put("ft_steps", 6), put("ft_smooth", 6), put("ft_mixes", 6, mixed), also("ft_weights", "ft_mixes", 6, mixed)] },
+    { id: "many", label: "Many at once", items: [put("ft_many", 12)] },
+  ] },
   faexposure: { sections: [
     { id: "now", label: "Exposure", items: [put("fe_returns", 6), put("fe_styles", 6), also("fe_holds", "fe_styles", 12)] },
     { id: "earned", label: "What it earned", items: [put("fe_split", 5), also("fe_split_line", "fe_split", 7)] },
@@ -80,15 +97,15 @@ export const FACTORS_LAB: LabConfig = {
   homeFeature: "fanow",
   base: FACTORS_BASE,
   catalog: CATALOG,
-  pages: [page("library"), page("factor"), page("exposure"), page("hidden")],
+  pages: [page("library"), page("factor"), page("test"), page("exposure"), page("hidden")],
   layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { ...v, verdict }])),
-  manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return f; }),
+  manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return f.id === "fatest" ? { ...f, inputs: f.inputs.map((i) => (IN_BAR.has(i.key) ? { ...i, depends_on: { field: "in_bar", values: ["shown"] } } : i)) } : f; }),
   // The factor is chosen on its page, so it is not among the settings.
-  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: id === "fafactor" ? { ...payload, factor: useFactor.getState().id } : payload } }),
+  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: id === "fafactor" ? { ...payload, factor: useFactor.getState().id } : id === "fatest" ? { ...payload, idea: useOwn.getState().id } : payload } }),
   contextBar: ContextBar,
   inspectorClosed: Object.keys(CATALOG),
   overview: { home: () => createElement("div", { className: "skel pf-skel" }), intro: "", stages: [] },
-  widgets: { portfolio_id: SavedPortfolio, of: SectorSelect },
+  widgets: { portfolio_id: SavedPortfolio, of: SectorSelect, sector: SectorSelect, have: FactorList, out_factors: FactorList },
   runLabel: () => "Run",
   useCard: usePortfolioCard,
   about: (card) => createElement(About, card),

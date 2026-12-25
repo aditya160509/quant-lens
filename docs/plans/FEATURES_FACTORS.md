@@ -1,6 +1,6 @@
 # Factor features
 
-Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Exposure and Hidden factors are live at `/factors`; Test, Risk model and Combine are next.
+Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Test, Exposure and Hidden factors are live at `/factors`; Risk model and Combine are next.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
 - This is the only Factors tracker. It replaces the November checklist (now in `archive/`), whose open items are all carried over; old ids are in brackets: `H1` to `H41` from the [PCA review](../reviews/product/PCA_V2_PRODUCT_REVIEW.md), `F01` to `F14` from the [Factors review](../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md).
@@ -50,28 +50,28 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 
 ## Where it stands
 
-| Area | Items | Top | Done | Partly |
-|---|---|---|---|---|
-| Fix first | 32 | 4 | 8 | 0 |
-| Data | 19 | 3 | 6 | 6 |
-| Overview | 15 | 3 | 6 | 4 |
-| Library | 22 | 6 | 8 | 9 |
-| Test | 25 | 6 | 0 | 0 |
-| Exposure | 25 | 8 | 9 | 6 |
-| Risk model | 17 | 6 | 0 | 0 |
-| Hidden factors (PCA) | 20 | 4 | 6 | 7 |
-| Combine | 12 | 2 | 0 | 0 |
-| Crowding | 9 | 1 | 4 | 1 |
-| Every page | 16 | 4 | 2 | 2 |
-| Checks before anything is called done | 11 | 0 | 0 | 0 |
-| Blocked, later or dropped | 12 | 0 | 0 | 0 |
-| **Total** | 235 | 47 | 49 | 35 |
+| Area | Items | Top | Done | Partly | Dropped, blocked or later |
+|---|---|---|---|---|---|
+| Fix first | 32 | 4 | 8 | 0 | 24 |
+| Data | 19 | 3 | 6 | 6 | 0 |
+| Overview | 15 | 3 | 6 | 4 | 0 |
+| Library | 22 | 6 | 8 | 9 | 0 |
+| Test | 25 | 6 | 22 | 3 | 0 |
+| Exposure | 25 | 8 | 9 | 6 | 0 |
+| Risk model | 17 | 6 | 0 | 0 | 0 |
+| Hidden factors (PCA) | 20 | 4 | 6 | 7 | 0 |
+| Combine | 12 | 2 | 0 | 0 | 0 |
+| Crowding | 9 | 1 | 4 | 1 | 0 |
+| Every page | 16 | 4 | 2 | 2 | 0 |
+| Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
+| Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
+| **Total** | 235 | 47 | 71 | 38 | 36 |
 
-223 to build, 12 blocked, later or dropped.
+199 to build: 71 done, 38 partly, 90 not started.
 
 ## Order of work
 
-1. **Fix first**, then the loader and its dates. The 70 existing tests stay green.
+1. The loader and its dates. The old engines stay as they are and their tests stay green.
 2. **Library and Overview** on the factors that need only prices, so both can be seen working on the build machine.
 3. **Exposure**, reusing Portfolio's cards. This closes PF-40 and PF-55 once the files are in place.
 4. **Hidden factors**: the engine exists, so this is fixes and screens.
@@ -81,40 +81,40 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 
 ## Fix first: numbers that are wrong today
 
-Seen in the code again on 2026-12-25: the lines on noise, average returns, the fixed 1.3, the matrix swap, the name cap, the report's distance, worth trading, break-even, win rate, angles, break days, past matches, defaults, crises, half-life and dead code. The rest come from reading the code in November. None was run with a corrected version yet. Nothing goes on a screen before its line here is ticked.
+Seen in the code again on 2026-12-25: the lines on noise, average returns, the fixed 1.3, the matrix swap, the name cap, the report's distance, worth trading, break-even, win rate, angles, break days, past matches, defaults, crises, half-life and dead code. The rest come from reading the code in November. None was run with a corrected version yet. The 24 lines left open were dropped on 2026-12-25: they mend the old engines (`factors_v2`, `pca_v2`), which stay as they are because parts of Studio still run on them. The new pages do not use them.
 
 - [x] FA-1 **Top** `[built]` The noise line for hidden factors keeps each name's own swings. The textbook line (Marchenko-Pastur) assumes calm, even noise and finds too many factors: 8 against 2 on our own 127 names over two years, 30 against 3 in [Flores 2026](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7794898). Show both, use the fair one, and count again once the market factor is out, since it hides the smaller ones (H1, H2, H3)
 - [x] FA-2 **Top** `[built]` The noise line is worked out on the plain correlation matrix, not on one already shrunk (H1)
-- [ ] FA-3 **Top** `[built]` Expected returns are never the plain average of the same days being optimised (`feature_10.py`, `optimization.py`): shrunk, or the reader's own, with the choice named (old F10, H16)
-- [ ] FA-4 **Top** `[built]` The warning that a model misses a factor fires at a fixed 1.3, which almost any set of names passes. Use the fair noise line for the names and days in use (H3)
-- [ ] FA-5 `[built]` The hidden-factor backtest uses the cleaned matrix it names. It swaps in the plain one today (H15)
-- [ ] FA-6 `[built]` The cap on one name also holds in long and short mode (H17)
-- [ ] FA-7 `[built]` The robust frontier mixes yearly returns with daily risk. One unit, and its true name: an ellipsoid penalty (H18)
-- [ ] FA-8 `[built]` One name whose fit fails no longer stops the whole residual page; the name is listed (H13)
-- [ ] FA-9 `[built]` The report prints the distance of each past match. It reads a wrong key and prints "None" (H22)
+- [ ] FA-3 **Top** `[built]` Expected returns are never the plain average of the same days being optimised (`feature_10.py`, `optimization.py`): shrunk, or the reader's own, with the choice named (old F10, H16) **Dropped**: old engine, left as it is
+- [ ] FA-4 **Top** `[built]` The warning that a model misses a factor fires at a fixed 1.3, which almost any set of names passes. Use the fair noise line for the names and days in use (H3) **Dropped**: old engine, left as it is
+- [ ] FA-5 `[built]` The hidden-factor backtest uses the cleaned matrix it names. It swaps in the plain one today (H15) **Dropped**: old engine, left as it is
+- [ ] FA-6 `[built]` The cap on one name also holds in long and short mode (H17) **Dropped**: old engine, left as it is
+- [ ] FA-7 `[built]` The robust frontier mixes yearly returns with daily risk. One unit, and its true name: an ellipsoid penalty (H18) **Dropped**: old engine, left as it is
+- [ ] FA-8 `[built]` One name whose fit fails no longer stops the whole residual page; the name is listed (H13) **Dropped**: old engine, left as it is
+- [ ] FA-9 `[built]` The report prints the distance of each past match. It reads a wrong key and prints "None" (H22) **Dropped**: old engine, left as it is
 - [x] FA-10 `[built]` "Worth trading" compares the expected gain with the cost. It only looks at the half-life today (H8)
-- [ ] FA-11 `[built]` The break-even score is worked out from its definition or removed (H9)
-- [ ] FA-12 `[built]` Win rate counts days with a position, and trades, not every day (H11)
+- [ ] FA-11 `[built]` The break-even score is worked out from its definition or removed (H9) **Dropped**: old engine, left as it is
+- [ ] FA-12 `[built]` Win rate counts days with a position, and trades, not every day (H11) **Dropped**: old engine, left as it is
 - [x] FA-13 `[built]` The long and short residual book shows its market lean and can be made neutral (H12)
 - [x] FA-14 `[built]` Angles between past and present factors use the number of factors chosen, not always 3 (H7)
 - [x] FA-15 `[built]` Only the overall break test and its date are flagged, not every day past a line (H6)
-- [ ] FA-16 `[built]` Trying several numbers of factors counts as tries and no longer changes the model it is given (H19)
-- [ ] FA-17 `[built]` Stress draws can have fat tails; the "parametric" claim goes (H20)
-- [ ] FA-18 `[built]` Past matches use the days before the match, not the 30 days after it as well (H21)
-- [ ] FA-19 `[built]` Shares of a loss are averaged over the days near the limit, not read off one day (H27)
-- [ ] FA-20 `[built]` Stacks of hidden factors through time are lined up from day to day, so factor 2 stays the same factor (H24, H25)
+- [ ] FA-16 `[built]` Trying several numbers of factors counts as tries and no longer changes the model it is given (H19) **Dropped**: old engine, left as it is
+- [ ] FA-17 `[built]` Stress draws can have fat tails; the "parametric" claim goes (H20) **Dropped**: old engine, left as it is
+- [ ] FA-18 `[built]` Past matches use the days before the match, not the 30 days after it as well (H21) **Dropped**: old engine, left as it is
+- [ ] FA-19 `[built]` Shares of a loss are averaged over the days near the limit, not read off one day (H27) **Dropped**: old engine, left as it is
+- [ ] FA-20 `[built]` Stacks of hidden factors through time are lined up from day to day, so factor 2 stays the same factor (H24, H25) **Dropped**: old engine, left as it is
 - [x] FA-21 `[built]` History of residuals is fitted only on earlier days; the full-sample version is for today's picture alone (H26)
-- [ ] FA-22 `[built]` The regime of a day is judged without that day's return, then average returns by regime are shown (old F04). **Check**: compare with one day's lag first
-- [ ] FA-23 `[built]` Error bars that allow for overlap are checked against a known case (H31). **Check**
+- [ ] FA-22 `[built]` The regime of a day is judged without that day's return, then average returns by regime are shown (old F04). **Check**: compare with one day's lag first **Dropped**: old engine, left as it is
+- [ ] FA-23 `[built]` Error bars that allow for overlap are checked against a known case (H31). **Check** **Dropped**: old engine, left as it is
 - [x] FA-24 `[built]` Confidence bands on decay allow for overlapping holding periods; at 63 and 126 days they are too narrow
-- [ ] FA-25 `[built]` Half-life is labelled "days until the signal is half as strong as on day 1". The formulas are right for that; the November review called them wrong by mistake
-- [ ] FA-26 `[built]` Each default the engine fills in (equal exposure, shocks of 2 standard deviations, impact of 0.1) is shown with the answer (old F11, F09)
-- [ ] FA-27 `[built]` Names say what is done: "Share of risk" for marginal risk, "Average breaks (BIC)" for Bai-Perron, "Steady by rule" for statistically robust, "Concentration and liquidity" for the crowding monitor until real crowding data is in (H4, H5, H10, H23, H28, H29, H30, H32, old F06, F14)
-- [ ] FA-28 `[built]` The valuation alert says "70th percentile", or waits for a real extreme (old F01)
-- [ ] FA-29 `[built]` One calendar of crises for every lab. There are three with different dates (H33)
-- [ ] FA-30 `[built]` Dead code, duplicate outputs, unread settings and the empty hedge table go, after a graph and import check (H34 to H41, old F07, F09, F11)
-- [ ] FA-31 `[built]` The hourly file is read from `backend/data`, never from the paper package. `research_exports/` stays untouched
-- [ ] FA-32 `[built]` How many days and names were dropped for missing prices is shown with every answer that dropped any
+- [ ] FA-25 `[built]` Half-life is labelled "days until the signal is half as strong as on day 1". The formulas are right for that; the November review called them wrong by mistake **Dropped**: old engine, left as it is
+- [ ] FA-26 `[built]` Each default the engine fills in (equal exposure, shocks of 2 standard deviations, impact of 0.1) is shown with the answer (old F11, F09) **Dropped**: old engine, left as it is
+- [ ] FA-27 `[built]` Names say what is done: "Share of risk" for marginal risk, "Average breaks (BIC)" for Bai-Perron, "Steady by rule" for statistically robust, "Concentration and liquidity" for the crowding monitor until real crowding data is in (H4, H5, H10, H23, H28, H29, H30, H32, old F06, F14) **Dropped**: old engine, left as it is
+- [ ] FA-28 `[built]` The valuation alert says "70th percentile", or waits for a real extreme (old F01) **Dropped**: old engine, left as it is
+- [ ] FA-29 `[built]` One calendar of crises for every lab. There are three with different dates (H33) **Dropped**: old engine, left as it is
+- [ ] FA-30 `[built]` Dead code, duplicate outputs, unread settings and the empty hedge table go, after a graph and import check (H34 to H41, old F07, F09, F11) **Dropped**: old engine, left as it is
+- [ ] FA-31 `[built]` The hourly file is read from `backend/data`, never from the paper package. `research_exports/` stays untouched **Dropped**: old engine, left as it is
+- [ ] FA-32 `[built]` How many days and names were dropped for missing prices is shown with every answer that dropped any **Dropped**: old engine, left as it is
 
 ## Data
 
@@ -191,31 +191,31 @@ Question: what is this factor, does it work, and does it still? Chart: growth of
 
 Question: is my factor real? Chart: return by group with the count of tries beside it. Research keeps the deep signal tests; this page builds the factor and sends it there.
 
-- [ ] FA-89 **Top** `[built]` Three ways in: pick from the library and change it, write a formula in Studio's language, or upload scores
-- [ ] FA-90 **Top** `[prices]` Each step of the build in the open, in order: names, raw value, missing values, trimming, scaling, sector and size taken out, groups, weights, change days, delay, costs. Each has a default with a reason and can be changed
-- [ ] FA-91 `[prices]` Trim: none, by share, by standard deviations, by middle distance (MAD, the usual one in Chinese tools)
-- [ ] FA-92 `[prices]` Scale: rank, standard score, within sector, within country
-- [ ] FA-93 `[prices]` Take out: market, sector, industry, size, beta, any factors, by regression or by group averages
-- [ ] FA-94 `[prices]` Missing: leave out, middle of its sector, last known for so many days; how many were filled is shown
-- [ ] FA-95 `[prices]` Weights: equal, by value, by value with a cap, by rank, by score, with no single name above a limit
-- [ ] FA-96 `[prices]` Breakpoints: all names, large names only, or NYSE names. Small names set most of the groups otherwise
-- [ ] FA-97 `[prices]` Change daily, weekly, monthly, quarterly; or spread over overlapping books so that the day chosen does not decide the answer. The luck of the day is shown
-- [ ] FA-98 `[prices]` Trade at the next close or the one after. The same close is never offered
-- [ ] FA-99 **Top** `[prices]` Combine several: by average rank, by standard score, by IC, by what each adds, or one after the other. Every weight can be typed
-- [ ] FA-100 **Top** `[prices]` Does it add to what I have? The reader's list of factors with and without the new one, since factors are used together and the bar chart of one alone does not show it (Portfolio123 users have asked for this since 2025)
-- [ ] FA-101 **Top** `[prices]` Verdict in one line with the reasons: works, too weak to tell, a copy of a known one, or gone after costs
-- [ ] FA-102 **Top** `[prices]` Tries counted. Each change of a setting is one, and the bar for "real" rises with them (deflated Sharpe, the ledger in Research)
-- [ ] FA-103 `[prices]` Copy check: the closest known factors and how close. Above 0.7 it is called a copy (WorldQuant BRAIN's line)
-- [ ] FA-104 `[prices]` First half against second half, by year, and rolling
-- [ ] FA-105 `[prices]` Against 1,000 random factors with the same trading, not against zero
-- [ ] FA-106 `[prices]` Two-way groups: this factor inside size, value, sector or any other, as a 5 by 5 map
-- [ ] FA-107 `[prices]` Many at once: a list of factors run together, ranked, with the reasons each was kept or dropped, and never two that say the same (Portfolio123 FactorMiner: at most 10, IC over 0.01, correlation under 0.5)
-- [ ] FA-108 `[prices]` Rank agreement weighted to the ends, plain rank, and plain correlation
-- [ ] FA-109 `[prices]` Smooth the score over days to trade less, with what it costs in strength (BRAIN's decay)
-- [ ] FA-110 `[prices]` Which names made the return, and the result without the best five
-- [ ] FA-111 `[prices]` Send to Research for the full tests, to the Screener as a column or filter, to Studio as a rule, to Portfolio as a view
-- [ ] FA-112 `[prices]` Save, name, copy, share by link; each version kept, with what changed
-- [ ] FA-113 `[prices]` Follow it from today: a frozen factor is scored on days that had not happened yet, and cannot be edited after
+- [x] FA-89 **Top** `[built]` Three ways in: pick from the library and change it, write a formula in Studio's language, or upload scores
+- [x] FA-90 **Top** `[prices]` Each step of the build in the open, in order: names, raw value, missing values, trimming, scaling, sector and size taken out, groups, weights, change days, delay, costs. Each has a default with a reason and can be changed
+- [x] FA-91 `[prices]` Trim: none, by share, by standard deviations, by middle distance (MAD, the usual one in Chinese tools)
+- [ ] FA-92 `[prices]` Scale: rank, standard score, within sector, within country. **Partly**: ranks and scores inside a sector; one country here
+- [ ] FA-93 `[prices]` Take out: market, sector, industry, size, beta, any factors, by regression or by group averages. **Partly**: without industry, which the files do not hold
+- [x] FA-94 `[prices]` Missing: leave out, middle of its sector, last known for so many days; how many were filled is shown
+- [x] FA-95 `[prices]` Weights: equal, by value, by value with a cap, by rank, by score, with no single name above a limit
+- [ ] FA-96 `[prices]` Breakpoints: all names, large names only, or NYSE names. Small names set most of the groups otherwise. **Partly**: without NYSE names, since no file says where a name is listed
+- [x] FA-97 `[prices]` Change daily, weekly, monthly, quarterly; or spread over overlapping books so that the day chosen does not decide the answer. The luck of the day is shown
+- [x] FA-98 `[prices]` Trade at the next close or the one after. The same close is never offered
+- [x] FA-99 **Top** `[prices]` Combine several: by average rank, by standard score, by IC, by what each adds, or one after the other. Every weight can be typed
+- [x] FA-100 **Top** `[prices]` Does it add to what I have? The reader's list of factors with and without the new one, since factors are used together and the bar chart of one alone does not show it (Portfolio123 users have asked for this since 2025)
+- [x] FA-101 **Top** `[prices]` Verdict in one line with the reasons: works, too weak to tell, a copy of a known one, or gone after costs
+- [x] FA-102 **Top** `[prices]` Tries counted. Each change of a setting is one, and the bar for "real" rises with them (deflated Sharpe, the ledger in Research)
+- [x] FA-103 `[prices]` Copy check: the closest known factors and how close. Above 0.7 it is called a copy (WorldQuant BRAIN's line)
+- [x] FA-104 `[prices]` First half against second half, by year, and rolling
+- [x] FA-105 `[prices]` Against 1,000 random factors with the same trading, not against zero
+- [x] FA-106 `[prices]` Two-way groups: this factor inside size, value, sector or any other, as a 5 by 5 map
+- [x] FA-107 `[prices]` Many at once: a list of factors run together, ranked, with the reasons each was kept or dropped, and never two that say the same (Portfolio123 FactorMiner: at most 10, IC over 0.01, correlation under 0.5)
+- [x] FA-108 `[prices]` Rank agreement weighted to the ends, plain rank, and plain correlation
+- [x] FA-109 `[prices]` Smooth the score over days to trade less, with what it costs in strength (BRAIN's decay)
+- [x] FA-110 `[prices]` Which names made the return, and the result without the best five
+- [x] FA-111 `[prices]` Send to Research for the full tests, to the Screener as a column or filter, to Studio as a rule, to Portfolio as a view
+- [x] FA-112 `[prices]` Save, name, copy, share by link; each version kept, with what changed
+- [x] FA-113 `[prices]` Follow it from today: a frozen factor is scored on days that had not happened yet, and cannot be edited after
 
 ## Exposure: what a portfolio, fund or share really holds
 

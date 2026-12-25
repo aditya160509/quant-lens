@@ -6,12 +6,14 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from . import bets, now, shelf, unnamed
+from ..core import ideas
+from . import bets, now, shelf, trial, unnamed
 from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, published
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
     "now": ("Overview", "Which factors are working now, and is that unusual?", now.headline),
     "library": ("Library", "Which factors are there, and which still work?", shelf.listed),
+    "test": ("Test", "Is my factor real?", trial.headline),
     "exposure": ("Exposure", "Which factors am I betting on, and did they pay?", bets.headline),
     "hidden": ("Hidden factors", "What moves these names that nobody named?", unnamed.headline),
     "factor": ("Factor", "What is this factor, and does it still work?", shelf.headline),
@@ -64,6 +66,8 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
         tables |= got["tables"]
         detail |= got["detail"]
         took[k.key] = got["took"]
+    if page == "test" and only is None and (said := detail.get("ft_verdict")):
+        ideas.tried(c.p["idea"], c.p, said["sharpe"])
     return clean({
         "feature_id": feature_id(page), "status": "ok", "summary_cards": [], "charts": {}, "tables": tables,
         "meta": {"headline": PAGES[page][2](c, detail) if only is None else "", "research_caveats": c.limits(), "detail": detail, "refused": refused, "figures": [], "took": took, "as_of": c.as_of, "at": time.time(),

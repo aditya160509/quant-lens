@@ -125,7 +125,7 @@ class Ctx:
     @property
     def builds(self) -> bool:
         """Whether the page shows factors made from the names here."""
-        return self.page in ("now", "hidden", "exposure") or (self.page == "factor" and self.key in self.usable)
+        return self.page in ("now", "hidden", "exposure", "test") or (self.page == "factor" and self.key in self.usable)
 
     @property
     def as_of(self) -> str:

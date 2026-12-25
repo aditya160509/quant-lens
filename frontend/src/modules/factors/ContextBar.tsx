@@ -11,6 +11,7 @@ import { useLayout } from "@/workspace/layout";
 import { metaFor, useFactor } from "./api";
 import { FactorPick, fetchAbout } from "./FactorPick";
 import { SubjectPick, useStart } from "./Fields";
+import { OwnFactor, Recipe } from "./OwnFactor";
 
 const BUSY = new Set(["submitting", "queued", "running", "loading"]), STALE = 12 * 3600;
 /** What each page last ran for, kept outside the page, which starts afresh with every run, so a run that fails is not started again. */
@@ -31,10 +32,11 @@ export function ContextBar({ feature, run }: { feature: FeatureSpec; run: Featur
     return () => clearTimeout(t);
   }, [asked, bets, feature.id, id, m, one, ready, run, set, what]);
   return (<>
-    <div className="pf-ctx">{one ? <FactorPick now={now} /> : bets ? <SubjectPick run={run} /> : null}
+    <div className="pf-ctx">{one ? <FactorPick now={now} /> : bets ? <SubjectPick run={run} /> : feature.id === "fatest" ? <OwnFactor run={run} inputs={feature.inputs} /> : null}
       {feature.inputs.length && (!one || now?.ours) ? <button type="button" className="btn sm ghost pf-desk" onClick={() => useLayout.getState().toggle("right")}><SlidersHorizontal size={13} />Settings</button> : null}
       {m ? <span>Prices to {day(m.as_of)}</span> : null}
       {run.stale && !BUSY.has(run.status) ? <button type="button" className="btn sm" onClick={run.run}>Run with the new settings</button> : null}</div>
+    {feature.id === "fatest" ? <Recipe run={run} /> : null}
     {one && now ? <p className="fa-is">{now.says}{now.formula ? <code>{now.formula}</code> : null}{now.paper ? <span>{now.paper} {now.year}</span> : null}</p> : null}
   </>);
 }

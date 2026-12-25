@@ -27,12 +27,13 @@ class Recipe:
     dollars: float = 1e6  # least traded a day, on average
     sector: str = ""  # only this sector
     groups: int = 5
-    weight: str = "equal"  # equal, rank, traded
+    weight: str = "equal"  # equal, rank, traded, score, value
     cap: float = 1.0  # most of a side in one name
     neutral: str = "none"  # none, sector, beta, size, all
-    every: str = "month"  # week, month, quarter
+    every: str = "month"  # day, week, month, quarter
     delay: int = 1  # days from the score to the trade
     cost: float = 0.0005  # of every dollar traded
+    breaks: str = "all"  # whose scores set the edges of the groups: all, or the half that trades most
 
 
 @dataclass
@@ -118,6 +119,8 @@ def _hold(level, start, group, weight, k):
 
 def changes(dates: pd.DatetimeIndex, every: str) -> np.ndarray:
     """Places of the last trading day of each week, month or quarter, without the one that is still running."""
+    if every == "day":
+        return np.arange(len(dates) - 1)
     period = dates.to_period({"week": "W-FRI", "month": "M", "quarter": "Q"}[every])
     return np.flatnonzero(period[1:] != period[:-1])
 
@@ -162,10 +165,25 @@ def counted(m: Market, at: np.ndarray, r: Recipe) -> np.ndarray:
     return ok
 
 
-def weigh(group: np.ndarray, place: np.ndarray, traded: np.ndarray, r: Recipe) -> np.ndarray:
+def edges(x: np.ndarray, traded: np.ndarray, k: int) -> np.ndarray:
+    """Groups whose edges are set by the half of the names that trades most, so that small names do not decide them."""
+    out = np.full(x.shape, -1, np.int8)
+    for a in range(len(x)):
+        ok = np.isfinite(x[a])
+        if ok.sum() < k:
+            continue
+        big = ok & (np.nan_to_num(traded[a]) >= np.median(np.nan_to_num(traded[a][ok])))
+        out[a][ok] = np.searchsorted(np.quantile(x[a][big], np.arange(1, k) / k), x[a][ok], side="right")
+    return out
+
+
+def weigh(group: np.ndarray, place: np.ndarray, traded: np.ndarray, r: Recipe, score: np.ndarray | None = None) -> np.ndarray:
     """What share of its group each name gets."""
     k = r.groups
-    w = np.ones_like(place) if r.weight == "equal" else np.abs(place - 0.5) + 1e-6 if r.weight == "rank" else np.nan_to_num(traded)
+    if r.weight == "score" and score is not None:  # by how far the score is from the middle one
+        with np.errstate(invalid="ignore"):
+            place = 0.5 + np.nan_to_num(score - np.nanmedian(np.where(np.isfinite(score).any(1, keepdims=True), score, 0), axis=1, keepdims=True))
+    w = np.ones_like(place) if r.weight == "equal" else np.abs(place - 0.5) + 1e-6 if r.weight in ("rank", "score") else np.nan_to_num(traded)
     w = np.where(group >= 0, w, 0.0)
     out = np.zeros_like(w)
     for g in range(k):
@@ -195,8 +213,8 @@ def _ic(place: np.ndarray, made: np.ndarray) -> np.ndarray:
         return np.where(n >= LEAST, (a * b).sum(1) / np.sqrt((a * a).sum(1) * (b * b).sum(1)), np.nan)
 
 
-def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores | None = None) -> Built:
-    """Groups made of a score on each day of `at`, and what they returned."""
+def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores | None = None, value: np.ndarray | None = None) -> Built:
+    """Groups made of a score on each day of `at`, and what they returned. `value` is each name's market value then, for weights by value."""
     s = s or Scores(m, at)
     kept = ("counted", r.most, r.dollars, r.sector)
     if kept not in s._kept:
@@ -212,7 +230,9 @@ def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores |
     start = at + r.delay
     live = start < len(m.dates) - 1
     group = np.where(np.isfinite(place) & np.isfinite(m.level[np.minimum(start, len(m.dates) - 1)]), np.minimum((np.nan_to_num(place) * r.groups).astype(int), r.groups - 1), -1).astype(np.int8)
-    weight = weigh(group, np.nan_to_num(place, nan=0.5), m.traded[at], r)
+    if r.breaks == "large":
+        group = np.where(group >= 0, edges(x, m.traded[at], r.groups), -1).astype(np.int8)
+    weight = weigh(group, np.nan_to_num(place, nan=0.5), m.traded[at] if value is None else value[first:], r, x)
     returns, traded, made = _hold(m.level, start[live], group[live], weight[live], r.groups)
     begin = int(start[0])
     ic = _ic(place[live], made)

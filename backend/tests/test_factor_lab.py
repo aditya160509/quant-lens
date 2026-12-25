@@ -225,10 +225,10 @@ def test_counts_filed_in_the_wrong_unit():
 
 def test_every_card_answers(client):
     got = client.get(f"{BASE}/features").json()["features"]
-    assert [f["id"] for f in got] == ["fanow", "falibrary", "faexposure", "fahidden", "fafactor"]
+    assert [f["id"] for f in got] == ["fanow", "falibrary", "fatest", "faexposure", "fahidden", "fafactor"]
     keys = [o["key"] for f in got for o in f["outputs"]]
     assert len(keys) == len(set(keys)) and all(len(o["how"]) > 20 and o["how"].endswith(".") for f in got for o in f["outputs"])
-    for f in (x for x in got if x["id"] not in ("faexposure", "fahidden")):  # these have their own tests
+    for f in (x for x in got if x["id"] not in ("faexposure", "fahidden", "fatest")):  # these have their own tests
         for key in ("mom_12", "jkp_usa:be_me") if f["id"] == "fafactor" else ("mom_12",):
             job = client.post(f"{BASE}/feature/{f['id']}/jobs", json={"payload": {"factor": key, "dollars": 0}}).json()
             for _ in range(200):
@@ -400,3 +400,217 @@ def test_hidden_page_answers(client):
     r = now["result"]
     assert now["status"] == "completed" and r["meta"]["refused"] == {} and r["meta"]["detail"]["fh_strength"]["fair"] == 1  # the made world has a market and nothing else
     assert r["tables"]["fh_what"][0]["name"] == "The market" and "stand above noise" in r["meta"]["headline"]
+
+
+# --- Test: a factor of the reader's own --------------------------------------
+
+
+@pytest.fixture
+def desk(client, tmp_path, monkeypatch):
+    from app.services.factor_lab.core import ideas, own
+
+    monkeypatch.setattr(ideas, "DB_PATH", tmp_path / "ideas.sqlite")
+    monkeypatch.setattr(own, "market", market.market)
+    monkeypatch.setattr(own, "version", market.version)
+    own._MADE.clear()
+    ideas._file.cache_clear()
+    yield client
+    own._MADE.clear()
+
+
+def asked(client, payload: dict, card: str, **o) -> dict:
+    r = client.post(f"{BASE}/ask/{card}", json={"page": "test", "payload": {"dollars": 0, "cost": 0, **payload}, "options": o}).json()
+    assert "tables" in r, r
+    return r
+
+
+def test_a_formula_is_the_factor_it_spells(desk, world):
+    from app.services.factor_lab.core import own
+    from app.services.factor_lab.core.own import Design, Part
+
+    r = Recipe(dollars=0)
+    lib, text = own.make(Design((Part("lib", "mom_12"),), r)).built, own.make(Design((Part("formula", "delay(close, 21) / delay(close, 252) - 1"),), r)).built
+    assert np.allclose(lib.side()[-1000:], text.side()[-1000:]) and np.allclose(lib.side(), build.build(["mom_12"], r)["mom_12"].side())
+    turned = own.make(Design((Part("lib", "mom_12", -1),), r)).built
+    assert np.allclose(turned.side(), -lib.side(), atol=5e-4)  # the edges of groups fall one name apart
+    for bad, why in (("close[1]", "Look-ahead"), ("5", "same number"), ("nothing(close)", "formula")):
+        with pytest.raises(ValueError, match=why):
+            own.make(Design((Part("formula", bad),), r))
+
+
+def test_steps_by_hand():
+    from app.services.factor_lab.core import own
+    from app.services.factor_lab.core.own import Design
+
+    x = np.array([[1.0, 2, 3, 4, 100], [5, np.nan, 7, 8, 9]])
+    ok, days = np.ones(x.shape, bool), np.array([0, 30])
+    assert own.trimmed(x, Design((), trim="mad", trim_sd=3))[0, 4] == pytest.approx(3 + 3 * 1.4826)
+    assert own.trimmed(x, Design((), trim="sd", trim_sd=1))[0, 4] == pytest.approx(22 + np.std(x[0]))
+    assert own.trimmed(x, Design((), trim="share", trim_share=0.25))[0].tolist() == [2, 2, 3, 4, 4]
+    assert own.fill(x, ok, "last", days, 63, np.zeros(5, int))[1, 1] == 2 and np.isnan(own.fill(x, ok, "last", days, 20, np.zeros(5, int))[1, 1])
+    assert own.fill(x, ok, "sector", days, 63, np.array([0, 0, 0, 1, 1]))[1, 1] == 6  # the middle of 5 and 7
+    assert own.standard(x)[0] == pytest.approx((x[0] - 22) / x[0].std())
+    assert own.smoothed(np.array([[1.0], [3.0]]), np.array([0, 21]), 21)[1, 0] == pytest.approx(2)
+    assert own.shifts("month", 3) == [0, 7, 14] and own.shifts("day", 1) == [0]
+    assert build.edges(np.arange(10.0)[None], np.r_[np.ones(5), np.full(5, 9.0)][None], 2)[0].tolist() == [0] * 7 + [1] * 3  # the large half has its middle at 7
+
+
+def test_leans_are_gone_both_ways(world):
+    from app.services.factor_lab.core import own
+    from app.services.factor_lab.core.own import Design
+
+    at = np.array([700, 1200])
+    s = scores.Scores(world, at)
+    beta = s.window(252, scores.BETA)
+    x = own.scaled(beta + np.random.default_rng(2).normal(0, 0.3, beta.shape), "z", world.sectors)
+    line = own.taken_out(x, Design((), out="all"), s, None, np.isfinite(x))
+    assert abs(np.corrcoef(statements.ranks(beta)[1], line[1])[0, 1]) < 1e-9 and [line[1, world.sectors == k].mean() for k in range(3)] == pytest.approx([0] * 3, abs=1e-9)
+    groups = own.taken_out(x, Design((), out="beta", how="groups"), s, None, np.isfinite(x))
+    assert abs(np.corrcoef(beta[1], groups[1])[0, 1]) < 0.15 < np.corrcoef(beta[1], x[1])[0, 1]
+
+
+@pytest.mark.parametrize("mix", ["rank", "ic", "adds", "steps"])
+def test_no_design_sees_the_future(world, monkeypatch, mix):
+    from app.services.factor_lab.core import own
+    from app.services.factor_lab.core.own import Design, Part
+
+    d = Design((Part("lib", "mom_6"), Part("lib", "low_vol"), Part("formula", "zscore(roc(close, 20))")), Recipe(dollars=0, weight="score", breaks="large"), mix, "last", trim="mad", out="all", smooth=21)
+    cut = made(world.close[:1101].astype(float), sectors=3)
+    at = build.changes(cut.dates, "month")
+    at = at[at >= 60]
+    whole, part = own.prepare(d, world, at, own.no_files)[0], own.prepare(d, cut, at, own.no_files)[0]
+    assert np.isfinite(part[-1]).any() and np.allclose(whole, part, equal_nan=True)
+
+
+def test_random_factors_and_a_real_one():
+    from app.services.factor_lab.core import own
+
+    rng = np.random.default_rng(4)
+    group = np.tile(np.repeat(np.arange(5), 20), (120, 1))
+    noise = rng.normal(0, 0.05, group.shape)
+    mine, others = own.by_chance(group, noise + 0.01 * (group == 4), 4, 1000)
+    assert mine == pytest.approx((noise + 0.01 * (group == 4))[:, 80:].mean(1) - noise[:, :20].mean(1))
+    s = others.mean(1) / others.std(1)
+    assert abs(s.mean()) < 0.02 and (s < mine.mean() / mine.std()).mean() > 0.99
+    # a factor of random numbers beats 95 in 100 random ones five times in a hundred, not more
+    hits = 0
+    for k in range(200):
+        mine, others = own.by_chance(group, rng.normal(0, 0.05, group.shape), 4, 200, seed=k)
+        hits += (others.mean(1) / others.std(1) < mine.mean() / mine.std()).mean() > 0.95
+    assert hits <= 20
+
+
+def test_every_test_card_answers(desk, world):
+    mine = {"parts": "mom_12, low_vol 2", "formula": "0 - roc(close, 21)", "mix": "ic", "have": "mom_6, rev_1m"}
+    keys = {"ft_verdict", "ft_groups", "ft_growth", "ft_steps", "ft_random", "ft_alike", "ft_adds", "ft_names", "ft_agree", "ft_smooth", "ft_days", "ft_two", "ft_mixes", "ft_many"}
+    got = {k: asked(desk, mine, k, **({"list": "all"} if k == "ft_many" else {"shown": 5000} if k == "ft_names" else {})) for k in keys}
+    fields = {o["key"]: o["fields"] for f in desk.get(f"{BASE}/features").json()["features"] if f["id"] == "fatest" for o in f["outputs"]}
+    for k, r in got.items():
+        for t, rows in r["tables"].items():
+            assert rows and not set(fields[t]) - set(rows[0]), (k, t)
+    names = got["ft_names"]
+    assert names["detail"]["ft_names"]["all"] == pytest.approx(sum(r["made"] for r in names["tables"]["ft_names"])) and names["detail"]["ft_names"]["without"] < names["detail"]["ft_names"]["all"]
+    assert len(got["ft_mixes"]["tables"]["ft_mixes"]) == 5 + 3 and got["ft_two"]["detail"]["ft_two"]["of"] == 5
+    assert "nothing to be put together" in desk.post(f"{BASE}/ask/ft_mixes", json={"page": "test", "payload": {"dollars": 0}}).json()["detail"]
+    copy = asked(desk, {"formula": "delay(close, 21) / delay(close, 252)", "parts": " ;"}, "ft_alike")["detail"]["ft_alike"]
+    assert copy["closest"] == "Momentum, 12 months" and copy["by"] > 0.99  # the same thing under another name
+
+
+def test_verdicts():
+    from app.services.factor_lab.pages.trial import verdict
+
+    j = lambda yearly=0.08, net=0.07, luck=0.001, sure=0.99, near=0.2: {"gross": {"yearly": yearly}, "net": {"yearly": net, "luck": luck}, "near": {"name": "Value", "together": near}, "sure": sure, "tries": 3}
+    assert [verdict(x, f)[0] for x, f in ((j(), []), (j(), ["Worked in both halves"]), (j(sure=0.8), []), (j(near=-0.9), []), (j(net=-0.01), []), (j(luck=0.2), []), (j(yearly=-0.1), []))] == ["Works", "Shaky", "Too weak to tell", "A copy", "Gone after costs", "Too weak to tell", "Loses"]
+
+
+def test_tries_versions_and_following(desk):
+    import time
+
+    def run(**p):
+        got = desk.post(f"{BASE}/feature/fatest/jobs", json={"payload": {"dollars": 0, **p}}).json()
+        for _ in range(600):
+            now = desk.get(f"{BASE}/jobs/{got['job_id']}").json()
+            if now["status"] in ("completed", "failed"):
+                break
+            time.sleep(0.1)
+        assert now["status"] == "completed", now["error"]
+        return now["result"]["meta"]["detail"]["ft_verdict"]
+
+    first, again, other = run(), run(have="low_vol"), run(groups=3)
+    assert [first["tries"], again["tries"], other["tries"]] == [1, 1, 2]  # what it is judged against is not another factor
+    kept = desk.post(f"{BASE}/ideas", json={"name": " Mine ", "payload": {"groups": 3}}).json()
+    assert kept["name"] == "Mine" and kept["tries"] == 2 and run()["tries"] == 1  # the tries go with the idea, and the next one starts afresh
+    more = desk.put(f"{BASE}/ideas/{kept['id']}", json={"payload": {"groups": 10, "idea": kept["id"]}}).json()
+    assert more["version"] == 2 and more["versions"][0]["changed"] == [{"key": "groups", "was": 3, "now": 10}]
+    assert desk.put(f"{BASE}/ideas/{kept['id']}", json={"payload": {"groups": 10}}).json()["version"] == 2  # nothing changed, no version
+    assert desk.post(f"{BASE}/ideas/{kept['id']}/freeze").json()["frozen"] and desk.put(f"{BASE}/ideas/{kept['id']}", json={"payload": {"groups": 4}}).status_code == 409
+    assert "not in the prices yet" in desk.post(f"{BASE}/ask/ft_since", json={"page": "test", "payload": {"dollars": 0, "idea": kept["id"]}}).json()["detail"]
+    from app.services.factor_lab.core import ideas
+
+    with ideas.db() as con:
+        con.execute("UPDATE ideas SET frozen = ?", (pd.Timestamp("2020-01-06").timestamp(),))
+    assert asked(desk, {"idea": kept["id"]}, "ft_since")["detail"]["ft_since"]["days"] > 100
+    desk.delete(f"{BASE}/ideas/{kept['id']}")
+    assert desk.get(f"{BASE}/ideas").json()["ideas"] == [] and desk.post(f"{BASE}/ideas/{kept['id']}/restore").status_code == 200
+    assert desk.post(f"{BASE}/ideas", json={"name": " ", "payload": {}}).status_code == 422
+
+
+def test_scores_from_a_file(desk, world):
+    rng, days = np.random.default_rng(3), world.dates[::21]
+    x = pd.DataFrame(rng.normal(size=(len(days), 40)), index=days, columns=list(world.names[:40]))
+    long = x.rename_axis("Date").reset_index().melt("Date", var_name="Ticker", value_name="Score")
+    long["Date"] = long["Date"].dt.strftime("%Y-%m-%d")
+    text = long.to_csv(index=False) + "2020-01-01,NOBODY,1\nnever,N001,2\n2020-01-02,N001,high\n"
+    a = desk.post(f"{BASE}/files", files={"file": ("a.csv", text.encode())}).json()
+    assert a["kind"] == "scores" and a["names"] == 40 and a["problem_count"] == 3 and a["problems"][0]["row"] == len(long) + 2 and "NOBODY" in a["problems"][0]["why"]
+    b = desk.post(f"{BASE}/files", files={"file": ("b.csv", x.rename_axis("Date").to_csv().encode())}).json()
+    ask = lambda f: asked(desk, {"parts": " ;", "file": f["id"]}, "ft_groups")["tables"]["ft_groups"]
+    assert b["rows"] == a["rows"] and [r["yearly"] for r in ask(a)] == pytest.approx([r["yearly"] for r in ask(b)])
+    r = desk.post(f"{BASE}/files", files={"file": ("r.csv", b"Month,Return\n2020-01-31,1.5%\n2020-02-29,-0.5%\n")}).json()
+    assert r["kind"] == "returns" and r["rows"] == 2
+    from app.services.factor_lab.core import ideas
+
+    assert ideas.file(r["id"])["score"].tolist() == [0.015, -0.005]
+    assert "No column holds dates" in desk.post(f"{BASE}/files", files={"file": ("c.csv", b"a,b\nx,y\nz,w\n")}).json()["detail"]
+
+
+def test_handed_to_the_other_labs(desk, world, monkeypatch, tmp_path):
+    from app.services.factor_lab import send
+    from app.services.factor_lab.core import own
+    from app.services.factor_lab.core.own import Design, Part
+
+    r = Recipe(dollars=0)
+    for key, text in send.SPELLED.items():  # what Studio is told is the same ranking
+        a, b = own.make(Design((Part("lib", key),), r)), own.make(Design((Part("formula", text),), r))
+        x, y = statements.ranks(a.score[-1:])[0], statements.ranks(b.score[-1:])[0]
+        both = np.isfinite(x) & np.isfinite(y)
+        assert both.sum() > 100 and np.corrcoef(x[both], y[both])[0, 1] > 0.97, key
+    held = send.buys({"parts": "mom_12", "dollars": 0})
+    assert len(held) == 24 and sum(w for _, w in held) == pytest.approx(1)
+    csv = desk.post(f"{BASE}/scores", json={"to": "portfolio", "payload": {"dollars": 0}}).text.splitlines()
+    assert csv[0].startswith("name,") and len(csv) == 121
+    from app.services.studio_v3.core import store as studio
+
+    monkeypatch.setattr(studio, "DB_PATH", tmp_path / "studio.sqlite")
+    got = desk.post(f"{BASE}/send", json={"to": "studio", "name": "M", "payload": {"parts": "mom_12, low_vol -1", "neutral": "sector"}}).json()
+    spec = studio.get(got["strategy"])
+    assert "what is taken out" in got["said"] and "rank" in str(spec)
+    assert "cannot be written" in desk.post(f"{BASE}/send", json={"to": "studio", "payload": {"parts": "mom_left"}}).json()["detail"]
+
+
+def test_weights_by_value(desk, world, monkeypatch):
+    from app.services.factor_lab.core import own
+    from app.services.factor_lab.core.own import Design, Part
+
+    d = Design((Part("lib", "low_vol"),), Recipe(dollars=0, weight="value"))
+    monkeypatch.setattr(own, "source", lambda: None)
+    with pytest.raises(ValueError, match="company figures"):
+        own.make(d)
+    own._MADE.clear()
+    big = np.where(np.arange(120) == 0, 1e12, 1.0)
+    monkeypatch.setattr(own, "source", lambda: "made")
+    monkeypatch.setattr(own, "Statements", type("S", (), {"__init__": lambda s, m, at: setattr(s, "value", np.tile(big, (len(at), 1)))}))
+    b = own.make(d).built
+    k = int(np.flatnonzero(b.group[:, 0] == 4)[3])  # a change at which the giant is bought: the group is that name alone
+    s = b.starts[k] + len(world.dates) - len(b.dates)
+    assert b.returns[b.starts[k] + 1, 4] == pytest.approx(world.r[s + 1, 0], abs=1e-6)

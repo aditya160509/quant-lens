@@ -34,3 +34,55 @@
 .fa-came p span { padding: 2px 7px; border-radius: 5px; background: var(--hover); font-size: 12px; color: var(--text-2); }
 @media (max-width: 760px) { [data-lab="factors"] .pf-ctx .pf-desk { display: none; } }
 .pf-ctx .fa-tickers { width: min(320px, 60vw); height: 30px; }
+/* Test */
+.fa-recipe { flex-basis: 100%; display: grid; gap: 8px; }
+.fa-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fa-part { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding-inline: 10px 4px; border-radius: 7px; background: var(--fill); font-size: 13px; }
+.fa-part small { font-size: 12px; color: var(--text-3); }
+.fa-part input { width: 40px; height: 20px; padding: 0 4px; border: 0; border-radius: 4px; background: var(--fill-2); color: var(--text); font-size: 12px; text-align: right; }
+.fa-part button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 5px; background: none; color: var(--text-3); cursor: pointer; }
+.fa-part button:hover { background: var(--fill-2); color: var(--text); }
+.fa-parts select { width: auto; max-width: 260px; height: 28px; }
+.fa-formula { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; max-width: 760px; }
+.fa-naming { display: inline-flex; gap: 6px; align-items: center; }
+.fa-naming input { width: 200px; }
+.fa-problems { font-size: 12.5px; color: var(--text-2); }
+.fa-problems summary { cursor: pointer; }
+.fa-problems ul { margin: 6px 0 0; padding-left: 18px; max-height: 180px; overflow-y: auto; overscroll-behavior: contain; }
+.fa-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
+.fa-verdict b { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.fa-verdict[data-tone="up"] b { color: var(--up); }
+.fa-verdict[data-tone="down"] b { color: var(--down); }
+.fa-verdict span { font-size: 12.5px; color: var(--text-3); }
+.fa-checks { display: grid; margin: 12px 0 0; padding: 0; list-style: none; }
+.fa-checks li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+.fa-checks svg { align-self: center; color: var(--down); }
+.fa-checks li[data-ok="true"] svg { color: var(--up); }
+.fa-checks b { font-weight: 450; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.fa-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.fa-steps li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+.fa-steps li:first-child { border-top: 0; }
+.fa-steps b { font-weight: 500; }
+.fa-steps span { color: var(--text-2); }
+.fa-steps em { font-style: normal; color: var(--text-3); }
+.fa-many { display: grid; gap: 8px; margin-bottom: 12px; }
+.fa-many textarea { height: auto; padding: 8px 10px; font-family: var(--code); font-size: 12.5px; resize: vertical; }
+.fa-many span { display: flex; gap: 6px; }
+.fa-versions { padding: 16px; width: min(560px, calc(100vw - 24px)); }
+.fa-versions header { display: flex; align-items: center; justify-content: space-between; }
+.fa-versions h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.fa-versions ol { display: grid; gap: 4px; margin: 12px 0 0; padding: 0; list-style: none; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+.fa-versions ol > li { padding: 10px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+.fa-versions ol > li > div { display: flex; align-items: center; gap: 10px; }
+.fa-versions b { font-weight: 550; }
+.fa-versions div span { flex: 1; color: var(--text-3); }
+.fa-versions ul { margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-2); }
+@media (max-width: 760px) {
+  .fa-checks li { grid-template-columns: 16px minmax(0, 1fr); }
+  .fa-checks b { grid-column: 2; text-align: left; color: var(--text-3); }
+  .fa-steps li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .fa-steps span { grid-column: 1 / -1; grid-row: 2; }
+  .fa-part { height: 36px; } .fa-part button { width: 32px; height: 32px; } .fa-part input { height: 28px; font-size: 16px; }
+  .fa-many textarea, .fa-naming input { font-size: 16px; }
+  .fa-co span { max-width: 44vw; }
+}
