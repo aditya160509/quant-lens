@@ -61,12 +61,12 @@ export function RunStats({ result }: ViewProps) {
         {scope && spans.length > 1 ? <Segmented label="Dates" value={span} onChange={(v) => { const y = spans.find(([l]) => l === v)?.[1]; scope.setRange(y ? [t1 - y * 365.25 * DAY, t1] : null); }} options={spans.map(([l]) => ({ value: l, label: l }))} /> : null}
         <span className="rs-dates num">{whole ? null : `${start ?? first} to ${end ?? last}`}</span>
         <button type="button" className="btn sm ghost" aria-pressed={every} onClick={() => setEvery((v) => !v)}>Every statistic</button>
-        <button type="button" className="btn sm ghost" aria-label="Choose statistics" title="Choose statistics" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 300, y: r.bottom + 4 }); }}><Settings2 size={14} /></button>
+        <button type="button" className="btn sm ghost" aria-label="Choose statistics" title="Choose statistics" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 370, y: r.bottom + 4 }); }}><Settings2 size={14} /></button>
       </div>
       {slice.error && !whole ? <p className="st-skip" role="status">{(slice.error as Error).message}</p> : null}
       {every ? <div className="rs-all">{GROUPS.map((g) => <section key={g}><h4>{g}</h4><dl>{STATS.filter((d) => d.group === g && (d.key in values || d.key in m.metrics)).map((d) => cell(d.key))}</dl></section>)}{o.own.length ? <section><h4>Mine</h4><dl>{o.own.map((x) => cell(ownKey(x.name)))}</dl></section> : null}</div>
         : <dl className="rs-tiles">{picked.map(cell)}</dl>}
-      <PopMenu at={menu} onClose={() => setMenu(null)} width={300} sticky>
+      <PopMenu at={menu} onClose={() => setMenu(null)} width={370} sticky>
         <div className="rs-pick">
           <label className="as-switch">Range of each, 9 in 10<input type="checkbox" className="switch" checked={o.ranges} onChange={(e) => keep({ ranges: e.target.checked })} /></label>
           <Write names={Object.keys(m.metrics)} values={m.metrics} own={o.own} picked={picked} toggle={toggle} full={picked.length >= MAX_STATS} onKeep={(x) => { keep({ own: [...o.own.filter((y) => y.name !== x.name), x] }); if (!picked.includes(ownKey(x.name)) && picked.length < MAX_STATS) pick([...picked, ownKey(x.name)]); }} onForget={(name) => { keep({ own: o.own.filter((y) => y.name !== name) }); const left = picked.filter((k) => k !== ownKey(name)); pick(left.length ? left : DEFAULT_STATS); }} />

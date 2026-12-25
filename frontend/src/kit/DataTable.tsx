@@ -5,8 +5,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowDown, ArrowUp, ChevronRight, CircleDashed, Columns3, Download, GitCompareArrows, Link2, Pin, RotateCcw, Search, X } from "@/kit/icons";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, CircleDashed, Columns3, GitCompareArrows, Pin, RotateCcw, Search, X } from "@/kit/icons";
 import { Spark } from "@/charts/RankList";
+import { MenuRow } from "@/workspace/ui";
 import { downloadCsv, downloadXlsx } from "@/charts/export";
 import { MAX_COMPARE, openCompare, openQuickLook } from "./QuickLook";
 import { Snowflake } from "./Snowflake";
@@ -117,7 +118,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
   const { order: colOrder, hidden, pinned, widths, sort, density, tint } = view;
   const patch = (p: Partial<TableView>) => update((v) => ({ ...v, ...p }));
   const [query, setQuery] = useState("");
-  const [colQ, setColQ] = useState("");
+  const [colQ, setColQ] = useState(""), [openCol, setOpenCol] = useState<string | null>(null);
   const rows = useMemo(() => {
     const all = withPercentiles(source, view.pct);
     const q = query.trim().toLowerCase();
@@ -369,73 +370,68 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
           <Popover.Trigger asChild><button className="btn sm ghost" aria-label="Table options" data-hotkey="col" aria-keyshortcuts="F"><Columns3 size={13} />Columns</button></Popover.Trigger>
           <Popover.Portal container={typeof document === "undefined" ? undefined : document.querySelector<HTMLElement>(".ws")}>
             <Popover.Content className="tbl-pop" align="end" sideOffset={6} collisionPadding={12}>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 2, paddingBottom: 6 }}>
-                <button className="btn sm ghost" aria-pressed={tint} onClick={() => patch({ tint: !tint })}>Heat tint</button>
-                <button className="btn sm ghost" onClick={() => patch({ density: density === "compact" ? "comfortable" : "compact" })}>{density === "compact" ? "Comfortable" : "Compact"}</button>
-                <button className="btn sm ghost" onClick={() => void navigator.clipboard?.writeText(toMarkdown(cols, order2.map((i) => rows[i]))).then(() => toast.success("Table copied as Markdown"))}>Markdown</button>
-                <button className="btn sm ghost" onClick={() => downloadCsv(shownRows(), "table")}><Download size={11} />CSV</button>
-                {opts?.xlsx ? <button className="btn sm ghost" onClick={() => void downloadXlsx(shownRows(), "table", opts.xlsx as string)}><Download size={11} />Excel</button> : null}
-                <button className="btn sm ghost" onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => toast.success("Link copied"))}><Link2 size={11} />Link</button>
-                <button className="btn sm ghost" onClick={() => update(() => ({ ...EMPTY_VIEW, tint: opts?.tint === true, ...initial }))}><RotateCcw size={11} />Reset</button>
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingBottom: 6 }}>
-                <label className="xc"><span>Group by</span>
-                  <select value={view.groupBy ?? ""} onChange={(e) => patch({ groupBy: e.target.value || null })}>
-                    <option value="">None</option>
-                    {base.map((c) => <option key={c} value={c}>{label(c)}{numeric.has(c) ? " (quintiles)" : ""}</option>)}
-                  </select>
-                </label>
-                {view.groupBy ? <label className="xc"><span>Summary</span>
-                  <select value={view.summary} onChange={(e) => patch({ summary: e.target.value as TableView["summary"] })}>{["median", "mean", "sum"].map((f) => <option key={f} value={f}>{label(f)}</option>)}</select>
-                </label> : null}
-              </div>
-              <label className="dt-q" style={{ marginBottom: 6 }}><Search size={12} aria-hidden /><input type="search" placeholder="Find column" aria-label="Find column" value={colQ} onChange={(e) => setColQ(e.target.value)} /></label>
+              <label className="tp-line"><span>Group by</span>
+                <select value={view.groupBy ?? ""} onChange={(e) => patch({ groupBy: e.target.value || null })}>
+                  <option value="">None</option>
+                  {base.map((c) => <option key={c} value={c}>{label(c)}{numeric.has(c) ? " (fifths)" : ""}</option>)}
+                </select></label>
+              {view.groupBy ? <label className="tp-line"><span>Summary</span>
+                <select value={view.summary} onChange={(e) => patch({ summary: e.target.value as TableView["summary"] })}>{["median", "mean", "sum"].map((f) => <option key={f} value={f}>{label(f)}</option>)}</select></label> : null}
+              <label className="tp-line"><span>Close rows</span><input type="checkbox" className="switch" checked={density === "compact"} onChange={(e) => patch({ density: e.target.checked ? "compact" : "comfortable" })} /></label>
+              <label className="tp-line"><span>Heat tint</span><input type="checkbox" className="switch" checked={tint} onChange={(e) => patch({ tint: e.target.checked })} /></label>
+              <hr />
+              <label className="dt-q"><Search size={12} aria-hidden /><input type="search" placeholder="Find a column" aria-label="Find column" value={colQ} onChange={(e) => setColQ(e.target.value)} /></label>
               <div className="tp-list">
                 {[...new Set([...cols, ...hidden, ...autoHid])].filter((c) => !colQ || `${c} ${colLabel(c)}`.toLowerCase().includes(colQ.toLowerCase())).map((c) => (
-                  <div key={c} className="tp-term">
-                    <input type="checkbox" checked={cols.includes(c)} aria-label={`Show ${c}`} onChange={() => toggleCol(c)} />
-                    <span style={{ flex: 1 }}>{colLabel(c)}</span>
-                    {numeric.has(c) ? (
-                      <>
-                        <select aria-label={`${label(c)} scale`} value={view.pct[c] ?? ""} onChange={(e) => { const { [c]: _, ...rest } = view.pct; void _; patch({ pct: e.target.value ? { ...rest, [c]: e.target.value as "all" | "sector" } : rest }); }}>
+                  <div key={c} className="tp-c">
+                    <div className="tp-term">
+                      <input type="checkbox" checked={cols.includes(c)} aria-label={`Show ${c}`} onChange={() => toggleCol(c)} />
+                      <button type="button" className="tp-name" aria-expanded={openCol === c} onClick={() => setOpenCol(openCol === c ? null : c)}><span>{colLabel(c)}</span>{view.pct[c] || view.num?.[c] || view.fmt[c] ? <i aria-label="Changed" /> : null}<ChevronRight size={11} aria-hidden /></button>
+                      <button type="button" className="icon-btn" aria-pressed={pinned.includes(c)} aria-label={`Pin ${label(c)}`} title="Keep at the left" onClick={() => patch({ pinned: pinned.includes(c) ? pinned.filter((x) => x !== c) : [...pinned, c] })}><Pin size={12} weight={pinned.includes(c) ? "fill" : "regular"} /></button>
+                    </div>
+                    {openCol === c ? <div className="tp-set">
+                      {numeric.has(c) ? <>
+                        <label className="tp-line"><span>Shows</span><select aria-label={`${label(c)} scale`} value={view.pct[c] ?? ""} onChange={(e) => { const { [c]: _, ...rest } = view.pct; void _; patch({ pct: e.target.value ? { ...rest, [c]: e.target.value as "all" | "sector" } : rest }); }}>
                           <option value="">Value</option><option value="all">%ile of shown</option>{base.includes("sector") ? <option value="sector">%ile of sector</option> : null}
-                        </select>
-                        <select aria-label={`${label(c)} number format`} value={view.num?.[c]?.style ?? ""} onChange={(e) => { const { [c]: _, ...rest } = view.num ?? {}; void _; patch({ num: e.target.value ? { ...rest, [c]: { style: e.target.value as NumFmt["style"], dp: e.target.value === "compact" ? 1 : 2 } } : rest }); }}>
+                        </select></label>
+                        <label className="tp-line"><span>Written as</span><select aria-label={`${label(c)} number format`} value={view.num?.[c]?.style ?? ""} onChange={(e) => { const { [c]: _, ...rest } = view.num ?? {}; void _; patch({ num: e.target.value ? { ...rest, [c]: { style: e.target.value as NumFmt["style"], dp: e.target.value === "compact" ? 1 : 2 } } : rest }); }}>
                           {NUMS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                        </select>
-                        {view.num?.[c] ? <input className="input num" style={{ width: 40, height: 24 }} type="number" min={0} max={6} aria-label={`${label(c)} decimals`} value={view.num[c].dp} onChange={(e) => patch({ num: { ...view.num, [c]: { ...view.num![c], dp: Math.max(0, Math.min(6, Number(e.target.value))) } } })} /> : null}
-                        <select aria-label={`${label(c)} format`} value={view.fmt[c]?.mode ?? ""} onChange={(e) => { const { [c]: _, ...rest } = view.fmt; void _; patch({ fmt: e.target.value ? { ...rest, [c]: { mode: e.target.value as Fmt["mode"], op: ">", value: view.fmt[c]?.value ?? 0 } } : rest }); }}>
+                        </select></label>
+                        {view.num?.[c] ? <label className="tp-line"><span>Decimals</span><input className="input num" type="number" min={0} max={6} aria-label={`${label(c)} decimals`} value={view.num[c].dp} onChange={(e) => patch({ num: { ...view.num, [c]: { ...view.num![c], dp: Math.max(0, Math.min(6, Number(e.target.value))) } } })} /></label> : null}
+                        <label className="tp-line"><span>Drawn as</span><select aria-label={`${label(c)} format`} value={view.fmt[c]?.mode ?? ""} onChange={(e) => { const { [c]: _, ...rest } = view.fmt; void _; patch({ fmt: e.target.value ? { ...rest, [c]: { mode: e.target.value as Fmt["mode"], op: ">", value: view.fmt[c]?.value ?? 0 } } : rest }); }}>
                           {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                        </select>
+                        </select></label>
                         {view.fmt[c]?.mode === "rank" ? (
-                          <>
+                          <div className="tp-line">
                             <select aria-label="Top or bottom" value={view.fmt[c].op} onChange={(e) => patch({ fmt: { ...view.fmt, [c]: { ...view.fmt[c], op: e.target.value as ">" | "<" } } })}><option value=">">Top</option><option value="<">Bottom</option></select>
-                            <input className="input num" style={{ width: 52, height: 24 }} type="number" min={1} aria-label="N" value={view.fmt[c].value || 10} onChange={(e) => patch({ fmt: { ...view.fmt, [c]: { ...view.fmt[c], value: Number(e.target.value) } } })} />
-                          </>
+                            <input className="input num" type="number" min={1} aria-label="N" value={view.fmt[c].value || 10} onChange={(e) => patch({ fmt: { ...view.fmt, [c]: { ...view.fmt[c], value: Number(e.target.value) } } })} />
+                          </div>
                         ) : view.fmt[c]?.mode === "rule" ? (
-                          <>
+                          <div className="tp-line">
                             <select aria-label="Rule" value={view.fmt[c].op} onChange={(e) => patch({ fmt: { ...view.fmt, [c]: { ...view.fmt[c], op: e.target.value as ">" | "<" } } })}><option value=">">&gt;</option><option value="<">&lt;</option></select>
-                            <input className="input num" style={{ width: 64, height: 24 }} type="number" aria-label="Rule value" value={view.fmt[c].value ?? 0} onChange={(e) => patch({ fmt: { ...view.fmt, [c]: { ...view.fmt[c], value: Number(e.target.value) } } })} />
-                          </>
+                            <input className="input num" type="number" aria-label="Rule value" value={view.fmt[c].value ?? 0} onChange={(e) => patch({ fmt: { ...view.fmt, [c]: { ...view.fmt[c], value: Number(e.target.value) } } })} />
+                          </div>
                         ) : null}
-                      </>
-                    ) : null}
-                    <button className="btn sm ghost" aria-pressed={pinned.includes(c)} aria-label={`Pin ${label(c)}`} onClick={() => patch({ pinned: pinned.includes(c) ? pinned.filter((x) => x !== c) : [...pinned, c] })}><Pin size={11} /></button>
-                    <button className="btn sm ghost" aria-label="Move left" onClick={() => move(c, -1)}><ArrowUp size={11} /></button>
-                    <button className="btn sm ghost" aria-label="Move right" onClick={() => move(c, 1)}><ArrowDown size={11} /></button>
+                      </> : null}
+                      <div className="tp-line"><span>Place</span><span className="tp-two"><button type="button" className="icon-btn" aria-label="Move left" title="Move left" onClick={() => move(c, -1)}><ArrowLeft size={13} /></button><button type="button" className="icon-btn" aria-label="Move right" title="Move right" onClick={() => move(c, 1)}><ArrowRight size={13} /></button></span></div>
+                    </div> : null}
                   </div>
                 ))}
               </div>
+              <hr />
+              <MenuRow label="Copy" items={[["Markdown", () => void navigator.clipboard?.writeText(toMarkdown(cols, order2.map((i) => rows[i]))).then(() => toast.success("Copied"))], ["Link", () => void navigator.clipboard?.writeText(window.location.href).then(() => toast.success("Link copied"))]]} />
+              <MenuRow label="Export" items={[["CSV", () => downloadCsv(shownRows(), "table")], opts?.xlsx ? ["Excel", () => void downloadXlsx(shownRows(), "table", opts.xlsx as string)] : null]} />
+              <button type="button" className="btn sm ghost tp-reset" onClick={() => update(() => ({ ...EMPTY_VIEW, tint: opts?.tint === true, ...initial }))}><RotateCcw size={12} />Reset</button>
               {viewKey ? (
-                <div style={{ display: "grid", gap: 4, paddingTop: 8 }}>
+                <div style={{ display: "grid", gap: 4 }}>
                   <div style={{ display: "flex", gap: 4 }}>
-                    <input className="input" style={{ flex: 1, height: 26 }} placeholder="View name" aria-label="View name" value={viewName} onChange={(e) => setViewName(e.target.value)} />
+                    <input className="input sm" style={{ flex: 1 }} placeholder="Name this view" aria-label="View name" value={viewName} onChange={(e) => setViewName(e.target.value)} />
                     <button type="button" className="pill" aria-pressed={everywhere} onClick={() => setEverywhere(!everywhere)}>All tables</button>
                     <button type="button" className="btn sm" disabled={!viewName.trim()} onClick={() => { saved.save({ name: viewName.trim(), scope: everywhere ? "all" : "here", key: viewKey, view }); toast.success(`View "${viewName.trim()}" saved`); setViewName(""); }}>Save</button>
                   </div>
                   {saved.views.filter((v) => v.scope === "all" || v.key === viewKey).map((v) => (
                     <div key={v.id} style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                      <button type="button" className="btn sm ghost" style={{ flex: 1, justifyContent: "flex-start" }} onClick={() => update(() => ({ ...EMPTY_VIEW, ...v.view }))}>{v.name}{v.scope === "all" ? " · all tables" : ""}</button>
+                      <button type="button" className="btn sm ghost" style={{ flex: 1, justifyContent: "flex-start" }} onClick={() => update(() => ({ ...EMPTY_VIEW, ...v.view }))}>{v.name}{v.scope === "all" ? ", all tables" : ""}</button>
                       <button type="button" className="btn sm ghost" aria-label={`Delete ${v.name}`} onClick={() => saved.remove(v.id)}><X size={11} /></button>
                     </div>
                   ))}

@@ -1309,7 +1309,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
             {paperRun ? <>
               <p>v{paperRun.version} on paper since {paperRun.from}{paperRun.backdated ? " (backdated)" : ""}</p>
               <button className="btn sm" onClick={() => { if (window.confirm(`Stop v${paperRun.version} on paper and close its paper positions?`)) paperAct("/paper/stop", { version: paperRun.version }, "Paper stopped"); }}>Stop and flatten</button>
-              <DatePick label="Debug a paper day" empty="Debug a paper day" value="" min={paperRun.from} onChange={(date) => { if (date) { setPaperOpen(false); setPanelOpen(true); setTab("debug"); debug({ date }); } }} />
+              <DatePick label="Debug a paper day" empty={null} placeholder="Debug a paper day" value="" min={paperRun.from} onChange={(date) => { if (date) { setPaperOpen(false); setPanelOpen(true); setTab("debug"); debug({ date }); } }} />
             </> : <button className="btn sm primary" disabled={!version} onClick={() => paperAct("/freeze", { version }, `v${version} frozen to paper`)}>Freeze v{version ?? ""} to paper</button>}
             <Link className="btn sm ghost" href="/studio/live">Open Live</Link>
           </div> : null}

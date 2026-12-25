@@ -522,7 +522,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
           <button type="button" className="ch-btn" aria-pressed={view.blind} title="Hide the bars and trades that have not happened yet" onClick={() => setV({ blind: !view.blind })}>Blind</button>
           {onExit ? <button type="button" className="ch-btn" aria-label="Stop replay" title="Stop replay" onClick={onExit}><X size={15} /></button> : null}
         </>}
-        <DatePick sm label="Go to date" title="Go to date" empty="Go to" min={bars[0]?.time} max={bars.at(-1)?.time} value={pausedAt ?? ""} onChange={(d) => {
+        <DatePick sm label="Go to date" title="Go to date" empty={null} placeholder="Go to" min={bars[0]?.time} max={bars.at(-1)?.time} value={pausedAt ?? ""} onChange={(d) => {
           if (!d) return; if (replaying) { onGo(d); return; }
           const r = chart?.getVisibleRange(), t = ms(d); if (r) { const w = (r.to - r.from) / 2; chart!.setVisibleRange({ from: t - w, to: t + w }); }
         }} />

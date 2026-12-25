@@ -20,11 +20,11 @@ export function readDate(text: string): string | null {
 }
 
 /** A date field: a button that opens a month calendar. A date can be typed, picked or reached with the arrow keys. `empty` names what no date means; without it a date is always needed. */
-export function DatePick({ value, onChange, min, max, label, empty = "Latest", sm, disabled, title }: { value: string; onChange: (v: string) => void; min?: string; max?: string; label: string; empty?: string | null; sm?: boolean; disabled?: boolean; title?: string }) {
+export function DatePick({ value, onChange, min, max, label, empty = "Latest", placeholder = "Pick a date", sm, disabled, title }: { value: string; onChange: (v: string) => void; min?: string; max?: string; label: string; empty?: string | null; /** What the button says while a needed date is not set. */ placeholder?: string; sm?: boolean; disabled?: boolean; title?: string }) {
   const [open, setOpen] = useState(false), was = useRef(false), trigger = useRef<HTMLButtonElement>(null);
   return <>
     <button ref={trigger} type="button" className={`dp-btn${sm ? " sm" : ""}`} aria-label={value ? `${label}, ${shown(value)}` : label} title={title} aria-haspopup="dialog" aria-expanded={open} data-state={open ? "open" : "closed"} data-set={!!value} disabled={disabled}
-      onPointerDown={() => { was.current = open; }} onClick={() => { setOpen(!was.current); was.current = false; }}><CalendarDays size={14} aria-hidden />{value ? shown(value) : empty ?? "Pick a date"}</button>
+      onPointerDown={() => { was.current = open; }} onClick={() => { setOpen(!was.current); was.current = false; }}><CalendarDays size={14} aria-hidden />{value ? shown(value) : empty ?? placeholder}</button>
     {open ? <Calendar from={trigger.current!} close={(focus) => { setOpen(false); if (focus) trigger.current?.focus({ preventScroll: true }); }} {...{ value, onChange, min, max, label, empty }} /> : null}
   </>;
 }
@@ -37,7 +37,7 @@ function Calendar({ from, close, value, onChange, min, max, label, empty }: { fr
   const cells = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => iso(new Date(y, month.getMonth(), i + 1)))];
   const years = { a: min ? parse(min).getFullYear() : Math.min(1990, y), b: max ? parse(max).getFullYear() : Math.max(new Date().getFullYear(), y) };
   const stop = max && max < now ? max : now, back = (n: number) => { const e = parse(stop); return iso(new Date(e.getFullYear() - n, e.getMonth(), e.getDate())); };
-  const quick = ([["1 year", back(1)], ["3 years", back(3)], ["5 years", back(5)], ["10 years", back(10)]] as const).filter(([, s]) => ok(s));
+  const quick = ([["1Y", back(1)], ["3Y", back(3)], ["5Y", back(5)], ["10Y", back(10)]] as const).filter(([, s]) => ok(s));
   // In the top layer, so nothing it opens from can clip or cover it. The browser closes it on Escape and on a press outside.
   useLayoutEffect(() => {
     const el = box.current!; el.showPopover?.(); place(from.getBoundingClientRect(), el);

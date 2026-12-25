@@ -279,6 +279,7 @@ body:has(.ws)::before, body:has(.ws)::after { content: none; }
 .btn.icon { width: 30px; padding: 0; justify-content: center; }
 .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
 .btn.sm.icon { width: 28px; padding: 0; }
+@media (hover: none) { .btn .kbd { display: none; } }
 .btn.primary .kbd { background: none; box-shadow: none; color: inherit; opacity: 0.55; }
 /* A bare icon that can be pressed. No weight of its own, so any panel can size it. */
 :where(.icon-btn) { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--text-3); transition: color 0.12s, background-color 0.12s; }
@@ -421,6 +422,7 @@ select.input.input { padding-right: 26px; }
 .range::-moz-range-track { height: 4px; border-radius: 4px; background: var(--line-2); } .range::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--accent); } .range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: white; box-shadow: 0 0 0 1px var(--line-3); }
 .range:active::-webkit-slider-thumb { transform: scale(1.12); }
 .range::-webkit-slider-thumb { transition: transform 0.12s; -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: white; box-shadow: 0 0 0 1px var(--line-3), 0 1px 3px oklch(0 0 0 / 0.35); }
+.tokens:is(button) { background: var(--fill); } .tokens:is(button):hover { background: var(--fill-2); }
 .tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; padding: 4px; border-radius: var(--r); background: var(--fill); }
 .tokens:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--text) 35%, transparent); }
 .tokens input { flex: 1; min-width: 80px; height: 22px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 0 4px; }
@@ -944,3 +946,4 @@ nav.island { container-type: inline-size; }
 /* Menus: one frosted surface, no lines inside unless they separate a different kind of action. */
 .pop, .dv-menu { border-radius: 12px; padding: 5px; background: color-mix(in oklab, var(--panel) 82%, transparent); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }
 .pop .item { height: 30px; border-radius: 7px; }
+@media (prefers-reduced-motion: reduce) { .pop, .popover, .tbl-pop, .dp-pop, .dv-menu, .menu, .cmdk, .glass-bar { animation: none; } :where(.btn, .rh-btn, .tr-chip button, .lk-inks > *):active { transform: none !important; } }

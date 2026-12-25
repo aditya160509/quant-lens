@@ -158,3 +158,15 @@ Every image in `avoid/` of [product-design-rules](https://github.com/smmd999/pro
 - Layout: no empty boxes, oversized buttons or panels that only list shortcuts (4, 13, 24, 25). A page with nothing to set gets the full width.
 - Art: no hand-drawn SVG scenes, decorative icons or soft gradients behind a page (5, 8, 9, 25).
 - Buttons: a toolbar shows the few actions used all the time; the rest sit in one menu by purpose. Never two buttons where one menu does. The highlight in menus, sidebars and toolbars slides (`--glide` in workspace.css); give a new one the same treatment, not its own hover.
+
+## Controls
+
+One look for each kind of control, in `workspace.css`. Use these before writing a new one.
+
+- What can be pressed shows it. A filled control opens or does something, an underline goes somewhere, plain words are facts. A state is a word with a 7px dot, never a coloured chip.
+- Fills are `--fill`, `--fill-2` (hover, open) and `--fill-3` (pressed): a tint of the text colour, right on any surface in both themes. No outline on a control.
+- Heights: 32px in a form, 28px (`sm`) in a card, 26px in the run header.
+- Choices: a plain `<select>`; the page draws its list. Dates: `DatePick` (`sm`, `empty={null}` where a date is always needed). Never `type="date"`.
+- Menus: `PopMenu` with `MenuItem`; small choices of one kind go on one line with `MenuRow`. A menu of settings is `Pop` with `panel`. All open inside the window, close on Escape, an outside press or a scroll, and give focus back.
+- How a chart is drawn belongs to its reader: "Lines and axis" in a card's menu sets colour, stroke, axis ends and one line across any `TimeSeries`, kept with the card.
+- Long text a reader can change is text until it is pressed, then a field in the same place and size.

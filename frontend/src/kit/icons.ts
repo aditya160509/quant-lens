@@ -12,6 +12,8 @@ export { ArrowDown } from "@phosphor-icons/react/dist/csr/ArrowDown";
 export { ArrowLineDown as ArrowDownToDot } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 export { ArrowLineDown as ArrowDownToLine } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 export { ArrowUp } from "@phosphor-icons/react/dist/csr/ArrowUp";
+export { ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+export { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 export { ArrowLineUp as ArrowUpFromDot } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 export { ArrowsLeftRight as ArrowLeftRight } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 export { ArrowUpRight } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
