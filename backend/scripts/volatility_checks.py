@@ -99,10 +99,9 @@ def har_equals_statsmodels():
 
 @check
 def states_equal_hmmlearn():
-    from hmmlearn.hmm import GaussianHMM
-
     from app.services.shared import regimes
     from app.services.vol_lab.core import states
+    from hmmlearn.hmm import GaussianHMM
 
     x = states.inputs(subject("SPY"))[["fast", "falls"]]
     v = ((x - x.mean()) / x.std(ddof=0)).to_numpy(float)
