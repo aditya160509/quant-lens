@@ -6,8 +6,10 @@ import { Command } from "cmdk";
 import { Check, ChartLine, Filter, PanelRightOpen, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { Monogram, openQuickLook, useQuickLook } from "@/kit/QuickLook";
 import { fetchLookup, searchSymbols, usePopular, useSavedScreens, type SymbolHit } from "@/kit/QuickLookData";
+import { sum } from "@/kit/sum";
 import { useStudies } from "@/modules/research/store";
 import { Chip, Tooltip } from "@/workspace/ui";
 import type { PaletteItem } from "@/workspace/WorkspaceShell";
@@ -57,7 +59,7 @@ export function SearchOverlay({ open, onOpenChange, items, themeClass, className
 
   useEffect(() => { if (open) { setText(""); setExchange(null); setTab("all"); setValue(""); } }, [open]);
 
-  const typing = q.length > 0 || exchange !== null;
+  const typing = q.length > 0 || exchange !== null, total = sum(text), answer = total === null ? "" : total.toLocaleString("en-US", { maximumFractionDigits: Math.abs(total) < 1 ? 6 : 2 });
   const symbols: SymbolHit[] = useMemo(() => {
     if (typing) return found.data?.results ?? [];
     const pop = popular.data?.results ?? [];
@@ -101,7 +103,7 @@ export function SearchOverlay({ open, onOpenChange, items, themeClass, className
 
   const showSymbols = wantSymbols && symbols.length > 0;
   const shownSymbols = tab === "all" ? symbols.slice(0, 8) : symbols;
-  const empty = !(showSymbols || (["all", "screens"].includes(tab) && savedScreens.length) || (["all", "runs"].includes(tab) && runs.length) || (["all", "actions"].includes(tab) && actions.length));
+  const empty = !(answer || showSymbols || (["all", "screens"].includes(tab) && savedScreens.length) || (["all", "runs"].includes(tab) && runs.length) || (["all", "actions"].includes(tab) && actions.length));
   const loading = wantSymbols && (typing ? found.isFetching && !found.data : popular.isLoading);
 
   return (
@@ -122,6 +124,7 @@ export function SearchOverlay({ open, onOpenChange, items, themeClass, className
         </div>
       ) : null}
       <Command.List>
+        {answer ? <Command.Group heading="Sum"><Command.Item value="sum" onSelect={() => { void navigator.clipboard?.writeText(String(total)); close(); toast.success(`Copied ${answer}`); }} className="so-item"><span className="so-nm num">{answer}</span></Command.Item></Command.Group> : null}
         {loading ? <div className="so-state" role="status">Searching</div> : null}
         {found.error && typing ? <div className="so-state err" role="alert">{(found.error as Error).message}</div> : null}
         {!loading && empty ? <Command.Empty>{typing ? "No matches" : "Nothing yet"}</Command.Empty> : null}

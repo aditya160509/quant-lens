@@ -46,13 +46,13 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 95 | 5 | 0 | 7 |
+| Second pass | 97 | 3 | 0 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 217 | 9 | 0 | 21 |
+| **Total** | 219 | 7 | 0 | 21 |
 
 ## Next
 
-The second pass (PF-200 on) is built. Nine of its items are partly done; each says what is left. The largest:
+The second pass (PF-200 on) is built. What is left of it is partly done; each says what is left. The largest:
 
 1. What your sizes did against the sizes your views asked for (PF-216). Every change of a view is now kept, so this can be judged once there are some months of them.
 2. The line held and the line tried together on every chart (PF-296). The Try page draws both; other pages show the trial alone.
@@ -252,13 +252,13 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-200 **Top** Own pages: any cards from any page, placed and sized by hand, named, started from a template; one period, portfolio and benchmark for the page, or its own for a card (Portfolio Performance has 48 widgets free; Koyfin; portfolio-lab.net. Reuse Studio's card layouts)
 - [x] PF-201 **Top** Own measures: a formula over any figure, then used as a headline, a column, a limit and an aim for Construct (Stock Rover Premium Plus; Koyfin custom formulas, all in Premium $79 a month; testfolio My Metrics, Pro. Reuse Optimise's formula engine)
 - [x] PF-202 **Top** Slice everything: one filter (holding, account, group, tag, age of the lot) that every card on the page follows, grouped by up to two things (Capitally $7 to $27 a month)
-- [ ] PF-203 Saved views: filter, period, benchmark, columns and grouping under a name in the menu, opened with a key (Capitally bookmarks) **Partly** Left: the period and the columns in a kept view (filter, benchmark and the key work)
+- [x] PF-203 Saved views: filter, period, benchmark, columns and grouping under a name in the menu, opened with a key (Capitally bookmarks)
 - [x] PF-204 Up to ten benchmarks at once: symbols, blends, own portfolios, inflation, cash plus a spread (Capitally, paid plans)
 - [x] PF-205 Any return with something taken off it: inflation, cash or a benchmark, with every deposit deflated on its own day (Capitally, Discount by)
 - [x] PF-206 Any period: two dates, named periods of your own, or a stretch dragged on any chart that the whole page follows (Studio's Backtest has the drag; portfolio-lab.net has return between two dates)
 - [x] PF-207 **Top** Try it in a copy: every change to a portfolio made in a scratch copy with a list of the changes and all figures before and after, then kept or thrown away (Capitally project copies; Novus and FactSet PM Hub)
 - [x] PF-208 Undo and redo for everything, and the portfolio as it stood on any day (Capitally)
-- [ ] PF-209 Portfolio actions and a calculator in the search box, and a key for each main action (Capitally v2.74) **Partly** Left: the calculator in the search box
+- [x] PF-209 Portfolio actions and a calculator in the search box, and a key for each main action (Capitally v2.74)
 - [x] PF-210 Own presets for costs, tax, limits and methods, and defaults for each new portfolio (Venn Portfolio Policy; ArthaPilot)
 - [x] PF-211 Tables that work like a sheet: search with wildcards and minus, colours by size, small charts in cells, totals that follow the filter (Capitally v2.72; Koyfin)
 - [x] PF-212 Marks on the value line: trades, rebalances with their orders, deposits and your own notes (EuroFolio; Portfolio Performance)

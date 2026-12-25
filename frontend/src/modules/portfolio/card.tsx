@@ -6,6 +6,8 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { syncPart } from "@/modules/research/cardSync";
 import type { Item } from "@/modules/research/layouts";
+import { useLens } from "@/modules/research/OutputCard";
+import { useExplore } from "@/modules/research/outputs/explore";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import { CardSettings, type Opt } from "@/modules/studio/views/validate/card";
 import { call } from "./api";
@@ -35,11 +37,21 @@ export const useTrial = create<{ on: string | null; show: (id: string | null) =>
 export const draftOf = (id: string | null, on: string | null, mine: Record<string, Values>) => (id && on === id ? String(mine[`${id}:whatif`]?.weights ?? "") : "");
 /** What to show of a portfolio on every page: the holdings that pass, and what to compare them with. */
 export type Slice = { group?: string[]; account?: string[]; tag?: string[]; ref?: string[]; age?: string[]; against?: string; since?: string; until?: string; as_of?: string };
-type Views = { /** Every sum as a share of the portfolio. */ hide: boolean; setHide: (hide: boolean) => void; now: Record<string, Slice>; kept: { name: string; slice: Slice }[]; set: (id: string, s: Slice) => void; keep: (name: string, s: Slice) => void; forget: (name: string) => void };
+/** How the cards are set: period, grouping, columns, the view each one is in. */
+export type Look = { mine: Record<string, Values>; lens: Record<string, string>; configs: Record<string, unknown> };
+const general = (k: string) => !k.includes(":"), ours = (k: string) => /^((log|look):)?pf/.test(k), some = <T,>(o: Record<string, T>, on: (k: string) => boolean) => Object.fromEntries(Object.entries(o).filter(([k]) => on(k)));
+export const lookNow = (): Look => ({ mine: some(useSettings.getState().mine, general), lens: some(useLens.getState().lens, ours), configs: some(useExplore.getState().configs, ours) });
+/** Puts the cards back as they were kept. What belongs to one portfolio, or to a page of the reader's own, stays. */
+export const putLook = (l: Look) => {
+  useSettings.setState((s) => ({ mine: { ...some(s.mine, (k) => !general(k)), ...l.mine } }));
+  useLens.setState((s) => ({ lens: { ...some(s.lens, (k) => !ours(k)), ...l.lens } }));
+  useExplore.setState((s) => ({ configs: { ...some(s.configs, (k) => !ours(k)), ...(l.configs as typeof s.configs) } }));
+};
+type Views = { /** Every sum as a share of the portfolio. */ hide: boolean; setHide: (hide: boolean) => void; now: Record<string, Slice>; kept: { name: string; slice: Slice; look?: Look }[]; set: (id: string, s: Slice) => void; keep: (name: string, s: Slice) => void; forget: (name: string) => void };
 export const useSlices = create<Views>()(persist((set) => ({
   hide: false, setHide: (hide) => set({ hide }), now: {}, kept: [],
   set: (id, slice) => set((s) => ({ now: { ...s.now, [id]: slice } })),
-  keep: (name, slice) => set((s) => ({ kept: [...s.kept.filter((k) => k.name !== name), { name, slice }].slice(-30) })),
+  keep: (name, slice) => set((s) => ({ kept: [...s.kept.filter((k) => k.name !== name), { name, slice, look: lookNow() }].slice(-30) })),
   forget: (name) => set((s) => ({ kept: s.kept.filter((k) => k.name !== name) })),
 }), { name: "portfolio-slices", storage: createJSONStorage(() => localStorage) }));
 syncPart("portfolio_views", { get: () => useSlices.getState().kept, set: (kept: never) => useSlices.setState({ kept }), subscribe: useSlices.subscribe, empty: (v: unknown[]) => !v.length });
