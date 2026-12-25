@@ -80,7 +80,7 @@ def together(c: Ctx, o: dict) -> Answer:
             a.tables.setdefault("together", []).append({"a": g[i][1].name, "b": g[j][1].name, "correlation": corr[i, j], "alike": same, "cancels": meet, "verdict": says})
     a.tables["together"].sort(key=lambda x: -x["correlation"])
     years = len(c.dates) / 252
-    a.detail = {"apart": apart / years, "netted": netted / years, "share": 1 - netted / apart if apart else 0.0, "saved": (apart - netted) / years * o["cost"] / 1e4 * c.book.value, "saved_share": (apart - netted) / years * o["cost"] / 1e4, "cost": o["cost"]}
+    a.detail = {"apart": apart / years, "netted": netted / years, "share": 1 - netted / apart if apart else 0.0, "saved": (apart - netted) / years * o["cost"] / 1e4 * c.book.value, "cost": o["cost"], "members": [{"id": x.ref[2:].split("@")[0], "weight": w} for w, x in g]}
     return a
 
 

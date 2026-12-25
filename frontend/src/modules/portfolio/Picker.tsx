@@ -1,8 +1,9 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { useActive, useCards } from "./api";
+import toast from "react-hot-toast";
+import { call, useActive, useCards, useDo, type Saved } from "./api";
 
 /** The portfolio every page follows. One that was deleted gives way to the newest. */
 export function useChosen() {
@@ -12,7 +13,14 @@ export function useChosen() {
 
 /** Keeps the chosen portfolio in the address as `?p=`, so any link opens the same one, and follows a link that names another. */
 export function Follow() {
-  const { id, set } = useActive(), cards = useCards().data, asked = useSearchParams()?.get("p") ?? null, path = usePathname(), seen = useRef<string | null>(null);
+  const { id, set } = useActive(), cards = useCards().data, query = useSearchParams(), asked = query?.get("p") ?? null, path = usePathname(), seen = useRef<string | null>(null), router = useRouter(), { fresh } = useDo();
+  // A link to a run of Studio's old Portfolio page opens the portfolio that run was about.
+  const old = path === "/portfolio" ? query?.get("run") ?? null : null, opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!old || opened.current === old) return;
+    opened.current = old;
+    void call<Saved>("POST", `/portfolios/from-run/${encodeURIComponent(old)}`).then(async (p) => { await fresh(); router.replace(`/portfolio/construct?p=${p.id}`); }, (e: Error) => { toast.error(e.message); router.replace("/portfolio"); });
+  }, [old, router, fresh]);
   useEffect(() => {
     if (!cards) return;
     const known = (x: string | null) => Boolean(x && cards.some((c) => c.id === x));

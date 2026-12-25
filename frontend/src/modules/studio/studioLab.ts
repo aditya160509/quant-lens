@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { Blend, Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
+import { Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
 import { STUDIO_BASE } from "./base";
 import { StudioContext, StrategiesPicker, StrategyPicker } from "./RunHeader";
 import { isNum, pct } from "@/modules/research/format";
@@ -19,7 +19,6 @@ const CATALOG: Record<string, FeatureMeta> = {
   st01: { name: "Backtest", slug: "backtest", icon: ChartLine, question: "" },
   st02: { name: "Optimise", slug: "optimise", icon: SlidersHorizontal, question: "" },
   st03: { name: "Validate", slug: "validate", icon: ShieldCheck, question: "" },
-  st04: { name: "Portfolio", slug: "portfolio", icon: Blend, question: "" },
   st05: { name: "Live", slug: "live", icon: Radio, question: "" },
 };
 
@@ -28,7 +27,6 @@ const PAGES: Page[] = [
   { id: "backtest", label: "Backtest", icon: ChartLine, question: "", features: ["st01"] },
   { id: "optimise", label: "Optimise", icon: SlidersHorizontal, question: "", features: ["st02"] },
   { id: "validate", label: "Validate", icon: ShieldCheck, question: "", features: ["st03"] },
-  { id: "portfolio", label: "Portfolio", icon: Blend, question: "", features: ["st04"] },
   { id: "live", label: "Live", icon: Radio, question: "", features: ["st05"] },
   { id: "data", label: "Data", icon: Database, question: "", features: [], slug: "data", divider: true },
   { id: "report", label: "Report", icon: FileText, question: "", features: [], slug: "report", hidden: true },
@@ -47,18 +45,6 @@ function toSpec(f: RawFeature): FeatureSpec {
 
 const sign = (v: number, d = 0) => `${v > 0 ? "+" : ""}${pct(v, d)}`;
 
-/** Portfolio hero: the combined line against each member. */
-function portfolioHero(r: FeatureResult): HeroSpec | null {
-  const m = r.meta as { headline?: string; names?: string[]; total_return?: number };
-  const rows = (r.charts.combined ?? []) as Record<string, number>[];
-  if (rows.length < 2 || !m.names) return null;
-  const step = Math.max(1, Math.floor(rows.length / 320));
-  const thin = (k: string) => rows.filter((_, i) => i % step === 0 || i === rows.length - 1).map((x) => x[k]);
-  const g = (r.meta as { grade?: { grade: string } }).grade;
-  return { figure: sign(m.total_return ?? 0), tone: (m.total_return ?? 0) >= 0 ? "up" : "down", versus: g ? `grade ${g.grade}` : undefined,
-    lines: [{ label: "Combined", values: thin("combined"), color: "var(--accent)" }, ...m.names.map((n, i) => ({ label: n, values: thin(n), color: `var(--c${(i % 6) + 2})` }))] };
-}
-
 /** Live hero: entries and exits on the last bar. */
 function liveHero(r: FeatureResult): HeroSpec | null {
   const m = r.meta as { headline?: string; stale?: boolean; as_of?: string };
@@ -75,8 +61,6 @@ const MV = group(() => import("./views/sweep/More") as Promise<Record<string, un
 const EV = group(() => import("./views/sweep/Batch") as Promise<Record<string, unknown>>);
 registerViews({ stTogether: MV.Together, stStyles: MV.Styles, stStates: MV.MarketStates, stSearchRun: MV.SearchRun, stElsewhere: EV.Elsewhere, stPasts: XV.OtherPasts, stTuningWorth: CV.TuningWorth, stWaysToPick: CV.WaysToPick, stExpect: CV.HonestExpectation, stProfile: CV.SearchProfile, stGroups: CV.DifferentSettings, stParamWorth: CV.ParameterWorth, stRetune: CV.Retune, stFade: CV.Fade, stSweepAnswer: OV.SweepAnswer, stParamMap: OV.ParamMap, stImportance: OV.Importance, stSweepScatter: OV.SweepScatter, stParallel: OV.ParallelLines, stSweepForward: OV.SweepForward, stSweepTable: OV.SweepTable, stSpread: OV.Spread, stHistory: OV.History, stSensitivity: OV.Sensitivity },
   ["stSweepScatter", "stSpread", "stSweepForward", "stHistory"]);
-const PV = group(() => import("./views/PortfolioViews") as Promise<Record<string, unknown>>);
-registerViews({ stTree: PV.Tree, stWeightsTime: PV.WeightsOverTime, stFrontier: PV.FrontierView, stPfRisk: PV.RiskStats, stPfBook: PV.DeployBook }, ["stWeightsTime", "stFrontier"]);
 const VV = group(() => import("./views/ValidateViews") as Promise<Record<string, unknown>>);
 registerViews({ stTiles: VV.Tiles }, ["stTiles"]);
 const VA = group(() => import("./views/validate/Verdict") as Promise<Record<string, unknown>>);
@@ -273,37 +257,6 @@ export const STUDIO_LAB: LabConfig = {
         ] },
       ],
     },
-    st04: {
-      hero: portfolioHero,
-      sections: [
-        { id: "together", label: "Together", items: [
-          { keys: ["combined"], span: 12, view: "lineChart", title: "Combined vs each" },
-          { keys: ["methods"], span: 6, view: "dataTable", title: "Allocation methods" },
-          { keys: ["weights"], span: 6, view: "dataTable", title: "Weights" },
-          { keys: ["weights_over_time"], span: 12, view: "stWeightsTime", title: "Weights over time" },
-        ] },
-        { id: "relations", label: "Correlation", items: [
-          { keys: ["correlation"], span: 7, view: "dataTable", title: "Correlation" },
-          { keys: ["overlap"], span: 5, view: "dataTable", title: "Overlap" },
-          { keys: ["correlation"], span: 12, view: "stTree", title: "Clusters" },
-          { keys: ["marginal"], span: 6, view: "dataTable", title: "Marginal contribution" },
-          { keys: ["members"], span: 6, view: "dataTable", title: "Members" },
-          { keys: ["rolling_correlation"], span: 7, view: "lineChart", title: "Average pair correlation, 6-month rolling" },
-          { keys: ["drawdown_overlap"], span: 5, view: "dataTable", title: "In drawdown together (deeper than 5%)" },
-        ] },
-        { id: "risk", label: "Risk", items: [
-          { keys: ["risk_share"], span: 5, view: "stPfRisk", title: "Diversification and stress" },
-          { keys: ["risk_share"], span: 7, view: "stFrontier", title: "Efficient frontier" },
-          { keys: ["risk_share"], span: 6, view: "dataTable", title: "Share of risk" },
-          { keys: ["crises"], span: 6, view: "dataTable", title: "Crisis windows" },
-          { keys: ["dropout"], span: 12, view: "dataTable", title: "Without each member" },
-          { keys: ["capacity"], span: 6, view: "dataTable", title: "Capacity by sleeve" },
-          { keys: ["exposure"], span: 6, view: "dataTable", title: "Sector exposure, last bar" },
-        ] },
-        { id: "grade", label: "Grade", items: [{ keys: ["risk_share"], span: 12, view: "stTiles", title: "Combined grade" }] },
-        { id: "paper", label: "Paper", items: [{ keys: ["risk_share"], span: 12, view: "stPfBook", title: "One paper book" }] },
-      ],
-    },
     st05: {
       hero: liveHero,
       sections: [
@@ -381,9 +334,9 @@ export const STUDIO_LAB: LabConfig = {
   script: (jobId, code) => studio("POST", `/jobs/${jobId}/outputs/python`, { code }),
   liveView: LiveSweep,
   navExtra: StrategyNav,
-  widgets: { space: SearchSpace, objective: GoalPicker, mix: MixBuilder, limits: LimitRows, custom: FormulaBox, held: StrategiesPicker, strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker, strategy_ids: StrategiesPicker, switch_off: StrategyPicker },
+  widgets: { space: SearchSpace, objective: GoalPicker, mix: MixBuilder, limits: LimitRows, custom: FormulaBox, held: StrategiesPicker, strategy_id: StrategyPicker, benchmark_strategy: StrategyPicker },
   takeaway: (_feature, key, view, result) => lead(view ?? key, result),
-  runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st04: "Combine", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
+  runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",
   specials: { build: BuildPage, data: DataPage, report: ReportPage, share: SharePage },
   ownPanels: ["build"],

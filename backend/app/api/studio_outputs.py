@@ -126,4 +126,4 @@ def add_chart(board: str, chart: Chart, x_studio_actor: str | None = Header(None
         c["name"] = chart.title
     put_cards({"configs": {**part("configs", {}), f"{run['feature_id']}:{card}:": c}, "pins": [*part("pins", []), pin]})
     store.log(studio._actor(x_studio_actor), "add_chart", None, {"board": board, "card": card, "job": chart.job_id})
-    return {"board": pin["board"], "card": card, "path": f"/studio/{ {'st01': 'backtest', 'st02': 'optimise', 'st03': 'validate', 'st04': 'portfolio', 'st05': 'live'}.get(run['feature_id'], 'validate')}?run={chart.job_id}&tab=board:{pin['board']}"}
+    return {"board": pin["board"], "card": card, "path": f"/studio/{ {'st01': 'backtest', 'st02': 'optimise', 'st03': 'validate', 'st05': 'live'}.get(run['feature_id'], 'validate')}?run={chart.job_id}&tab=board:{pin['board']}"}

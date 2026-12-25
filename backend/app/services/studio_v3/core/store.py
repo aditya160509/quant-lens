@@ -61,7 +61,7 @@ def actor_log(strategy_id: str | None = None, limit: int = 200) -> list[dict]:
 def _card(con, row) -> dict:
     v = con.execute("SELECT MAX(version) v FROM versions WHERE strategy_id = ?", (row["id"],)).fetchone()["v"]
     run = con.execute("SELECT job_id, summary, created, version FROM runs WHERE strategy_id = ? AND feature = 'st01' ORDER BY created DESC LIMIT 1", (row["id"],)).fetchone()
-    validated = {r["version"] for r in con.execute("SELECT version FROM runs WHERE strategy_id = ? AND feature = 'st04'", (row["id"],))}
+    validated = {r["version"] for r in con.execute("SELECT version FROM runs WHERE strategy_id = ? AND feature = 'st03'", (row["id"],))}
     paper = con.execute("SELECT value FROM kv WHERE key = ?", (f"paper:{row['id']}",)).fetchone()
     on_paper = any(x["version"] == v for x in json.loads(paper["value"])) if paper else False
     status = "Paper" if on_paper else "Validated" if v in validated else "Backtested" if run else "Draft"  # Live needs real fills, which Studio does not hold yet

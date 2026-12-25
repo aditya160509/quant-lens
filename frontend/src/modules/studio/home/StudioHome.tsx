@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { DataTable } from "@/kit/DataTable";
+import { combineStrategies } from "@/modules/portfolio/studio";
 import { pct } from "@/modules/research/format";
 import { defaultsFor } from "@/modules/research/StudyForm";
 import { useStudies } from "@/modules/research/store";
@@ -92,11 +93,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
   const exportZip = (ids: string[]) => fetch(`${STUDIO_BASE}/strategies/export`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) })
     .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`Export failed (${r.status})`))))
     .then((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "strategies.zip"; a.click(); URL.revokeObjectURL(a.href); }, fail);
-  const combine = (ids: string[]) => {
-    const f = features.find((x) => x.id === "st04");
-    if (f) useStudies.getState().setForm("st04", (cur) => ({ ...cur, strategy_ids: ids.join(" ") }), defaultsFor(f));
-    router.push("/studio/portfolio");
-  };
+  const combine = (ids: string[]) => void combineStrategies(ids).then((to) => router.push(to), fail);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -256,7 +253,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
         {home.data?.recent_runs.length ? (
           <section>
             <h2>Recent runs</h2>
-            <DataTable rows={home.data.recent_runs.map((r) => ({ strategy: r.strategy ?? (r.feature === "st04" ? "Portfolio" : "Unsaved draft"), version: r.version, result: r.headline, run: new Date(r.at * 1000).toLocaleString(), changed_since: r.settings_changed ? "yes" : "" }))} opts={{ maxHeight: 260 }} />
+            <DataTable rows={home.data.recent_runs.map((r) => ({ strategy: r.strategy ?? "Unsaved draft", version: r.version, result: r.headline, run: new Date(r.at * 1000).toLocaleString(), changed_since: r.settings_changed ? "yes" : "" }))} opts={{ maxHeight: 260 }} />
           </section>
         ) : null}
 
@@ -272,7 +269,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
           </div>
         </section>
       </div>
-      {comparing ? <CompareDialog ids={comparing} onClose={() => setComparing(null)} onCombine={(ids) => { const f = features.find((x) => x.id === "st04"); if (f) useStudies.getState().setForm("st04", (cur) => ({ ...cur, strategy_ids: ids.join(" ") }), defaultsFor(f)); }} /> : null}
+      {comparing ? <CompareDialog ids={comparing} onClose={() => setComparing(null)} onCombine={combine} /> : null}
       <ImportDialog ref={dialog} onSaved={(s) => { void refresh(); dialog.current?.close(); openIn(s.id, "go=1"); }} />
     </div>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
@@ -17,7 +16,6 @@ type Compared = {
 /** Two to six strategies side by side: growth of 1, the headline metrics, how their returns move together, and how each spec differs from the first. */
 export function CompareDialog({ ids, onClose, onCombine }: { ids: string[]; onClose: () => void; onCombine: (ids: string[]) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const router = useRouter();
   useEffect(() => { ref.current?.showModal(); }, []);
   const q = useQuery({ queryKey: ["studio", "compare", ids], queryFn: () => studio<Compared>("POST", "/compare", { ids }), retry: false });
   const d = q.data;
@@ -28,7 +26,7 @@ export function CompareDialog({ ids, onClose, onCombine }: { ids: string[]; onCl
     <dialog ref={ref} className="sh-compare" aria-label="Compare strategies" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
       <div className="sh-compare-head">
         <b>Compare {ids.length} strategies</b>
-        <button className="btn sm" onClick={() => { onCombine(ids); router.push("/studio/portfolio"); }}>Combine in Portfolio</button>
+        <button className="btn sm" onClick={() => onCombine(ids)}>Combine in Portfolio</button>
         <button className="btn sm ghost" onClick={() => ref.current?.close()}>Close</button>
       </div>
       {q.isLoading ? <p className="sh-trash-empty">Loading…</p> : q.error ? <p className="sh-find" role="alert"><b className="error">error</b>{(q.error as Error).message}</p> : d ? (

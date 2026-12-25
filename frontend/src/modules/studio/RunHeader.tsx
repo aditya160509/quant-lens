@@ -60,7 +60,6 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
       <RunContext feature={feature} run={run} />
       {feature.id === "st02" ? <SweepEstimate feature={feature} run={run} /> : null}
       {feature.id === "st02" && !m ? <SweepsMenu run={run} /> : null}
-      {feature.id === "st04" ? <MemberChips run={run} /> : null}
       {m && r ? (
         <div className="st-strip" data-testid="studio-strip">
           {m.my_limits?.of ? (
@@ -71,10 +70,10 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
               </div>
             </details>
           ) : null}
-          {feature.id !== "st04" && feature.id !== "st05" && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
+          {feature.id !== "st05" && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
           {oneOff ? <span className="chip warn num" title="Run with these values; the saved strategy is unchanged">{Object.entries(oneOff).map(([k, v]) => `${k} ${v}`).join(", ")}</span> : null}
           {feature.id === "st01" ? <MoveParameter meta={r.meta} oneOff={oneOff} /> : null}
-          {feature.id !== "st04" && feature.id !== "st05" && m.period ? <span className="chip num" title={sweep?.holdout_from ? `Sealed from ${sweep.holdout_from}` : undefined}>{m.period[0]} to {m.period[1]}</span> : null}
+          {feature.id !== "st05" && m.period ? <span className="chip num" title={sweep?.holdout_from ? `Sealed from ${sweep.holdout_from}` : undefined}>{m.period[0]} to {m.period[1]}</span> : null}
           {sweep?.strategy?.id && sweep.run?.id ? <OutOfDate strategyId={sweep.strategy.id} job={sweep.run.id} /> : null}
           <span style={{ flex: 1 }} />
           {feature.id === "st02" ? <SweepsMenu run={run} /> : null}
@@ -84,12 +83,12 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
             <summary className="chip" data-testid="limits-pill">{m.freshness && m.freshness.tone !== "ok" ? <i className={`dot ${m.freshness.tone === "red" ? "down" : "warn"}`} /> : null}About this run</summary>
             <div className="st-pop-b wide">
               {m.freshness ? <div className="st-limit"><b>Data</b><FreshnessPill f={m.freshness} /></div> : null}
-              {m.ledger && feature.id !== "st04" ? <div className="st-limit"><b>Tries</b><TrialChip ledger={m.ledger} strategyId={m.strategy?.id} /></div> : null}
+              {m.ledger ? <div className="st-limit"><b>Tries</b><TrialChip ledger={m.ledger} strategyId={m.strategy?.id} /></div> : null}
               {sweep?.run?.id && !sweep.source ? <RepeatSweep job={sweep.run.id} /> : null}
               {printed.map((x) => <div key={String(x.limit)} className="st-limit"><b>{String(x.limit)}</b><span>{String(x.detail)}</span></div>)}
             </div>
           </details>
-          {feature.id !== "st04" ? <Link className="chip" href="/studio/validate" data-testid="verdict-chip">{m.verdict_chip ?? "Not validated"}</Link> : null}
+          <Link className="chip" href="/studio/validate" data-testid="verdict-chip">{m.verdict_chip ?? "Not validated"}</Link>
         </div>
       ) : null}
     </>
@@ -126,7 +125,7 @@ export function StrategyPicker({ field, value, onChange }: { field: InputSpec; v
   );
 }
 
-/** Several strategies for Portfolio: ticked boxes, stored as space-separated ids (up to 12). */
+/** Several strategies: ticked boxes, stored as space-separated ids (up to 12). */
 export function StrategiesPicker({ value, onChange }: { field: InputSpec; value: unknown; onChange: (v: unknown) => void }) {
   const home = useHome();
   const list = home.data?.strategies ?? [];
@@ -144,26 +143,6 @@ export function StrategiesPicker({ value, onChange }: { field: InputSpec; value:
         </label>
       ))}
       {!list.length ? <span className="bd-meta">{home.isLoading ? "Loading…" : "No saved strategy yet"}</span> : null}
-    </div>
-  );
-}
-
-/** Portfolio's members, picked in the strip (the inspector starts closed). */
-function MemberChips({ run }: { run: FeatureRun }) {
-  const home = useHome();
-  const raw = run.form.strategy_ids;
-  const picked = new Set(typeof raw === "string" ? raw.split(/[\s,]+/).filter(Boolean) : []);
-  const toggle = (id: string) => run.setForm((cur) => {
-    const was = cur.strategy_ids;
-    const next = new Set(typeof was === "string" ? was.split(/[\s,]+/).filter(Boolean) : []); // read the latest form, not this render's copy
-    if (next.has(id)) next.delete(id); else if (next.size < 12) next.add(id);
-    return { ...cur, strategy_ids: [...next].join(" ") };
-  });
-  return (
-    <div className="st-strip">
-      {(home.data?.strategies ?? []).map((s) => (
-        <button key={s.id} type="button" className={`chip${picked.has(s.id) ? " up" : ""}`} aria-pressed={picked.has(s.id)} onClick={() => toggle(s.id)}>{picked.has(s.id) ? "✓ " : ""}{s.name} v{s.version}</button>
-      ))}
     </div>
   );
 }

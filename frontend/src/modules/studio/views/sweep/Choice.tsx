@@ -70,7 +70,7 @@ export function TuningWorth({ result }: ViewProps) {
 function SaveGroup({ result, settings }: { result: ViewProps["result"]; settings: Set1[] }) {
   const [busy, setBusy] = useState(false), id = metaOf(result).strategy?.id, router = useRouter();
   if (!id) return null;
-  const go = () => { setBusy(true); void studio<{ strategy_id: string; book: { name: string } }>("POST", "/optimise/group", { strategy_id: id, settings }).then((g) => toast.success((t) => <span>Saved as {g.book.name} <button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); router.push(`/studio/portfolio`); }}>Open in Portfolio</button></span>), (e: Error) => toast.error(e.message)).finally(() => setBusy(false)); };
+  const go = () => { setBusy(true); void studio<{ strategy_id: string; book: { id: string; name: string } }>("POST", "/optimise/group", { strategy_id: id, settings }).then((g) => toast.success((t) => <span>Saved as {g.book.name} <button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); router.push(`/portfolio?p=b${g.book.id}`); }}>Open in Portfolio</button></span>), (e: Error) => toast.error(e.message)).finally(() => setBusy(false)); };
   return <span className="ch-use"><button type="button" className="icon-btn" disabled={busy} title="Save as one strategy" aria-label="Save the group as one strategy" onClick={go}><Save size={13} /></button></span>;
 }
 

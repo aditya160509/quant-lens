@@ -47,8 +47,7 @@ def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: st
         raise ValueError("Give at least one member a weight above zero")
 
     def weigh(r: np.ndarray) -> np.ndarray:
-        one = fixed / fixed.sum() if method == "fixed" else portfolio._weights(pd.DataFrame(r), method)
-        return geared * (portfolio._cap(one, most) if most < 1 else one)
+        return geared * (portfolio.capped(fixed / fixed.sum(), most) if method == "fixed" else portfolio.weights(r, method, most))
 
     def each(world=prep, **how) -> np.ndarray:
         return np.stack([V._daily(simulate(s, world, settings, **how).equity) for _, _, s in members], 1)
@@ -104,7 +103,7 @@ def run(members: list[tuple[str, int, Strategy]], settings: Settings, method: st
     dsr = lk["dsr"]
     add("dsr", dsr, f"{dsr or 0:.0%} chance it is real after {tries['raw']:,} tries over the members" if dsr is not None else "", reason="returns too short or flat")
     if method in portfolio.METHODS and len(rets) > lookback + 150:
-        ahead, _ = portfolio.rolling(pd.DataFrame(rets, index=dates[1:], columns=[f"{k}" for k in range(len(members))]), method, every, lookback)
+        ahead = portfolio.rolling(rets, method, every, lookback)
         a, b = edge.sharpe(edge.split(ahead[lookback:], market[lookback:])[0]), edge.sharpe(skill[lookback:])
         k = a / b if b > 0.05 else None
         add("walk_forward", k, f"keeps {max(0, k or 0):.0%} of its skill with weights chosen from the year before", reason="there is no skill to keep")

@@ -77,6 +77,8 @@ const nextConfig = {
   // The old Research V2 and ML V2 UIs were replaced by the /research and /ml workspaces.
   async redirects() {
     return [
+      // Studio's Portfolio became its own module; a link to one of its runs opens what the run was about.
+      { source: '/studio/portfolio', destination: '/portfolio', permanent: false },
       { source: '/labs/research', destination: '/research', permanent: false },
       { source: '/labs/research/:path*', destination: '/research', permanent: false },
       { source: '/labs/research-v2', destination: '/research', permanent: false },

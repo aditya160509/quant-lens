@@ -5,8 +5,10 @@ import { DatePick } from "@/kit/DatePick";
 import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDo } from "../api";
+import { validateSet } from "../studio";
 import { metaOf, useOptions } from "../card";
 import { change, Card, day, dollars, f2, found, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, TakeOrders, tone, type Row } from "./parts";
 
@@ -32,11 +34,11 @@ export function NameLimits({ rows, result }: ViewProps) {
   </> : null}</Card>;
 }
 
-type Meet = { apart: number; netted: number; share: number; saved: number; cost: number };
+type Meet = { apart: number; share: number; saved: number; cost: number; members: { id: string; weight: number }[] };
 export function TogetherView({ rows, result, spec }: ViewProps) {
-  const d = found<Meet>(result, "together");
+  const d = found<Meet>(result, "together"), router = useRouter();
   return <Card result={result} card="together">{() => d ? <>
-    <Leads items={[[pct(d.share, 1), "Of the trading meets its opposite"], [dollars(d.saved), `Costs a year that netting saves, at ${d.cost} bps`], [`${d.apart.toFixed(1)}×`, "Traded a year"]]} />
+    <div className="pf-top"><Leads items={[[pct(d.share, 1), "Of the trading meets its opposite"], [dollars(d.saved), `Costs a year that netting saves, at ${d.cost} bps`], [`${d.apart.toFixed(1)}×`, "Traded a year"]]} /><button type="button" className="btn sm" onClick={() => void validateSet(d.members).then((to) => router.push(to))}>Check in Validate</button></div>
     <Grid rows={rows} fields={spec?.fields} cols={["a", { key: "b", label: "And" }, "correlation", { key: "alike", write: (v) => pct(v, 0) }, { key: "cancels", write: (v) => pct(v, 1) }, { key: "verdict", write: (v) => (v ? <span className="pf-verdict" data-bad>{String(v)}</span> : "") }]} />
   </> : null}</Card>;
 }

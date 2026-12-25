@@ -30,7 +30,7 @@ def test_status_validated_only_for_current_version(client):  # H-7
     assert store.get(s["id"])["status"] == "Draft"
     store.record_run("j1", s["id"], 1, "st01", "h", "r", {})
     assert store.get(s["id"])["status"] == "Backtested"
-    store.record_run("j2", s["id"], 1, "st04", "h", "r", {})
+    store.record_run("j2", s["id"], 1, "st03", "h", "r", {})
     assert store.get(s["id"])["status"] == "Validated"
     store.save_version(s["id"], Strategy(name="A", entry_long="rsi(close, 14) < 20"))
     c = store.get(s["id"])
