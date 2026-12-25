@@ -126,3 +126,5 @@
 .fa-inline select { width: auto; }
 .fa-tall { max-height: 640px; overflow: auto; overscroll-behavior: contain; }
 .fa-bring { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line-2); }
+.pf-ctx [data-old] { color: var(--warn); }
+.fa-names { height: auto; margin-block: 8px 12px; padding: 8px 10px; resize: vertical; }

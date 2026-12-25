@@ -221,7 +221,7 @@ def _ways(version: tuple, key: str, base: tuple) -> list[tuple[dict, dict]]:
     m, r0, got = market.market(), Recipe(*base), []
     for often in WAYS["every"]:
         at = B.changes(m.dates, often)
-        at = at[at >= 60]
+        at = at[at >= max(60, m.begin)]
         s = Scores(m, at)
         score = library.ALL[key].make(s, Statements(m, at))
         made, dollars = {d: B.between(m, at, d) for d in WAYS["delay"]}, m.traded[at].astype(float)
@@ -577,7 +577,7 @@ def alike(c: Ctx, o: dict) -> Answer:
     r, dates, per, *_ = _of(c)
     y = record.monthly(r, dates) if per == 252 else pd.Series(r, dates)
     own = c.key if c.key not in library.ALL else (published.twin(c.key).key if published.twin(c.key) else "")
-    t = _months(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())), "india" if c.indian else "usa")
+    t = _months(published.version(), "india" if c.indian else "usa")
     if t.empty:
         raise ValueError(f"The factor files are not on this computer. {published.HOW}")
     t = t[t.index.year >= o["since"]]

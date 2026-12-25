@@ -53,7 +53,7 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Area | Items | Top | Done | Partly | Dropped, blocked or later |
 |---|---|---|---|---|---|
 | Fix first | 32 | 4 | 8 | 0 | 24 |
-| Data | 19 | 3 | 13 | 3 | 0 |
+| Data | 19 | 3 | 14 | 3 | 0 |
 | Overview | 15 | 3 | 14 | 1 | 0 |
 | Library | 22 | 6 | 21 | 1 | 0 |
 | Test | 25 | 6 | 22 | 3 | 0 |
@@ -62,12 +62,12 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Hidden factors (PCA) | 20 | 4 | 19 | 1 | 0 |
 | Combine | 12 | 2 | 12 | 0 | 0 |
 | Crowding | 9 | 1 | 8 | 0 | 0 |
-| Every page | 16 | 4 | 3 | 2 | 0 |
+| Every page | 16 | 4 | 13 | 0 | 0 |
 | Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
 | Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
-| **Total** | 235 | 47 | 158 | 15 | 36 |
+| **Total** | 235 | 47 | 169 | 13 | 36 |
 
-199 to build: 158 done, 15 partly, 26 not started.
+199 to build: 169 done, 13 partly, 17 not started.
 
 ## Order of work
 
@@ -136,7 +136,7 @@ What each factor can honestly be built from. The build machine has prices for 12
 - [ ] FA-46 `[fund]` Shares and market value on each past date, so size and value weights are not today's
 - [x] FA-47 `[prices]` Names that stopped trading are kept to their last day. Until the file has them, every result says how many names it is missing in kind: today none has left
 - [x] FA-48 `[prices]` Guard against bad prints: a move of more than 8 times next to its neighbour, a price that has not changed for 15 days, a factor that moves more than 10% in a day with the names that did it (Factor Watch's rules)
-- [ ] FA-49 `[prices]` Which names count: size, price and dollar volume floors, countries, sectors, any saved universe from the Screener, or a list
+- [x] FA-49 `[prices]` Which names count: size, price and dollar volume floors, countries, sectors, any saved universe from the Screener, or a list (all, a list, one kept in the Screener; price, worth and dollars traded as they were then; one sector on the pages that build. Every share here is listed in the US)
 - [x] FA-50 `[built]` Upload: a factor's returns, or a score by name and date, in CSV or Excel, with columns recognised and problems listed row by row
 - [x] FA-51 `[files]` Rights: the French library states no licence and names CRSP, so its numbers are read from the reader's own download and not shipped with the product
 
@@ -329,22 +329,22 @@ Question: is everyone in it? Built as MSCI builds it, in five parts, each shown 
 
 What makes it feel like one instrument. Built from the parts Portfolio and Studio already have.
 
-- [ ] FA-197 **Top** One factor, one universe and one set of dates carried from page to page. **Partly**: the factor is carried; universe and dates are per page
+- [x] FA-197 **Top** One factor, one universe and one set of dates carried from page to page
 - [x] FA-198 **Top** Each chart: other forms, own colours and lines, own settings kept, before and after, copy, image, CSV, full screen, as in Portfolio
 - [x] FA-199 **Top** At most three controls on a card; the rest in its settings, the same design rules as Studio
-- [ ] FA-200 **Top** Where a number comes from: formula, dates, names counted, file and its date, in one click. **Partly**: formula, settings and days; not the file's date
-- [ ] FA-201 Own pages with any card, words, logo, print and link (Portfolio's)
-- [ ] FA-202 Kept views: factors, dates, universe, columns and grouping under a name, with a key
-- [ ] FA-203 Any figure searched from the search box: factor, share, page, action
-- [ ] FA-204 Two runs side by side with what differs marked
+- [x] FA-200 **Top** Where a number comes from: formula, dates, names counted, file and its date, in one click
+- [x] FA-201 Own pages with any card, words, logo, print and link (Portfolio's)
+- [x] FA-202 Kept views: factors, dates, universe, columns and grouping under a name, with a key
+- [x] FA-203 Any figure searched from the search box: factor, share, page, action
+- [x] FA-204 Two runs side by side with what differs marked
 - [x] FA-205 Alerts the reader sets: a factor's move, a crossing, an exposure past a limit, a score that decayed; each scored later on whether it was right
-- [ ] FA-206 A short report: what moved, what it did to me, what is unusual; as a page, PDF or text for an assistant
+- [x] FA-206 A short report: what moved, what it did to me, what is unusual; as a page, PDF or text for an assistant
 - [ ] FA-207 Phone: every page readable at 390 px, tables as rows that open
-- [ ] FA-208 Keys for the main actions, light and dark, readable without colour
-- [ ] FA-209 The same numbers through our tools for assistants (MCP), read only
+- [x] FA-208 Keys for the main actions, light and dark, readable without colour
+- [x] FA-209 The same numbers through our tools for assistants (MCP), read only
 - [ ] FA-210 Each page answers in under a second for a portfolio, under three for all names; work over that runs apart with progress. Slopes, groups and eigenvalues compiled, following SPEED.md, with equal numbers proved
 - [ ] FA-211 Empty, loading, failed and out-of-date states for every card, each with what to do
-- [ ] FA-212 Defaults set once by the reader for every page: costs, universe, benchmark, model
+- [x] FA-212 Defaults set once by the reader for every page: costs, universe, benchmark, model
 
 ## Checks before anything is called done
 

@@ -7,7 +7,10 @@ import json
 import re
 import shutil
 from collections import OrderedDict
-from dataclasses import dataclass
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, replace
 from functools import cached_property, lru_cache
 from threading import RLock
 
@@ -119,6 +122,35 @@ def _stale(close, days):
 
 
 @dataclass(frozen=True)
+class View:
+    """Which names and days the reader looks at, the same on every page. Prices before `start` still go into scores; nothing is built before it."""
+
+    start: str = ""
+    end: str = ""
+    names: tuple[str, ...] = ()  # none: all
+    price: float = 0.0  # least price as quoted then
+    size: float = 0.0  # least market value then
+
+
+WHOLE = View()
+_VIEW: ContextVar[View] = ContextVar("view", default=WHOLE)
+
+
+@contextmanager
+def looking(view: View) -> Iterator[None]:
+    """Everything asked of the lab inside sees only these names and days."""
+    token = _VIEW.set(view)
+    try:
+        yield
+    finally:
+        _VIEW.reset(token)
+
+
+def view() -> View:
+    return _VIEW.get()
+
+
+@dataclass(frozen=True)
 class Market:
     dates: pd.DatetimeIndex
     names: tuple[str, ...]
@@ -127,6 +159,9 @@ class Market:
     low: np.ndarray
     close: np.ndarray
     dollars: np.ndarray
+    begin: int = 0  # the first day on which something may be built
+    price: float = 0.0
+    size: float = 0.0
 
     @cached_property
     def r(self) -> np.ndarray:
@@ -164,6 +199,7 @@ class Market:
 
 
 _KEPT: OrderedDict[tuple, Market] = OrderedDict()
+_SEEN: OrderedDict[tuple, Market] = OrderedDict()
 _LOCK = RLock()
 
 
@@ -225,8 +261,24 @@ def _kept(version: tuple, which: str) -> Market:
     return m
 
 
+def _seen(m: Market, v: View, which: str) -> Market:
+    """The part of the market that a view shows."""
+    last = int(np.searchsorted(m.dates.to_numpy(), np.datetime64(v.end), side="right")) if v.end else len(m.dates)
+    its = np.array([m.at[n] for n in v.names if n in m.at], int) if v.names and which == "share" else np.arange(len(m.names))
+    if last < 300:
+        raise ValueError(f"There are only {last} days of prices up to {v.end}")
+    its = np.unique(its[np.isfinite(m.close[:last][:, its]).any(0)]) if len(its) else its  # those that did not trade yet are not there
+    if not len(its):
+        raise ValueError("None of these names has prices here on these days")
+    cut = {k: np.asfortranarray(getattr(m, k)[:last][:, its]) for k in ("open", "high", "low", "close", "dollars")}
+    begin = int(np.searchsorted(m.dates.to_numpy()[:last], np.datetime64(v.start))) if v.start else 0
+    if begin > last - 40:
+        raise ValueError(f"Fewer than 40 days lie between {v.start} and the last one")
+    return replace(m, dates=m.dates[:last], names=tuple(m.names[j] for j in its), begin=begin, price=v.price, size=v.size, **cut)
+
+
 def market(which: str = "share") -> Market:
-    """All shares listed in the US, or all funds."""
+    """All shares listed in the US, or all funds, as far as the reader's view goes."""
     version = data_loader.source_version()
     if not version:
         raise ValueError("There are no prices on this computer yet")
@@ -234,15 +286,25 @@ def market(which: str = "share") -> Market:
         key = (version, which)
         if key not in _KEPT:
             _KEPT[key] = _kept(version, which)
-            while len(_KEPT) > 2:
+            while len(_KEPT) > 3:
                 _KEPT.popitem(last=False)
         _KEPT.move_to_end(key)
-        return _KEPT[key]
+        whole, v = _KEPT[key], view()
+        if v == WHOLE:
+            return whole
+        key = (version, which, v)
+        if key not in _SEEN:
+            _SEEN[key] = _seen(whole, v, which)
+            while len(_SEEN) > 3:
+                _SEEN.popitem(last=False)
+        _SEEN.move_to_end(key)
+        return _SEEN[key]
 
 
 def version() -> tuple:
-    names = FILES / "names.parquet"
-    return (*data_loader.source_version(), names.stat().st_mtime_ns if names.exists() else 0, data_loader.FUNDAMENTALS.stat().st_mtime_ns if data_loader.FUNDAMENTALS.exists() else 0)
+    """What every kept answer goes by: the files it came from, and the names and days looked at."""
+    names, v = FILES / "names.parquet", view()
+    return (*(() if v == WHOLE else (v,)), *data_loader.source_version(), names.stat().st_mtime_ns if names.exists() else 0, data_loader.FUNDAMENTALS.stat().st_mtime_ns if data_loader.FUNDAMENTALS.exists() else 0)
 
 
 def label(name: str) -> str:

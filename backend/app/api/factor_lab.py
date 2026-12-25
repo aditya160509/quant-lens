@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from app.services.factor_lab import pages, send
+from app.services.factor_lab import pages, send, words
 from app.services.factor_lab.core import build, ideas, library, market, mine, published
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
 from app.services.studio.jobs import JobStore
@@ -35,6 +35,12 @@ async def _do(fn, *args, **k) -> Any:
         raise HTTPException(409, str(e)) from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+
+
+def _within(payload: dict[str, Any], fn) -> Any:
+    """Run with the names and days the settings name."""
+    with market.looking(pages.seen_through(payload)):
+        return fn()
 
 
 def _warm() -> None:
@@ -65,8 +71,8 @@ async def factors(q: str = Query("", max_length=80), where: str = Query("usa", p
         for k in published.factors(where):
             a = pages.about(k)
             rows.append({"key": k, "name": a["name"], "theme": a["theme"], "paper": published.short(a["paper"], a["year"]), "ours": False, "ready": True})
-        words = q.lower().split()
-        return [r for r in rows if all(w in f"{r['name']} {r['theme']} {r['paper']} {r['key']}".lower() for w in words)]
+        want = q.lower().split()
+        return [r for r in rows if all(w in f"{r['name']} {r['theme']} {r['paper']} {r['key']}".lower() for w in want)]
 
     return {"factors": await _do(look), "files": published.log()}
 
@@ -144,6 +150,43 @@ async def ask(card: str, request: Ask) -> dict[str, Any]:
     if card not in pages.CARDS or pages.CARDS[card].page != request.page:
         raise HTTPException(404, f"There is no card called {card} on {request.page}")
     return await _do(lambda: pages.answer(pages.Ctx(request.page, request.payload), card, request.options))
+
+
+class Look(BaseModel):
+    page: str = Field(max_length=20)
+    payload: dict[str, Any] = {}
+    cards: list[str] = Field(min_length=1, max_length=40)
+
+
+@router.post("/look")
+async def look_at(request: Look) -> dict[str, Any]:
+    """Some cards of one page answered together, for a page the reader put together."""
+    if request.page not in pages.PAGES or any(k not in pages.CARDS or pages.CARDS[k].page != request.page for k in request.cards):
+        raise HTTPException(404, "There is no such card")
+    return await _do(pages.run, request.page, request.payload, None, request.cards)
+
+
+@router.post("/today", response_class=PlainTextResponse)
+async def today(body: Idea) -> PlainTextResponse:
+    """The day in words."""
+    return PlainTextResponse(await _do(words.today, body.payload or {}), media_type="text/markdown")
+
+
+@router.post("/mcp")
+async def mcp(body: dict[str, Any]) -> dict[str, Any]:
+    """The same numbers for assistants, read only (Model Context Protocol over stateless HTTP)."""
+    return await _do(words.rpc, body)
+
+
+@router.get("/names")
+async def names() -> dict[str, Any]:
+    """Every share with prices here, with its company."""
+
+    def look() -> list[list[str]]:
+        known = market.known_names()
+        return [[market.label(n), known.get(n, ("",))[0]] for n in market.market().names]
+
+    return {"names": await _do(look)}
 
 
 @router.get("/sectors")
@@ -227,7 +270,7 @@ async def drop_file(fid: str) -> dict[str, str]:
 
 
 @router.get("/formula")
-def words() -> dict[str, Any]:
+def formula_words() -> dict[str, Any]:
     """The words of Studio's language, for the formula field."""
     return {"fields": list(studio_formula.FIELDS), "functions": list(studio_formula.OPERATORS)}
 
@@ -237,7 +280,7 @@ async def model_table(what: str, body: Idea) -> PlainTextResponse:
     """A table of the risk model: exposures, covariance, own or returns."""
     from app.services.factor_lab.pages import model
 
-    text = await _do(lambda: model.table(pages.Ctx("risk", body.payload or {}), what))
+    text = await _do(lambda: _within(body.payload or {}, lambda: model.table(pages.Ctx("risk", body.payload or {}), what)))
     return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{what}.csv"'})
 
 
@@ -264,7 +307,7 @@ async def keep_hidden(body: Found) -> dict[str, str]:
     """Keep a hidden factor, to be used like a named one on every page and in the other labs."""
     from app.services.factor_lab.pages import unnamed
 
-    return await _do(lambda: unnamed.keep(pages.Ctx("hidden", body.payload), body.factor - 1, body.name))
+    return await _do(lambda: _within(body.payload, lambda: unnamed.keep(pages.Ctx("hidden", body.payload), body.factor - 1, body.name)))
 
 
 @router.delete("/hidden/{key}")
@@ -291,7 +334,7 @@ async def send_to(body: Send) -> dict[str, Any]:
             from app.services.factor_lab.pages import mixing
 
             keys, w = mixing.mine(pages.Ctx("combine", body.payload))
-            body.payload = {"parts": ", ".join(f"{k} {v:g}" for k, v in zip(keys, w, strict=True))}
+            body.payload = {"view": body.payload.get("view"), "parts": ", ".join(f"{k} {v:g}" for k, v in zip(keys, w, strict=True))}
         if body.to == "portfolio":
             return send.to_portfolio(body.payload, name, body.count)
         if body.to == "screener":
@@ -302,9 +345,9 @@ async def send_to(body: Send) -> dict[str, Any]:
 
         return send.to_research(body.payload, UPLOAD_DIR)
 
-    return await _do(go)
+    return await _do(_within, body.payload, go)
 
 
 @router.post("/scores", response_class=PlainTextResponse)
 async def scores_file(body: Send) -> PlainTextResponse:
-    return PlainTextResponse(await _do(send.scores_csv, body.payload), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="scores.csv"'})
+    return PlainTextResponse(await _do(lambda: _within(body.payload, lambda: send.scores_csv(body.payload))), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="scores.csv"'})

@@ -7,7 +7,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { API_BASE_URL } from "@/lib/apiBase";
 import { caller } from "@/modules/portfolio/api";
 import { metaOf, type Meta } from "@/modules/portfolio/card";
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 
 export const FACTORS_BASE = `${API_BASE_URL}/labs/factors/v3`;
 export const ask = caller(FACTORS_BASE);
@@ -61,3 +61,16 @@ export function sendFile(file: File) {
   const body = new FormData(); body.append("file", file);
   return ask<ScoreFile>("POST", "/files", body);
 }
+
+/** An answer in plain text. */
+export async function askText(path: string, body: unknown) {
+  const r = await fetch(`${FACTORS_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { detail?: string } | null)?.detail ?? "Not answered");
+  return r.text();
+}
+
+/** The pages of Factors for another lab that shows their cards. */
+export function useFactorPages(): FeatureSpec[] {
+  return useQuery({ queryKey: ["factors", "pages"], staleTime: Infinity, retry: false, queryFn: async () => { const [{ FACTORS_LAB }, raw] = await Promise.all([import("./factorsLab"), ask<unknown>("GET", "/features")]); return FACTORS_LAB.manifest(raw); } }).data ?? NONE;
+}
+const NONE: FeatureSpec[] = [];

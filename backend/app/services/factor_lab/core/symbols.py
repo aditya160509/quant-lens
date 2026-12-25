@@ -31,7 +31,7 @@ def known() -> dict[str, tuple[str, str]]:
         while slug in own:
             slug += "_2"
         own[slug] = (x["key"], x["name"])
-    return own | _all(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())))
+    return own | _all(published.version())
 
 
 def matching(text: str) -> list[dict[str, str]]:

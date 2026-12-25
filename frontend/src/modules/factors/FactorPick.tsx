@@ -18,11 +18,11 @@ export function useOpenFactor() {
 const fits = (f: Listed, words: string[]) => { const t = `${f.name} ${f.theme} ${f.paper} ${f.key}`.toLowerCase(); return words.every((w) => t.includes(w)); };
 
 /** Kept outside the page, whose bar is made again when a run starts. */
-const useOpen = create<{ open: boolean; set: (open: boolean) => void }>()((set) => ({ open: false, set: (open) => set({ open }) }));
+export const useFind = create<{ open: boolean; set: (open: boolean) => void }>()((set) => ({ open: false, set: (open) => set({ open }) }));
 
 /** The name of the factor, and every other one behind it. */
 export function FactorPick({ now }: { now: About | null }) {
-  const { open, set: setOpen } = useOpen(), id = useFactor((s) => s.id);
+  const { open, set: setOpen } = useFind(), id = useFactor((s) => s.id);
   return <><button type="button" className="fa-name" aria-haspopup="dialog" onClick={() => setOpen(true)}>{now?.name ?? id}<ChevronDown size={14} /></button>{open ? <Find current={id} onClose={() => setOpen(false)} /> : null}</>;
 }
 

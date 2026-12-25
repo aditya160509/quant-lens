@@ -113,6 +113,13 @@ def cheapness(c: Ctx, o: dict) -> Answer:
 # --- the reader --------------------------------------------------------------
 
 
+def _which(o: dict) -> str:
+    """The portfolio a card names, or the one saved last."""
+    from app.services.portfolio_v2.core import store
+
+    return o["portfolio"].strip() or next((p["id"] for p in store.listing() if p["holdings"]), "")
+
+
 def _mine(pid: str):
     """The risk model's view of a saved portfolio."""
     from .model import held, today
@@ -129,7 +136,7 @@ def to_you(c: Ctx, o: dict) -> Answer:
     from .holdings import usual
 
     a = Answer()
-    h, m, _, s = _mine(o["portfolio"].strip())
+    h, m, _, s = _mine(_which(o))
     n = o["days"]
     f = m.f[-n:]
     move, swing = np.prod(1 + f, axis=0) - 1, m.f[m.begin :].std(0) * np.sqrt(n)
@@ -332,12 +339,12 @@ def before(c: Ctx, o: dict) -> Answer:
 def caught(c: Ctx, o: dict) -> Answer:
     """Holdings that a factor with a high score buys, and how long it would take to sell them at a share of each day's volume: alone, and when holders of a share of the company sell on the same days."""
     a, m = Answer(), market.market()
-    h, model, _, _ = _mine(o["portfolio"].strip())
+    h, model, _, _ = _mine(_which(o))
     score = {k: float(v.iloc[-1]) for k, v in _history(c).items() if len(v)}
     hot = {k: v for k, v in score.items() if v > o["above"]}
     from app.services.portfolio_v2.core import panel
 
-    money = float(panel.book(o["portfolio"].strip()).value)
+    money = float(panel.book(_which(o)).value)
     size = np.nan_to_num(model.size[-1]) if source() else np.zeros(len(m.names))
     a.tables["f_caught"] = []
     total = 0.0

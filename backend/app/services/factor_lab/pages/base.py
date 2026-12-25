@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable, Mapping
 from functools import cached_property
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from app.services.portfolio_v2.pages.base import (
     BOOL,
@@ -60,6 +62,33 @@ def card(page: str, key: str, outputs: Mapping[str, Out], opts: tuple[Opt, ...] 
     return keep
 
 
+def seen_through(payload: Mapping[str, Any]) -> market.View:
+    """The names and days the reader set for every page, from the settings a page is asked with."""
+    v = payload.get("view")
+    v = v if isinstance(v, Mapping) else {}
+    try:
+        start, end = (str(pd.Timestamp(v[k]).date()) if v.get(k) else "" for k in ("start", "end"))
+        price, size = (max(float(v.get(k) or 0), 0.0) for k in ("price", "size"))
+    except (TypeError, ValueError):
+        raise ValueError("The names and dates could not be read") from None
+    if start and end and start >= end:
+        raise ValueError("The first day comes after the last one")
+    names: list[str] = []
+    if v.get("names") == "list":
+        names = re.split(r"[,;\s]+", str(v.get("list") or "").strip())
+    elif v.get("names") == "screen":
+        from app.services.screener_v2.core.state import get_universe
+
+        try:
+            names = get_universe(str(v.get("screen") or ""))
+        except KeyError:
+            raise ValueError("That list of the Screener is not kept any more") from None
+    kept = tuple(sorted({market.data_loader.normalize_symbol(n.upper()) for n in names if n}))
+    if v.get("names") in ("list", "screen") and not kept:
+        raise ValueError("Give the names to look at, or choose all of them")
+    return market.View(start, end, kept, price, size * 1e6)
+
+
 class Ctx:
     """A page's settings, the factor it is about, and the factors built with them."""
 
@@ -67,6 +96,7 @@ class Ctx:
         self.page, self.payload = page, dict(payload)
         self.p: dict[str, Any] = {i.opt.key: i.read(payload.get(i.opt.key)) for i in INPUTS.get(page, ())}
         self.key = str(payload.get("factor") or "mom_12")
+        self.view = seen_through(payload)
         self.notes: list[str] = []
 
     @cached_property
@@ -122,7 +152,10 @@ class Ctx:
         return library.ALL[self.key].name if self.key in library.ALL else published.series(self.key).name
 
     def limits(self) -> list[str]:
-        out = list(self.notes)
+        out, v = list(self.notes), self.view
+        if v != market.WHOLE:
+            said = [f"{len(v.names):,} names of your list" if v.names else "", f"priced at ${v.price:g} or more" if v.price else "", f"worth ${v.size / 1e6:,.0f} m or more" if v.size else "", f"from {v.start}" if v.start else "", f"up to {v.end}" if v.end else ""]
+            out.append(f"Every page looks at {', '.join(x for x in said if x)}, as you set it.")
         if self.builds and np.isfinite(market.market().level[-1]).mean() > 0.97:
             out.append("What is built here uses only companies that still trade. The ones that failed are missing, so its returns are not what an investor would have had. The published records include them.")
         return out
@@ -141,6 +174,11 @@ class Ctx:
 
 
 def answer(c: Ctx, key: str, given: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    with market.looking(c.view):
+        return _answer(c, key, given)
+
+
+def _answer(c: Ctx, key: str, given: Mapping[str, Any] | None) -> dict[str, Any]:
     k, began, given = CARDS[key], time.perf_counter(), given or {}
     o = {x.key: written(given[x.key]) if x.kind == "text" and given.get(x.key) else x.read(given.get(x.key), {}) for x in k.opts}
     a = k.run(c, o)

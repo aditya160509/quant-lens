@@ -157,7 +157,7 @@ class Statements:
         self.m, self.at, self._kept = m, at, {}
 
     def __call__(self, field: str, back: bool = False) -> np.ndarray:
-        """A figure for every name on every day asked, in the money of the statement. Older than 18 months counts as not known."""
+        """A figure for every name on every day asked, in the money of the statement. Older than 18 months counts as not known, and so does that of a company not listed yet: it would take a place in the ranks."""
         if (field, back) not in self._kept:
             t = table()
             order = {n: j for j, n in enumerate(self.m.names)}
@@ -166,7 +166,8 @@ class Statements:
             n = len(self.m.names)
             first, last = np.searchsorted(t["j"].to_numpy(), np.arange(n)), np.searchsorted(t["j"].to_numpy(), np.arange(n), side="right")
             day = lambda x: x.to_numpy().astype("datetime64[D]").astype(np.int64)
-            self._kept[field, back] = _as_of(day(t["known"]), day(t["end"]), t[field].to_numpy(float), first, last, day(self.m.dates[self.at].to_series()), 548, back)
+            got = _as_of(day(t["known"]), day(t["end"]), t[field].to_numpy(float), first, last, day(self.m.dates[self.at].to_series()), 548, back)
+            self._kept[field, back] = np.where(np.isfinite(np.asarray(self.m.level)[self.at]), got, np.nan)
         return self._kept[field, back]
 
     @property

@@ -359,7 +359,7 @@ def sizes(r: Recipe, m: Market, at: np.ndarray) -> np.ndarray | None:
 
 def _one(d: Design, m: Market, shift: int, files) -> tuple[Built, np.ndarray, np.ndarray, list[np.ndarray], np.ndarray | None, list[Step]]:
     at = B.changes(m.dates, d.recipe.every) + shift
-    at = at[(at >= 60) & (at < len(m.dates))]
+    at = at[(at >= max(60, m.begin)) & (at < len(m.dates))]
     if not len(at):
         raise ValueError("There are too few days of prices")
     s = Scores(m, at)

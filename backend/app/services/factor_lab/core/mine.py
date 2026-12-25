@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from dataclasses import replace
 from functools import lru_cache
 from typing import Any
 
@@ -66,6 +67,16 @@ def _hidden(version: tuple, names: tuple, vector: tuple, days: int, est: tuple) 
 
 
 def series(key: str) -> Series:
+    s = _series(key)
+    if not (end := market.view().end):
+        return s
+    n = int(s.dates.searchsorted(pd.Timestamp(end), side="right"))
+    if n < 24:
+        raise ValueError(f"{s.name} has no record up to {end}")
+    return replace(s, dates=s.dates[:n], r=s.r[:n])
+
+
+def _series(key: str) -> Series:
     group, _, it = key.partition(":")
     if group == "file":
         said = next((f for f in ideas.files() if f["id"] == it and f["kind"] == "returns"), None)

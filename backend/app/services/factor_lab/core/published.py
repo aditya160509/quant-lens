@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .library import ALL
-from .market import FILES
+from .market import FILES, view
 
 HOW = "Run scripts/factor_files.py on this computer to download them"
 SETS = {"french": "Kenneth French", "aqr": "AQR", "q5": "Hou, Xue and Zhang", "jkp_usa": "Global Factor Data", "jkp_ind": "Global Factor Data, India", "india": "IIM Ahmedabad", "osap": "Open Source Asset Pricing", "invespar": "Invespar", "world": "Global Factor Data"}
@@ -89,6 +89,11 @@ def log() -> dict[str, dict]:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def version() -> tuple:
+    """What kept answers about the files go by: the day of each download, and the last day looked at."""
+    return (*sorted((k, v.get("downloaded", "")) for k, v in log().items()), view().end)
+
+
 @lru_cache(maxsize=2)
 def _details(path: str, stamp: int) -> dict[str, tuple]:
     return {r.key: (r.name, r.theme, r.paper, int(r.first), int(r.last)) for r in pd.read_parquet(path).itertuples(index=False)}
@@ -158,6 +163,10 @@ def series(key: str) -> Series:
     if column not in t:
         raise KeyError(f"No factor called {key}")
     x = t[column].dropna()
+    if end := view().end:
+        x = x[:end]
+        if len(x) < 24:
+            raise ValueError(f"{_about(key)[0]} has no record up to {end}")
     return Series(key, *_about(key), x.index, x.to_numpy(float), 12 if group in MONTHLY else 252, SETS[group], log().get(group, {}).get("downloaded", ""))
 
 

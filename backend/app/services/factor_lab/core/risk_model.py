@@ -398,7 +398,7 @@ def make(spec: Spec, m: Market | None = None) -> Model:
     if lost:
         raise ValueError(f"{styles[lost[0]][0]} needs company figures, which are not on this computer yet")
     at = B.changes(m.dates, "month")
-    at = at[at >= 252]
+    at = at[at >= max(252, m.begin)]
     if len(at) < 24:
         raise ValueError("The model needs three years of prices or more")
     s, f = Scores(m, at), Statements(m, at)

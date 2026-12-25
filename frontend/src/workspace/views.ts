@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Region } from "./layout";
 
-export type SavedView = { id: string; name: string; featureId: string | null; open: Record<Region, boolean>; form: Record<string, unknown> };
+export type SavedView = { id: string; name: string; featureId: string | null; open: Record<Region, boolean>; form: Record<string, unknown>; /** What a lab keeps besides a page's form: its factor, its names and dates. */ more?: unknown };
 
 type Views = { views: SavedView[]; save: (v: Omit<SavedView, "id">) => void; remove: (id: string) => void };
 

@@ -1,12 +1,13 @@
 import { createElement } from "react";
 import { Blend, BookOpen, FlaskConical, Layers, LayoutGrid, PieChart, ShieldCheck, Sigma } from "@/kit/icons";
-import { About, ASK, INSIDE, SETTINGS, usePortfolioCard } from "@/modules/portfolio/card";
+import { About, ASK, INSIDE, SETTINGS, usePortfolioCard, useSettings } from "@/modules/portfolio/card";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureLayout, Item } from "@/modules/research/layouts";
 import { group, registerAlternates, registerViews } from "@/modules/research/outputs/registry";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
 import { ask, FACTORS_BASE, useFactor, useOwn } from "./api";
+import { FEATURES, useCommon, viewNow, type View } from "./shared";
 import { ContextBar } from "./ContextBar";
 import { FactorList, SavedPortfolio, SectorSelect } from "./Fields";
 
@@ -134,6 +135,11 @@ const LAYOUTS: Record<string, FeatureLayout> = {
   ] },
 };
 
+/** What a page is asked with: its settings, what it is about, and the names and days set for every page. */
+export const payloadOf = (id: string, form: Record<string, unknown>) => ({ ...form, ...viewNow(), ...(id === "fafactor" ? { factor: useFactor.getState().id } : id === "fatest" ? { idea: useOwn.getState().id } : {}) });
+/** Every card of a page with its place, for the reader's own pages. */
+export const placesOf = (id: string): Item[] => LAYOUTS[id]?.sections.flatMap((s) => s.items) ?? [];
+
 type Raw = FeatureSpec & { settings: Record<string, Opt[]> };
 const verdict = (r: FeatureResult) => ({ headline: String(r.meta.headline ?? "") || null, tone: null });
 
@@ -146,9 +152,10 @@ export const FACTORS_LAB: LabConfig = {
   catalog: CATALOG,
   pages: [page("library"), page("factor"), page("test"), page("exposure"), page("risk"), page("combine"), page("hidden")],
   layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { ...v, verdict }])),
-  manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return f.id === "fatest" || f.id === "facombine" ? { ...f, inputs: f.inputs.map((i) => (IN_BAR.has(i.key) ? { ...i, depends_on: { field: "in_bar", values: ["shown"] } } : i)) } : f; }),
+  manifest: (raw) => { FEATURES.all = (raw as { features: Raw[] }).features; return (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return f.id === "fatest" || f.id === "facombine" ? { ...f, inputs: f.inputs.map((i) => (IN_BAR.has(i.key) ? { ...i, depends_on: { field: "in_bar", values: ["shown"] } } : i)) } : f; }); },
   // The factor is chosen on its page, so it is not among the settings.
-  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: id === "fafactor" ? { ...payload, factor: useFactor.getState().id } : id === "fatest" ? { ...payload, idea: useOwn.getState().id } : payload } }),
+  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: payloadOf(id, payload) } }),
+  more: { get: () => ({ factor: useFactor.getState().id, idea: useOwn.getState().id, view: useCommon.getState().view, settings: useSettings.getState().mine }), set: (v) => { const m = v as { factor?: string; idea?: string; view?: View; settings?: ReturnType<typeof useSettings.getState>["mine"] }; if (m.factor) useFactor.getState().set(m.factor); useOwn.getState().set(m.idea ?? ""); useCommon.setState({ view: m.view ?? {} }); if (m.settings) useSettings.setState((s) => ({ mine: { ...s.mine, ...m.settings } })); } },
   contextBar: ContextBar,
   inspectorClosed: Object.keys(CATALOG),
   overview: { home: () => createElement("div", { className: "skel pf-skel" }), intro: "", stages: [] },

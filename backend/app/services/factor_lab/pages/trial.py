@@ -86,7 +86,7 @@ def closest(c: Ctx, mine: pd.Series, d: Design) -> list[dict]:
         if k == own_key:
             continue
         rows.append((k, library.ALL[k].name, library.ALL[k].theme, True, _alone(b.side(), b.dates)))
-    t = _months(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())), "usa") if published.factors("usa") else pd.DataFrame()
+    t = _months(published.version(), "usa") if published.factors("usa") else pd.DataFrame()
     for k in t.columns:
         s = published.series(k)
         rows.append((k, s.name, s.theme, False, t[k]))

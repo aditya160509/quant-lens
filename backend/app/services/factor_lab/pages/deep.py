@@ -128,7 +128,7 @@ def world(c: Ctx, o: dict) -> Answer:
         raise ValueError("Global Factor Data does not have this factor")
     if (t := published.world(name)) is None:
         raise ValueError("The file of all countries is not on this computer. Run scripts/factor_files.py world to download it, about 180 MB")
-    t = t[t.index.year >= o["since"]]
+    t = t[t.index.year >= o["since"]][: market.view().end or None]
     for place in t.columns:
         x = t[place].dropna()
         if len(x) >= 12 * o["least"]:
@@ -229,7 +229,7 @@ def compare(c: Ctx, o: dict) -> Answer:
 def links(c: Ctx, o: dict) -> Answer:
     """Themes by the average of their factors, each set to equal swings, and the correlation of those averages month by month. On the map, factors that move together stand close; the directions themselves mean nothing."""
     a = Answer()
-    t = _months(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())), "usa") if published.factors("usa") else pd.DataFrame()
+    t = _months(published.version(), "usa") if published.factors("usa") else pd.DataFrame()
     if t.empty:
         raise ValueError(f"The factor files are not on this computer. {published.HOW}")
     t = t[t.index.year >= o["since"]]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import replace
 
@@ -71,6 +72,7 @@ def client(world, monkeypatch, tmp_path):
     monkeypatch.setattr(combine, "source", lambda: None)
     monkeypatch.setattr("app.services.factor_lab.pages.watch.source", lambda: None)
     monkeypatch.setattr(ideas, "DB_PATH", tmp_path / "ideas.sqlite")
+    monkeypatch.setattr("app.services.portfolio_v2.core.store.listing", list)
     R._MODELS.clear()
     build._BUILT.clear()
     app = FastAPI()
@@ -1131,3 +1133,62 @@ def test_a_factor_of_the_readers_own(client, world, monkeypatch):
     assert {"All together", "mine"} <= set(names)
     assert client.delete(f"{BASE}/files/{file['id']}").json()["status"] == "ok" and not ideas.files() and client.delete(f"{BASE}/files/nothing").status_code == 404
     assert client.delete(f"{BASE}/hidden/{kept['key']}").json()["status"] == "ok" and not ideas.kv("hidden")
+
+
+# --- the same names and days on every page ---------------------------------------
+
+
+def test_what_every_page_looks_at(world, monkeypatch, tmp_path):
+    from app.services.factor_lab import pages
+    from app.services.factor_lab.core import risk_model as R
+    from app.services.factor_lab.core import statements as S
+
+    monkeypatch.setattr(market.data_loader, "source_version", lambda: ("made",))
+    monkeypatch.setattr(market, "_kept", lambda version, which: world)
+    monkeypatch.setattr(market, "sector_of", lambda: {n: f"S{i % 3}" for i, n in enumerate(world.names)})
+    monkeypatch.setattr(S, "source", lambda: None)
+    market._KEPT.clear(), market._SEEN.clear(), build._BUILT.clear(), R._MODELS.clear()
+    keys = [k for k, f in library.ALL.items() if f.needs == "prices"]
+    whole = build.build(keys, Recipe(dollars=0))
+    end = str(world.dates[-300].date())
+    with market.looking(pages.seen_through({"view": {"end": end}})):
+        cut, model = build.build(keys, Recipe(dollars=0)), R.model(R.Spec(dollars=0, mixes=False))
+        said = model.forecasts(np.array([len(model.m.dates) - 1]))
+    assert market.view() == market.WHOLE and set(cut) <= set(whole) and len(cut) > 15
+    for k in cut:  # nothing after the last day changes anything before it
+        n = len(cut[k].dates)
+        assert str(cut[k].dates[-1].date()) == end and np.array_equal(cut[k].returns[: n - 1], whole[k].returns[: n - 1]), k
+    late = R.model(R.Spec(dollars=0, mixes=False))
+    then = late.forecasts(np.array([world.dates.get_loc(end)]))
+    assert model.change(len(model.m.dates) - 1) == late.change(world.dates.get_loc(end))
+    same, its = [late.names.index(x) for x in model.names], [late.m.at[x] for x in model.m.names]  # a sector whose first name came later is not there yet
+    assert np.allclose(said.cov[0], then.cov[0][np.ix_(same, same)], rtol=1e-6) and np.allclose(np.nan_to_num(said.own[0]), np.nan_to_num(then.own[0][its]), rtol=1e-6)
+    some = ", ".join(world.names[:50])
+    with market.looking(pages.seen_through({"view": {"names": "list", "list": some, "start": str(world.dates[700].date())}})):
+        b = build.one("mom_6", Recipe(dollars=0, groups=3))
+        assert market.market().names == tuple(sorted(world.names[:50])) and b.dates[0] > world.dates[700] and np.isfinite(b.score).sum() <= 50
+    dear = np.asarray(world.close)[-1] > np.median(np.asarray(world.close)[-1])
+    with market.looking(market.View(price=float(np.median(np.asarray(world.close)[-1])))):
+        m = market.market()
+        monkeypatch.setattr(S, "quoted", lambda: None)
+        assert build.counted(m, np.array([len(m.dates) - 1]), Recipe(dollars=0))[0].sum() == dear.sum()
+    for bad in ({"start": "2020-01-01", "end": "2019-01-01"}, {"start": "soon"}, {"names": "list", "list": " "}, {"names": "screen", "screen": "gone"}):
+        with pytest.raises(ValueError, match="first day|could not be read|Give the names|not kept"):
+            pages.seen_through({"view": bad})
+    market._KEPT.clear(), market._SEEN.clear(), build._BUILT.clear(), R._MODELS.clear()
+
+
+def test_words_and_tools_for_an_assistant(client):
+    text = client.post(f"{BASE}/today", json={"payload": {"dollars": 0}}).text
+    assert text.startswith("# Factors, ") and "## What moved over the last month" in text and "\u2014" not in text
+    say = lambda method, **p: client.post(f"{BASE}/mcp", json={"jsonrpc": "2.0", "id": 7, "method": method, "params": p}).json()
+    tools = say("tools/list")["result"]["tools"]
+    assert say("initialize")["result"]["serverInfo"]["name"] == "factor-lab" and all(t["annotations"]["readOnlyHint"] for t in tools)
+    call = lambda name, **a: say("tools/call", name=name, arguments=a)["result"]
+    got = json.loads(call("ask", card="fl_years", settings={"factor": "mom_6", "dollars": 0})["content"][0]["text"])
+    page = client.post(f"{BASE}/ask/fl_years", json={"page": "factor", "payload": {"factor": "mom_6", "dollars": 0}}).json()
+    assert got["tables"]["fl_years"]["rows"] == page["tables"]["fl_years"] and got["found"] == page["detail"]["fl_years"]
+    assert {c["card"] for p in json.loads(call("list_cards", page="now")["content"][0]["text"]) for c in p["cards"]} >= {"f_ranked", "f_crowd"}
+    assert call("ask", card="nope")["isError"] and say("tools/call", name="drop")["error"]["code"] == -32602 and say("other")["error"]["code"] == -32601
+    look = client.post(f"{BASE}/look", json={"page": "now", "payload": {"dollars": 0}, "cards": ["f_ranked"]}).json()
+    assert set(look["tables"]) == {"f_ranked"} and client.post(f"{BASE}/look", json={"page": "now", "cards": ["fl_years"]}).status_code == 404

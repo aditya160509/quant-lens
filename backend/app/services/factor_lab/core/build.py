@@ -156,6 +156,11 @@ def counted(m: Market, at: np.ndarray, r: Recipe) -> np.ndarray:
     """Which names count on each day: they trade, enough of them, and in the sector asked for."""
     traded = m.traded[at]
     ok = np.isfinite(m.level[at]) & ~m.stale[at] & (np.nan_to_num(traded) >= r.dollars)
+    if m.price or m.size:  # as they were then, not as they are now
+        then = Statements(m, at)
+        with np.errstate(invalid="ignore"):
+            ok &= (then.price >= m.price) if m.price else True
+            ok &= (then.value >= m.size) if m.size else True
     if r.sector:
         if r.sector not in m.sector_names:
             raise ValueError(f"No names are known to be in {r.sector}")
@@ -296,7 +301,7 @@ def build(keys: list[str], r: Recipe) -> dict[str, Built]:
         missing = [k for k in keys if (v, k, astuple(r)) not in _BUILT]
         if missing:
             at = changes(m.dates, r.every)
-            at = at[at >= 60]
+            at = at[at >= max(60, m.begin)]
             s, f = Scores(m, at), Statements(m, at)
             for k in missing:
                 try:

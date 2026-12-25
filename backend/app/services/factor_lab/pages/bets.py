@@ -87,6 +87,8 @@ def subject(c: Ctx) -> Subject:
     else:
         raise ValueError("Choose a portfolio, or write tickers")
     p = panel.prices(list(holds))
+    v = market.view()
+    p = p.loc[v.start or None : v.end or None]
     r = p.pct_change(fill_method=None)
     w = pd.Series(holds)
     have = r.notna().mul(w.abs(), axis=1).sum(axis=1) >= 0.8 * w.abs().sum()
