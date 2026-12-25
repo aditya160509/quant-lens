@@ -39,6 +39,21 @@ const NO_REF_X: NonNullable<Props["refX"]> = [];
 const NO_REF_Y: NonNullable<Props["refY"]> = [];
 const M = { top: 14, right: 16, bottom: 34, left: 52 };
 
+/** Where each label goes: above its point, or below or beside it when another point or label is there. One that fits nowhere is left to the readout. */
+function placed(dots: { p: XYPoint; x: number; y: number; r: number }[], right: number) {
+  const taken: [number, number, number, number][] = [], out: { p: XYPoint; x: number; y: number; anchor: "start" | "middle" | "end" }[] = [];
+  for (const d of [...dots].filter((q) => q.p.label).sort((a, b) => Number(b.p.emphasis ?? false) - Number(a.p.emphasis ?? false))) {
+    const w = (d.p.label as string).length * 6, gap = d.r + 4;
+    const spots = [[d.x, d.y - gap, "middle"], [d.x, d.y + gap + 8, "middle"], [d.x + gap, d.y + 3.5, "start"], [d.x - gap, d.y + 3.5, "end"]] as const;
+    for (const [x, y, anchor] of spots) {
+      const left = anchor === "middle" ? x - w / 2 : anchor === "start" ? x : x - w, box: [number, number, number, number] = [left, y - 9, left + w, y + 2];
+      if (box[2] > right || taken.some((t) => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1]) || dots.some((q) => q !== d && q.x + q.r > box[0] && q.x - q.r < box[2] && q.y + q.r > box[1] && q.y - q.r < box[3])) continue;
+      taken.push(box); out.push({ p: d.p, x, y, anchor }); break;
+    }
+  }
+  return out;
+}
+
 /** Scatter plot with optional fitted lines, reference lines, quadrant labels and nearest-point readout. */
 function XYPlotImpl({
   points, lines = NO_LINES, xLabel, yLabel, height = 300, refX = NO_REF_X, refY = NO_REF_Y, diagonal = false, quadrants, labelPoints = false,
@@ -180,8 +195,8 @@ function XYPlotImpl({
             return <path key={`${l.label}${i}`} d={d ?? ""} fill="none" stroke={l.color ?? SERIES[(i + 1) % SERIES.length]} strokeWidth={l.width ?? (l.muted ? 1 : 2)} strokeOpacity={l.muted ? 0.4 : 1} strokeDasharray={l.dash ? "5 4" : undefined} strokeLinejoin="round" />;
           })}
           {at !== null ? <g pointerEvents="none"><line x1={crisp(xs(at))} x2={crisp(xs(at))} y1={M.top} y2={height - M.bottom} stroke="var(--text-3)" strokeDasharray="2 3" />{named.map((l, i) => { const p = l.points.find((q) => q.x === at); return p && inside(p) ? <circle key={i} cx={xs(p.x)} cy={ys(p.y)} r={3.5} fill={l.color ?? SERIES[(lines.indexOf(l) + 1) % SERIES.length]} stroke="var(--panel)" strokeWidth={1.5} /> : null; })}</g> : null}
-          {labelPoints && !density ? shown.filter((p) => p.label).map((p, i) => (
-            <text key={`l${i}`} x={xs(p.x)} y={ys(p.y) - (p.emphasis ? 11 : 8)} textAnchor="middle" fontSize={10.5} fill={p.emphasis ? "var(--text)" : "var(--text-2)"} style={{ fontFamily: "var(--font)" }} fontWeight={p.emphasis ? 600 : 400}>{p.label}</text>
+          {labelPoints && !density ? placed(shown.map((p) => ({ p, x: xs(p.x), y: ys(p.y), r: p.size ?? (p.emphasis ? r + 2.5 : r) })), M.left + plotW).map(({ p, x, y, anchor }, i) => (
+            <text key={`l${i}`} x={x} y={y} textAnchor={anchor} fontSize={10.5} fill={p.emphasis ? "var(--text)" : "var(--text-2)"} style={{ fontFamily: "var(--font)" }} fontWeight={p.emphasis ? 600 : 400}>{p.label}</text>
           )) : null}
           {!density && selected.filter(inside).map((p, i) => <circle key={`selected-${i}`} cx={xs(p.x)} cy={ys(p.y)} r={4} fill="none" stroke="var(--warn)" strokeWidth={1.5} />)}
           {lasso.length ? <path d={lasso.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join("") + "Z"} fill="var(--accent)" fillOpacity={.12} stroke="var(--accent)" strokeDasharray="4 3" /> : null}

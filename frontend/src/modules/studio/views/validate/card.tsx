@@ -85,7 +85,7 @@ export function useStudioCard({ item, feature, result }: { item: Item; feature: 
 }
 
 /** The settings of one card. Only what differs from the finished run is kept as the reader's own. */
-function CardSettings({ name, check, opts, now, start, used, took, names, error, kept, onChange }: { name: string; /** The Validate test these belong to; a question of Backtest has none. */ check?: string; opts: Opt[]; now: Values; start: Values; used: Values; took?: number; names: string[]; error?: string; kept?: Values; onChange: (v: Values | null) => void }) {
+export function CardSettings({ name, check, opts, now, start, used, took, names, error, kept, onChange }: { name: string; /** The Validate test these belong to; a question of Backtest has none. */ check?: string; opts: Opt[]; now: Values; start: Values; used: Values; took?: number; names: string[]; error?: string; kept?: Values; onChange: (v: Values | null) => void }) {
   const client = useQueryClient(), changed = opts.filter((o) => !same(now[o.key], start[o.key])), differs = opts.some((o) => !same(now[o.key], used[o.key]));
   const put = (part: Values) => { const next = { ...now, ...part }; onChange(Object.fromEntries(opts.filter((o) => !same(next[o.key], used[o.key])).map((o) => [o.key, next[o.key]]))); };
   const everywhere = () => void studio("PUT", `/validation/options/${check}`, now).then(() => { void client.invalidateQueries({ queryKey: ["studio", "policy"] }); toast.success(changed.length ? "Every validation will use these" : "Every validation will use the start values"); }, (e: Error) => toast.error(e.message));

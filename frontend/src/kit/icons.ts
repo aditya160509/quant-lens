@@ -13,6 +13,7 @@ export { ArrowLineDown as ArrowDownToDot } from "@phosphor-icons/react/dist/csr/
 export { ArrowLineDown as ArrowDownToLine } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 export { ArrowUp } from "@phosphor-icons/react/dist/csr/ArrowUp";
 export { ArrowLineUp as ArrowUpFromDot } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
+export { ArrowsLeftRight as ArrowLeftRight } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 export { ArrowUpRight } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
 export { ChartBar as BarChart3 } from "@phosphor-icons/react/dist/csr/ChartBar";
 export { Bell } from "@phosphor-icons/react/dist/csr/Bell";
@@ -34,6 +35,7 @@ export { ChartBar as ChartColumnIncreasing } from "@phosphor-icons/react/dist/cs
 export { ChartBar as ChartColumnStacked } from "@phosphor-icons/react/dist/csr/ChartBar";
 export { ChartLineUp as ChartLine } from "@phosphor-icons/react/dist/csr/ChartLineUp";
 export { ChartBar as ChartNoAxesColumn } from "@phosphor-icons/react/dist/csr/ChartBar";
+export { ChartPieSlice as PieChart } from "@phosphor-icons/react/dist/csr/ChartPieSlice";
 export { ChartScatter } from "@phosphor-icons/react/dist/csr/ChartScatter";
 export { Check } from "@phosphor-icons/react/dist/csr/Check";
 export { CaretDown as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";

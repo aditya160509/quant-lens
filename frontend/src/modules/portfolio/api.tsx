@@ -1,0 +1,78 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { FeatureResult } from "@/modules/research/types";
+import { PORTFOLIO_BASE } from "./base";
+
+/** A request to the Portfolio API; a failed one throws the server's own message. */
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const form = body instanceof FormData;
+  const res = await fetch(`${PORTFOLIO_BASE}${path}`, { method, headers: body === undefined || form ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : form ? body : JSON.stringify(body) });
+  const json = (await res.json().catch(() => ({}))) as { detail?: unknown };
+  if (!res.ok) throw new Error(typeof json.detail === "string" ? json.detail : Array.isArray(json.detail) ? String((json.detail[0] as { msg?: string })?.msg ?? "Not accepted") : `Request failed (${res.status})`);
+  return json as T;
+}
+
+export type Holding = { ref: string; shares?: number | null; amount?: number | null; weight?: number | null; cost?: number | null; target?: number | null; group: string; account: string; start?: string | null; off?: boolean; vol?: number | null };
+export type Trade = { id: string; date: string; kind: string; ref: string; shares: number; price: number; amount: number; fee: number; split: number; account: string };
+export type Guard = { holding?: number | null; group?: number | null; vol?: number | null; loss?: number | null; fall?: number | null; beta?: number | null; band: number };
+export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard };
+export type Saved = Doc & { id: string; updated: number; created: number; names?: Record<string, string>; benchmark_name?: string };
+export type Card = { id: string; name: string; updated: number; holdings: number; trades: number; value: number | null; day: number | null; as_of?: string; error: string | null };
+export type Template = { name: string; holdings: Holding[] };
+
+export const EMPTY: Doc = { name: "", value: 100_000, cash: 0, benchmark: "SPY", holdings: [], trades: [], limits: { band: 0.05 } };
+
+/** The portfolio every page is about, kept in this browser. */
+export const useActive = create<{ id: string | null; set: (id: string | null) => void }>()(persist((set) => ({ id: null, set: (id) => set({ id }) }), { name: "portfolio-active", storage: createJSONStorage(() => localStorage) }));
+
+/** What is open over the page: the editor, the import, or nothing. */
+export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null } | null;
+export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()((set) => ({ panel: null, open: (panel) => set({ panel }) }));
+
+const KEY = "portfolio-saved";
+export const useCards = () => useQuery({ queryKey: [KEY, "cards"], queryFn: () => call<{ portfolios: Card[] }>("GET", "/portfolios").then((d) => d.portfolios), staleTime: 60_000 });
+export const useSaved = (id: string | null) => useQuery({ queryKey: [KEY, "one", id], enabled: Boolean(id), queryFn: () => call<Saved>("GET", `/portfolios/${id}`), staleTime: 60_000, retry: false });
+export const useOverview = (id: string | null) => useQuery({ queryKey: [KEY, "overview", id], enabled: Boolean(id), queryFn: () => call<FeatureResult>("GET", `/portfolios/${id}/overview`), staleTime: 60_000, retry: false });
+export const useTemplates = () => useQuery({ queryKey: [KEY, "templates"], queryFn: () => call<{ templates: Template[] }>("GET", "/templates").then((d) => d.templates), staleTime: Infinity });
+export const useSeries = () => useQuery({ queryKey: [KEY, "series"], queryFn: () => call<{ series: { id: string; name: string }[] }>("GET", "/series").then((d) => d.series), staleTime: 60_000 });
+export const searchTickers = (q: string) => call<{ symbols: { symbol: string; name: string }[] }>("GET", `/symbols?q=${encodeURIComponent(q)}&limit=8`).then((d) => d.symbols);
+
+/** Everything a reader does to a saved portfolio. Each one refreshes what shows it and says what went wrong. */
+export function useDo() {
+  const client = useQueryClient(), setActive = useActive((s) => s.set);
+  const fresh = () => client.invalidateQueries({ queryKey: [KEY] });
+  const wrap = async <T,>(work: Promise<T>, say?: string): Promise<T | null> => {
+    try { const out = await work; await fresh(); if (say) toast.success(say); return out; } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); return null; }
+  };
+  const save = (id: string, doc: Doc, seen?: number, say?: string) => wrap(call<Saved>("PUT", `/portfolios/${id}${seen ? `?seen=${seen}` : ""}`, doc), say);
+  return {
+    fresh, save,
+    create: async (doc: Doc, say = "Portfolio saved") => { const p = await wrap(call<Saved>("POST", "/portfolios", doc), say); if (p) setActive(p.id); return p; },
+    /** Save, and offer the way back. */
+    edit: async (was: Saved, doc: Doc) => {
+      const p = await save(was.id, doc, was.updated);
+      if (p) toast((t) => <span className="pf-toast">Saved<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void save(was.id, was, undefined, "Undone"); }}>Undo</button></span>, { duration: 6000 });
+      return p;
+    },
+    copy: async (id: string, name: string) => { const p = await wrap(call<Saved>("POST", `/portfolios/${id}/copy`, { name }), "Copied"); if (p) setActive(p.id); return p; },
+    remove: async (id: string, name: string, next: string | null) => {
+      if (await wrap(call("DELETE", `/portfolios/${id}`)) === null) return;
+      setActive(next);
+      toast((t) => <span className="pf-toast">{name} deleted<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void wrap(call("POST", `/portfolios/${id}/restore`)).then(() => setActive(id)); }}>Undo</button></span>, { duration: 8000 });
+    },
+    trades: (id: string, trades: Trade[]) => wrap(call<{ added: number; known: number }>("POST", `/portfolios/${id}/trades`, { trades })),
+    targets: async (id: string, targets: Record<string, number>, cash: number | undefined, orders: () => void) => {
+      const was = await wrap(call<Saved>("GET", `/portfolios/${id}`));
+      if (was && await wrap(call<Saved>("POST", `/portfolios/${id}/targets`, { targets, cash }))) toast((t) => <span className="pf-toast">Saved as targets
+        <button type="button" className="btn sm primary" onClick={() => { toast.dismiss(t.id); orders(); }}>See orders</button><button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void save(id, was, undefined, "Undone"); }}>Undo</button></span>, { duration: 8000 });
+    },
+    done: (id: string, body: { orders: { ref: string; shares: number; price: number }[]; cost: number; money: number }) => wrap(call<Saved>("POST", `/portfolios/${id}/done`, body), "Holdings updated"),
+    series: (name: string, dates: string[], returns: number[]) => wrap(call<{ id: string }>("POST", "/series", { name, dates, returns }), "Series saved"),
+    keepScenario: (body: { name: string; shocks: Record<string, number>; follow: boolean; level: number }) => wrap(call("PUT", "/scenarios", body), "Scenario kept"),
+    forgetScenario: (name: string) => wrap(call("DELETE", `/scenarios/${encodeURIComponent(name)}`), "Scenario removed"),
+  };
+}

@@ -1,0 +1,52 @@
+"use client";
+
+import { useState } from "react";
+import { ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
+import { ChartScope } from "@/charts/ChartScope";
+import { KpiStrip } from "@/kit/KpiStrip";
+import { useCardSync } from "@/modules/research/cardSync";
+import { OutputCard } from "@/modules/research/OutputCard";
+import type { FeatureSpec, SummaryCard } from "@/modules/research/types";
+import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
+import { useDo, useOverview, usePanel } from "../api";
+import { PORTFOLIO_BASE } from "../base";
+import { metaOf } from "../card";
+import { PortfolioSelect, useChosen } from "../Picker";
+import { OVERVIEW } from "../portfolioLab";
+import { day, dollars, gained, pct, signed, tone } from "../views/parts";
+import { Start } from "./Start";
+
+type Figure = SummaryCard & { key: string; share?: number | null };
+const COLOR: Record<string, string> = { up: "var(--up)", down: "var(--down)" };
+
+/** The first screen: what it is worth, how it did, what to do about it, and everything held. */
+export function Home({ features }: { features: FeatureSpec[] }) {
+  const { id, set, cards, loading, error } = useChosen(), overview = useOverview(id), open = usePanel((s) => s.open), act = useDo(), [menu, setMenu] = useState<MenuAt | null>(null), [max, setMax] = useState<string | null>(null);
+  useCardSync();
+  const feature = features.find((f) => f.id === "pfoverview"), result = overview.data, card = cards.find((c) => c.id === id);
+  if (error) return <div className="pf-home"><p className="pf-why" role="alert">{error.message}. Start the backend and reload.</p></div>;
+  if (!loading && !cards.length) return <Start />;
+  const m = result ? metaOf(result) : null, figures = (result?.summary_cards ?? []) as Figure[], shown = OVERVIEW.filter((i) => !max || i.keys[0] === max);
+  return (
+    <ChartScope key={id ?? "none"}><div className="pf-home" data-lab="portfolio">
+      <header className="pf-head"><PortfolioSelect bare />{m ? <span>Prices to {day(m.as_of)}</span> : null}
+        <span className="pf-btns"><button type="button" className="btn" onClick={() => open({ kind: "import", into: id })}><ClipboardPaste size={14} />Import</button><button type="button" className="btn" onClick={() => open({ kind: "edit", id })}><Pencil size={14} />Edit</button>
+          <button type="button" className="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 200, y: r.bottom + 6 }); }}><MoreHorizontal size={15} /></button></span></header>
+      <PopMenu at={menu} onClose={() => setMenu(null)} width={200}>
+        <MenuItem icon={<Copy size={13} />} onClick={() => { if (id && card) void act.copy(id, `${card.name} copy`.slice(0, 80)); }}>Make a copy</MenuItem>
+        <MenuItem icon={<Download size={13} />} onClick={() => window.open(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
+        <div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => c.id !== id)?.id ?? null); }}>Delete</MenuItem>
+      </PopMenu>
+      {overview.error && id ? <div className="pf-none"><p className="pf-why" role="alert">{(overview.error as Error).message}</p><button type="button" className="btn sm" onClick={() => open({ kind: "edit", id })}>Edit holdings</button></div> : null}
+      {result ? <KpiStrip items={figures.filter((f) => f.key !== "holdings").map((f) => {
+        const money = f.unit === "money", t = ["day", "gain", "yearly"].includes(f.key) ? tone(f.value) : undefined;
+        return { label: f.label, value: f.value === null ? "–" : money ? (f.key === "value" ? dollars(f.value) : gained(f.value)) : f.key === "vol" ? pct(f.value, 1) : signed(f.value, 1), tone: t ? COLOR[t] : undefined, delta: typeof f.share === "number" ? signed(f.share, f.key === "day" ? 2 : 1) : undefined };
+      })} /> : overview.isLoading || loading ? <div className="skel pf-skel" /> : null}
+      {result?.meta.research_caveats?.length ? <p className="pf-caveat">{result.meta.research_caveats.join(" ")}</p> : null}
+      <div className="out-grid">{result && feature ? shown.map((item) => (
+        <div key={item.keys[0]} data-card={item.keys[0]} style={{ gridColumn: `span ${max ? 12 : item.span}`, minWidth: 0 }}><OutputCard item={item} feature={feature} result={result} maximized={Boolean(max)} onToggleMax={() => setMax(max ? null : item.keys[0])} scope={`pfoverview:${m?.portfolio.id}`} /></div>
+      )) : overview.isLoading || loading ? OVERVIEW.slice(0, 3).map((i) => <div key={i.keys[0]} className="skel" style={{ gridColumn: `span ${i.span}`, height: 320, borderRadius: 12 }} />) : null}</div>
+      {cards.length && id === null && !loading ? <button type="button" className="btn" onClick={() => set(cards[0].id)}>Open {cards[0].name}</button> : null}
+    </div></ChartScope>
+  );
+}

@@ -1,0 +1,63 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { syncPart } from "@/modules/research/cardSync";
+import type { Item } from "@/modules/research/layouts";
+import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import { CardSettings, type Opt } from "@/modules/studio/views/validate/card";
+import { call } from "./api";
+
+type Values = Record<string, unknown>;
+export type Meta = { detail: Record<string, unknown>; refused: Record<string, string>; as_of: string; at: number; took: Record<string, number>; portfolio: { id: string; name: string; updated: number; value: number; benchmark: string; benchmark_name: string }; run: { page: string; payload: Values } };
+export const metaOf = (r: FeatureResult) => r.meta as unknown as Meta;
+
+/** Settings of each card as the page lists them, filled when the pages are read. */
+export const SETTINGS: Record<string, Opt[]> = {};
+/** Cards whose settings name holdings, so each portfolio keeps its own. */
+const OWN = new Set(["whatif", "scenario", "by_group", "drivers"]);
+const keyOf = (card: string, r: FeatureResult) => (OWN.has(card) ? `${metaOf(r).portfolio.id}:${card}` : card);
+
+/** What the reader set on each card, kept between runs and devices. */
+export const useSettings = create<{ mine: Record<string, Values>; set: (key: string, v: Values | null) => void }>()(persist((set) => ({
+  mine: {}, set: (key, v) => set((s) => ({ mine: v && Object.keys(v).length ? { ...s.mine, [key]: v } : Object.fromEntries(Object.entries(s.mine).filter(([k]) => k !== key)) })),
+}), { name: "portfolio-card-settings", storage: createJSONStorage(() => localStorage) }));
+syncPart("portfolio", { get: () => useSettings.getState().mine, set: (mine: never) => useSettings.setState({ mine }), subscribe: useSettings.subscribe, empty: (v: object) => !Object.keys(v).length });
+
+const NONE: Values = {}, same = (a: unknown, b: unknown) => a === b || (typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-9);
+
+/** The settings of one card from inside it, for controls that are part of the card itself. */
+export function useOptions(card: string, result: FeatureResult): [Values, (change: Values) => void, (() => void) | null] {
+  const key = keyOf(card, result), mine = useSettings((s) => s.mine[key]) ?? NONE, set = useSettings((s) => s.set), opts = SETTINGS[card] ?? [];
+  const start = Object.fromEntries(opts.map((o) => [o.key, o.default])), now = { ...start, ...mine };
+  return [now, (change) => { const next = { ...now, ...change }; set(key, Object.fromEntries(Object.entries(next).filter(([k, v]) => !same(v, start[k])))); }, Object.keys(mine).length ? () => set(key, null) : null];
+}
+
+type Answered = { tables: FeatureResult["tables"]; charts: FeatureResult["charts"]; detail: Values; options: Values; took: number };
+/** Settings a card shows in its own body, so its menu leaves them out. */
+const INSIDE: Record<string, string[]> = { whatif: ["weights"], scenario: ["shocks", "follow", "level"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], money: ["start", "monthly"], saving: ["goal", "years"] };
+
+/** A card answered with the settings on it. The page's own answer is used while they are the ones it started with. */
+export function usePortfolioCard({ item, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: ReactNode; busy?: boolean } {
+  const card = item.opts?.card as string | undefined, opts = card ? SETTINGS[card] : undefined, m = metaOf(result), key = card ? keyOf(card, result) : "";
+  const own = useSettings((s) => (card ? s.mine[key] : undefined)) ?? NONE, set = useSettings((s) => s.set);
+  const start = useMemo(() => Object.fromEntries((opts ?? []).map((o) => [o.key, o.default])), [opts]), now = useMemo(() => ({ ...start, ...own }), [start, own]);
+  const other = Boolean(opts?.some((o) => !same(now[o.key], start[o.key]))), wanted = JSON.stringify(now), [asked, setAsked] = useState(wanted);
+  useEffect(() => { const t = setTimeout(() => setAsked(wanted), 180); return () => clearTimeout(t); }, [wanted]);
+  const q = useQuery({ queryKey: ["portfolio-card", card, m.run?.payload, m.portfolio?.updated, m.as_of, asked], enabled: Boolean(card && other && asked === wanted), staleTime: Infinity, retry: false, placeholderData: keepPreviousData,
+    queryFn: () => call<Answered>("POST", `/ask/${card}`, { page: m.run.page, payload: m.run.payload, options: JSON.parse(asked) as Values }) });
+  const got = other ? q.data : undefined, error = other ? (q.error as Error | null)?.message : undefined;
+  const shown = useMemo<FeatureResult>(() => {
+    if (!card || (!got && !error)) return result;
+    const { [card]: _, ...rest } = m.refused;
+    return { ...result, tables: { ...result.tables, ...got?.tables }, charts: { ...result.charts, ...got?.charts }, meta: { ...result.meta, detail: { ...m.detail, ...got?.detail }, refused: error ? { ...rest, [card]: error } : rest } as unknown as FeatureResult["meta"] };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [got, error, result, card]);
+  const menu = opts?.filter((o) => !INSIDE[card!]?.includes(o.key));
+  return {
+    result: shown, busy: other && (q.isFetching || asked !== wanted),
+    tool: menu?.length && !item.opts?.second ? <CardSettings name={item.title ?? card!} opts={menu} now={now} start={start} used={start} names={[]} error={error} onChange={(v) => { const inside = Object.fromEntries(Object.entries(own).filter(([k]) => INSIDE[card!]?.includes(k))); set(key, { ...inside, ...v }); }} /> : undefined,
+  };
+}

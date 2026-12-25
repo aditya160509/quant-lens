@@ -1,0 +1,98 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Th, useSort } from "@/kit/useSort";
+import { isNum } from "@/modules/research/format";
+import { write, type Fields, type Unit } from "@/modules/research/outputs/columns";
+import type { ViewProps } from "@/modules/research/outputs/types";
+import type { FeatureResult } from "@/modules/research/types";
+import { Leads, type Lead } from "@/modules/studio/views/run/answer";
+import { metaOf } from "../card";
+import "../portfolio.css";
+
+export { Leads, type Lead };
+export type Row = ViewProps["rows"][number];
+export const rowsOf = (r: FeatureResult, key: string) => (r.tables[key] ?? []) as Row[];
+/** What a card found besides its rows. */
+export const found = <T,>(r: FeatureResult, card: string) => metaOf(r).detail[card] as T | undefined;
+
+export const pct = (v: unknown, d?: number) => (isNum(v) ? `${(v * 100).toFixed(d ?? (Math.abs(v) < 0.0995 ? 1 : 0))}%` : "–");
+/** A plus in front of what is above zero, and no sign on what rounds to zero. */
+const plus = (text: string, up: boolean) => (/[1-9]/.test(text) ? `${up ? "+" : ""}${text}` : text.replace("-", ""));
+export const pts = (v: unknown, d = 1) => (isNum(v) ? plus((v * 100).toFixed(d), v > 0) : "–");
+/** The change in a ratio. */
+export const change = (v: unknown) => (isNum(v) ? plus(v.toFixed(2), v > 0) : "–");
+export const signed = (v: unknown, d?: number) => (isNum(v) ? plus(pct(v, d), v > 0) : "–");
+/** A chance, without calling anything certain. */
+export const odds = (v: unknown) => (!isNum(v) ? "–" : v < 0.01 ? "Under 1%" : v > 0.99 ? "Over 99%" : pct(v, 0));
+export const f2 = (v: unknown) => (isNum(v) ? v.toFixed(2) : "–");
+export const dollars = (v: unknown) => (isNum(v) ? `${v < 0 ? "-" : ""}$${write("money", Math.abs(v))}` : "–");
+export const gained = (v: unknown) => (isNum(v) ? `${v > 0 ? "+" : ""}${dollars(v)}` : "–");
+export const tone = (v: unknown) => (isNum(v) && Math.abs(v) > 1e-9 ? (v > 0 ? "up" : "down") : undefined);
+export const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(`${v}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "–");
+
+export function cellText(unit: Unit | undefined, v: unknown): string {
+  if (v === null || v === undefined || v === "") return "–";
+  if (unit === "date") return day(v);
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (!isNum(v)) return String(v);
+  if (unit === "money") return dollars(v);
+  if (unit === "pct") return pct(v);
+  return write(unit, v);
+}
+
+/** Holds a card's place with the reason when its question cannot be answered. */
+export function Card({ result, card, children }: { result: FeatureResult; card: string; children: () => ReactNode }) {
+  const why = metaOf(result).refused[card];
+  return why ? <p className="pf-why" role="status">{why}</p> : <div className="rs">{children()}</div>;
+}
+
+type Col = { key: string; label?: string; write?: (v: unknown, r: Row) => ReactNode; tone?: boolean; wide?: boolean };
+/** Rows of a card as a table. Names and units come from the output's own columns; every column sorts, and one with nothing in it is left out. */
+export function Grid({ rows, fields, cols, on, onRow, label, first }: { rows: Row[]; fields?: Fields; cols: (string | Col)[]; on?: (r: Row) => boolean; onRow?: (r: Row) => void; label?: string; /** What the first cell shows in place of its text. */ first?: (r: Row) => ReactNode }) {
+  const list = cols.map((c): Col => (typeof c === "string" ? { key: c } : c)).filter((c) => !rows.length || rows.some((r) => r[c.key] !== null && r[c.key] !== undefined && r[c.key] !== "")), [sorted, sort] = useSort<Row>(rows, Object.fromEntries(list.map((c) => [c.key, (r: Row) => r[c.key] as number | string | null | undefined])));
+  const isText = (c: Col) => ["text", "date", "bool"].includes(fields?.[c.key]?.unit ?? "") ;
+  return (
+    <div className="rs-scroll"><table className="ch-rows pf-grid" aria-label={label}>
+      <thead><tr>{list.map((c) => <Th key={c.key} s={sort} k={c.key} className={isText(c) ? "ch-set" : undefined}>{c.label ?? fields?.[c.key]?.label ?? c.key}</Th>)}</tr></thead>
+      <tbody>{sorted.map((r, i) => (
+        <tr key={i} data-on={on?.(r) || undefined} data-click={onRow ? true : undefined} onClick={onRow ? () => onRow(r) : undefined}>
+          {list.map((c, j) => {
+            const text = c.write ? c.write(r[c.key], r) : j === 0 && first ? first(r) : cellText(fields?.[c.key]?.unit, r[c.key]);
+            return j === 0 ? <th key={c.key} scope="row">{text}</th> : <td key={c.key} className={isText(c) ? `ch-set${c.wide ? " pf-wide" : ""}` : undefined} data-tone={c.tone && /[1-9]/.test(typeof text === "string" ? text : "1") ? tone(r[c.key]) : undefined}>{text}</td>;
+          })}
+        </tr>))}</tbody>
+    </table></div>
+  );
+}
+
+type Pair = { label: string; /** 0 is a heading for the rows of level 1 under it. */ level?: number; a?: number | null; b: number | null; note?: string };
+/** Bars for each row on one scale from a shared zero. With `a` they come in pairs: the money against the risk, the portfolio against its benchmark. `tones` colours gains and losses. */
+export function Pairs({ rows, a, b, format, onPick, tones, top }: { rows: Pair[]; a?: string; b: string; format: (v: number) => string; onPick?: (label: string) => void; tones?: boolean; /** Where the scale ends, when not at the longest bar. */ top?: number }) {
+  const all = rows.flatMap((r) => [r.a, r.b]).filter(isNum), lo = Math.min(0, ...all), hi = Math.max(0, top ?? 0, ...all), span = hi - lo || 1, at = (v: number) => ((v - lo) / span) * 100;
+  const bar = (v: number | null | undefined, cls: string) => (isNum(v) ? <i className={cls} data-tone={tones && cls === "b" ? tone(v) : undefined} style={{ left: `${at(Math.min(v, 0))}%`, width: `${(Math.abs(v) / span) * 100}%` }} /> : null);
+  return (
+    <div className="pf-pairs" data-one={a ? undefined : true} role="table" aria-label={a ? `${b} and ${a}` : b}>
+      {a ? <div className="pf-pairs-key" role="row"><span role="columnheader"><i className="a" />{a}</span><span role="columnheader"><i className="b" />{b}</span></div> : null}
+      {rows.map((r) => (
+        <div key={`${r.level ?? ""}${r.label}`} role="row" className="pf-pair" data-level={r.level} data-click={onPick ? true : undefined} title={r.note} onClick={onPick ? () => onPick(r.label) : undefined}>
+          <span role="rowheader">{r.label}</span>
+          <span className="pf-pair-track" aria-hidden="true">{lo < 0 && hi > 0 ? <u style={{ left: `${at(0)}%` }} /> : null}{a ? bar(r.a, "a") : null}{bar(r.b, "b")}</span>
+          {a ? <span role="cell" className="num" data-was>{isNum(r.a) ? format(r.a) : "–"}</span> : null}
+          <span role="cell" className="num">{isNum(r.b) ? format(r.b) : "–"}</span>
+        </div>))}
+    </div>
+  );
+}
+
+/** An amount of money, typed. */
+export function Amount({ label, value, onChange, least = 0 }: { label: string; value: number; onChange: (v: number) => void; least?: number }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const take = (raw: string) => { const v = Number(raw.replace(/[$,\s]/g, "")); setTyped(null); if (raw.trim() && Number.isFinite(v)) onChange(Math.max(least, v)); };
+  return <label className="pf-inline pf-amount">{label}<span className="input sm"><i>$</i><input className="num" inputMode="decimal" value={typed ?? value.toLocaleString("en-US")} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={(e) => take(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") take(e.currentTarget.value); }} /></span></label>;
+}
+/** A choice of a few, inside a card. */
+export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return <div className="pf-pick" role="radiogroup" aria-label={label}>{options.map(([k, text]) => <button key={k} type="button" role="radio" aria-checked={k === value} onClick={() => onChange(k)}>{text}</button>)}</div>;
+}
+export const Say = ({ children }: { children: ReactNode }) => <p className="pf-say">{children}</p>;

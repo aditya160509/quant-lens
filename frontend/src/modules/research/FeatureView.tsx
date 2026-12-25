@@ -195,7 +195,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
         <div className="fv-head" data-inspector={inspectorOpen ? "open" : undefined}>
           <div style={{ minWidth: 0, flex: "1 1 220px" }}>
             <div className="fv-title"><h1>{meta.name}</h1><RunStamp status={run.status} result={result} /><Customised feature={feature} form={run.form} setForm={run.setForm} /><PageSwitch featureId={feature.id} /></div>
-            {lab().id !== "ml" && lab().id !== "screener" && lab().id !== "studio" ? <><p style={{ marginTop: 4, color: "var(--text-2)", fontSize: 13.5 }}>{meta.question}</p><p style={{ marginTop: 6, color: "var(--text-3)", fontSize: 12.5, maxWidth: 860, lineHeight: 1.55 }}>{feature.description !== meta.question ? feature.description : null}</p></> : null}
+            {lab().id !== "ml" && lab().id !== "screener" && lab().id !== "studio" && lab().id !== "portfolio" ? <><p style={{ marginTop: 4, color: "var(--text-2)", fontSize: 13.5 }}>{meta.question}</p><p style={{ marginTop: 6, color: "var(--text-3)", fontSize: 12.5, maxWidth: 860, lineHeight: 1.55 }}>{feature.description !== meta.question ? feature.description : null}</p></> : null}
           </div>
           <div className="fv-tools">
             <PopMenu at={againstMenu} onClose={() => setAgainstMenu(null)} width={240}>

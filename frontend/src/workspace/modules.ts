@@ -1,4 +1,4 @@
-import { BrainCircuit, CandlestickChart, FlaskConical, ListFilter, type LucideIcon } from "@/kit/icons";
+import { BrainCircuit, CandlestickChart, FlaskConical, ListFilter, PieChart, type LucideIcon } from "@/kit/icons";
 
 export type ModuleLink = { id: string; label: string; href: string; icon: LucideIcon; blurb: string; pages?: { label: string; href: string }[] };
 
@@ -12,6 +12,10 @@ export const MODULES: ModuleLink[] = [
     { label: "Home", href: "/studio" },
     { label: "Build", href: "/studio/build" }, { label: "Backtest", href: "/studio/backtest" }, { label: "Optimise", href: "/studio/optimise" },
     { label: "Validate", href: "/studio/validate" }, { label: "Portfolio", href: "/studio/portfolio" }, { label: "Live", href: "/studio/live" }, { label: "Data", href: "/studio/data" }] },
+  { id: "portfolio", blurb: "What you own, its risk and what to change", label: "Portfolio", href: "/portfolio", icon: PieChart, pages: [
+    { label: "Overview", href: "/portfolio" },
+    { label: "Performance", href: "/portfolio/performance" }, { label: "Risk", href: "/portfolio/risk" }, { label: "Stress", href: "/portfolio/stress" },
+    { label: "Construct", href: "/portfolio/construct" }, { label: "Backtest and plan", href: "/portfolio/backtest" }, { label: "Rebalance", href: "/portfolio/rebalance" }] },
   { id: "ml", blurb: "Models, risk and allocation", label: "ML", href: "/ml", icon: BrainCircuit, pages: [
     { label: "Overview", href: "/ml" },
     { label: "Validate", href: "/ml/validate" }, { label: "Alpha", href: "/ml/alpha" }, { label: "Volatility & risk", href: "/ml/volatility" },
