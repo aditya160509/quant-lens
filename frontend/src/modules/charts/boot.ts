@@ -1,6 +1,6 @@
 import "@luxalgo/vela/workspace";
 import { createTheme } from "@luxalgo/vela";
-import { registerIcon, registerSidePanel, registerWidgetAction, type WidgetContext } from "@luxalgo/vela/plugin";
+import { registerIcon, registerLegendAction, registerSidePanel, registerWidgetAction, type WidgetContext } from "@luxalgo/vela/plugin";
 import { VelaWorkspace } from "@luxalgo/vela/workspace";
 import { cv } from "@/modules/studio/chart/vela";
 import { desk, useDesk, type Window_ } from "./desk";
@@ -24,6 +24,7 @@ function once() {
   registerWidgetAction({ id: "indicators", target: "topbar", label: "Indicators", icon: "indicators", align: "left", run: () => desk().show("indicators") });
   button("atlas.layouts", "Layouts", "a-save", "layouts", 5); button("atlas.replay", "Replay", "a-back", "replay", 3);
   registerWidgetAction({ id: "atlas.code", target: "topbar", label: "Code", icon: "a-code", align: "left", order: 40, mobile: "menu", run: () => useDesk.setState((s) => ({ dock: s.dock === "editor" ? null : "editor" })) });
+  registerLegendAction({ id: "atlas.source", icon: "a-code", tooltip: "Code", when: (i) => i.language === "pine", run: (_c, i) => useDesk.setState({ dock: "editor", seed: { source: i.source, name: i.title, on: i.id } }) });
   for (const [id, title, icon, order, width] of [["list", "Watchlist", "a-list", 1, 320], ["about", "Details", "a-info", 2, 320], ["alerts", "Alerts", "a-bell", 3, 320], ["dates", "Calendar", "a-date", 4, 320]] as const)
     registerSidePanel({ id, title, icon, order, width, resizable: true, minWidth: 240, maxWidth: 640, header: "none", mount: (_ctx, body) => { useDesk.setState((s) => ({ bodies: { ...s.bodies, [id]: body } })); return { destroy: () => useDesk.setState((s) => { const { [id]: _gone, ...rest } = s.bodies; return { bodies: rest }; }) }; } });
 }
