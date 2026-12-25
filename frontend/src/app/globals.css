@@ -1,24 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-terminal-black: var(--terminal-black);
-  --color-terminal-dark: var(--terminal-dark);
-  --color-terminal-gray: var(--terminal-gray);
-  --color-terminal-green: var(--terminal-green);
-  --color-terminal-yellow: var(--terminal-yellow);
-  --color-terminal-blue: var(--terminal-blue);
-  --color-terminal-text: var(--foreground);
-  --color-terminal-dim: var(--muted-foreground);
 
   /* Semantic UI Colors */
-  --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
 
   --font-mono: var(--font-ibm-plex-mono), "JetBrains Mono", "Fira Code",
     monospace;
   --font-sans: var(--font-dm-sans), "Inter", system-ui, sans-serif;
-  --font-display: var(--font-syne), "Space Grotesk", sans-serif;
 
 }
 
@@ -33,17 +23,10 @@
   --foreground: #e8eaed;
   --card: #0f1419;
   --muted: #1a212e;
-  --muted-foreground: #6b7280;
   --accent: #252d3d;
-  --ring: #ffd60a;
   /* Terminal colors - Modern Dark */
   --terminal-black: #03050a;
   --terminal-darker: #060a10;
-  --terminal-dark: #0a0f18;
-  --terminal-gray: #151c28;
-  --terminal-green: #00ff88;
-  --terminal-yellow: #ffd60a;
-  --terminal-blue: #00d4ff;
 }
 
 /* ===============================================
@@ -57,17 +40,10 @@
   --foreground: #0f172a;
   --card: #ffffff;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
   --accent: #e2e8f0;
-  --ring: #2563eb;
   /* Terminal colors - adapted for light mode */
   --terminal-black: #ffffff;
   --terminal-darker: #f8fafc;
-  --terminal-dark: #f1f5f9;
-  --terminal-gray: #e2e8f0;
-  --terminal-green: #16a34a;
-  --terminal-yellow: #ca8a04;
-  --terminal-blue: #2563eb;
 }
 
 /* ===============================================
@@ -80,17 +56,10 @@
   --foreground: #ffa028; /* Bloomberg Amber */
   --card: #000000;
   --muted: #1a1a1a;
-  --muted-foreground: #888888;
   --accent: #222222;
-  --ring: #ffa028;
   /* Terminal colors - High Contrast Bloomberg */
   --terminal-black: #000000;
   --terminal-darker: #050505;
-  --terminal-dark: #0a0a0a;
-  --terminal-gray: #222222;
-  --terminal-green: #00ff00; /* Neon Green */
-  --terminal-yellow: #ffa028; /* Bloomberg Amber */
-  --terminal-blue: #00ffff;   /* Cyber Blue */
 }
 
 body {
@@ -232,34 +201,6 @@ body::after {
 ::selection {
   background: rgba(255, 214, 10, 0.25);
   color: #ffd60a;
-}
-
-.text-terminal-green {
-  color: var(--color-terminal-green);
-}
-
-.text-terminal-yellow {
-  color: var(--color-terminal-yellow);
-}
-
-.text-terminal-dim {
-  color: var(--color-terminal-dim);
-}
-
-.text-terminal-text {
-  color: var(--color-terminal-text);
-}
-
-.bg-terminal-black {
-  background-color: var(--color-terminal-black);
-}
-
-.bg-terminal-dark {
-  background-color: var(--color-terminal-dark);
-}
-
-.border-terminal-gray {
-  border-color: var(--color-terminal-gray);
 }
 
 .js-plotly-plot .plotly .modebar {

@@ -947,3 +947,4 @@ nav.island { container-type: inline-size; }
 .pop, .dv-menu { border-radius: 12px; padding: 5px; background: color-mix(in oklab, var(--panel) 82%, transparent); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }
 .pop .item { height: 30px; border-radius: 7px; }
 @media (prefers-reduced-motion: reduce) { .pop, .popover, .tbl-pop, .dp-pop, .dv-menu, .menu, .cmdk, .glass-bar { animation: none; } :where(.btn, .rh-btn, .tr-chip button, .lk-inks > *):active { transform: none !important; } }
+@media (max-width: 600px) { .ws-switch-pop { max-width: calc(100vw - 48px); } .ws-switch-pop .col { min-width: 0; } .ws-switch-pop .pages { flex: none; width: 116px; } }
