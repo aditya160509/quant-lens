@@ -7,6 +7,7 @@ import { STUDIO_BASE } from "@/modules/studio/base";
 import { EMPTY, useCards, useDo, useOverview, usePanel, useSaved, useSeries, type Doc, type Guard, type Holding, type Saved } from "../api";
 import { Pick, pct } from "../views/parts";
 import { Dialog } from "./Dialog";
+import { useMeasures } from "./Measures";
 import { TickerField } from "./TickerField";
 
 const name = (ref: string) => ref.replace(/_/g, "-"), plain = (h: Holding) => !/^[spx]:/.test(h.ref);
@@ -17,7 +18,7 @@ function Num({ value, times = 1, label, onChange, placeholder = "", unit }: { va
   return <label className="pf-num"><input className="input sm num" inputMode="decimal" aria-label={label} placeholder={placeholder} value={text ?? shown} onChange={(e) => setText(e.target.value)} onBlur={take} onKeyDown={(e) => { if (e.key === "Enter") take(); }} />{unit ? <span>{unit}</span> : null}</label>;
 }
 
-const LIMITS: [keyof Guard, string, "%" | ""][] = [["holding", "Largest holding", "%"], ["group", "Largest group", "%"], ["vol", "Volatility a year", "%"], ["loss", "Daily loss, 1 day in 20", "%"], ["fall", "Below its highest value", "%"], ["beta", "Market beta", ""]];
+const LIMITS: [Exclude<keyof Guard, "own">, string, "%" | ""][] = [["holding", "Largest holding", "%"], ["group", "Largest group", "%"], ["vol", "Volatility a year", "%"], ["loss", "Daily loss, 1 day in 20", "%"], ["fall", "Below its highest value", "%"], ["beta", "Market beta", ""]];
 
 export function Editor() {
   const { panel, open } = usePanel();
@@ -26,7 +27,7 @@ export function Editor() {
 }
 
 function Form({ id, start, onClose }: { id: string | null; start?: Partial<Doc>; onClose: () => void }) {
-  const saved = useSaved(id), look = useOverview(id), cards = useCards().data ?? [], series = useSeries().data ?? [], act = useDo();
+  const saved = useSaved(id), look = useOverview(id), cards = useCards().data ?? [], series = useSeries().data ?? [], mine = useMeasures(), act = useDo();
   const strategies = useQuery({ queryKey: ["portfolio-strategies"], staleTime: 60_000, retry: false, queryFn: () => fetch(`${STUDIO_BASE}/strategies`).then((r) => (r.ok ? r.json() : { strategies: [] })).then((d: { strategies?: { id: string; name: string }[] }) => d.strategies ?? []) }).data ?? [];
   const [doc, setDoc] = useState<Doc | null>(id ? null : { ...EMPTY, ...start }), [busy, setBusy] = useState(false), [tab, setTab] = useState<"holdings" | "limits" | "trades">("holdings");
   useEffect(() => { if (saved.data && !doc) setDoc(structuredClone(saved.data)); }, [saved.data, doc]);
@@ -60,6 +61,7 @@ function Form({ id, start, onClose }: { id: string | null; start?: Partial<Doc>;
       </div>
       <Pick<"holdings" | "limits" | "trades"> label="Part" value={tab} options={[["holdings", "Holdings"], ["limits", "Limits"], ...(doc.trades.length ? [["trades", "Trades"] as ["trades", string]] : [])]} onChange={setTab} />
       {tab === "limits" ? <div className="pf-form pf-limits">{LIMITS.map(([k, text, unit]) => <label key={k} className="field"><span>{text}</span><Num label={text} value={doc.limits[k]} times={unit ? 100 : 1} unit={unit} placeholder="Off" onChange={(v) => setDoc({ ...doc, limits: { ...doc.limits, [k]: v } })} /></label>)}
+        {(mine.data?.measures ?? []).map((m) => <label key={m.name} className="field"><span>{`${m.name}, ${m.better === "less" ? "at most" : "at least"}`}</span><Num label={m.name} value={doc.limits.own?.[m.name]} times={m.unit === "pct" ? 100 : 1} unit={m.unit === "pct" ? "%" : undefined} placeholder="Off" onChange={(v) => { const own = { ...doc.limits.own }; if (v === null) delete own[m.name]; else own[m.name] = v; setDoc({ ...doc, limits: { ...doc.limits, own } }); }} /></label>)}
         <label className="field"><span>A holding may drift from its target by</span><Num label="Band" value={doc.limits.band} times={100} unit="points" onChange={(v) => setDoc({ ...doc, limits: { ...doc.limits, band: v && v > 0 ? v : 0.05 } })} /></label></div>
         : tab === "trades" ? <div className="rs-scroll pf-tall"><table className="ch-rows"><thead><tr><th scope="col">Date</th><th scope="col" className="ch-set">What</th><th scope="col" className="ch-set">Holding</th><th scope="col">Shares</th><th scope="col">Price</th><th scope="col">Amount</th><th scope="col">Split since</th><th scope="col" /></tr></thead>
           <tbody>{doc.trades.map((t, i) => <tr key={t.id || i}><th scope="row">{t.date}</th><td className="ch-set">{t.kind}</td><td className="ch-set">{t.ref ? name(t.ref) : ""}</td><td>{t.shares || ""}</td><td>{t.price ? t.price.toFixed(2) : ""}</td><td>{t.amount.toFixed(2)}</td><td>{t.shares ? <Num label={`Split of ${t.ref}`} value={t.split} onChange={(v) => setDoc({ ...doc, trades: doc.trades.map((x, j) => (j === i ? { ...x, split: v && v > 0 ? v : 1 } : x)) })} /> : null}</td><td><button type="button" className="icon-btn" aria-label="Remove trade" onClick={() => setDoc({ ...doc, trades: doc.trades.filter((_, j) => j !== i) })}><X size={12} /></button></td></tr>)}</tbody></table></div>

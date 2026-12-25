@@ -28,6 +28,7 @@ from .base import (
     lines,
     out,
 )
+from .measures import fits, kept, of_each, of_whole
 from .track import PERIODS, first_day, open_lots, own_rate, track, unrecorded, yearly
 
 INPUTS["overview"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""),)
@@ -90,8 +91,9 @@ def holdings(c: Ctx, o: dict) -> Answer:
     money = c.w * b.value
     first = year.bfill().iloc[0].to_numpy(float)
     rows, spark = [], {}
+    mine = [(f"own_{i}", m, of_each(c, m, np.where(paid > 0, paid, np.nan))) for i, m in enumerate(kept()) if m.column and "each" not in fits(m)]
     for j, ref in enumerate(b.refs):
-        rows.append({"ref": ref, "name": b.names[j], "group": b.groups[j], "price": last[j] if panel.kind(ref) == "asset" else None, "day": day[j], "value": money[j], "weight": c.w[j], "target": None if target is None else target[j],
+        rows.append({**{k: v[j] for k, _, v in mine}, "ref": ref, "name": b.names[j], "group": b.groups[j], "price": last[j] if panel.kind(ref) == "asset" else None, "day": day[j], "value": money[j], "weight": c.w[j], "target": None if target is None else target[j],
                      "drift": None if target is None else c.w[j] - target[j], "gain": money[j] - paid[j], "gain_share": money[j] / paid[j] - 1 if paid[j] > 0 else None, "risk": share[j], "year": last[j] / first[j] - 1})
         spark[ref] = [round(float(v), 4) for v in year.iloc[:: max(1, len(year) // 40), j].dropna()]
     rows.sort(key=lambda r: -abs(r["value"]))
@@ -101,7 +103,7 @@ def holdings(c: Ctx, o: dict) -> Answer:
         rows.append({"ref": "", "name": "Cash" if idle > 0 else "Borrowed", "group": "Cash", "price": None, "day": float(b.cash[-1]), "value": idle * b.value, "weight": idle, "target": t, "drift": None if t is None else idle - t, "gain": None, "gain_share": None, "risk": 0.0, "year": float(np.prod(1 + b.cash[-252:]) - 1)})
     a = Answer()
     a.tables["holdings"] = rows
-    a.detail = {"spark": spark, "targets": target is not None, "costs": bool(np.isfinite(paid).any()), "groups": sorted({g for g in b.groups if g})}
+    a.detail = {"own": [{"key": k, "label": m.name, "unit": m.unit} for k, m, _ in mine], "spark": spark, "targets": target is not None, "costs": bool(np.isfinite(paid).any()), "groups": sorted({g for g in b.groups if g})}
     return a
 
 
@@ -144,6 +146,9 @@ def guards(c: Ctx) -> list[dict[str, Any]]:
         t = track(c)
         v = np.cumprod(1 + t.returns)
         row("fall", "Below its highest value", 1 - v[-1] / max(v.max(), 1.0), g.fall, PCT)
+    for m in kept() if g.own else ():
+        if (limit := g.own.get(m.name)) is not None and (now := of_whole(c, m)) is not None:
+            rows.append({"limit": f"own:{m.name}", "name": m.name, "now": now, "set": limit, "used": now / limit if limit and m.better == "less" else limit / now if now else 1.0, "ok": now <= limit + 1e-9 if m.better == "less" else now >= limit - 1e-9, "unit": m.unit, "who": ""})
     return rows
 
 
@@ -172,8 +177,8 @@ def todo(c: Ctx, o: dict) -> list[dict[str, Any]]:
 
     for x in guards(c):
         if not x["ok"]:
-            say = f"{x['now']:.2f} against {x['set']:.2f}" if x["unit"] == RATIO else f"{x['now']:.1%} against {x['set']:.0%}"
-            add(0, f"{x['name']} is over your limit", f"{x['who'] + ', ' if x['who'] else ''}{say}", None, "risk" if x["limit"] in ("vol", "loss", "beta") else "rebalance")
+            say = f"{x['now']:.1%} against {x['set']:.0%}" if x["unit"] == PCT else f"{x['now']:,.2f} against {x['set']:,.2f}"
+            add(0, f"{x['name']} is past your limit", f"{x['who'] + ', ' if x['who'] else ''}{say}", None, "risk" if x["limit"] in ("vol", "loss", "beta") else "rebalance")
     target, band = b.targets, b.doc.limits.band
     if target is not None:
         off = w - target
@@ -332,4 +337,5 @@ def strip(c: Ctx) -> list[dict[str, Any]]:
         {"key": "yearly", "label": "Return a year" if rate is not None else "Return a year, as held", "value": rate if rate is not None else yearly(t.returns, t.dates), "unit": PCT},
         {"key": "vol", "label": "Volatility", "value": c.volatility, "unit": PCT}, {"key": "fall", "label": "Worst fall", "value": _fall(t.returns), "unit": PCT},
         {"key": "holdings", "label": "Holdings", "value": len(b.refs), "unit": COUNT},
+        *({"key": f"own:{m.name}", "label": m.name, "value": of_whole(c, m), "unit": m.unit} for m in kept() if m.headline and "whole" not in fits(m)),
     ]

@@ -18,7 +18,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
 
 export type Holding = { ref: string; shares?: number | null; amount?: number | null; weight?: number | null; cost?: number | null; target?: number | null; group: string; account: string; start?: string | null; off?: boolean; vol?: number | null };
 export type Trade = { id: string; date: string; kind: string; ref: string; shares: number; price: number; amount: number; fee: number; split: number; account: string };
-export type Guard = { holding?: number | null; group?: number | null; vol?: number | null; loss?: number | null; fall?: number | null; beta?: number | null; band: number };
+export type Guard = { holding?: number | null; group?: number | null; vol?: number | null; loss?: number | null; fall?: number | null; beta?: number | null; band: number; own?: Record<string, number> };
 export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard; paper?: unknown; views?: Record<string, View>; decisions?: unknown[] };
 /** What the reader expects of a holding. */
 export type View = { good: number | null; likely: number | null; bad: number | null; p_good: number; p_bad: number; months: number; why: string; wrong: string; look: string | null; at?: string };
@@ -35,11 +35,11 @@ export const useActive = create<{ id: string | null; set: (id: string | null) =>
 export const wholeOf = (id: string) => id.split("@")[0];
 
 /** What is open over the page: the editor, the import, or nothing. */
-export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null } | null;
+export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null } | { kind: "measures" } | null;
 export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()((set) => ({
   panel: null,
   // An account is changed in the portfolio it belongs to.
-  open: (p) => set({ panel: p?.kind === "edit" ? { ...p, id: p.id && wholeOf(p.id) } : p ? { ...p, into: p.into && wholeOf(p.into) } : null }),
+  open: (p) => set({ panel: p?.kind === "edit" ? { ...p, id: p.id && wholeOf(p.id) } : p?.kind === "import" ? { ...p, into: p.into && wholeOf(p.into) } : p }),
 }));
 
 export const KEY = "portfolio-saved";

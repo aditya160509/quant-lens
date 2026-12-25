@@ -85,7 +85,7 @@ def whatif(c: Ctx, o: dict) -> Answer:
     due = orders.sell_lots(open_lots(c), {r: float(-m / price[r]) for r, m in zip(refs, move) if m < -0.005 and r in price}, b.dates[-1].date(), "least_tax", o["rate_short"], o["rate_long"]) if not b.doc.by_weight else None
     a.detail = {
         "bought": float(np.maximum(move, 0).sum()), "sold": float(np.maximum(-move, 0).sum()), "changed": bool(np.abs(then - now).max() > 1e-9), "value": b.value, "cost": float(np.abs(move).sum() * o["cost"] / 1e4),
-        "tax": due.due if due else None, "unknown": due.unknown if due else 0.0, "broken": [f"{x['name']} {x['now']:.2f} against {x['set']:.2f}" if x["unit"] == RATIO else f"{x['name']} {x['now']:.1%} against {x['set']:.0%}" for x in guards(after) if not x["ok"]],
+        "tax": due.due if due else None, "unknown": due.unknown if due else 0.0, "broken": [f"{x['name']} {x['now']:.1%} against {x['set']:.0%}" if x["unit"] == PCT else f"{x['name']} {x['now']:,.2f} against {x['set']:,.2f}" for x in guards(after) if not x["ok"]],
         "from": str(c.dates[0].date()), "cash": float(1 - then.sum()),
     }
     return a

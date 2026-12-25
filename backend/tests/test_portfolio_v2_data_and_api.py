@@ -369,6 +369,35 @@ def test_some_cards_of_a_page_answer_together(client):  # PF-200
     assert look("risk", ["value"]).status_code == 404 and look("risk", ["shares"], against_all="NOPE").status_code == 422
 
 
+def test_an_own_measure_is_a_headline_a_column_a_limit_and_an_aim(client):  # PF-201
+    pid = _make(client, cash=0)["id"]
+    try:
+        new = {"name": "Return for the fall", "text": "yearly / fall", "days": 0, "headline": True, "column": True}
+        tried = client.post(f"{BASE}/measures/try", json={"portfolio_id": pid, "measure": new}).json()
+        assert client.put(f"{BASE}/measures/Return for the fall", json=new).status_code == 200
+        look = client.get(f"{BASE}/portfolios/{pid}/overview").json()
+        head = next(x for x in look["summary_cards"] if x["key"] == "own:Return for the fall")
+        assert head["value"] == pytest.approx(tried["value"])
+        column = look["meta"]["detail"]["holdings"]["own"][0]["key"]
+        assert {r["name"]: r[column] for r in look["tables"]["holdings"] if r.get(column) is not None} == pytest.approx({h["name"]: h["value"] for h in tried["holdings"]})
+        doc = client.get(f"{BASE}/portfolios/{pid}").json()
+        client.put(f"{BASE}/portfolios/{pid}", json={**doc, "limits": {**doc["limits"], "own": {"Return for the fall": tried["value"] + 1}}})
+        guard = client.get(f"{BASE}/portfolios/{pid}/overview").json()["tables"]
+        assert guard["guard"][0]["ok"] is False and "Return for the fall" in guard["actions"][0]["what"]  # more is better, so the limit is the least
+        aim = {"portfolio_id": pid, "method": "aim", "goal": "own", "own_goal": "Return for the fall", "most": 100}
+        got = client.post(f"{BASE}/look", json={"page": "construct", "cards": ["weights"], "payload": aim}).json()
+        assert not got["meta"]["refused"] and sum(r["then"] for r in got["tables"]["weights"]) == pytest.approx(1, abs=1e-6)
+        assert client.put(f"{BASE}/measures/Bad", json={**new, "name": "Bad", "text": "yearl"}).status_code == 422
+        size = {**new, "name": "Size", "text": "risk / weight", "headline": True}
+        assert client.put(f"{BASE}/measures/Size", json=size).status_code == 200  # of a holding only: no headline, still a column
+        assert all(x["key"] != "own:Size" for x in client.get(f"{BASE}/portfolios/{pid}/overview").json()["summary_cards"])
+        assert "returns alone" in client.post(f"{BASE}/ask/weights", json={"page": "construct", "payload": {**aim, "own_goal": "Size"}}).json()["detail"]
+    finally:
+        for name in ("Return for the fall", "Size"):
+            client.delete(f"{BASE}/measures/{name}")
+    assert client.get(f"{BASE}/measures").json()["measures"] == []
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]

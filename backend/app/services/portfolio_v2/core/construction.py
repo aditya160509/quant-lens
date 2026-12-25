@@ -449,6 +449,7 @@ def weights(
     own: np.ndarray | None = None,
     aim=None,
     bench: np.ndarray | None = None,
+    idle: float = 0.0,
 ) -> np.ndarray:
     """Weights of one method; `own` holds those of the reader's own. `mu` is the expected daily return above cash. `blend` moves the answer that far towards equal weight (Tu and Zhou 2011)."""
     n = len(cov)
@@ -460,9 +461,9 @@ def weights(
             if method in ("inverse_vol", "risk_parity", "hrp", "own") and not on.all():  # these give every name something, so they are asked about fewer
                 w = np.zeros(n)
                 sub = Limits(few.least[on], few.most[on], few.net, few.gross, {k: (m[on], lo, hi) for k, (m, lo, hi) in few.groups.items() if m[on].any()}, None if few.current is None else few.current[on], few.turnover)
-                w[on] = weights(method, x[:, on], cov[np.ix_(on, on)], mu[on], sub, aversion=aversion, confidence=confidence, linkage=linkage, budget=None if budget is None else budget[on], blend=blend, own=None if own is None else own[on], aim=aim, bench=bench)
+                w[on] = weights(method, x[:, on], cov[np.ix_(on, on)], mu[on], sub, aversion=aversion, confidence=confidence, linkage=linkage, budget=None if budget is None else budget[on], blend=blend, own=None if own is None else own[on], aim=aim, bench=bench, idle=idle)
                 return w
-            return weights(method, x, cov, mu, few, aversion=aversion, confidence=confidence, linkage=linkage, budget=budget, blend=blend, own=own, aim=aim, bench=bench)
+            return weights(method, x, cov, mu, few, aversion=aversion, confidence=confidence, linkage=linkage, budget=budget, blend=blend, own=own, aim=aim, bench=bench, idle=idle)
 
         return practical(solve, limits, None if blend else _score_of(method, cov, mu, aversion))
     if method == "equal":
@@ -487,7 +488,7 @@ def weights(
     elif method == "aim":
         from .aims import solve as reach
 
-        w = reach(aim, x, cov, mu, limits, bench)[0]
+        w = reach(aim, x, cov, mu, limits, bench, idle)[0]
     elif method == "own" and own is not None:
         w = np.asarray(own, float)
         if not np.isfinite(w).all() or w.sum() <= 1e-9:

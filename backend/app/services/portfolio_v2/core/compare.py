@@ -46,7 +46,7 @@ class Walk:
 def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float = 0.0, cov: np.ndarray | None = None, own: np.ndarray | None = None, bench: np.ndarray | None = None) -> np.ndarray:
     """Weights from complete returns, the last day being today."""
     cov = covariance(x, recipe.estimator, recipe.half_life) if cov is None else cov
-    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own, aim=recipe.aim, bench=bench)
+    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own, aim=recipe.aim, bench=bench, idle=cash)
 
 
 def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None, own=None, bench: np.ndarray | None = None) -> dict[str, Walk]:

@@ -8,6 +8,7 @@ import { useActive } from "./api";
 import { PORTFOLIO_BASE } from "./base";
 import { draftNow, SETTINGS, usePortfolioCard } from "./card";
 import { ContextBar } from "./ContextBar";
+import { MeasureSelect } from "./edit/Measures";
 import { Home } from "./home/Home";
 import { PortfolioNav } from "./PortfolioNav";
 import { BesideSelect, CodeField } from "./Picker";
@@ -131,7 +132,7 @@ export const PORTFOLIO_LAB: LabConfig = {
   navExtra: PortfolioNav,
   fullWidth: ["home"],
   inspectorClosed: Object.keys(CATALOG),
-  widgets: { against: BesideSelect, code: CodeField },
+  widgets: { against: BesideSelect, code: CodeField, own_goal: MeasureSelect },
   overview: { home: Home, intro: "", stages: [] },
   runLabel: () => "Run",
   useCard: usePortfolioCard,

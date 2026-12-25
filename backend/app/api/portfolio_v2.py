@@ -16,8 +16,9 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from app.services.portfolio_v2 import pages, service
-from app.services.portfolio_v2.core import importer, panel, store
+from app.services.portfolio_v2.core import figures, importer, panel, store
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
+from app.services.portfolio_v2.pages import measures as own_measures
 from app.services.portfolio_v2.pages import overview as overview_page
 from app.services.portfolio_v2.pages.overview import remember
 from app.services.studio.jobs import JobStore
@@ -343,6 +344,46 @@ class Scenario(BaseModel):
     shocks: dict[str, float] = Field(min_length=1, max_length=100)
     follow: bool = True
     level: float = Field(0, ge=0, lt=1)
+
+
+@router.get("/measures")
+async def measures() -> dict[str, Any]:
+    """The reader's own measures, and every figure and operator a formula may use."""
+    return await _do(lambda: {"measures": [m.model_dump() for m in own_measures.kept()], "words": own_measures.words(), "operators": list(figures.OPERATORS)})
+
+
+class Try(BaseModel):
+    portfolio_id: str = Field(max_length=80)
+    measure: store.Measure
+
+
+@router.post("/measures/try")
+async def try_measure(request: Try) -> dict[str, Any]:
+    """What a formula gives for a portfolio and each of its holdings, with nothing saved."""
+    return await _do(lambda: own_measures.attempt(pages.Ctx("overview", {"portfolio_id": request.portfolio_id}), request.measure))
+
+
+@router.put("/measures/{name}")
+async def keep_measure(name: str, measure: store.Measure) -> dict[str, Any]:
+    """Keep a measure under a name, in place of the one that had it."""
+
+    def keep() -> dict[str, Any]:
+        own_measures.fits(measure)
+        now = [m.model_dump() for m in own_measures.kept()]
+        at = next((i for i, m in enumerate(now) if m["name"] == name), len(now))
+        if at == len(now) and len(now) >= 50:
+            raise ValueError("At most 50 measures")
+        if any(m["name"] == measure.name for i, m in enumerate(now) if i != at):
+            raise ValueError("Another measure has that name")
+        now[at : at + 1] = [measure.model_dump()]
+        return {"measures": store.kv("measures", now)}
+
+    return await _do(keep)
+
+
+@router.delete("/measures/{name}")
+async def forget_measure(name: str) -> dict[str, Any]:
+    return await _do(lambda: {"measures": store.kv("measures", [m.model_dump() for m in own_measures.kept() if m.name != name])})
 
 
 @router.put("/scenarios")

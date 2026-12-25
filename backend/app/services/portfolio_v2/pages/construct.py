@@ -10,7 +10,17 @@ from collections.abc import Callable
 
 import numpy as np
 
-from ..core import aims, compare, construction, evidence, panel, plan, risk, store
+from ..core import (
+    aims,
+    compare,
+    construction,
+    evidence,
+    figures,
+    panel,
+    plan,
+    risk,
+    store,
+)
 from ..core.construction import METHODS, Infeasible, Limits
 from ..core.covariance import (
     ESTIMATORS,
@@ -40,6 +50,7 @@ from .base import (
     inp,
     out,
 )
+from .measures import fits, kept, named
 
 OWN = """def weights(returns, held):
     # returns: a row for each past day, a column for each holding
@@ -56,7 +67,8 @@ LINKAGE = inp("Method", "linkage", "Tree joined by", "ward", kind="choice", choi
 BUDGET = inp("Method", "budget", "Own risk shares", "", kind="text", needs=("method", "risk_parity"), help="For example: SPY 60, AGG 40. Holdings left out share the rest.")
 GOAL = inp("Method", "goal", "Aim", "least", kind="choice", choices=tuple(aims.GOALS.items()), needs=("method", "aim"))
 KIND = inp("Method", "measure", "Risk", "fall", kind="choice", choices=tuple(aims.RISKS.items()), needs=("method", "aim"))
-PARTS = (METHOD, GOAL, KIND, CODE, BLEND, AVERSION, SHORTFALL, LINKAGE, BUDGET)
+OWN_GOAL = inp("Method", "own_goal", "Your measure", "", kind="text", needs=("goal", "own"))
+PARTS = (METHOD, GOAL, OWN_GOAL, KIND, CODE, BLEND, AVERSION, SHORTFALL, LINKAGE, BUDGET)
 RESULT = (
     inp("Limits on the result", "vol_most", "Volatility at most", 0.0, 0, 1, 0.005, kind="share", needs=("method", "aim"), help="0 is off"), inp("Limits on the result", "fall_most", "Worst fall at most", 0.0, 0, 1, 0.01, kind="share", needs=("method", "aim")),
     inp("Limits on the result", "es_most", "Loss on the worst days at most", 0.0, 0, 0.5, 0.001, kind="share", needs=("method", "aim")), inp("Limits on the result", "tracking_most", "Distance from the benchmark at most", 0.0, 0, 1, 0.005, kind="share", needs=("method", "aim")),
@@ -87,6 +99,8 @@ def methods_of(c: Ctx) -> dict[str, str]:
 
 
 def aim_name(c: Ctx) -> str:
+    if c.p["goal"] == "own":
+        return c.p["own_goal"] or aims.GOALS["own"]
     return aims.GOALS[c.p["goal"]] if c.p["goal"] == "most" else f"{aims.GOALS[c.p['goal']]}, {aims.RISKS[c.p['measure']].lower()}"
 
 
@@ -97,6 +111,13 @@ def aim_of(c: Ctx) -> aims.Aim | None:
     caps = {k: p[key] for k, key in (("volatility", "vol_most"), ("fall", "fall_most"), ("es", "es_most"), ("tracking", "tracking_most")) if p[key]}
     if p["goal"] == "most" and not caps and p["most"] >= 1 and not p["caps"].strip():
         raise ValueError("The most return with no limit puts everything in one holding. Set a limit on the result or on each holding.")
+    if p["goal"] == "own":
+        if not p["own_goal"]:
+            raise ValueError("Pick the measure of yours to aim at")
+        m = named(p["own_goal"])
+        if "aim" in (why := fits(m)):
+            raise ValueError(f"{m.name} cannot be aimed at, because an aim is made of returns alone. {why['aim']}")
+        return aims.Aim("own", caps=caps, earn=p["earn"] / 252 if p["earn"] else None, own=(m.text, m.better == "more"))
     return aims.Aim(p["goal"], p["measure"], p["confidence"], caps, p["earn"] / 252 if p["earn"] else None, p["bend"])
 
 
@@ -260,7 +281,7 @@ class Now:
 
     def weights(self, method: str) -> np.ndarray:
         p = self.c.p
-        w = construction.weights(method, self.x, self.cov, self.mu, self.limits, aversion=p["aversion"], confidence=p["confidence"], linkage=p["linkage"], budget=self.budget, blend=p["blend"], own=self.own, aim=self.aim, bench=self.bench)
+        w = construction.weights(method, self.x, self.cov, self.mu, self.limits, aversion=p["aversion"], confidence=p["confidence"], linkage=p["linkage"], budget=self.budget, blend=p["blend"], own=self.own, aim=self.aim, bench=self.bench, idle=self.idle)
         if p["aim"]:
             most = p["gross"] if p["short"] else 1.0
             w = w * min(p["aim"] / max(risk.volatility(self.cov, w), 1e-9), most / max(np.abs(w).sum(), 1e-9))
@@ -292,7 +313,7 @@ def weights(c: Ctx, o: dict) -> Answer:
             continue
         a.tables.setdefault("method_weights", []).extend({"key": m, "method": title, "name": b.names[j], "weight": v[j]} for j in range(len(v)))
     held = np.array(b.weights)
-    gave = aims.solve(n.aim, n.x, n.cov, n.mu, n.limits, n.bench)[1] if n.aim and n.aim.bend else []
+    gave = aims.solve(n.aim, n.x, n.cov, n.mu, n.limits, n.bench, n.idle)[1] if n.aim and n.aim.bend else []
     named = lambda text: re.sub(r"\{(\d+)\}", lambda m: b.names[int(m[1])], text)
     a.detail = {"gave": [{"limit": named(g.limit), "at": g.at, "needs": g.needs} for g in gave], "count": int((np.abs(w) > 1e-6).sum()), "method": methods_of(c)[c.p["method"]], "cash": float(1 - w.sum()), "was": n.stats(held), "then": n.stats(w), "turnover": float(np.abs(w - held).sum() / 2), "raised": bool(c.p["most"] * len(w) < 1 - c.p["cash"]), "estimated": [b.names[j] for j in np.flatnonzero(n.gap.any(axis=0))]}
     return a
@@ -332,7 +353,7 @@ def near(c: Ctx, o: dict) -> Answer:
 def binding(c: Ctx, o: dict) -> Answer:
     a, n = Answer(), now(c)
     p, L = c.p, n.limits
-    base_w = construction.weights(p["method"], n.x, n.cov, n.mu, L, aversion=p["aversion"], confidence=p["confidence"], linkage=p["linkage"], budget=n.budget, blend=p["blend"], own=n.own, aim=n.aim, bench=n.bench)
+    base_w = construction.weights(p["method"], n.x, n.cov, n.mu, L, aversion=p["aversion"], confidence=p["confidence"], linkage=p["linkage"], budget=n.budget, blend=p["blend"], own=n.own, aim=n.aim, bench=n.bench, idle=n.idle)
     base = n.stats(base_w)
     for kind, who in L.binding(base_w)[:20]:
         least, most, groups, gross, turnover = L.least.copy(), L.most.copy(), dict(L.groups), L.gross, L.turnover
@@ -348,7 +369,7 @@ def binding(c: Ctx, o: dict) -> Answer:
         else:
             turnover, name, at = None, "Most traded", L.turnover
         try:
-            w = construction.weights(p["method"], n.x, n.cov, n.mu, Limits(least, most, L.net, gross, groups, L.current, turnover, L.count, L.smallest, L.step, L.apart), aversion=p["aversion"], confidence=p["confidence"], linkage=p["linkage"], budget=n.budget, blend=p["blend"], own=n.own, aim=n.aim, bench=n.bench)
+            w = construction.weights(p["method"], n.x, n.cov, n.mu, Limits(least, most, L.net, gross, groups, L.current, turnover, L.count, L.smallest, L.step, L.apart), aversion=p["aversion"], confidence=p["confidence"], linkage=p["linkage"], budget=n.budget, blend=p["blend"], own=n.own, aim=n.aim, bench=n.bench, idle=n.idle)
         except (Infeasible, ValueError):
             continue
         s = n.stats(w)
@@ -442,6 +463,13 @@ def methods(c: Ctx, o: dict) -> Answer:
         rows.append({"key": m, "method": names.get(m, "As held now"), **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - compare.summary(base)["yearly"] if m != "equal" else 0.0, "same_risk": None if m == "equal" else beside(run.returns), "luck": by.get(m), "turnover": float((run.traded / run.value[:-1]).sum() / 2 / years), "cost": float((run.cost / run.value[:-1]).sum() / years)})
     s = compare.summary(k["bench"], cash)
     rows.append({"key": "benchmark", "method": c.benchmark_name, **{q: s[q] for q in ("yearly", "volatility", "sharpe", "fall")}, "apart": s["yearly"] - rows[0]["yearly"], "same_risk": beside(k["bench"]), "luck": None, "turnover": None, "cost": None})
+    mine = [m for m in kept() if "aim" not in fits(m)]
+    lines = {m: run.returns for m, run in runs.items()} | {"benchmark": k["bench"]}
+    if mine:
+        table = figures.Lines(np.column_stack([lines[r["key"]] for r in rows]), cash, k["bench"], np.nan_to_num(panel.market_returns(k["dates"])))
+        for i, m in enumerate(mine):
+            for r, v in zip(rows, figures.evaluate(figures.read(m.text), table), strict=True):
+                r[f"own_{i}"] = v
     a.tables["methods"] = rows
     at = dated(k["dates"], 260)
     a.tables["method_lines"] = [{"date": str(k["dates"][t].date()), "key": m, "method": names.get(m, "As held now"), "value": float(run.value[t + 1] / run.value[0])} for m, run in runs.items() for t in at] + [{"date": str(k["dates"][t].date()), "key": "benchmark", "method": c.benchmark_name, "value": float(v)} for t, v in zip(at, np.cumprod(1 + k["bench"])[at])]
@@ -450,7 +478,7 @@ def methods(c: Ctx, o: dict) -> Answer:
     tried = store.count_tries(c.book.id, [(trial(c, m), (runs[m].returns - cash).mean() / runs[m].returns.std()) for m in names])
     chosen = runs[c.p["method"]].returns - cash
     gap = excess[:, others.index(best["key"])] if best["key"] != "equal" else None
-    a.detail = {"best": best["key"], "best_name": best["method"], "luck": luck, "equal_wins": best["key"] == "equal", "equal_rank": next(i for i, r in enumerate(ranked) if r["key"] == "equal") + 1, "ranked": len(ranked), "from": str(k["dates"][0].date()), "to": str(k["dates"][-1].date()), "tries": len(tried),
+    a.detail = {"own": [{"key": f"own_{i}", "label": m.name, "unit": m.unit} for i, m in enumerate(mine)], "best": best["key"], "best_name": best["method"], "luck": luck, "equal_wins": best["key"] == "equal", "equal_rank": next(i for i, r in enumerate(ranked) if r["key"] == "equal") + 1, "ranked": len(ranked), "from": str(k["dates"][0].date()), "to": str(k["dates"][-1].date()), "tries": len(tried),
                 "sure": evidence.deflated(float(chosen.mean() / chosen.std()), chosen, tried), "years_needed": evidence.years_needed(gap) if gap is not None else None, "years": years, "chosen": c.p["method"], "failed": {names[m]: w.failed for m, w in k["walks"].items() if w.failed}, "benchmark": c.benchmark_name}
     return a
 

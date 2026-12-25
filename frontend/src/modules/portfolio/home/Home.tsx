@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
+import { Sigma, ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
 import { ChartScope } from "@/charts/ChartScope";
 import { KpiStrip } from "@/kit/KpiStrip";
 import { useCardSync } from "@/modules/research/cardSync";
@@ -11,6 +11,7 @@ import type { FeatureSpec, SummaryCard } from "@/modules/research/types";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { useDo, useOverview, usePanel, wholeOf } from "../api";
 import { PORTFOLIO_BASE } from "../base";
+import { said } from "../edit/Measures";
 import { metaOf, useDraft, useTrial } from "../card";
 import { TrialNote } from "../ContextBar";
 import { PortfolioSelect, useChosen } from "../Picker";
@@ -45,10 +46,12 @@ function One({ features }: { features: FeatureSpec[] }) {
       <PopMenu at={menu} onClose={() => setMenu(null)} width={200}>
         {card?.parent ? null : <MenuItem icon={<Copy size={13} />} onClick={() => { if (id && card) void act.copy(id, `${card.name} copy`.slice(0, 80)); }}>Make a copy</MenuItem>}
         <MenuItem icon={<Download size={13} />} onClick={() => location.assign(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
+        <MenuItem icon={<Sigma size={13} />} onClick={() => open({ kind: "measures" })}>Your measures</MenuItem>
         {card?.parent ? null : <><div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => wholeOf(c.id) !== id)?.id ?? null); }}>Delete</MenuItem></>}
       </PopMenu>
       {overview.error && id ? <div className="pf-none"><p className="pf-why" role="alert">{(overview.error as Error).message}</p><button type="button" className="btn sm" onClick={() => open({ kind: "edit", id })}>Edit holdings</button></div> : null}
       {result ? <KpiStrip items={figures.filter((f) => f.key !== "holdings" && f.value !== null).map((f) => {
+        if (f.key.startsWith("own:")) return { label: f.label, value: said(f.unit ?? "", f.value) };
         const money = f.unit === "money", t = ["day", "gain", "yearly"].includes(f.key) ? tone(f.value) : undefined;
         return { label: f.label, value: money ? (f.key === "value" ? dollars(f.value) : gained(f.value)) : f.key === "vol" ? pct(f.value, 1) : signed(f.value, 1), tone: t ? COLOR[t] : undefined, delta: typeof f.share === "number" ? signed(f.share, f.key === "day" ? 2 : 1) : undefined };
       })} /> : overview.isLoading || loading ? <div className="skel pf-skel" /> : null}

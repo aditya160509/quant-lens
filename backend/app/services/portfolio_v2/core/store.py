@@ -71,6 +71,19 @@ class Guard(_Model):
     fall: float | None = Field(None, gt=0, le=1)  # from the highest value
     beta: float | None = Field(None, gt=0, le=10)
     band: float = Field(0.05, gt=0, le=1)  # how far a weight may be from its target
+    own: dict[str, float] = Field(default_factory=dict, max_length=50)  # the reader's own measures, by name
+
+
+class Measure(_Model):
+    """A figure of the reader's own."""
+
+    name: str = Field(min_length=1, max_length=40)
+    text: str = Field(min_length=1, max_length=2000)
+    unit: Literal["pct", "ratio", "money", "count"] = "ratio"
+    days: int = Field(756, ge=0, le=10_000)  # 0 is every day there is
+    better: Literal["more", "less"] = "more"
+    headline: bool = False
+    column: bool = False
 
 
 class View(_Model):

@@ -14,6 +14,7 @@ from app.services.portfolio_v2.core import (
     compare,
     construction,
     evidence,
+    figures,
     inside,
     ledger,
     moves,
@@ -815,3 +816,32 @@ def test_ways_to_spend_by_hand():  # PF-287, PF-288
     assert len(real) == 31 and last[7] == pytest.approx(v)
     a, b = (plan.spend(k, r, 1e5, 800, 20, 0.02, 0, paths=2000)[0] for k in ("fixed", "rails"))
     assert (a[:, -1] == 0).mean() > (b[:, -1] == 0).mean() and (a[:, :12] == b[:, :12]).all()
+
+
+def test_own_measures_and_the_search_for_the_best_mix():  # PF-201
+    r = np.random.default_rng(4)
+    x = r.normal(0.0004, [0.006, 0.01, 0.014, 0.02], (900, 4))
+    market, cash = x.mean(axis=1), np.full(900, 0.0001)
+    lines = figures.Lines(x, cash, x[:, 0], market)
+    of = lambda text, **k: figures.evaluate(figures.read(text, tuple(k)), lines, k)
+    v = np.vstack([np.ones(4), np.cumprod(1 + x, axis=0)])
+    deep = (1 - v / np.maximum.accumulate(v, axis=0)).max(axis=0)
+    assert of("fall") == pytest.approx(deep) and of("yearly / fall") == pytest.approx((v[-1] ** (252 / 900) - 1) / deep)
+    assert of("sharpe") == pytest.approx((x - 1e-4).mean(axis=0) / x.std(axis=0, ddof=1) * np.sqrt(252))
+    assert of("short") == pytest.approx([-np.sort(x[:, j])[:45].mean() for j in range(4)]) and of("beta") == pytest.approx([np.polyfit(market, x[:, j], 1)[0] for j in range(4)])
+    assert of("tracking")[0] == 0 and of("lead")[0] == pytest.approx(0) and of("weight * 2", weight=np.arange(4.0)) == pytest.approx([0, 2, 4, 6])
+    assert of("when(fall < 0.2, 1, -1)").tolist() == np.where(deep < 0.2, 1, -1).tolist() and np.isnan(of("yearly / 0")).all()
+    with pytest.raises(ValueError, match="Did you mean yearly"):
+        figures.read("yearl / fall")
+    with pytest.raises(ValueError):
+        figures.read("__import__('os')")
+    L = Limits.free(4, 0.6)
+    exact = construction.quad(np.cov(x.T), np.zeros(4), L)
+    got = figures.search("volatility", False, x, [np.full(4, 0.25)], L)
+    sd = lambda w: (x @ w).std(ddof=1)
+    assert sd(got) == pytest.approx(sd(exact), rel=2e-3) and got.sum() == pytest.approx(1)
+    calmar = lambda w: float(figures.evaluate(figures.read("yearly / fall"), figures.Lines(x @ w[:, None]))[0])
+    best = figures.search("yearly / fall", True, x, [np.full(4, 0.25), exact], L)
+    tries = r.dirichlet(np.ones(4), 4000)
+    tries = tries[tries.max(axis=1) <= 0.6]
+    assert calmar(best) >= max(calmar(w) for w in tries) * 0.97 and best.max() <= 0.6 + 1e-9

@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.sparse import coo_matrix, csc_matrix
 
-from .construction import Infeasible, Limits, _rows
+from .construction import Infeasible, Limits, _rows, quad
 
-GOALS = {"least": "Least risk", "ratio": "Most return for the risk", "most": "Most return"}
+GOALS = {"least": "Least risk", "ratio": "Most return for the risk", "most": "Most return", "own": "A measure of your own"}
 RISKS = {
     "volatility": "Volatility",
     "downside": "Downside swings",
@@ -34,6 +34,7 @@ class Aim:
     confidence: float = 0.95
     caps: dict[str, float] = field(default_factory=dict)  # risk: the most it may be
     earn: float | None = None  # least return a day above cash
+    own: tuple[str, bool] = ("", True)  # for the goal "own": the formula, and whether more of it is better
     bend: str = ""  # "" refuses limits that clash; "all", "results" or "holdings" says what gives way first
 
 
@@ -180,8 +181,10 @@ def _risk(p: _Problem, kind: str, y: np.ndarray, k: np.ndarray, x: np.ndarray, r
     return m
 
 
-def solve(aim: Aim, x: np.ndarray, cov: np.ndarray, mu: np.ndarray, limits: Limits, bench: np.ndarray | None = None) -> tuple[np.ndarray, list[Gave]]:
+def solve(aim: Aim, x: np.ndarray, cov: np.ndarray, mu: np.ndarray, limits: Limits, bench: np.ndarray | None = None, idle: float = 0.0) -> tuple[np.ndarray, list[Gave]]:
     """The best weights for the aim, and the limits that had to give way. `mu` is the expected daily return above cash."""
+    if aim.goal == "own":
+        return _own(aim, x, cov, mu, limits, bench, idle), []
     w = _solve(aim, x, cov, mu, limits, bench)
     if w is not None:
         return w, []
@@ -194,6 +197,19 @@ def solve(aim: Aim, x: np.ndarray, cov: np.ndarray, mu: np.ndarray, limits: Limi
     if w is None:
         raise Infeasible("No mix meets every limit at once")
     return w, gave
+
+
+def _own(aim: Aim, x: np.ndarray, cov: np.ndarray, mu: np.ndarray, limits: Limits, bench: np.ndarray | None, idle: float) -> np.ndarray:
+    """A formula need not be convex, so it is searched from the safest mix, the best for the risk, the one nearest to equal and the one held."""
+    from .figures import search
+
+    n = len(cov)
+    if aim.caps or aim.earn:
+        raise ValueError("Limits on the result do not work with a measure of your own. Put them in the formula, for example: when(fall < 0.2, yearly, -1)")
+    starts = [quad(cov, np.zeros(n), limits), quad(cov * 3, mu, limits), quad(np.eye(n), np.full(n, limits.net / n), limits)]
+    if limits.current is not None:
+        starts.append(limits.current)
+    return search(aim.own[0], aim.own[1], x, starts, limits, idle, bench, bench)
 
 
 def _base(p: _Problem, limits: Limits, n: int, fixed: bool) -> tuple[np.ndarray, np.ndarray]:

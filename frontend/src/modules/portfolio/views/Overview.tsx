@@ -10,6 +10,7 @@ import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { usePanel } from "../api";
 import { metaOf, useOptions } from "../card";
+import { said } from "../edit/Measures";
 import { Card, day, dollars, found, gained, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, tone, Unrecorded, type Row } from "./parts";
 
 type Value = { own: boolean; gain: number; apart: number; benchmark: string; return: number; yearly: number | null; own_rate: number | null; from: string; unrecorded?: number };
@@ -40,13 +41,13 @@ export function Actions({ rows, result }: ViewProps) {
 
 const H = ["name", "value", "weight", "target", "drift", "day", "gain", "gain_share", "risk", "year"];
 export function Holdings({ rows, result, spec }: ViewProps) {
-  const d = found<{ spark: Record<string, number[]>; targets: boolean; costs: boolean; groups: string[] }>(result, "holdings");
+  const d = found<{ spark: Record<string, number[]>; targets: boolean; costs: boolean; groups: string[]; own?: { key: string; label: string; unit: string }[] }>(result, "holdings");
   const [group, setGroup] = useState("");
   const cols = H.filter((k) => (d?.targets || !["target", "drift"].includes(k)) && (d?.costs || !["gain", "gain_share"].includes(k)));
   const shown = group ? rows.filter((r) => r.group === group) : rows;
   return <Card result={result} card="holdings">{() => <>
     {(d?.groups.length ?? 0) > 1 ? <Pick label="Group" value={group} options={[["", "All"], ...d!.groups.map((g) => [g, g] as [string, string])]} onChange={setGroup} /> : null}
-    <Grid label="Holdings" rows={shown} fields={spec?.fields} cols={cols.map((k) => k === "drift" ? { key: k, write: (v) => pts(v) } : k === "day" || k === "gain_share" || k === "year" ? { key: k, tone: true, write: (v, r) => (k === "year" && d?.spark[String(r.ref)] ? <span className="pf-spark"><Spark values={d.spark[String(r.ref)]} width={64} height={20} />{signed(v)}</span> : signed(v, 1)) } : k === "gain" ? { key: k, tone: true, write: (v) => gained(v) } : k)} />
+    <Grid label="Holdings" rows={shown} fields={spec?.fields} cols={cols.map((k) => k === "drift" ? { key: k, write: (v) => pts(v) } : k === "day" || k === "gain_share" || k === "year" ? { key: k, tone: true, write: (v, r) => (k === "year" && d?.spark[String(r.ref)] ? <span className="pf-spark"><Spark values={d.spark[String(r.ref)]} width={64} height={20} />{signed(v)}</span> : signed(v, 1)) } : k === "gain" ? { key: k, tone: true, write: (v) => gained(v) } : k).concat((d?.own ?? []).map((m) => ({ key: m.key, label: m.label, write: (v) => (isNum(v) ? said(m.unit, v) : "") })))} />
   </>}</Card>;
 }
 
@@ -71,7 +72,7 @@ export function ChangesView({ rows, result }: ViewProps) {
 }
 
 export function GuardView({ rows, result }: ViewProps) {
-  const open = usePanel((s) => s.open), id = metaOf(result).portfolio.id, text = (r: Row, v: unknown) => (r.unit === "ratio" ? Number(v).toFixed(2) : pct(v, 1));
+  const open = usePanel((s) => s.open), id = metaOf(result).portfolio.id, text = (r: Row, v: unknown) => said(String(r.unit), v);
   return <Card result={result} card="guard">{() => rows.length ? (
     <ul className="pf-guard">{rows.map((r) => <li key={String(r.name)} data-over={r.ok === false || undefined}>
       <span>{String(r.name)}{r.who ? <em>{String(r.who)}</em> : null}</span><span className="num">{text(r, r.now)} of {text(r, r.set)}</span>

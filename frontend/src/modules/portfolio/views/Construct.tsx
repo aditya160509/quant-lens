@@ -12,6 +12,7 @@ import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { EMPTY, useDo } from "../api";
 import { metaOf, useOptions } from "../card";
+import { said } from "../edit/Measures";
 import { Card, change, day, f2, found, gained, Grid, Leads, odds, Pairs, pct, pts, rowsOf, Say, type Row } from "./parts";
 
 type Stats = { volatility: number; return: number; sharpe: number | null };
@@ -56,13 +57,13 @@ export function FrontierView({ rows, result }: ViewProps) {
   </>}</Card>;
 }
 
-type Methods = { best: string; best_name: string; luck: number; equal_wins: boolean; equal_rank: number; ranked: number; from: string; to: string; tries: number; sure: number | null; years_needed: number | null; years: number; chosen: string; benchmark: string; failed: Record<string, number> };
+type Methods = { own?: { key: string; label: string; unit: string }[]; best: string; best_name: string; luck: number; equal_wins: boolean; equal_rank: number; ranked: number; from: string; to: string; tries: number; sure: number | null; years_needed: number | null; years: number; chosen: string; benchmark: string; failed: Record<string, number> };
 /** Every method on years it had not seen, after costs, with equal weight as the one to beat. */
 export function MethodsView({ rows, result, spec }: ViewProps) {
   const d = found<Methods>(result, "methods");
   return <Card result={result} card="methods">{() => d ? <>
     <Leads items={[[d.equal_wins ? "Equal weight" : d.best_name, `Best of ${d.ranked} by Sharpe ratio, ${day(d.from)} to ${day(d.to)}`], d.equal_wins ? null : [odds(d.luck), "Chance the best one is luck", d.luck < 0.05 ? "up" : undefined], [`${d.equal_rank} of ${d.ranked}`, "Place of equal weight"], [String(d.tries), "Mixes tried for this portfolio"]]} />
-    <Grid rows={rows} fields={spec?.fields} on={(r) => r.key === d.chosen} cols={["method", { key: "yearly", write: (v) => pct(v, 1) }, { key: "volatility", write: (v) => pct(v, 1) }, "sharpe", { key: "fall", write: (v) => pct(v, 0) }, { key: "apart", tone: true, write: (v, r) => (r.key === "equal" ? "" : pts(v)) }, { key: "same_risk", tone: true, write: (v) => (isNum(v) ? pts(v) : "") }, { key: "luck", write: (v, r) => (isNum(v) && Number(r.same_risk) > 0 ? odds(v) : "") }, { key: "turnover", write: (v) => (isNum(v) ? pct(v, 0) : "") }, { key: "cost", write: (v) => (isNum(v) ? pct(v, 2) : "") }]} />
+    <Grid rows={rows} fields={spec?.fields} on={(r) => r.key === d.chosen} cols={["method", { key: "yearly", write: (v) => pct(v, 1) }, { key: "volatility", write: (v) => pct(v, 1) }, "sharpe", { key: "fall", write: (v) => pct(v, 0) }, { key: "apart", tone: true, write: (v, r) => (r.key === "equal" ? "" : pts(v)) }, { key: "same_risk", tone: true, write: (v) => (isNum(v) ? pts(v) : "") }, { key: "luck", write: (v, r) => (isNum(v) && Number(r.same_risk) > 0 ? odds(v) : "") }, { key: "turnover", write: (v) => (isNum(v) ? pct(v, 0) : "") }, { key: "cost", write: (v) => (isNum(v) ? pct(v, 2) : "") }, ...(d.own ?? []).map((m) => ({ key: m.key, label: m.label, write: (v: unknown) => said(m.unit, v) }))]} />
     {d.equal_wins && !Object.keys(d.failed).length ? null : <Say>{d.equal_wins ? "" : d.luck < 0.05 ? `${d.best_name} beat equal weight by more than chance.` : `${d.best_name} did not beat equal weight by more than chance${d.years_needed && d.years_needed < 300 ? `; it would take about ${Math.ceil(d.years_needed)} years to tell` : ""}.`}{Object.keys(d.failed).length ? ` ${Object.keys(d.failed).join(", ")} could not be solved every time and kept the last weights.` : ""}</Say>}
   </> : null}</Card>;
 }
