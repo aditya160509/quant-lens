@@ -27,7 +27,7 @@ export function Opening() {
       head.current!.style.cssText = `opacity:${1 - out};transform:translateY(${-out * 90}px) scale(${1 - out * 0.04});visibility:${out > 0.99 ? "hidden" : "visible"}`;
       app.current!.style.cssText = `opacity:${into};transform:scale(${0.985 + into * 0.015});visibility:${into < 0.01 ? "hidden" : "visible"}`; if (p > 0.9) setLanded(true);
     };
-    step(); const end = stage(view.current!, (T, renderer) => earth(T, renderer, lights.src, trip, candles), { sharp: 1.5 });
+    step(); const end = stage(view.current!, (T, renderer) => earth(T, renderer, lights.src, trip, candles), { smooth: false });
     return () => { cancelAnimationFrame(raf); end(); };
   }, []);
   return (

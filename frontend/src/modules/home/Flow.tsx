@@ -16,7 +16,7 @@ export function Flow() {
   useEffect(() => stage(view.current!, async (T, renderer) => {
     await document.fonts.ready; const [mark, ...icons] = [...list.current!.querySelectorAll("svg")];
     return layers(T, renderer, view.current!, TILES.map(([name], i) => ({ name, icon: icons[i]! })), mark!, getComputedStyle(view.current!).fontFamily, (lab) => router.push(TILES[4 + lab]![2]!));
-  }, { sharp: 2 }), [router]);
+  }, { sharp: 1.75 }), [router]);
   return (
     <div className="hm-flow">
       <canvas ref={view} aria-hidden />

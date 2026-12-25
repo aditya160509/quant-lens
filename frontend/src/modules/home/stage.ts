@@ -4,7 +4,7 @@ type Three = typeof import("three");
 export type Scene = { frame: (seconds: number, step: number) => void; size?: (width: number, height: number) => void; free?: () => void };
 
 /** Runs a 3D scene on a canvas: loads Three.js only when the canvas is near, rests off the screen, and draws once for people who ask for less motion. */
-export function stage(canvas: HTMLCanvasElement, make: (T: Three, renderer: WebGLRenderer) => Scene | Promise<Scene>, { near = "60%", sharp = 1.75 } = {}) {
+export function stage(canvas: HTMLCanvasElement, make: (T: Three, renderer: WebGLRenderer) => Scene | Promise<Scene>, { near = "60%", sharp = 1.5, smooth = true } = {}) {
   let gone = false, raf = 0, last = 0, clock = 0, scene: Scene | undefined, renderer: WebGLRenderer | undefined, shown = false, late = 0;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fit = () => { if (!renderer) return; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); scene?.size?.(w, h); if (calm) scene?.frame(6, 0); };
@@ -18,7 +18,7 @@ export function stage(canvas: HTMLCanvasElement, make: (T: Three, renderer: WebG
   const start = async () => {
     if (!document.createElement("canvas").getContext("webgl2")) return;
     const T = await import("three"); if (gone) return;
-    try { renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" }); } catch { return; }
+    try { renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: smooth, powerPreference: "high-performance" }); } catch { return; }
     renderer.setPixelRatio(Math.min(devicePixelRatio, sharp)); scene = await make(T, renderer); if (gone) { scene.free?.(); renderer.dispose(); return; }
     fit(); scene.frame(clock, 0); canvas.dataset.ready = ""; go();
   };

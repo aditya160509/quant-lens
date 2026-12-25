@@ -21,7 +21,7 @@ export function Tunnel() {
     if (view.current) eye.observe(view.current);
     return () => { eye.disconnect(); clearInterval(tick); };
   }, [mine]);
-  useEffect(() => stage(view.current!, (T, renderer) => tunnel(T, renderer, answers.storms, set.current, (at, move) => { if (day.current) { day.current.textContent = `${at}  ${pc(move, 1)}`; day.current.dataset.up = String(move >= 0); } })), []);
+  useEffect(() => stage(view.current!, (T, renderer) => tunnel(T, renderer, answers.storms, set.current, (at, move) => { if (day.current) { day.current.textContent = `${at}  ${pc(move, 1)}`; day.current.dataset.up = String(move >= 0); } }), { smooth: false }), []);
   return (
     <div className="hm-tunnel">
       <canvas ref={view} role="img" aria-label="A wind tunnel with your idea in it as a paper dart. The streams of air are the real daily prices of each crash; the more the idea lost, the further the dart drops." />
