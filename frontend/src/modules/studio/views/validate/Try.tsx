@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { Bars } from "@/charts/Bars";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
+import { DatePick } from "@/kit/DatePick";
 import { Pencil, X } from "@/kit/icons";
 import { Th, useSort } from "@/kit/useSort";
 import { isNum, pct } from "@/modules/research/format";
@@ -68,7 +69,7 @@ export function Shock({ result, chart }: ViewProps) {
         <Dial label="Lasts" value={d.days} min={1} max={500} step={1} unit="days" onChange={(days) => set({ days: Math.round(days) })} /></>}
         <label className="tr-pick">Hits<select className="input sm" value={d.who} onChange={(e) => set({ who: e.target.value })}><option value="all">Every name</option><option value="largest">The largest holding</option></select></label>
         <label className="tr-pick">When<select className="input sm" value={dated ? "date" : d.when} onChange={(e) => set({ when: e.target.value === "date" ? from : e.target.value })}><option value="most">It held the most</option><option value="best">After its best run</option><option value="anywhere">24 dates, worst shown</option><option value="date">On a date</option></select></label>
-        {dated ? <label className="tr-pick">Date<input className="input sm" type="date" min={from} max={to} value={d.when} onChange={(e) => { if (e.target.value) set({ when: e.target.value }); }} /></label> : null}</>}>
+        {dated ? <label className="tr-pick">Date<DatePick sm label="Date" empty={null} min={from} max={to} value={d.when} onChange={(when) => set({ when })} /></label> : null}</>}>
         {!r || !w ? <span className="bd-meta">Working it out</span> : <>
           <div className="ch-split va-even">{([["Prices", "price", "price_tested"], ["Account", "shocked", "tested"]] as const).map(([name, a, b]) => <section key={name} className="rs va-part"><h4>{name}</h4><TimeSeries data={r.line} height={220} markers={[{ date: w.on, label: "Shock" }]} series={[{ key: a, label: "With the shock", color: "var(--accent)", width: 2.2 }, { key: b, label: "As tested", color: "var(--text-4)", width: 1.4 }]} format={(v) => `${v.toFixed(2)}×`} /></section>)}</div>
           <dl className="rs-tiles"><div><dt>Deepest loss</dt><dd className="num" data-tone={w.worst < 0 ? "down" : undefined}>{pct(w.worst, 1)}</dd></div><div><dt>Over the shock</dt><dd className="num">{pct(w.during, 1)}</dd></div><div><dt>Same days, as tested</dt><dd className="num">{pct(w.was, 1)}</dd></div><div><dt>Won back in</dt><dd className="num">{w.days_back === null ? "Never" : w.worst >= 0 ? "–" : `${w.days_back} days`}</dd></div>

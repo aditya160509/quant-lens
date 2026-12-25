@@ -93,7 +93,7 @@ export function RepeatSweep({ job }: { job: string }) {
 /** What is no longer as it was when this sweep ran; nothing while it still holds. */
 export function OutOfDate({ strategyId, job }: { strategyId: string; job: string }) {
   const row = useSweepList(strategyId).data?.find((r) => r.job_id === job);
-  return row?.changed.length ? <span className="chip warn">{changedText(row.changed)}</span> : null;
+  return row?.changed.length ? <span className="rh-fact"><i className="rh-dot" data-tone="warn" aria-hidden />{changedText(row.changed)}</span> : null;
 }
 
 const M = { top: 14, right: 84, bottom: 34, left: 40 }, H = 260;

@@ -59,7 +59,7 @@ export function RunStats({ result }: ViewProps) {
       <div className="rs-bar">
         {count("long") && count("short") ? <Segmented label="Side" value={side} onChange={(v) => setSide(v)} options={[{ value: "all", label: "All" }, { value: "long", label: "Long" }, { value: "short", label: "Short" }]} /> : null}
         {scope && spans.length > 1 ? <Segmented label="Dates" value={span} onChange={(v) => { const y = spans.find(([l]) => l === v)?.[1]; scope.setRange(y ? [t1 - y * 365.25 * DAY, t1] : null); }} options={spans.map(([l]) => ({ value: l, label: l }))} /> : null}
-        <span className="rs-dates num">{start ?? first} to {end ?? last}</span>
+        <span className="rs-dates num">{whole ? null : `${start ?? first} to ${end ?? last}`}</span>
         <button type="button" className="btn sm ghost" aria-pressed={every} onClick={() => setEvery((v) => !v)}>Every statistic</button>
         <button type="button" className="btn sm ghost" aria-label="Choose statistics" title="Choose statistics" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 300, y: r.bottom + 4 }); }}><Settings2 size={14} /></button>
       </div>

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { TimeSeries } from "@/charts/TimeSeries";
+import { DatePick } from "@/kit/DatePick";
 import { Check, Play, Plus, Save, SlidersHorizontal, X } from "@/kit/icons";
 import { Th, useSort } from "@/kit/useSort";
 import { isNum, label, pct } from "@/modules/research/format";
@@ -45,7 +46,7 @@ export function Versus({ result, chart }: ViewProps) {
   usePublish(result, useMemo(() => (r ? { versus: r.rows, versus_lines: r.line.map((x) => ({ date: x.date, ...Object.fromEntries(names.map((n, i) => [n, x[`s${i}`]])) })) } : null), [r, names]));
   const bar = <div className="rs-bar">{list.length ? <PickStrategies list={list} on={on} most={12} onChange={(ids) => set({ off: list.filter((s) => !ids.includes(s.id)).map((s) => s.id) })} /> : null}
     <select className="input sm" aria-label="Compare by" value={o.read} onChange={(e) => set({ read: e.target.value })}>{READS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-    <Pop label="Dates and certainty" icon={<SlidersHorizontal size={14} />} bare on={Boolean(o.start || o.end || o.wrong !== 0.05)}><div className="vs-set"><label className="tr-pick">From<input className="input sm" type="date" min={first} max={last} value={o.start} onChange={(e) => set({ start: e.target.value })} /></label><label className="tr-pick">To<input className="input sm" type="date" min={first} max={last} value={o.end} onChange={(e) => set({ end: e.target.value })} /></label><Dial label="Wrong this often" value={o.wrong} min={0.5} max={30} step={0.5} times={100} unit="%" onChange={(wrong) => set({ wrong })} /><div className="vs-foot"><span /><button type="button" className="btn sm ghost" onClick={() => set({ start: "", end: "", wrong: 0.05 })}>Reset</button></div></div></Pop></div>;
+    <Pop label="Dates and certainty" icon={<SlidersHorizontal size={14} />} bare on={Boolean(o.start || o.end || o.wrong !== 0.05)}><div className="vs-set"><label className="tr-pick">From<DatePick sm label="From" empty="Start" min={first} max={last} value={o.start} onChange={(start) => set({ start })} /></label><label className="tr-pick">To<DatePick sm label="To" empty="End" min={first} max={last} value={o.end} onChange={(end) => set({ end })} /></label><Dial label="Wrong this often" value={o.wrong} min={0.5} max={30} step={0.5} times={100} unit="%" onChange={(wrong) => set({ wrong })} /><div className="vs-foot"><span /><button type="button" className="btn sm ghost" onClick={() => set({ start: "", end: "", wrong: 0.05 })}>Reset</button></div></div></Pop></div>;
   if (!r) return <div className="rs">{bar}{q.error ? <p className="bd-find error" role="alert">{q.error.message}</p> : <span className="bd-meta">Working it out</span>}</div>;
   const edge = Math.max(share ? 0.02 : 0.2, ...r.rows.flatMap((x) => [Math.abs(x.low), Math.abs(x.high)])), at = (v: number) => `${50 + (v / edge) * 50}%`;
   const say = (x: Rival) => (x.same ? "The same trades" : x.better >= r.needed ? "Better" : 1 - x.better >= r.needed ? "Worse" : "Cannot tell");

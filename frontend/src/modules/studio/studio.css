@@ -1,18 +1,34 @@
 /* Studio: the strip above every result, Home, and the small pieces its views share. */
-.st-strip { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
-.st-pop { position: relative; }
-.st-pop > summary { list-style: none; cursor: pointer; }
-.st-pop > summary::-webkit-details-marker { display: none; }
-.st-pop-b { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 340px; display: grid; gap: 2px; padding: 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-2), 0 18px 40px -18px oklch(0 0 0 / .55); }
-.st-pop.right .st-pop-b { left: auto; right: 0; }
-.st-pop-b.wide { width: min(560px, 80vw); }
-.st-row { display: grid; grid-template-columns: 1fr auto auto 44px; gap: 12px; align-items: baseline; padding: 6px 8px; font-size: 12.5px; color: var(--text-2); }
+/* A filled control opens something, an underline goes somewhere, plain words are facts. */
+.rh { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; min-width: 0; font-size: 12.5px; }
+.rh-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; min-height: 26px; }
+.rh .ctxbar { display: contents; }
+.rh-btn:is(button, summary), .rh .ctxbar button.chip, .rh .ch-pop > summary.ch-btn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: 6px; background: var(--fill); color: var(--text); font-size: 12.5px; font-weight: 400; white-space: nowrap; list-style: none; cursor: pointer; transition: background-color .12s; }
+.rh-btn::-webkit-details-marker { display: none; }
+.rh-btn > svg, .rh .ctxbar .chip > svg { color: var(--text-3); }
+:is(.rh-btn:is(button, summary), .rh .ctxbar button.chip, .rh .ch-pop > summary.ch-btn):is(:hover, [data-state="open"], [aria-expanded="true"]), details[open] > :is(.rh-btn, .ch-btn) { background: var(--fill-2); }
+.rh-btn:is(button, summary):active { background: var(--fill-3); }
+.rh-fact { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 12.5px; white-space: nowrap; color: var(--text-2); }
+.rh-link { padding: 3px 0; margin-inline-end: 6px; font-weight: 550; white-space: nowrap; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; transition: text-decoration-color .12s; }
+.rh-link:hover { text-decoration-color: currentColor; }
+.rh-said { margin-inline: 6px; font-weight: 400; } .rh-said::first-letter { text-transform: uppercase; }
+.rh-said { display: inline-block; }
+.rh-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-4); }
+@media (max-width: 760px) { .rh-side:last-child > * { order: 1; } .rh-side:last-child > :is(.rh-first, :has(> .rh-first)) { order: 2; } .rh-side:last-child > :last-child { order: 3; } }
+.rh-dot[data-tone="up"] { background: var(--up); } .rh-dot[data-tone="down"] { background: var(--down); } .rh-dot[data-tone="warn"] { background: var(--warn); }
+.st-about { width: min(520px, calc(100vw - 32px)); }
+.st-limit details > summary { display: inline-flex; align-items: center; gap: 5px; list-style: none; cursor: pointer; } .st-limit details > summary::-webkit-details-marker { display: none; }
+.st-limit details > summary > svg { color: var(--text-3); transition: transform .12s; } .st-limit details[open] > summary > svg { transform: rotate(180deg); }
+.st-trials { max-height: 320px; overflow: auto; } .st-trials p { margin: 0; padding: 6px 8px; font-size: 12.5px; color: var(--text-3); } .st-limit .st-trials > * { padding-inline: 0; }
+.st-limit [data-tone="down"] { color: var(--down); } .st-limit [data-tone="warn"] { color: var(--warn); }
+.st-lines { white-space: pre-line; }
+.st-row { display: grid; grid-template-columns: minmax(110px, 1fr) auto auto 40px; gap: 14px; align-items: baseline; padding: 6px 8px; font-size: 12.5px; color: var(--text-2); }
 .st-row b { color: var(--text); font-weight: 550; }
 .st-row i { font-style: normal; text-align: right; color: var(--text-3); }
 .st-row i.up, .st-up { color: var(--up); }
 .st-row i.down, .st-down { color: var(--down); }
-.st-limit { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 6px 8px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
-.st-limit b { color: var(--text); font-weight: 550; }
+.st-limit { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 5px 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.st-limit > b { color: var(--text-3); font-weight: 400; } .st-limit b b { font-weight: 550; }
 .st-skip { display: grid; place-items: center; min-height: 120px; padding: 20px; text-align: center; font-size: 12.5px; color: var(--text-3); }
 .st-fig { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .st-fig b { font: 500 28px/1.2 var(--mono); letter-spacing: -0.03em; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -62,7 +78,7 @@
 .sh-find { font-size: 12.5px; color: var(--text-2); display: flex; gap: 8px; }
 .sh-find b.error { color: var(--down); }
 .sh-find b.warning { color: var(--warn); }
-@media (max-width: 760px) { .sh { padding: 14px; } .sh-empty { grid-template-columns: 1fr; } .st-pop-b { min-width: 280px; } }
+@media (max-width: 760px) { .sh { padding: 14px; } .sh-empty { grid-template-columns: 1fr; } }
 /* Build */
 /* Build fills the window; under 960px the Simple page scrolls instead. */
 .bd { flex: 1; display: flex; flex-direction: column; min-width: 0; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; }
@@ -353,7 +369,7 @@
 .dv-rcfg-t { width: 100%; border-collapse: collapse; font-size: 12px; }
 .dv-rcfg-t th { text-align: left; font-weight: 500; color: var(--text-2); padding: 4px; }
 .dv-rcfg-t td { padding: 2px 4px; }
-.dv-rcfg-t input, .dv-rcfg-t select { width: 100%; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 6px; background: transparent; color: var(--text); font: inherit; }
+.dv-rcfg-t input, .dv-rcfg-t select { width: 100%; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 6px; background-color: transparent; color: var(--text); font: inherit; } .dv-rcfg-t select { padding-right: 22px; }
 .dv-rcfg-t td:nth-child(4) { width: 64px; }
 .dv-rcfg-t td:last-child { width: 28px; }
 .dv-layouts > .btn { justify-self: stretch; }

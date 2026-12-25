@@ -3,6 +3,7 @@
 import { DiffEditor } from "@monaco-editor/react";
 import { Group, Panel, Separator, type GroupImperativeHandle } from "react-resizable-panels";
 import Link from "next/link";
+import { DatePick } from "@/kit/DatePick";
 import { Bug, CircleX, TriangleAlert, ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "@/kit/icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
@@ -910,7 +911,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
                     <input className="input" placeholder="Filter" aria-label="Filter output" value={logQ} onChange={(e) => setLogQ(e.target.value)} />{toggles}
                     <div className="seg" role="group" aria-label="Level">{["all", "info", "warning", "error"].map((l) => <button key={l} type="button" aria-pressed={logLevel === l} onClick={() => setLogLevel(l)}>{l}</button>)}</div>
                     {(() => { const syms = [...new Set((srcLogs ?? []).map((l) => l.symbol).filter(Boolean))] as string[]; return syms.length > 1 ? <select className="input" aria-label="Symbol" style={{ width: "auto" }} value={logSym} onChange={(e) => setLogSym(e.target.value)}><option value="">All symbols</option>{syms.map((x) => <option key={x}>{x}</option>)}</select> : null; })()}
-                    <input className="input" type="date" aria-label="From date" style={{ width: "auto" }} value={logFrom} onChange={(e) => setLogFrom(e.target.value)} />
+                    <DatePick sm label="From date" empty="Any date" value={logFrom} onChange={setLogFrom} />
                     <button className="btn sm ghost" disabled={!logs.length} onClick={() => { const csv = toCsv([["level", "date", "symbol", "line", "message"], ...logs.map((l) => [l.level, l.date, l.symbol, l.line, l.text])]); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "output.csv"; a.click(); URL.revokeObjectURL(a.href); }}>CSV</button>
                     <select className="input" aria-label="Output source" style={{ width: "auto" }} value={outSrc} onChange={(e) => setOutSrc(Number(e.target.value))}><option value={0}>Preview</option>{pinnedOut.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
                     <button className="icon-btn" aria-label="Pin output" title="Keep this preview's output in its own tab" disabled={!prev?.logs?.length || !!outSrc} onClick={() => { const id = Date.now(); setPinnedOut((x) => [...x.slice(-9), { id, label: `Pinned ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`, logs: prev!.logs! }]); setOutSrc(id); }}><Pin size={13} /></button>
@@ -1308,7 +1309,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
             {paperRun ? <>
               <p>v{paperRun.version} on paper since {paperRun.from}{paperRun.backdated ? " (backdated)" : ""}</p>
               <button className="btn sm" onClick={() => { if (window.confirm(`Stop v${paperRun.version} on paper and close its paper positions?`)) paperAct("/paper/stop", { version: paperRun.version }, "Paper stopped"); }}>Stop and flatten</button>
-              <label>Debug a paper day <input className="input" type="date" min={paperRun.from} onChange={(e) => { if (e.target.value) { setPaperOpen(false); setPanelOpen(true); setTab("debug"); debug({ date: e.target.value }); } }} /></label>
+              <DatePick label="Debug a paper day" empty="Debug a paper day" value="" min={paperRun.from} onChange={(date) => { if (date) { setPaperOpen(false); setPanelOpen(true); setTab("debug"); debug({ date }); } }} />
             </> : <button className="btn sm primary" disabled={!version} onClick={() => paperAct("/freeze", { version }, `v${version} frozen to paper`)}>Freeze v{version ?? ""} to paper</button>}
             <Link className="btn sm ghost" href="/studio/live">Open Live</Link>
           </div> : null}

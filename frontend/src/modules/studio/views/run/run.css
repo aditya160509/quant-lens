@@ -1,7 +1,8 @@
 /* Backtest: live statistics, trades and what-ifs */
 .rs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .rs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.rs-bar .seg button { flex: none; }
+.rs-bar .seg button, .rs > .seg button { flex: none; }
+.rs > .seg { justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .rs-bar .input { width: auto; max-width: 160px; }
 .rs-dates { margin-inline-start: auto; font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .rs-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 12px 16px; margin: 0; }

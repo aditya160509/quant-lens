@@ -21,10 +21,9 @@
 .ch-seg button { height: 28px; min-width: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: none; color: var(--text-3); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
 .ch-seg button:hover { color: var(--text); background: color-mix(in oklab, var(--text) 6%, transparent); }
 .ch-seg button[aria-pressed="true"] { color: var(--text); background: color-mix(in oklab, var(--text) 10%, transparent); }
-.ch-select, .ch-date { flex: none; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; color-scheme: inherit; }
-.ch-select option { background: var(--panel); color: var(--text); }
-.ch-select:hover, .ch-date:hover { background: color-mix(in oklab, var(--text) 6%, transparent); color: var(--text); }
-.ch-date { width: 118px; }
+.ch-select { flex: none; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background-color: transparent; color: var(--text-2); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; color-scheme: inherit; } .ch-select { padding-right: 22px; }
+.ch-select:hover { background-color: color-mix(in oklab, var(--text) 6%, transparent); color: var(--text); }
+:is(.ch-foot, .dv-dbar) .dp-btn { flex: none; background: none; color: var(--text-2); } :is(.ch-foot, .dv-dbar) .dp-btn:is(:hover, [data-state="open"]) { background: var(--fill); color: var(--text); }
 .ch-foot input[type="range"] { flex: 1 1 120px; min-width: 60px; margin: 0 8px; accent-color: var(--text-2); }
 .ch-trades { flex: none; display: inline-flex; align-items: center; gap: 1px; } .ch-trades output { min-width: 30px; padding: 0 4px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ch-vela { flex: none; padding: 6px; color: var(--text-4); font-size: 11px; text-decoration: none; } .ch-vela:hover { color: var(--text); }
@@ -83,7 +82,7 @@
 
 @container chart (max-width: 820px) { .ch-main { position: relative; } .ch-panel { position: absolute; inset: 0 0 0 auto; z-index: 25; width: min(300px, 100%); background: var(--island); box-shadow: -12px 0 32px oklch(0 0 0 / .28); } }
 @container chart (max-width: 620px) { .ch-wide, .ch-opt, .ch-legend .ch-ramp { display: none; } .ch-ranges { display: none; } }
-@container chart (max-width: 440px) { .ch-date { display: none; } }
+@container chart (max-width: 440px) { .ch-foot .dp-btn { display: none; } }
 @media (max-width: 760px) { .ch[data-max] { grid-template: "bar" 44px "main" minmax(0, 1fr) "foot" 44px / minmax(0, 1fr); } .ch-watch { display: none; } .ch { grid-template-rows: 44px minmax(0, 1fr) 44px; } .ch-btn, .ch-seg button { min-width: 36px; height: 36px; } .ch-search input { font-size: 16px; } }
 /* Vela's own parts: its legend starts under ours, and the bar's pencil hides the drawing rail, so its second switch goes. */
 .ch-canvas > div > div:first-child > div[style*="flex-direction: column"][style*="top: 8px"] { margin-top: 20px; }

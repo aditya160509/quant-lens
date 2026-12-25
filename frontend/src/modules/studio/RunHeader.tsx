@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,7 +9,9 @@ import { RunContext } from "@/modules/research/FeatureView";
 import { isNum, pct } from "@/modules/research/format";
 import type { FeatureRun } from "@/modules/research/ResearchApp";
 import type { FeatureSpec, InputSpec, Row } from "@/modules/research/types";
-import { studio, useHome, type Freshness, type Ledger } from "./api";
+import { ChevronDown } from "@/kit/icons";
+import { studio, useHome, type Ledger } from "./api";
+import { Pop } from "./chart/Pop";
 import { metaOf, type LimitRow } from "./types";
 import { RunVerdict } from "./views/run/Across";
 import { ParamButton, type Param } from "./views/sweep/ParamPanel";
@@ -25,75 +28,71 @@ export function closestCall(row: LimitRow | null): string | null {
   return `${row.limit} ${show(row, row.value)} of ${show(row, row.bound)} limit${isNum(row.room) ? `: ${row.room >= 0 ? `${pct(row.room, 0)} room` : `over by ${pct(-row.room, 0)}`}` : ""}`;
 }
 
-export function FreshnessPill({ f }: { f: Freshness }) {
-  return <span className={`chip ${f.tone === "red" ? "down" : f.tone === "amber" ? "warn" : ""}`} data-testid="freshness">{f.label}</span>;
-}
-
-export function TrialChip({ ledger, strategyId }: { ledger: Ledger; strategyId?: string | null }) {
+type Trial = { run_hash: string; actor: string; kind: string; sharpe: number | null; at: number };
+const tried = (l: Ledger) => `${l.raw.toLocaleString()} ${l.raw === 1 ? "try" : "tries"}, worth ${l.effective.toLocaleString(undefined, { maximumFractionDigits: 1 })} independent`;
+/** Every recorded try on a strategy, newest first. Asked for once, when `open`. */
+function Trials({ ledger, strategyId, open }: { ledger: Ledger; strategyId: string; open: boolean }) {
+  const rows = useQuery({ queryKey: ["studio", "ledger", strategyId], enabled: open, staleTime: 30_000, queryFn: async () => (await studio<{ trials: Trial[] }>("GET", `/strategies/${strategyId}/ledger`)).trials }).data;
   const by = Object.entries(ledger.by_actor).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(", ");
-  const text = `${ledger.raw.toLocaleString()} trials, ${ledger.effective.toLocaleString(undefined, { maximumFractionDigits: 1 })} effective`;
-  const [rows, setRows] = useState<{ run_hash: string; actor: string; kind: string; sharpe: number | null; at: number }[] | null>(null);
-  if (!strategyId) return <span className="chip" data-testid="trials">{text}</span>;
   return (
-    <details className="st-pop" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !rows) void studio<{ trials: NonNullable<typeof rows> }>("GET", `/strategies/${strategyId}/ledger`).then((d) => setRows(d.trials), () => setRows([])); }}>
-      <summary className="chip" data-testid="trials">{text}</summary>
-      <div className="st-pop-b" style={{ maxHeight: 360, overflow: "auto" }}>
-        {by ? <div className="st-row"><span>{by}</span></div> : null}
-        {(rows ?? []).slice().reverse().map((t) => (
-          <div key={t.run_hash} className="st-row"><span>{new Date(t.at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span>{t.kind}</span><span>{t.actor}</span><b className="num">{isNum(t.sharpe) ? t.sharpe.toFixed(2) : "–"}</b></div>
-        ))}
-        {rows === null ? <div className="st-row"><span>Loading…</span></div> : null}
-      </div>
-    </details>
+    <div className="st-trials">
+      {by ? <p>{by}</p> : null}
+      {(rows ?? []).slice().reverse().map((t) => (
+        <div key={t.run_hash} className="st-row"><span>{new Date(t.at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span>{t.kind}</span><span>{t.actor}</span><b className="num">{isNum(t.sharpe) ? t.sharpe.toFixed(2) : "–"}</b></div>
+      ))}
+      {rows ? null : <p>Loading…</p>}
+    </div>
   );
 }
+export function TrialChip({ ledger, strategyId }: { ledger: Ledger; strategyId: string }) {
+  const [open, setOpen] = useState(false);
+  return <Pop className="rh-btn" panel onOpen={() => setOpen(true)} label="Tries on this strategy" text={tried(ledger)}><Trials ledger={ledger} strategyId={strategyId} open={open} /></Pop>;
+}
 
-/** Above every result, before the hero: My limits with the closest call, the cost ladder, and the pills every run carries. */
+const Dot = ({ tone }: { tone: "up" | "down" | "warn" }) => <i className="rh-dot" data-tone={tone} aria-hidden />;
+
+/** The line under a page's title. On the left what ran; on the right what to make of it. A filled control opens something, an underline goes somewhere, plain words are facts. */
 export function StudioContext({ feature, run }: { feature: FeatureSpec; run: FeatureRun }) {
   const r = run.result;
   const m = r ? metaOf(r) : null;
   const oneOff = feature.id === "st01" ? (r?.meta as { run?: { payload?: { params?: Record<string, number> } } } | undefined)?.run?.payload?.params : undefined;
   const sweep = feature.id === "st02" && r ? sweepOf(r) : null;
-  const limits = (r?.tables.my_limits ?? []) as LimitRow[];
-  const printed = (r?.tables.limits ?? []) as Row[];
+  const limits = (r?.tables.my_limits ?? []) as LimitRow[], my = m?.my_limits, near = closestCall(my?.closest ?? null);
+  const printed = (r?.tables.limits ?? []) as Row[], [about, setAbout] = useState(false);
   return (
-    <>
-      <RunContext feature={feature} run={run} />
-      {feature.id === "st02" ? <SweepEstimate feature={feature} run={run} /> : null}
-      {feature.id === "st02" && !m ? <SweepsMenu run={run} /> : null}
-      {m && r ? (
-        <div className="st-strip" data-testid="studio-strip">
-          {m.my_limits?.of ? (
-            <details className="st-pop">
-              <summary className={`chip ${m.my_limits.passed === m.my_limits.of ? "up" : "down"}`} data-testid="my-limits">Passes {m.my_limits.passed} of {m.my_limits.of}{closestCall(m.my_limits.closest) ? `, ${closestCall(m.my_limits.closest)}` : ""}</summary>
-              <div className="st-pop-b">
-                {limits.map((x) => <div key={x.limit} className="st-row"><span>{x.limit}</span><b className="num">{show(x, x.value)}</b><span className="num">limit {show(x, x.bound)}</span><i className={x.pass === null ? "" : x.pass ? "up" : "down"}>{x.pass === null ? "–" : x.pass ? "pass" : "fail"}</i></div>)}
-              </div>
-            </details>
-          ) : null}
-          {feature.id !== "st05" && m.strategy?.id ? <Link className="chip" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
-          {oneOff ? <span className="chip warn num" title="Run with these values; the saved strategy is unchanged">{Object.entries(oneOff).map(([k, v]) => `${k} ${v}`).join(", ")}</span> : null}
-          {feature.id === "st01" ? <MoveParameter meta={r.meta} oneOff={oneOff} /> : null}
-          {feature.id !== "st05" && m.period ? <span className="chip num" title={sweep?.holdout_from ? `Sealed from ${sweep.holdout_from}` : undefined}>{m.period[0]} to {m.period[1]}</span> : null}
-          {sweep?.strategy?.id && sweep.run?.id ? <OutOfDate strategyId={sweep.strategy.id} job={sweep.run.id} /> : null}
-          <span style={{ flex: 1 }} />
-          {feature.id === "st02" ? <SweepsMenu run={run} /> : null}
-          {feature.id === "st01" ? <RunVerdict result={r} /> : null}
-          {m.costs_off ? <span className="chip warn" data-testid="costs-off">costs off</span> : null}
-          {m.few_trades ? <span className="chip warn" title="Fewer than 30 trades: every statistic here is weak">few trades</span> : null}
-          <details className="st-pop right">
-            <summary className="chip" data-testid="limits-pill">{m.freshness && m.freshness.tone !== "ok" ? <i className={`dot ${m.freshness.tone === "red" ? "down" : "warn"}`} /> : null}About this run</summary>
-            <div className="st-pop-b wide">
-              {m.freshness ? <div className="st-limit"><b>Data</b><FreshnessPill f={m.freshness} /></div> : null}
-              {m.ledger ? <div className="st-limit"><b>Tries</b><TrialChip ledger={m.ledger} strategyId={m.strategy?.id} /></div> : null}
+    <div className="rh" data-testid={m ? "studio-strip" : undefined}>
+      <div className="rh-side">
+        {feature.id !== "st05" && m?.strategy?.id ? <Link className="rh-link" href={`/studio/build/${m.strategy.id}`} title="Edit this strategy">{m.strategy.name} v{m.strategy.version}</Link> : null}
+        {feature.id !== "st05" && m?.period ? <span className="rh-fact num" title={sweep?.holdout_from ? `Sealed from ${sweep.holdout_from}` : undefined}>{m.period[0]} to {m.period[1]}</span> : null}
+        <RunContext feature={feature} run={run} />
+        {feature.id === "st01" && r ? <MoveParameter meta={r.meta} oneOff={oneOff} /> : null}
+        {oneOff ? <span className="rh-fact num" title="Run with these values; the saved strategy is unchanged"><Dot tone="warn" />{Object.entries(oneOff).map(([k, v]) => `${k} ${v}`).join(", ")}</span> : null}
+        {sweep?.strategy?.id && sweep.run?.id ? <OutOfDate strategyId={sweep.strategy.id} job={sweep.run.id} /> : null}
+        {feature.id === "st02" ? <SweepEstimate feature={feature} run={run} /> : null}
+      </div>
+      <div className="rh-side">
+        {feature.id === "st02" ? <SweepsMenu run={run} /> : null}
+        {feature.id === "st01" && r ? <RunVerdict result={r} /> : null}
+        {my?.of ? (
+          <Pop className="rh-btn" panel end label="My limits" title={near ?? undefined} text={<><Dot tone={my.passed === my.of ? "up" : "down"} /><span data-testid="my-limits">Passes {my.passed} of {my.of} limits</span></>}>
+            {limits.map((x) => <div key={x.limit} className="st-row"><span>{x.limit}</span><b className="num">{show(x, x.value)}</b><span className="num">limit {show(x, x.bound)}</span><i className={x.pass === null ? "" : x.pass ? "up" : "down"}>{x.pass === null ? "–" : x.pass ? "pass" : "fail"}</i></div>)}
+          </Pop>
+        ) : null}
+        {m?.costs_off ? <span className="rh-fact" data-testid="costs-off"><Dot tone="warn" />Costs off</span> : null}
+        {m?.few_trades ? <span className="rh-fact" title="Fewer than 30 trades: every statistic here is weak"><Dot tone="warn" />Few trades</span> : null}
+        {m ? <Link className="rh-link rh-said" href="/studio/validate" data-testid="verdict-chip">{m.verdict_chip ?? "Not validated"}</Link> : null}
+        {m ? (
+          <Pop className="rh-btn" panel end label="About this run" text={<><span data-testid="limits-pill">About this run</span>{m.freshness && m.freshness.tone !== "ok" ? <Dot tone={m.freshness.tone === "red" ? "down" : "warn"} /> : null}</>}>
+            <div className="st-about">
+              {m.freshness ? <div className="st-limit"><b>Data</b><span data-testid="freshness" data-tone={m.freshness.tone === "red" ? "down" : m.freshness.tone === "amber" ? "warn" : undefined}>{m.freshness.label}</span></div> : null}
+              {m.ledger ? <div className="st-limit"><b>Tries</b>{m.strategy?.id ? <details onToggle={() => setAbout(true)}><summary data-testid="trials">{tried(m.ledger)}<ChevronDown size={11} aria-hidden /></summary><Trials ledger={m.ledger} strategyId={m.strategy.id} open={about} /></details> : <span data-testid="trials">{tried(m.ledger)}</span>}</div> : null}
               {sweep?.run?.id && !sweep.source ? <RepeatSweep job={sweep.run.id} /> : null}
               {printed.map((x) => <div key={String(x.limit)} className="st-limit"><b>{String(x.limit)}</b><span>{String(x.detail)}</span></div>)}
             </div>
-          </details>
-          <Link className="chip" href="/studio/validate" data-testid="verdict-chip">{m.verdict_chip ?? "Not validated"}</Link>
-        </div>
-      ) : null}
-    </>
+          </Pop>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -103,7 +102,7 @@ function MoveParameter({ meta, oneOff }: { meta: object; oneOff?: Record<string,
   const params = Object.fromEntries(Object.entries(spec?.params ?? {}).map(([k, p]) => [k, { ...p, value: oneOff?.[k] ?? p.value }])), names = Object.keys(params);
   if (!names.length || !run?.payload) return null;
   const { _actor, ...payload } = run.payload; void _actor;
-  return <ParamButton className="chip" title="Move a parameter" payload={payload} params={params} start={names[0]} onUse={(n, v) => void studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { ...payload, params: { ...oneOff, [n]: v } } }).then((j) => router.push(`/studio/backtest?run=${j.job_id}`), (e: Error) => toast.error(e.message))}>Parameters</ParamButton>;
+  return <ParamButton className="rh-btn" title="Move a parameter" payload={payload} params={params} start={names[0]} onUse={(n, v) => void studio<{ job_id: string }>("POST", "/feature/st01/jobs", { payload: { ...payload, params: { ...oneOff, [n]: v } } }).then((j) => router.push(`/studio/backtest?run=${j.job_id}`), (e: Error) => toast.error(e.message))}>Parameters<ChevronDown size={11} aria-hidden /></ParamButton>;
 }
 
 /** The strategy this run uses: every saved strategy, latest version. */

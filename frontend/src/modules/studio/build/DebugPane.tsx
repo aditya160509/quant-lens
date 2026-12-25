@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePick } from "@/kit/DatePick";
 import { ArrowDownToDot, ArrowUpFromDot, Redo, StepBack, StepForward, X } from "@/kit/icons";
 import { useEffect, useState } from "react";
 import { DataTable } from "@/kit/DataTable";
@@ -28,7 +29,7 @@ export function DebugPane({ spec, dbg, date, onDate, debug, onStepLine, goto, bp
   return (
     <div className="dv-debug">
       <div className="dv-dbar">
-        <input className="ch-date" type="date" aria-label="Stop at date" title="Stop at date" value={date} onChange={(e) => onDate(e.target.value)} />
+        <DatePick sm label="Stop at date" empty="Stop at date" value={date} onChange={onDate} />
         <button type="button" className="btn sm primary" title="Stop on this date (F5)" onClick={() => debug({ date })}>{dbg ? "Go" : "Start"}</button>
         <span className="dv-steps" role="group" aria-label="Step">
           <button type="button" className="ch-btn" disabled={!dbg?.previous_date} aria-label="Back one bar" title="Back one bar (⇧F10)" onClick={() => debug({ step: -1 })}><StepBack size={15} /></button>

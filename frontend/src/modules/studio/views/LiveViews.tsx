@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePick } from "@/kit/DatePick";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { isNum, pct } from "@/modules/research/format";
@@ -52,7 +53,7 @@ export function Paper({ result }: ViewProps) {
       ) : f ? <Skipped reason={f.reason ?? "waiting"} /> : <Skipped reason="not frozen to paper" />}
       {stop ? <label className="bd-find warning"><b>{stop}</b><input className="input" aria-label="Why it should start anyway" value={why} onChange={(e) => setWhy(e.target.value)} /></label> : null}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <input className="input" type="date" aria-label="Backdate start" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DatePick label="Backdate start" empty="From today" value={from} onChange={setFrom} />
         <button className="btn" disabled={busy || !sid} onClick={freeze}>{busy ? "Freezing…" : `Freeze v${m.strategy?.version ?? ""} to paper`}</button>
         {f && !f.to && sid ? <button className="btn ghost" onClick={() => { if (window.confirm("Stop paper and close its paper positions?")) void studio("POST", `/strategies/${sid}/paper/stop`, { version: m.strategy?.version }).then(() => toast.success("Paper stopped. Run again to see the final record."), (e) => toast.error(e instanceof Error ? e.message : "Failed")); }}>Stop and flatten</button> : null}
         {sid ? <a className="btn ghost" href={`/studio/build/${sid}?ui=dev&debug=${m.as_of}`}>Debug {m.as_of} in Build</a> : null}

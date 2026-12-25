@@ -2,6 +2,7 @@
 
 import { Bars } from "@/charts/Bars";
 import { TimeSeries } from "@/charts/TimeSeries";
+import { DatePick } from "@/kit/DatePick";
 import { DataTable } from "@/kit/DataTable";
 import { ChevronLeft, ChevronRight } from "@/kit/icons";
 import { isNum, pct } from "@/modules/research/format";
@@ -51,7 +52,7 @@ export function DayChoices({ result }: ViewProps) {
   return <Answer result={result}>{() => {
     const d = found<Choice>(result, "choices")!, rows = table(result, "day_choices"), go = (date: string) => set({ date });
     return (
-      <div className="rs"><div className="as-day"><button type="button" className="icon-btn" aria-label="The day before" title="The day before" onClick={() => go(d.before)}><ChevronLeft size={15} /></button><input type="date" className="input sm" aria-label="Day" value={d.date} onChange={(e) => { if (e.target.value) go(e.target.value); }} /><button type="button" className="icon-btn" aria-label="The day after" title="The day after" onClick={() => go(d.after)}><ChevronRight size={15} /></button>
+      <div className="rs"><div className="as-day"><button type="button" className="icon-btn" aria-label="The day before" title="The day before" onClick={() => go(d.before)}><ChevronLeft size={15} /></button><DatePick sm label="Day" empty={null} value={d.date} onChange={go} /><button type="button" className="icon-btn" aria-label="The day after" title="The day after" onClick={() => go(d.after)}><ChevronRight size={15} /></button>
         <input className="input sm" aria-label="Why not this name" placeholder="Why not" defaultValue={String(now.symbol ?? "")} onKeyDown={(e) => { if (e.key === "Enter") set({ symbol: e.currentTarget.value.trim().toUpperCase(), date: d.date }); }} onBlur={(e) => { const v = e.target.value.trim().toUpperCase(); if (v !== String(now.symbol ?? "")) set({ symbol: v, date: d.date }); }} /></div>
         {d.why ? <p className="as-sum"><b>{d.symbol}</b>: {d.why.toLowerCase()}{d.fails.length ? <>. Failed: {d.fails.map((q, i) => <span key={q}>{i ? ", " : ""}<code className="as-rule">{q}</code></span>)}</> : null}</p> : null}
         <Leads items={[[whole(d.signals), "signals"], [whole(d.bought), "taken"], isNum(d.free) ? [whole(d.free), "places free"] : null]} />
@@ -81,7 +82,7 @@ export function BeforeAfter({ result }: ViewProps) {
   return <Answer result={result}>{() => {
     const d = found<{ date: string }>(result, "split")!, rows = table(result, "before_after");
     return (
-      <div className="rs"><div className="as-day"><input type="date" className="input sm" aria-label="Split on" value={d.date} onChange={(e) => { if (e.target.value) set({ date: e.target.value }); }} /></div>
+      <div className="rs"><div className="as-day"><DatePick sm label="Split on" empty={null} value={d.date} onChange={(date) => set({ date })} /></div>
         <div className="ch-split"><TimeSeries height={250} log data={table(result, "split_line")} format={cash} markers={[{ date: d.date, label: d.date }]} series={[{ key: "before", label: "Before", color: "var(--text-3)", width: 2 }, { key: "after", label: "After", color: "var(--accent)", width: 2 }]} />
           <table className="ch-rows"><thead><tr><th scope="col" /><th scope="col">Before</th><th scope="col">After</th><th scope="col">Gap by luck</th></tr></thead><tbody>{rows.map((r) => <tr key={String(r.metric)}><th scope="row">{nameOf(r.metric)}</th>{["before", "after"].map((k) => <td key={k}>{STAT[String(r.metric)] ? said(r.metric, r[k]) : share(r[k], 1)}</td>)}<td>{isNum(r.p) ? pct(r.p, 0) : "–"}</td></tr>)}</tbody></table></div></div>
     );

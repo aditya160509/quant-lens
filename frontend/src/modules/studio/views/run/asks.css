@@ -56,11 +56,24 @@
 .as-runs td:last-child button[data-on] { color: var(--text); font-weight: 600; }
 .as-typed { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .as-diff td { max-width: 240px; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; }
-.as-qa { display: grid; gap: 14px; margin: 0; }
-.as-qa > div { display: grid; grid-template-columns: minmax(180px, 300px) minmax(0, 1fr); gap: 4px 20px; align-items: start; }
-.as-qa dt { padding-top: 6px; font-size: 12.5px; color: var(--text-2); }
-.as-qa dd { margin: 0; }
-.as-qa textarea.input { width: 100%; height: auto; min-height: 32px; padding: 6px 8px; font: inherit; font-size: 12.5px; line-height: 1.5; resize: vertical; field-sizing: content; }
+/* Questions and answers set as a page. An answer is text; the tint under it says it can be edited. */
+.as-qa { display: grid; gap: 20px; padding-top: 2px; }
+.as-qa section { display: grid; grid-template-columns: minmax(90px, 120px) minmax(0, 1fr); gap: 0 24px; }
+.as-qa h4 { margin: 0; padding-top: 7px; font-size: 13px; font-weight: 600; color: var(--text); }
+.as-qa dl { margin: 0; }
+.as-qa dl > div { display: grid; grid-template-columns: minmax(160px, 300px) minmax(0, 1fr); gap: 0 20px; align-items: start; }
+.as-qa dl > div + div { border-top: 1px solid var(--line); }
+.as-qa dt { padding: 8px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); overflow: visible; white-space: normal; }
+.as-qa dd { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; padding: 3px 0; }
+.as-qa dd > :is(button:not(.as-undo), textarea) { flex: 1; min-width: 0; max-width: 78ch; margin: 0; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text); font: 400 13px/1.5 var(--font); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+.as-qa dd > button:not(.as-undo) { cursor: text; transition: background-color .12s; }
+.as-qa dd > button:not(.as-undo):hover { background: var(--fill); }
+.as-qa dd > button[data-none] { flex: none; color: var(--warn); }
+.as-qa dd > textarea { display: block; resize: none; field-sizing: content; background: var(--fill); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--text) 45%, transparent); outline: none; }
+.as-undo { flex: none; padding: 3px 6px; border-radius: 6px; font-size: 12px; color: var(--text-3); opacity: 0; transition: opacity .12s, color .12s; }
+.as-undo:hover { color: var(--text); }
+.as-qa dl > div:is(:hover, :focus-within) .as-undo { opacity: 1; }
+@media (hover: none) { .as-undo { opacity: 1; } }
 .as-clock svg { display: block; touch-action: pan-y; cursor: crosshair; user-select: none; }
 .as-clock .as-sum { min-height: 26px; margin: 0; }
-@media (max-width: 760px) { .as-qa > div { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .as-qa section, .as-qa dl > div { grid-template-columns: minmax(0, 1fr); } .as-qa h4 { padding: 0 0 2px; } .as-qa dt { padding-bottom: 0; } .as-qa dd { padding-bottom: 6px; } .as-qa dd > :is(button:not(.as-undo), textarea) { margin-inline-start: -8px; font-size: 16px; } .as-qa dd > button { font-size: 13px !important; } }

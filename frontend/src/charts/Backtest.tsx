@@ -26,7 +26,7 @@ export function DrawdownStrip({ rows, marks = [] }: { rows: Row[]; marks?: { fro
         <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={`Drawdown, worst ${pct(worst.drawdown, 1)}`}>
           {grid.map((g) => <line key={g} x1={0} x2={100} y1={(g / min) * 40} y2={(g / min) * 40} stroke="var(--grid)" strokeDasharray="1 1" vectorEffect="non-scaling-stroke" />)}
           {marks.map((m) => <rect key={m.label} className="dd-mark" x={at(m.from)} width={Math.max(0.3, (m.to ? at(m.to) : 100) - at(m.from))} y={0} height={40} />)}
-          <path d={`M0,0 L${path} L100,0 Z`} fill="color-mix(in oklch, var(--down) 22%, transparent)" stroke="var(--down)" strokeWidth={1.25} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <path d={`M0,0 L${path} L100,0 Z`} fill="color-mix(in oklch, var(--down) 22%, transparent)" /><path d={`M${path}`} fill="none" stroke="var(--down)" strokeWidth={1.25} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           {h && hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={0} y2={40} stroke="var(--line-3)" vectorEffect="non-scaling-stroke" /> : null}
         </svg>
         {marks.map((m) => <span key={m.label} className="dd-mark-n num" style={{ left: `${at(m.from)}%` }}>{m.label}</span>)}

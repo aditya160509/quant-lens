@@ -366,7 +366,8 @@ function TimeSeriesImpl({
                 {l.label ? <text x={x0 + 6} y={ys(l.y) - 5} fontSize={10.5} fill={l.color ?? "var(--text-3)"} style={{ fontFamily: "var(--font)" }}>{l.label}</text> : null}
               </g>
             ))}
-            {paths.filter((p) => !hidden.has(p.s.key)).map((p) => p.s.kind === "bars" ? (
+            {/* The first series is the one under test, so it is drawn last, over what it is measured against. */}
+            {paths.filter((p) => !hidden.has(p.s.key)).toReversed().map((p) => p.s.kind === "bars" ? (
               <g key={p.s.key}>
                 {p.pts.map((d) => {
                   const v = num(d.r[p.s.key]) as number;

@@ -453,7 +453,7 @@ export function DataTable({ rows: source, opts }: { rows: Row[]; opts?: Record<s
           <button className="btn sm ghost" onClick={() => setPicked(new Set())}><X size={11} />Clear</button>
         </div>
       ) : null}
-      <div ref={scrollRef} className="tbl-wrap" style={{ maxHeight: (opts?.maxHeight as number | undefined) ?? 440, maxWidth: (opts?.maxWidth as number | undefined) ?? (cols.length <= 14 ? 1100 : undefined) }}>
+      <div ref={scrollRef} className="tbl-wrap" style={{ maxHeight: (opts?.maxHeight as number | undefined) ?? 440, maxWidth: opts?.maxWidth as number | undefined }}>
         <table className="tbl">
           <thead>
             {twoLevel ? <tr>{groups.map((g, k) => (g.head ? <th key={k} colSpan={g.span} className="grp">{colLabel(g.head)}</th> : <th key={k} />))}</tr> : null}

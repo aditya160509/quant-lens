@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueries } from "@tanstack/react-query";
+import { DatePick } from "@/kit/DatePick";
 import { Play, Plus, X } from "@/kit/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -72,8 +73,8 @@ export function RunBatch({ result }: ViewProps) {
           <tr key={i}>
             <td><input className="input sm" aria-label="Run name" value={v.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
             <td><input className="input sm" aria-label="Names" title="Tickers, or top 100 for the most liquid" value={v.names} onChange={(e) => set(i, { names: e.target.value })} /></td>
-            <td><input className="input sm" aria-label="From" type="date" value={v.start} onChange={(e) => set(i, { start: e.target.value })} /></td>
-            <td><input className="input sm" aria-label="To" type="date" value={v.end} onChange={(e) => set(i, { end: e.target.value })} /></td>
+            <td><DatePick sm label="From" empty="Earliest" value={v.start} onChange={(start) => set(i, { start })} /></td>
+            <td><DatePick sm label="To" empty="Latest" value={v.end} onChange={(end) => set(i, { end })} /></td>
             <td><select className="input sm" aria-label="Costs" value={v.cost_profile} onChange={(e) => set(i, { cost_profile: e.target.value })}>{[...new Set([...COSTS, v.cost_profile])].map((c) => <option key={c}>{c}</option>)}</select></td>
             <td><select className="input sm" aria-label="Fill" value={v.fill} onChange={(e) => set(i, { fill: e.target.value })}>{FILLS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
             <td><button type="button" className="btn sm ghost" aria-label={`Remove ${v.name}`} disabled={list.length === 1} onClick={() => setList(list.filter((_, k) => k !== i))}><X size={12} /></button></td>

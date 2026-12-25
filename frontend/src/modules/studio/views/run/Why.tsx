@@ -7,6 +7,7 @@ import { Diverging } from "@/charts/Diverging";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
+import { DatePick } from "@/kit/DatePick";
 import { ChevronLeft, ChevronRight } from "@/kit/icons";
 import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
@@ -95,7 +96,7 @@ export function BookDay({ result }: ViewProps) {
   return <Answer result={result}>{() => {
     const d = found<OneDay>(result, "day")!, book = table(result, "book_day"), fills = table(result, "fills_day"), reads = table(result, "reads_day"), look = Object.keys(reads[0] ?? {}).filter((k) => !["symbol", "signal", "outcome"].includes(k)), go = (date: string) => set({ date });
     return (
-      <div className="rs"><div className="as-day"><button type="button" className="icon-btn" aria-label="The day before" title="The day before" onClick={() => go(d.before)}><ChevronLeft size={15} /></button><input type="date" className="input sm" aria-label="Day" value={d.date} onChange={(e) => { if (e.target.value) go(e.target.value); }} /><button type="button" className="icon-btn" aria-label="The day after" title="The day after" onClick={() => go(d.after)}><ChevronRight size={15} /></button></div>
+      <div className="rs"><div className="as-day"><button type="button" className="icon-btn" aria-label="The day before" title="The day before" onClick={() => go(d.before)}><ChevronLeft size={15} /></button><DatePick sm label="Day" empty={null} value={d.date} onChange={go} /><button type="button" className="icon-btn" aria-label="The day after" title="The day after" onClick={() => go(d.after)}><ChevronRight size={15} /></button></div>
         <Leads items={[[signed(d.return, 1), d.worst ? "the worst day" : "that day", tone(d.return)], isNum(d.benchmark) ? [signed(d.benchmark, 1), metaOf(result).benchmark ?? "Benchmark", tone(d.benchmark)] : null, [cash(d.equity), "account"], [pct(d.invested, 0), "invested"], [cash(d.cash), "cash"], [share(d.below_high, 1), "from the high"]]} />
         {book.length ? <div className="rs-scroll"><table className="ch-rows"><thead><tr><th scope="col">Held</th><th scope="col">Since</th><th scope="col">Shares</th><th scope="col">Entry</th><th scope="col">Price</th><th scope="col">Of the account</th><th scope="col">Since entry</th><th scope="col">That day</th></tr></thead>
           <tbody>{book.map((r) => <tr key={`${String(r.symbol)}${String(r.entry_date)}`}><th scope="row">{String(r.symbol)}{r.side === "short" ? ", short" : ""}</th><td>{String(r.entry_date)}</td><td>{fig(r.shares)}</td><td>{f2(r.entry)}</td><td>{f2(r.price)}</td><td>{share(r.weight, 1)}</td><td data-tone={tone(r.gain)}>{signed(r.gain, 1)}</td><td data-tone={tone(r.today)}>{cash(r.today)}</td></tr>)}</tbody></table></div> : <p className="chart-empty">Nothing was held.</p>}

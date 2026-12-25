@@ -14,6 +14,7 @@ import { toCsv } from "@/charts/export";
 import { paint, type TradeMark } from "../chart/layers";
 import { Legend } from "../chart/Legend";
 import { Pop } from "../chart/Pop";
+import { DatePick } from "@/kit/DatePick";
 import { SymbolSearch } from "../chart/SymbolSearch";
 import { boot, cv, feed, groupType, push, tint } from "../chart/vela";
 import { decodeLink, encodeLink, load, pullChart, readView, saveView, type Spread, store, TFS, TOOL_GROUPS, TOOL_KEYS, type View, VIEW0 } from "../chart/view";
@@ -521,8 +522,8 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
           <button type="button" className="ch-btn" aria-pressed={view.blind} title="Hide the bars and trades that have not happened yet" onClick={() => setV({ blind: !view.blind })}>Blind</button>
           {onExit ? <button type="button" className="ch-btn" aria-label="Stop replay" title="Stop replay" onClick={onExit}><X size={15} /></button> : null}
         </>}
-        <input type="date" className="ch-date" aria-label="Go to date" title="Go to date" min={bars[0]?.time} max={bars.at(-1)?.time} value={pausedAt ?? ""} onChange={(e) => {
-          const d = e.target.value; if (!d) return; if (replaying) { onGo(d); return; }
+        <DatePick sm label="Go to date" title="Go to date" empty="Go to" min={bars[0]?.time} max={bars.at(-1)?.time} value={pausedAt ?? ""} onChange={(d) => {
+          if (!d) return; if (replaying) { onGo(d); return; }
           const r = chart?.getVisibleRange(), t = ms(d); if (r) { const w = (r.to - r.from) / 2; chart!.setVisibleRange({ from: t - w, to: t + w }); }
         }} />
         <span className="ch-gap" />

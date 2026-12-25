@@ -14,6 +14,7 @@ import { written } from "@/modules/research/outputs/tables";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import type { FeatureResult } from "@/modules/research/types";
 import { studio } from "../../api";
+import { Pop } from "../../chart/Pop";
 import { metaOf } from "../../types";
 import { Skipped } from "../BacktestViews";
 import { cash, f2, Leads, n, share, signed, tone, whole, type Rows } from "./answer";
@@ -78,13 +79,24 @@ export function RealFills({ result }: ViewProps) {
 }
 
 type Ask = { part: string; question: string; answer: string | null; own: string | null };
-/** An investor's questions about a backtest, answered from the run. */
+/** An investor's questions about a backtest, answered from the run. Reads as a page; pressing an answer edits it where it stands. */
 export function InvestorQuestions({ result }: ViewProps) {
   const job = jobOf(result), client = useQueryClient(), key = ["studio", "questions", job], q = useQuery({ queryKey: key, enabled: !!job, queryFn: () => studio<{ rows: Ask[] }>("GET", `/jobs/${job}/questions`) });
   const put = (question: string, answer: string) => { client.setQueryData<{ rows: Ask[] }>(key, (d) => d && { rows: d.rows.map((r) => (r.question === question ? { ...r, own: answer || null } : r)) }); void studio("PUT", `/jobs/${job}/questions`, { question, answer }).catch((e: Error) => toast.error(e.message)); };
   if (q.error) return <Skipped reason={(q.error as Error).message} />;
   if (!q.data) return job ? <Wait /> : <Skipped reason="this run is not saved" />;
-  return <dl className="as-qa">{q.data.rows.map((r) => <div key={r.question}><dt>{r.question}</dt><dd><textarea className="input" aria-label={r.question} rows={Math.max(1, Math.ceil((r.own ?? r.answer ?? "").length / 95))} placeholder="Only you can answer this" defaultValue={r.own ?? r.answer ?? ""} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (r.own ?? r.answer ?? "")) put(r.question, v === r.answer ? "" : v); }} /></dd></div>)}</dl>;
+  const parts = [...new Set(q.data.rows.map((r) => r.part))];
+  return <div className="as-qa">{parts.map((part) => <section key={part}><h4>{part}</h4><dl>{q.data.rows.filter((r) => r.part === part).map((r) => <Answer key={r.question} ask={r} put={(v) => put(r.question, v)} />)}</dl></section>)}</div>;
+}
+/** Enter keeps an answer, Shift+Enter starts a line, Escape leaves it as it was. An answer emptied goes back to the run's own. */
+function Answer({ ask, put }: { ask: Ask; put: (v: string) => void }) {
+  const said = ask.own ?? ask.answer ?? "", [draft, setDraft] = useState<string | null>(null), read = useRef<HTMLButtonElement>(null), dropped = useRef(false);
+  const keep = () => { const v = (draft ?? said).trim(); if (!dropped.current && v !== said) put(v === ask.answer ? "" : v); dropped.current = false; setDraft(null); };
+  const leave = (e: React.KeyboardEvent<HTMLTextAreaElement>) => { if (e.nativeEvent.isComposing || (e.key !== "Escape" && (e.key !== "Enter" || e.shiftKey))) return; e.preventDefault(); e.stopPropagation(); dropped.current = e.key === "Escape"; e.currentTarget.blur(); setTimeout(() => read.current?.focus()); };
+  return <div data-own={ask.own ? "" : undefined}><dt>{ask.question}</dt>
+    <dd>{draft === null ? <button ref={read} type="button" data-none={said ? undefined : ""} aria-label={`${said ? "Edit the answer to" : "Answer"}: ${ask.question}`} onClick={() => setDraft(said)}>{said || "Unanswered"}</button>
+      : <textarea autoFocus aria-label={ask.question} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.setSelectionRange(said.length, said.length)} onBlur={keep} onKeyDown={leave} />}
+      {ask.own && ask.answer && draft === null ? <button type="button" className="as-undo" title={ask.answer} onClick={() => put("")}>Use the run's answer</button> : null}</dd></div>;
 }
 
 const day = (s: unknown) => Date.parse(`${String(s).slice(0, 10)}T00:00Z`), ROW = 18, HEAD = 92, FALL = 46, HELD = 30, STATE = 8, LEFT = 64;
@@ -123,6 +135,12 @@ type Change = { baseline: string | null; verdict: string | null; why?: string; c
 export function RunVerdict({ result }: { result: FeatureResult }) {
   const m = metaOf(result), sid = m.strategy.id, job = jobOf(result), c = useQuery({ queryKey: ["studio", "change", job], enabled: !!sid && !!job, staleTime: 30_000, retry: false, queryFn: () => studio<Change>("GET", `/jobs/${job}/change`) }).data;
   const need = useQuery({ queryKey: ["studio", "next-try", sid, job], enabled: !!sid, staleTime: 30_000, retry: false, queryFn: () => studio<Next>("GET", `/strategies/${sid}/next-try?years=${(m as { years?: number }).years ?? 10}`) }).data;
-  return <>{c?.verdict ? <span className={`chip ${c.verdict === "Holds" ? "up" : c.verdict === "Worse" ? "down" : "warn"}`} title={[c.why, ...(c.changed ?? [])].filter(Boolean).join("\n")}>Change: {c.verdict.toLowerCase()}</span> : null}
-    {need ? <span className="chip num" title={`The Sharpe the next try needs to count. ${need.tries.toLocaleString()} tries on this strategy, worth ${need.effective.toLocaleString()} independent ones`}>Next try: {need.needs.toFixed(2)}+</span> : null}</>;
+  if (!c?.verdict && !need) return null;
+  const at = need?.needs.toFixed(2), tone = c?.verdict === "Holds" ? "up" : c?.verdict === "Worse" ? "down" : "warn";
+  return <Pop className="rh-btn rh-first" panel end label="The next try" text={c?.verdict ? <><i className="rh-dot" data-tone={tone} aria-hidden />Change: {c.verdict.toLowerCase()}</> : `Next try: ${at}+`}>
+    <div className="st-about">
+      {c?.verdict && c.why ? <div className="st-limit"><b>Change</b><span>{c.why}</span></div> : null}
+      {c?.changed?.length ? <div className="st-limit"><b>Changed</b><span className="st-lines">{c.changed.join("\n")}</span></div> : null}
+      {need ? <><div className="st-limit"><b>Next try</b><span>needs a Sharpe of <b className="num">{at}</b> to count</span></div><div className="st-limit"><b>Tries</b><span className="num">{need.tries.toLocaleString()}, worth {need.effective.toLocaleString()} independent ones</span></div></> : null}
+    </div></Pop>;
 }

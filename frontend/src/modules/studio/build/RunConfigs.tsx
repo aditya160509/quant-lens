@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePick } from "@/kit/DatePick";
 import { Plus, X } from "@/kit/icons";
 import { useEffect, useState } from "react";
 import { useServerPref } from "./serverPref";
@@ -54,8 +55,8 @@ export function RunConfigsEditor({ rc }: { rc: RunConfigs }) {
               <td><input aria-label="Name" value={c.name} disabled={fixed} onChange={(e) => set(i, "name", e.target.value)} /></td>
               <td><input aria-label="Symbols" placeholder="Top 50" value={c.symbols ?? ""} disabled={fixed} onChange={(e) => set(i, "symbols", e.target.value.toUpperCase())} /></td>
               <td><input aria-label="Top N" type="number" min={1} value={c.top_n ?? ""} disabled={fixed} onChange={(e) => set(i, "top_n", e.target.value)} /></td>
-              <td><input aria-label="Start" type="date" value={c.start ?? ""} disabled={fixed} onChange={(e) => set(i, "start", e.target.value)} /></td>
-              <td><input aria-label="End" type="date" value={c.end ?? ""} disabled={fixed} onChange={(e) => set(i, "end", e.target.value)} /></td>
+              <td><DatePick sm label="Start" empty="Earliest" value={c.start ?? ""} disabled={fixed} onChange={(v) => set(i, "start", v)} /></td>
+              <td><DatePick sm label="End" empty="Latest" value={c.end ?? ""} disabled={fixed} onChange={(v) => set(i, "end", v)} /></td>
               <td><select aria-label="Costs" value={c.cost_profile ?? ""} disabled={fixed} onChange={(e) => set(i, "cost_profile", e.target.value)}><option value="">Default</option>{COSTS.map((x) => <option key={x}>{x}</option>)}</select></td>
               <td><select aria-label="Fill" value={c.fill ?? ""} disabled={fixed} onChange={(e) => set(i, "fill", e.target.value)}><option value="">Next open</option><option value="next_close">Next close</option><option value="next_average">Next average</option><option value="same_close">Same close</option></select></td>
               <td><input aria-label="Inputs" placeholder="fast=10 slow=50" title="Input overrides, quick runs only" value={c.params ?? ""} disabled={fixed} onChange={(e) => set(i, "params", e.target.value)} /></td>
