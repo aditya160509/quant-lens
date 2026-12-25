@@ -193,7 +193,9 @@ def _without_lead(r: engine.Result, lead: int, output: dict | None) -> engine.Re
         output["debug"]["bar_index"] -= lead
     if output and output.get("warmup"):
         output["warmup"]["bars"] -= lead
-    return replace(r, trades=trades, **{k: getattr(r, k)[lead:] for k in ("equity", "gross_equity", "gross_exposure", "net_exposure", "positions", "traded")},
+    adds = r.adds.copy()
+    adds[:, 1:3] -= lead
+    return replace(r, trades=trades, adds=adds, **{k: getattr(r, k)[lead:] for k in ("equity", "gross_equity", "gross_exposure", "net_exposure", "positions", "traded")},
                    risk_events=[{**e, "bar": e["bar"] - lead} for e in r.risk_events], orders=[{**o, "bar": o["bar"] - lead, "signal_bar": o["signal_bar"] - lead} for o in r.orders])
 
 

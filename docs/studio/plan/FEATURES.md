@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 216 | 0 | 2 | 23 |
 | Chart | 79 | 2 | 4 | 19 |
-| Backtest | 121 | 4 | 0 | 4 |
+| Backtest | 124 | 1 | 0 | 4 |
 | Optimise | 149 | 1 | 0 | 7 |
 | Validate | 80 | 0 | 0 | 2 |
 | Portfolio | 27 | 0 | 0 | 1 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 764 | 70 | 62 | 110 |
+| **Total** | 767 | 67 | 62 | 110 |
 
 ## Next
 
@@ -40,7 +40,7 @@ Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in 
 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
 2. Live: order sheet (L-47), health (L-48), live against test (L-10), sealed record (L-50).
-3. The Build items marked "What people pay for" (B-164, B-165). Backtest third pass is built except the parts noted at K-98, K-112 and K-124; K-117 waits on dividend columns.
+3. The Build items marked "What people pay for" (B-164, B-165). Backtest third pass is built; only K-117 waits, on dividend columns.
 4. Library screens, Home.
 5. Every page: phone, keyboard, themes. Then LEAN checks for fills, costs and statistics.
 
@@ -637,7 +637,7 @@ Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalyti
 
 #### Which decisions made the money
 
-- [ ] K-98 **Top** Skill by decision: what choosing the names, the entry day, the size, adding, trimming and the exit day each added in money, against a neutral choice for each, with how often it was right and the chance it is luck (Essentia, Inalytics; sold to funds by quote) **Partly.** Left: adding to and trimming a position are not told apart from size
+- [x] K-98 **Top** Skill by decision: what choosing the names, the entry day, the size, adding, trimming and the exit day each added in money, against a neutral choice for each, with how often it was right and the chance it is luck (Essentia, Inalytics; sold to funds by quote)
 - [x] K-99 **Top** After the exit: what each trade did 5, 10, 20 and 60 days after it was sold, by exit reason and against the market, so an exit that sells too early or too late shows (Essentia exit timing)
 - [x] K-100 The life of an edge: gain over the benchmark through the life of a trade, its peak and its fade, and the account if every trade had ended at the peak found on earlier years only (Essentia found the average position lost 4 points from its peak)
 - [x] K-101 Do the big bets earn more: trades by size at entry in five groups, and the same trades at equal weight (Novus)
@@ -657,7 +657,7 @@ Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalyti
 - [x] K-109 **Top** Before the run: the Sharpe the next try needs to count, given every try already made on this data, beside the Run button (Rearview; Optimise has this for sweeps only)
 - [x] K-110 What each kind of rule has done for you: the Sharpe a stop, a trend filter or a ranking added every time it went in or came out, over all your strategies (Rearview Research memory)
 - [x] K-111 Every version you tried, run on the days since you tried it, and how often the one you kept beat the ones you dropped. Works on the sealed days now; on new days once the daily update runs (DR-3)
-- [ ] K-112 Trade a region, not a point: a good area of a sweep run as one strategy, up to 64 settings with equal money and orders netted (Rearview Blends) **Partly.** Left: orders of the settings are not netted against each other, so its costs are a little high
+- [x] K-112 Trade a region, not a point: a good area of a sweep run as one strategy, up to 64 settings with equal money and orders netted (Rearview Blends)
 - [x] K-113 One condition tested before there is a strategy: what followed every day it held against the same names on other days, with a band, the hit rate and every event; counted as a try (Rearview Claims)
 
 #### Can the prices be trusted
@@ -678,7 +678,7 @@ Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalyti
 #### Read and hand over
 
 - [x] K-123 One clock: equity, fall, money invested, market state and a bar for each trade by name on one timeline; a stretch dragged on it is measured everywhere (Rearview, Zipfolio)
-- [ ] K-124 Notes and marks on the equity line: your own text on a day, version changes and money in or out (Composer; asked for at Wealth-Lab) **Partly.** Left: marks for version changes and for money in or out
+- [x] K-124 Notes and marks on the equity line: your own text on a day, version changes and money in or out (Composer; asked for at Wealth-Lab)
 - [x] K-125 Simulated, paper and live days never drawn as one line: a visible seam in every chart and report (Qlumina, SBAI)
 - [x] K-126 The investor's questionnaire filled in from the run: the SBAI backtest questions answered with our numbers, and blanks where only you can answer
 - [x] K-127 Files ready for quantstats and pyfolio: returns, fills and positions (Rearview)
@@ -1043,7 +1043,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ## Portfolio
 
-Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main Portfolio page takes over. Done 2026-12-25: every item below works on `/portfolio`. The main page's tracker is [FEATURES_PORTFOLIO.md](../../plans/FEATURES_PORTFOLIO.md); it names every item below by its old id.
+Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main Portfolio page takes over. Done 2026-12-25: every item below works on `/portfolio`. The main page's tracker is [FEATURES_PORTFOLIO.md](../../plans/FEATURES_PORTFOLIO.md); it names every item below by its old id. It also holds the second research pass: 100 open items, PF-200 on.
 
 ### The merge (OD-20)
 

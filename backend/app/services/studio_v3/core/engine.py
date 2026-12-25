@@ -560,6 +560,7 @@ class EventEngine:
         self.max_entries = 0  # 0: add to a position without limit
         self.cash, self.costs, self.unfilled, self.traded = params.capital, 0.0, 0, 0.0
         self.trades: list[tuple] = []
+        self.adds: list[tuple] = []  # (name, bar the position was opened, bar, shares, price, average price before) of every fill that made a held position larger
         self._fills: list[Fill] | None = None
         self.peak, self.prev_eq = params.capital, params.capital
         self.halted = False
@@ -706,6 +707,7 @@ class EventEngine:
                 scale_frac=scales[0][1], scale_frac2=scales[1][1],
                 high_water=price, lo=price, hi=price, cost=comm, slip=slip, risk=shares * dist if dist > 0 else math.nan, last=price)
         else:
+            self.adds.append((n, pos.entry_bar, t, shares, price, pos.entry_px))
             pos.entry_px = (abs(pos.shares) * pos.entry_px + shares * price) / (abs(pos.shares) + shares)
             pos.shares += direction * shares
             pos.cost += comm
@@ -1011,6 +1013,7 @@ class Result:
     traded: np.ndarray  # notional traded per bar
     unfilled: int
     risk_events: list[dict] = field(default_factory=list)  # account-level breaches, with the bar they happened on
+    adds: np.ndarray = field(default_factory=lambda: np.empty((0, 6)))  # event engine only: EventEngine.adds
     orders: list[dict] = field(default_factory=list)  # event engine only: each order's submitted, filled, partial, rejected or cancelled events
 
 
@@ -1042,7 +1045,7 @@ def run(bars: dict[str, np.ndarray], entries: np.ndarray, exits: np.ndarray, par
     if engine == "event" or strategy is not None or any(getattr(params, name) for name in EVENT_ONLY):
         eng = EventEngine({"open": o, "high": h, "low": l, "close": c, "volume": v}, params, score, stop_dist, size_vol)
         out = eng.run(strategy or SignalStrategy(entries, exits))
-        return Result(*out[:7], unfilled=int(out[7]), risk_events=eng.risk_events, orders=eng.order_log)
+        return Result(*out[:7], unfilled=int(out[7]), risk_events=eng.risk_events, orders=eng.order_log, adds=np.array(eng.adds, dtype=np.float64).reshape(-1, 6))
     out = _vector(o, h, l, c, v, entries, exits, score if score is not None else _EMPTY2, score is not None,
                   stop_dist if stop_dist is not None else _EMPTY2, stop_dist is not None,
                   np.ascontiguousarray(size_vol, dtype=np.float64) if size_vol is not None else _EMPTY2, size_vol is not None,

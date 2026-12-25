@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { SlidersHorizontal } from "@/kit/icons";
 import { Bars } from "@/charts/Bars";
@@ -22,6 +23,7 @@ import "./sweep/choice.css";
 import "./validate/validate.css";
 import "./run/run.css";
 import "./run/asks.css";
+import { studio } from "../api";
 import "../studio.css";
 
 /** A card that could not be computed says why; it is never blank. */
@@ -34,8 +36,8 @@ const REGIME_COLORS: Record<string, string> = { "trend up, low vol": "var(--up)"
 const underwater = (rows: ViewProps["rows"]) => { let peak = 0; return rows.map((r) => { peak = Math.max(peak, Number(r.strategy)); return { ...r, drawdown: peak > 0 ? Number(r.strategy) / peak - 1 : 0 }; }); };
 const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLocaleString()}`;
 
-type Look = { as: "money" | "pct" | "flat" | "ratio"; log: boolean; market: boolean; trades: boolean; risk: boolean; gross: boolean };
-const LOOK: Look = { as: "money", log: false, market: false, trades: false, risk: false, gross: true };
+type Look = { as: "money" | "pct" | "flat" | "ratio"; log: boolean; market: boolean; trades: boolean; risk: boolean; gross: boolean; versions: boolean };
+const LOOK: Look = { as: "money", log: false, market: false, trades: false, risk: false, gross: true, versions: true };
 /** A line of values as if every day's return were earned on the same sum, with profits left aside. */
 const flat = (v: number[]) => { let sum = 1; return v.map((x, i) => (i ? (sum += x / v[i - 1] - 1) : sum)); };
 /** The benchmark borrowed or diluted until it moves as much as the strategy. */
@@ -52,17 +54,20 @@ export function Equity({ rows, result, scope, keys }: ViewProps) {
     const shape = (v: number[] | null) => (v ? (as === "money" ? v : as === "flat" ? flat(v) : v.map((x) => x / v[0])) : null), a = shape(own)!, b = shape(other), g = shape(before);
     return rows.map((r, i) => ({ date: r.date, regime: r.regime, strategy: as === "ratio" && b ? a[i] / b[i] : a[i], benchmark: b?.[i], gross: g?.[i] }));
   }, [rows, as, o.risk, bench]);
+  const sid = m.strategy?.id, first = String(rows[0]?.date), last = String(rows.at(-1)?.date), saved = useQuery({ queryKey: ["studio", "versions", sid], enabled: !!sid, staleTime: 60_000, retry: false, queryFn: async () => (await studio<{ versions: { version: number; created: number }[] }>("GET", `/strategies/${sid}`)).versions }).data;
+  const versions = useMemo(() => (saved ?? []).map((v) => ({ date: new Date(v.created * 1000).toISOString().slice(0, 10), label: `Version ${v.version}` })).filter((v) => v.date >= first && v.date <= last), [saved, first, last]);
   const marks = useMemo(() => {
-    if (!o.trades) return undefined;
+    const own = o.versions ? versions : [];
+    if (!o.trades) return own.length ? own : undefined;
     const best = [...((result.tables.trades ?? []) as ViewProps["rows"])].sort((a, b) => Math.abs(b.pnl as number) - Math.abs(a.pnl as number)).slice(0, 25);
-    return best.map((t) => ({ date: String(t.exit_date), label: `${String(t.symbol)} ${usd(t.pnl as number)}`, color: (t.pnl as number) > 0 ? "var(--up)" : "var(--down)" }));
-  }, [o.trades, result]);
+    return [...own, ...best.map((t) => ({ date: String(t.exit_date), label: `${String(t.symbol)} ${usd(t.pnl as number)}`, color: (t.pnl as number) > 0 ? "var(--up)" : "var(--down)" }))];
+  }, [o.trades, o.versions, versions, result]);
   const ratio = as === "ratio", name = m.benchmark ?? "Benchmark", series = [{ key: "strategy", label: ratio ? `Strategy over ${name}` : "Net", color: "var(--accent)", width: 2 }, ...(m.costs_off || ratio || !o.gross ? [] : [{ key: "gross", label: "Before costs", color: "var(--s3)", dash: true }]), ...(m.benchmark && bench && !ratio ? [{ key: "benchmark", label: o.risk ? `${name}, same risk` : name, color: "var(--text-3)" }] : [])];
-  const show = (v: number) => (as === "money" ? (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : usd(v)) : ratio ? `${v.toFixed(2)}×` : pct(v - 1, 0)), tick = (key: "log" | "market" | "trades" | "risk" | "gross", label: string) => <label key={key} className="tr-pick">{label}<input type="checkbox" className="switch" checked={o[key]} onChange={(e) => set({ [key]: e.target.checked })} /></label>;
+  const show = (v: number) => (as === "money" ? (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : usd(v)) : ratio ? `${v.toFixed(2)}×` : pct(v - 1, 0)), tick = (key: "log" | "market" | "trades" | "risk" | "gross" | "versions", label: string) => <label key={key} className="tr-pick">{label}<input type="checkbox" className="switch" checked={o[key]} onChange={(e) => set({ [key]: e.target.checked })} /></label>;
   return (
     <div className="rs">
       <div className="rs-bar"><Segmented label="Show as" value={as} onChange={(v) => set({ as: v as Look["as"] })} options={[{ value: "money", label: "Money" }, { value: "pct", label: "Per cent" }, { value: "flat", label: "Constant size" }, ...(bench ? [{ value: "ratio", label: `Over ${name}` }] : [])]} />
-        <Pop label="Show" icon={<SlidersHorizontal size={14} />} bare end on={o.log || o.market || o.trades || o.risk || !o.gross}><div className="vs-set" role="group" aria-label="Show">{as === "flat" ? null : tick("log", "Log scale")}{m.costs_off || ratio ? null : tick("gross", "Before costs")}{bench ? tick("risk", `${name} at the same risk`) : null}{rows.some((r) => r.regime) ? tick("market", "Market states") : null}{tick("trades", "25 largest trades")}</div></Pop></div>
+        <Pop label="Show" icon={<SlidersHorizontal size={14} />} bare end on={o.log || o.market || o.trades || o.risk || !o.gross}><div className="vs-set" role="group" aria-label="Show">{as === "flat" ? null : tick("log", "Log scale")}{m.costs_off || ratio ? null : tick("gross", "Before costs")}{bench ? tick("risk", `${name} at the same risk`) : null}{rows.some((r) => r.regime) ? tick("market", "Market states") : null}{tick("trades", "25 largest trades")}{versions.length ? tick("versions", "Versions saved") : null}</div></Pop></div>
       <TimeSeries data={data} series={series} height={300} log={o.log && as !== "flat"} format={show} notesKey={m.strategy?.id ? `st01:${m.strategy.id}` : `${scope}:${keys[0]}`} markers={marks} refLines={ratio ? [{ y: 1, dash: false, color: "var(--line-3)" }] : undefined} ribbon={o.market ? { key: "regime", label: "Market", colors: REGIME_COLORS } : undefined} />
       <DrawdownStrip rows={fallen} />
     </div>

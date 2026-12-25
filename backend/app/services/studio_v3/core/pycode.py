@@ -820,7 +820,7 @@ def run_event(code: str, bars: dict[str, np.ndarray], dates: pd.DatetimeIndex, p
                       event_settings=asdict(settings), files=files, debug_symbol=debug_symbol, debug_after=debug_after, debug_event=debug_event, debug_breakpoint=debug_breakpoint, debug_loss=debug_loss, orders=orders, repaint_bars=repaint_bars, extras={**extras, **{f"raw_{k}": v for k, v in bars.items()}})
     return engine.Result(*(arrays[name] for name in (
         "trades", "equity", "gross_equity", "gross_exposure", "net_exposure", "positions", "traded",
-    )), unfilled=int(arrays["unfilled"].item()), risk_events=info.get("risk_events") or [], orders=info.get("orders") or [])
+    )), unfilled=int(arrays["unfilled"].item()), risk_events=info.get("risk_events") or [], orders=info.get("orders") or [], adds=arrays["adds"])
 
 
 def _execute(code, bars, dates, params, symbols, cache, output, *, event_settings=None, repaint_bars=None, extras=None, files=None, debug_symbol=None, debug_after=None, debug_event=None, debug_breakpoint=None, debug_loss=None, orders=None):

@@ -62,14 +62,14 @@ export function Overlay({ result }: ViewProps) {
   }}</Answer>;
 }
 
-type Flow = { end: number; in: number; out: number; return: number | null; strategy: number; empty: string | null };
+type Flow = { end: number; in: number; out: number; return: number | null; strategy: number; empty: string | null; marks: { date: string; money: number }[] };
 /** The account with money added or taken out on a schedule, and the spending it could carry. */
 export function Cashflow({ result }: ViewProps) {
   return <Answer result={result}>{() => {
     const d = found<Flow>(result, "cashflow")!, w = table(result, "withdrawals");
     return (
       <div className="rs"><Leads items={[[cash(d.end), d.empty ? `ran out on ${d.empty}` : "at the end", d.empty ? "down" : undefined], [cash(d.in), "put in"], d.out > 0 ? [cash(d.out), "taken out"] : null, isNum(d.return) ? [share(d.return, 1), "a year on the money in it"] : null, [share(d.strategy, 1), "a year for the strategy"]]} />
-        <div className="ch-split"><TimeSeries height={250} data={table(result, "cashflow")} format={usd} series={[{ key: "balance", label: "Account", color: "var(--accent)", width: 2 }, { key: "put_in", label: "Money put in", color: "var(--text-3)", kind: "step" }]} />
+        <div className="ch-split"><TimeSeries height={250} data={table(result, "cashflow")} format={usd} markers={d.marks.map((m) => ({ date: m.date, label: `${m.money > 0 ? "In" : "Out"} ${cash(Math.abs(m.money))}`, color: m.money > 0 ? "var(--up)" : "var(--down)" }))} series={[{ key: "balance", label: "Account", color: "var(--accent)", width: 2 }, { key: "put_in", label: "Money put in", color: "var(--text-3)", kind: "step" }]} />
           {w.length ? <table className="ch-rows"><thead><tr><th scope="col">Spending a year for</th><th scope="col">Safe</th><th scope="col">Lasting</th><th scope="col">Middle past</th></tr></thead><tbody>{w.map((r) => <tr key={String(r.years)}><th scope="row">{String(r.years)} years</th><td>{share(r.safe, 1)}</td><td>{share(r.lasting, 1)}</td><td>{share(r.middle, 1)}</td></tr>)}</tbody></table> : null}</div></div>
     );
   }}</Answer>;

@@ -177,6 +177,10 @@ def test_money_in_and_out(run, case):  # K-78 (K-58)
     assert none["end"] == pytest.approx(case.base.equity[-1] / case.base.equity[0] * 100_000) and none["return"] == pytest.approx((none["end"] / 1e5) ** (1 / years) - 1, abs=1e-6)
     out = ask(run, "cashflow", amount=-20_000, start=100_000)["detail"]["cashflow"]
     assert out["empty"] and out["end"] == 0 and out["out"] == pytest.approx(out["in"] + 20_000 * round((out["out"] - out["in"]) / 20_000), rel=0.2)
+    own = ask(run, "cashflow", amount=0, start=100_000, own="2015-03-01 5000, 2018-06-01 -2,000")["detail"]["cashflow"]
+    assert own["in"] == 105_000 and own["out"] == 2_000 and [m["money"] for m in own["marks"]] == [5000, -2000] and own["marks"][0]["date"] == "2015-03-02"
+    with pytest.raises(Refusal, match="not a date"):
+        ask(run, "cashflow", own="soon 5000")
     for w in money.withdrawals(case, {"prices": 0.03, "fail": 0.05}):
         assert 0 <= w["lasting"] < w["safe"] < w["middle"]
 

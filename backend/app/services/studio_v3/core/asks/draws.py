@@ -12,7 +12,7 @@ import pandas as pd
 
 from .. import compile as C
 from .. import edge, engine, formula
-from ..backtest import Refusal, simulate
+from ..backtest import Refusal, _effective, simulate
 from ..options import Answer, Opt
 from ..validate import cores
 from .why import OPEN, _measure, parts
@@ -407,8 +407,24 @@ def short_costs(c: Case, o: dict, _result) -> Answer:
 # --- a region of settings ----------------------------------------------------------------------------------------------------------
 
 
+def _planned_orders(r: E.Result) -> np.ndarray:
+    """(bar, name, money: bought above zero, sold below) of the orders that fill at the day's one price. Stops and targets fill at their own moment and cross with nothing."""
+    t, d = r.trades, r.trades[:, E.T_DIR]
+    out = np.isin(t[:, E.T_REASON], (E.R_SIGNAL, E.R_TIME))
+    buys = np.c_[t[:, E.T_ENTRY_BAR], t[:, E.T_SYM], d * t[:, E.T_SHARES] * t[:, E.T_ENTRY_PX]]
+    return np.concatenate([buys, np.c_[t[out, E.T_EXIT_BAR], t[out, E.T_SYM], -d[out] * t[out, E.T_SHARES] * t[out, E.T_EXIT_PX]]])
+
+
+def _crossed(orders: np.ndarray, days: int) -> tuple[np.ndarray, float]:
+    """(money each day that need not reach the market because another setting wants the opposite, its part of all orders)."""
+    g = pd.DataFrame(orders, columns=["bar", "sym", "money"])
+    g = g.assign(size=g["money"].abs()).groupby(["bar", "sym"], as_index=False).sum()
+    spare = g["size"] - g["money"].abs()
+    return np.bincount(g["bar"].astype(int), spare, days), float(spare.sum() / max(g["size"].sum(), 1e-9))
+
+
 def blend(c: Case, o: dict, _result) -> Answer:
-    """The settings around the present one, each traded with an equal part of the money, beside the one setting. Orders are not netted, so costs are on the high side."""
+    """The settings around the present one, each traded with an equal part of the money, beside the one setting. What one setting buys and another sells at the same fill is crossed inside the account and pays no costs."""
     move, n = c.moving(), int(o["each"])
     if not move:
         raise Refusal("The strategy has no settings to vary.", ["give a rule a named number in Build"])
@@ -425,22 +441,31 @@ def blend(c: Case, o: dict, _result) -> Answer:
 
     def play(g):
         try:
-            return simulate(c.spec, c.prep, c.settings, params=g).equity
+            r = simulate(c.spec, c.prep, c.settings, params=g)
+            return r.equity, _planned_orders(r)
         except (Refusal, ValueError):
             return None
 
     got = [(g, e) for g, e in zip(grid, cores(play, grid), strict=True) if e is not None]
     if len(got) < 2:
         raise Refusal("Fewer than two of the settings around it can be run.", ["widen the reach"])
-    eq = np.stack([e for _, e in got])
+    eq = np.stack([e for _, (e, _) in got])
     whole = eq.mean(axis=0)
+    spared, part = _crossed(np.concatenate([o for _, (_, o) in got]), len(c.dates))
+    p = _effective(c.spec, c.settings)
+    spared *= (p.commission_bps + p.slippage_bps) / 1e4 / len(got)
+    grown, saved = whole / whole[0], 0.0
+    if spared.any():
+        saved = np.cumsum(spared / grown) * grown  # costs not paid stay in the account and grow with it
+        whole = whole + saved
+        saved = float(saved[-1])
     none = np.empty((0, E.NT))
-    rows = [{"setting": ", ".join(f"{k} {v:g}" for k, v in g.items()), **_measure(e, none, c.cap)} for g, e in got]
+    rows = [{"setting": ", ".join(f"{k} {v:g}" for k, v in g.items()), **_measure(e, none, c.cap)} for g, (e, _) in got]
     for r in rows:
         r.pop("trades")
     rows.sort(key=lambda r: -r["sharpe"])
     now, was = _measure(whole, none, c.cap), _measure(c.base.equity, none, c.cap)
-    return Answer(tables={"blend_settings": rows}, charts={"blend_line": _lines(c, tested=c.base.equity, blend=whole, low=eq.min(axis=0), high=eq.max(axis=0))}, detail={"blend": {"was": was, "now": now, "settings": len(got), "beats": float(np.mean([r["sharpe"] < was["sharpe"] for r in rows])), "worst": rows[-1]["sharpe"]}})
+    return Answer(tables={"blend_settings": rows}, charts={"blend_line": _lines(c, tested=c.base.equity, blend=whole, low=eq.min(axis=0), high=eq.max(axis=0))}, detail={"blend": {"was": was, "now": now, "settings": len(got), "beats": float(np.mean([r["sharpe"] < was["sharpe"] for r in rows])), "worst": rows[-1]["sharpe"], "crossed": part, "saved": saved}})
 
 
 _DATE = Opt("date", "Day", "", kind="text")

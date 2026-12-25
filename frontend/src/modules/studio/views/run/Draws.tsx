@@ -121,10 +121,10 @@ export function ShortCosts({ result }: ViewProps) {
 /** The settings around this one, traded together. */
 export function BlendSettings({ result }: ViewProps) {
   return <Answer result={result}>{() => {
-    const d = found<{ was: Measured; now: Measured; settings: number }>(result, "blend")!, rows = table(result, "blend_settings");
+    const d = found<{ was: Measured; now: Measured; settings: number; crossed: number; saved: number }>(result, "blend")!, rows = table(result, "blend_settings");
     return (
       <div className="ch-split"><TimeSeries height={260} data={table(result, "blend_line")} format={cash} band={{ lo: "low", hi: "high", label: "Every setting" }} series={[{ key: "blend", label: `${d.settings} together`, color: "var(--accent)", width: 2 }, { key: "tested", label: "This setting", color: "var(--text-3)" }]} />
-        <div className="rs"><Beside was={d.was} now={d.now} wasLabel="This setting" nowLabel="All together" /><div className="rs-scroll" style={{ maxHeight: 190, overflowY: "auto" }}><Accounts rows={rows} name="setting" head="Setting" /></div></div></div>
+        <div className="rs"><Beside was={d.was} now={d.now} wasLabel="This setting" nowLabel="All together" />{d.saved > 0 ? <Leads items={[[share(d.crossed, 0), "of orders cancel out"], [cash(d.saved), "saved by it"]]} /> : null}<div className="rs-scroll" style={{ maxHeight: 190, overflowY: "auto" }}><Accounts rows={rows} name="setting" head="Setting" /></div></div></div>
     );
   }}</Answer>;
 }

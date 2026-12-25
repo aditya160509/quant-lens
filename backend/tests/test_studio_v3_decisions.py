@@ -70,6 +70,22 @@ def test_the_decisions_add_up_to_the_profit(run, case):  # K-98
     assert whole == pytest.approx(parts["gross"]) and all(0.001 <= r["p"] <= 1 for r in rows if r["own"])
 
 
+@pytest.mark.parametrize("fill", ["next_open", "next_close", "same_close"])
+def test_buying_more_and_selling_a_part_are_told_apart_from_size(fill):  # K-98
+    grown = SPEC.model_copy(update={"scale_in": "rsi(close, 3) < 25", "max_entries": 3, "exits": Exits(stop=0.08, target=0.12, scale_at=0.04, scale_frac=0.5)})
+    c = tryout.tested(grown, Settings(symbols=NAMES, start="2013-01-01", fill=fill), None)
+    assert len(c.base.adds) > 20
+    first, more, part, went_on = skill._builds(c)
+    k = more[:, 0].astype(int)
+    shares = first[:, E.T_SHARES] + np.bincount(k, more[:, 2], len(first))
+    money = first[:, E.T_SHARES] * first[:, E.T_ENTRY_PX] + np.bincount(k, more[:, 2] * more[:, 3], len(first))
+    assert shares == pytest.approx(c.closed[:, E.T_SHARES]) and money / shares == pytest.approx(c.closed[:, E.T_ENTRY_PX])
+    rows = {r["decision"]: r for r in skill.decisions(c, {}, None).tables["decision_skill"]}
+    assert sum(r["added"] for r in rows.values()) == pytest.approx(c.closed[:, E.T_PNL].sum())
+    assert rows["Buying more"]["made"] == len(more) and rows["Selling a part"]["made"] == went_on.sum() > 0
+    assert part.sum() == pytest.approx(len({(x[E.T_SYM], x[E.T_ENTRY_BAR]) for x in c.closed}))
+
+
 def test_random_entries_show_no_skill():  # K-98, K-99, K-101: the cards must not see talent where there is none
     base = tryout.tested(Strategy(entry_long="close > 0", exits=Exits(time_stop=15), sizing=Sizing(mode="equal", max_positions=4)), Settings(symbols=NAMES, start="2010-01-01"), None)
     false = 0
@@ -213,6 +229,16 @@ def test_a_region_of_settings_is_the_mean_of_its_accounts(run):  # K-112
     assert a["detail"]["blend"]["settings"] == 3 and {r["setting"] for r in a["tables"]["blend_settings"]} == {"slow 80", "slow 100", "slow 120"}
     last = a["charts"]["blend_line"][-1]
     assert last["low"] <= last["blend"] <= last["high"]
+    mean = sum(r["cagr"] for r in a["tables"]["blend_settings"]) / 3
+    assert 0 <= a["detail"]["blend"]["crossed"] < 0.5 and a["detail"]["blend"]["saved"] >= 0 and a["detail"]["blend"]["now"]["cagr"] == pytest.approx(mean, abs=0.02)
+
+
+def test_what_one_setting_buys_and_another_sells_costs_nothing(case):  # K-112
+    orders = draws._planned_orders(case.base)
+    spare, part = draws._crossed(np.array([[1, 0, 100.0], [1, 0, -60.0], [1, 1, 50.0], [2, 0, -60.0]]), 4)
+    assert spare.tolist() == [0, 120, 0, 0] and part == pytest.approx(120 / 270)  # 60 bought and 60 sold never leave the account
+    planned = np.isin(case.base.trades[:, E.T_REASON], (E.R_SIGNAL, E.R_TIME))
+    assert len(orders) == len(case.base.trades) + planned.sum() and (orders[:len(case.base.trades), 2] > 0).all() and (orders[len(case.base.trades):, 2] < 0).all()
 
 
 # --- across runs ------------------------------------------------------------------------------------------------------

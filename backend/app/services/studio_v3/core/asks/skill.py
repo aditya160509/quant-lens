@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -81,10 +82,47 @@ def by_luck(c: Case, x: np.ndarray, bars: np.ndarray, key: int, runs: int = 1000
 # --- each decision -------------------------------------------------------------------------------------------------
 
 
+def _builds(c: Case) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(closed trades cut back to what the first order of each position bought, every later purchase as rows of (trade, bar, shares, price), the part of its position each trade sold,
+    whether the position went on after it). A trade's own price is the average of all that was bought, so it is taken apart by going through the position's orders again."""
+    t, col = c.closed.copy(), (E.T_SYM, E.T_ENTRY_BAR)
+    part, went_on, bought, more = np.ones(len(t)), np.zeros(len(t), bool), {}, []
+    for n, opened, *order in c.base.adds.tolist():
+        bought.setdefault((n, opened), []).append(order)
+    held: dict = {}
+    for k in np.lexsort((t[:, E.T_EXIT_BAR], t[:, E.T_ENTRY_BAR], t[:, E.T_SYM])):
+        held.setdefault(tuple(t[k, col].tolist()), []).append(k)
+    still, sold = set(), defaultdict(float)
+    for n, opened, shares, reason in c.base.trades[:, (*col, E.T_SHARES, E.T_REASON)].tolist():
+        sold[n, opened] += shares
+        if reason == E.R_OPEN:
+            still.add((n, opened))
+    for key, ks in held.items():
+        orders = bought.get(key, [])
+        if orders:
+            price = lambda s: sum(x[1] * x[2] for x in s) / sum(x[1] for x in s)
+            # shares bought are shares sold: the first order is what the later ones leave over
+            rest, first = sold[key] - sum(o[1] for o in orders), orders[0][3]
+            stack, waiting = [[-1.0, rest, first]], list(orders)
+            for k in ks:
+                while waiting and waiting[0][0] <= t[k, E.T_EXIT_BAR]:
+                    if waiting[0][0] == t[k, E.T_EXIT_BAR] and np.isclose(price(stack), t[k, E.T_ENTRY_PX], rtol=1e-9):
+                        break  # sold in the day, before that day's purchase at the close
+                    stack.append(list(waiting.pop(0)))
+                share = min(t[k, E.T_SHARES] / sum(x[1] for x in stack), 1.0)
+                more += [(k, x[0], x[1] * share, x[2]) for x in stack[1:] if x[1] * share > 1e-12]
+                t[k, E.T_SHARES], t[k, E.T_ENTRY_PX] = stack[0][1] * share, first
+                for x in stack:
+                    x[1] *= 1 - share
+        part[ks] = t[ks, E.T_SHARES] / max(t[ks, E.T_SHARES].sum(), 1e-12)
+        went_on[ks if key in still else ks[:-1]] = True
+    return t, np.array(more, dtype=float).reshape(-1, 4), part, went_on
+
+
 def split_trades(c: Case) -> dict[str, np.ndarray]:
-    """Every closed trade's profit before costs, shared out between the market, the name, the entry day, the exit day and the size. The parts add up to it exactly."""
-    t, close = c.closed, _filled(c)
-    sym = t[:, E.T_SYM].astype(int)
+    """Every closed trade's profit before costs, shared out between the market, the name, the entry day, the exit day, the size and what was added later. The parts add up to it exactly."""
+    t, more, part, went_on = c.once("builds", lambda: _builds(c))
+    close, sym = _filled(c), t[:, E.T_SYM].astype(int)
     (start, end), index = _market_at(c, t), _index(c)
     d, entry, out = t[:, E.T_DIR], t[:, E.T_ENTRY_PX], t[:, E.T_EXIT_PX]
 
@@ -94,17 +132,22 @@ def split_trades(c: Case) -> dict[str, np.ndarray]:
         return close[rows, sym[:, None]].mean(axis=1), index[rows].mean(axis=1)
 
     held, w = _weights(c, t)
-    usual, gross = float(w.mean()), d * (out / entry - 1)
+    usual, gross = float(w.sum() / part.sum()), d * (out / entry - 1)  # the usual size is that of a whole position, of which a sale may close a part
     market = d * (end / start - 1)
     (wait_in, market_in), (wait_out, market_out) = around(t[:, E.T_ENTRY_BAR].astype(int)), around(t[:, E.T_EXIT_BAR].astype(int))
     into = d * (wait_in / entry - market_in / start)
     leave = -d * (wait_out / out - market_out / end) * out / entry
-    base = held * usual
-    return {"market": base * market, "name": base * (gross - market - into - leave), "entry": base * into, "exit": base * leave, "size": held * (w - usual) * gross, "gross": held * w * gross}
+    base = held * usual * part
+    k, bar = more[:, 0].astype(int), more[:, 1].astype(int)
+    paid, lift = more[:, 2] * more[:, 3], d[k] * (end[k] / (_opens(c) if c.settings.fill == "next_open" else index)[bar] - 1)
+    add = paid * (d[k] * (out[k] / more[:, 3] - 1) - lift)
+    into_adds, beta_adds = np.bincount(k, add, len(t)), np.bincount(k, paid * lift, len(t))
+    return {"market": base * market + beta_adds, "name": base * (gross - market - into - leave), "entry": base * into, "exit": base * leave, "size": held * (w - usual * part) * gross,
+            "gross": held * w * gross + into_adds + beta_adds, "add": into_adds, "adds": add, "add_bar": bar, "went_on": went_on}
 
 
-WORDS = {"name": "The names it chose", "entry": "The day it bought", "size": "How much it put in", "trim": "Selling a part", "exit": "The day it sold", "market": "Being in the market", "costs": "Costs"}
-NEUTRAL = {"name": "the run's names in equal parts, over the same days", "entry": f"waiting: the average close of the {NEAR} days from then, less the market", "size": "the same share of the account in every trade", "trim": f"waiting: the average close of the {NEAR} days from then, less the market", "exit": f"waiting: the average close of the {NEAR} days from then, less the market", "market": "cash", "costs": "no costs"}
+WORDS = {"name": "The names it chose", "entry": "The day it bought", "size": "How much it put in", "add": "Buying more", "trim": "Selling a part", "exit": "The day it sold", "market": "Being in the market", "costs": "Costs"}
+NEUTRAL = {"name": "the run's names in equal parts, over the same days", "entry": f"waiting: the average close of the {NEAR} days from then, less the market", "size": "the same share of the account in every trade", "add": "the run's names in equal parts, from that day", "trim": f"waiting: the average close of the {NEAR} days from then, less the market", "exit": f"waiting: the average close of the {NEAR} days from then, less the market", "market": "cash", "costs": "no costs"}
 
 
 def decisions(c: Case, o: dict, _result) -> Answer:
@@ -112,17 +155,20 @@ def decisions(c: Case, o: dict, _result) -> Answer:
     t = c.closed
     if len(t) < 10:
         raise Refusal("Fewer than 10 closed trades.", ["test more names or a longer period"])
-    p, part = split_trades(c), t[:, E.T_REASON] == E.R_SCALE
+    p = split_trades(c)
+    part = p["went_on"]
     each = {"name": p["name"], "entry": p["entry"], "size": p["size"], "exit": np.where(part, 0.0, p["exit"]), "market": p["market"]}
     if part.any():
         each["trim"] = np.where(part, p["exit"], 0.0)
+    if len(p["adds"]):
+        each["add"] = p["adds"]
     costs = float(t[:, E.T_PNL].sum() - p["gross"].sum())
     rows = []
     for i, (k, x) in enumerate(each.items()):
         on = part if k == "trim" else ~part if k == "exit" else np.ones(len(x), bool)
-        v = x[on]
+        v, bars = x[on], p["add_bar"] if k == "add" else t[on, E.T_ENTRY_BAR]
         won, lost = v[v > 0], v[v < 0]
-        rows.append({"decision": WORDS[k], "against": NEUTRAL[k], "added": float(v.sum()), "right": float((v > 0).mean()), "payoff": float(won.mean() / -lost.mean()) if len(won) and len(lost) else None, "made": len(v), "p": by_luck(c, v, t[on, E.T_ENTRY_BAR], 80 + i), "own": k != "market"})
+        rows.append({"decision": WORDS[k], "against": NEUTRAL[k], "added": float(v.sum()), "right": float((v > 0).mean()), "payoff": float(won.mean() / -lost.mean()) if len(won) and len(lost) else None, "made": len(v), "p": by_luck(c, v, bars, 80 + i), "own": k != "market"})
     rows.sort(key=lambda r: (not r["own"], -r["added"]))
     rows.append({"decision": WORDS["costs"], "against": NEUTRAL["costs"], "added": costs, "right": None, "payoff": None, "made": len(t), "p": None, "own": False})
     return Answer(tables={"decision_skill": rows}, detail={"decisions": {"profit": float(t[:, E.T_PNL].sum()), "real": [r["decision"] for r in rows if r["own"] and r["p"] < 0.05 and r["added"] > 0], "hurt": [r["decision"] for r in rows if r["own"] and r["p"] < 0.05 and r["added"] < 0]}})

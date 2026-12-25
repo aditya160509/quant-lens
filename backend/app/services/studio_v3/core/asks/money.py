@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import re
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -162,12 +163,30 @@ def _firsts(dates: pd.DatetimeIndex, every: str) -> np.ndarray:
     return np.flatnonzero(np.concatenate([[False], period[1:] != period[:-1]]))
 
 
+def _own_flows(text: str, dates: pd.DatetimeIndex) -> list[tuple[int, float]]:
+    """(session, money) of each "date amount" the reader wrote, on the first session at or after its date."""
+    out = []
+    for line in filter(None, (x.strip() for x in re.split(r"[;\n]|,(?=\s*\d{4}-)", text))):
+        try:
+            day, money = line.split(maxsplit=1)
+            i, money = int(dates.searchsorted(pd.Timestamp(day))), float(money.replace("$", "").replace(",", ""))
+        except ValueError:
+            raise Refusal(f"{line!r} is not a date and an amount.", ["write each as 2020-03-23 5000, with a minus for money taken out"]) from None
+        if not math.isfinite(money) or not dates[0] < pd.Timestamp(day) or i >= len(dates):
+            raise Refusal(f"{line!r} is outside the run.", [f"use days after {dates[0].date()} and up to {dates[-1].date()}"])
+        out.append((i, money))
+    return out
+
+
 def cashflow(c: Case, o: dict, _result) -> Answer:
     """The account with money put in or taken out on a schedule, the return on the money really in it, and how much a year it could have paid out."""
     r, start, amount, grow = c.daily, float(o["start"]), float(o["amount"]), float(o["grow"])
     flows, n = np.zeros(len(r) + 1), len(r) + 1
     at = _firsts(c.dates, o["every"])
     flows[at] = amount * (1 + grow) ** ((c.dates[at] - c.dates[0]).days.to_numpy() / 365.25)
+    own_days = _own_flows(o["own"], c.dates)
+    for i, money in own_days:
+        flows[i] += money
     balance, put, empty = np.empty(n), np.empty(n), None
     balance[0] = put[0] = start
     for i in range(1, n):
@@ -184,7 +203,7 @@ def cashflow(c: Case, o: dict, _result) -> Answer:
     except ValueError:
         own = None
     moved = flows[1:]
-    out = Answer(charts={"cashflow": thin(c.dates, balance=balance, put_in=put)}, detail={"cashflow": {"end": float(balance[-1]), "in": float(start + moved[moved > 0].sum()), "out": float(-moved[moved < 0].sum()), "return": own, "strategy": _measure(c.base.equity, c.base.trades, c.cap)["cagr"], "empty": empty}})
+    out = Answer(charts={"cashflow": thin(c.dates, balance=balance, put_in=put)}, detail={"cashflow": {"end": float(balance[-1]), "in": float(start + moved[moved > 0].sum()), "out": float(-moved[moved < 0].sum()), "return": own, "strategy": _measure(c.base.equity, c.base.trades, c.cap)["cagr"], "empty": empty, "marks": [{"date": str(c.dates[i].date()), "money": m} for i, m in own_days]}})
     out.tables["withdrawals"] = withdrawals(c, o)
     return out
 
@@ -281,7 +300,7 @@ ASKS = {
     "sizing": ((Opt("vol", "Volatility aimed for", 0.2, 0.02, 1, 0.01, "share"), Opt("risk", "Risk a trade", 0.01, 0.001, 0.1, 0.001, "share")), sizing),
     "overlay": ((Opt("kind", "Change", "lever", kind="choice", choices=(("lever", "More or less of it"), ("vol", "Steady volatility"), ("slump", "Out in a slump"))), Opt("times", "Size", 2.0, 0, 5, 0.05, unit="×", needs=("kind", "lever")), Opt("target", "Volatility aimed for", 0.15, 0.01, 1, 0.01, "share", needs=_vol), Opt("window", "Measured over", 40, 10, 252, 5, unit="days", needs=_vol),
                  Opt("most", "Never above", 2.0, 0.5, 5, 0.1, unit="×", needs=_vol), Opt("average", "Below its own average of", 100, 10, 300, 5, unit="days", needs=("kind", "slump")), Opt("rest", "Size in a slump", 0.0, 0, 1, 0.05, "share", needs=("kind", "slump")), Opt("rate", "Interest on borrowed money", 0.06, 0, 0.3, 0.005, "share"), Opt("cost", "Cost of a change", 5.0, 0, 100, 1, unit="bp")), overlay),
-    "cashflow": ((Opt("start", "Money at the start", 100_000.0, 1, 1e12, 1, unit="$"), Opt("amount", "Added each time", 500.0, -1e9, 1e9, 1, unit="$"), Opt("every", "Every", "month", kind="choice", choices=(("month", "Month"), ("quarter", "Quarter"), ("year", "Year"))), Opt("grow", "Rises a year", 0.0, 0, 0.2, 0.005, "share"),
+    "cashflow": ((Opt("start", "Money at the start", 100_000.0, 1, 1e12, 1, unit="$"), Opt("amount", "Added each time", 500.0, -1e9, 1e9, 1, unit="$"), Opt("every", "Every", "month", kind="choice", choices=(("month", "Month"), ("quarter", "Quarter"), ("year", "Year"))), Opt("grow", "Rises a year", 0.0, 0, 0.2, 0.005, "share"), Opt("own", "On days of your own", "", kind="text"),
                   Opt("prices", "Prices rise a year", 0.03, 0, 0.15, 0.005, "share"), Opt("fail", "May run out in", 0.05, 0.01, 0.5, 0.01, "share")), cashflow),
     "after_tax": ((Opt("where", "Tax", "us", kind="choice", choices=tuple((k, v[0]) for k, v in TAXES.items())), Opt("short", "On short gains", 0.3, 0, 0.6, 0.005, "share", needs=("where", "own")), Opt("long", "On long gains", 0.15, 0, 0.6, 0.005, "share", needs=("where", "own")), Opt("days", "Long after", 365, 1, 1500, 1, unit="days"),
                    Opt("fee", "Fee a year", 0.0, 0, 0.05, 0.001, "share"), Opt("share", "Share of new profit", 0.0, 0, 0.5, 0.01, "share")), after_tax),

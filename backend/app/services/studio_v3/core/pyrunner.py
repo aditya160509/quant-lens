@@ -1640,7 +1640,7 @@ def event_run(z, meta, load_strategy, make_contexts, use_context, values, curren
                 debug["equity_change"] = equity_change
             if hit is not None:
                 debug["breakpoint"] = {key: value for key, value in hit.items() if key != "bar"}
-        return engine.Result(*result[:7], unfilled=int(result[7]), risk_events=account.risk_events, orders=account.order_log), submitted, warmup, isinstance(adapter, PortfolioStrategy), debug
+        return engine.Result(*result[:7], unfilled=int(result[7]), risk_events=account.risk_events, orders=account.order_log, adds=np.array(account.adds, dtype=np.float64).reshape(-1, 6)), submitted, warmup, isinstance(adapter, PortfolioStrategy), debug
 
     result, submitted, warmup, is_portfolio, debug = run_to(shape[0], True)
     dates = meta["dates"]
