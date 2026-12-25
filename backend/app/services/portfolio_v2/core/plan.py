@@ -77,6 +77,14 @@ def adjust(months: np.ndarray, yearly: float | None, vol: float | None) -> np.nd
     return np.maximum(x, -0.99)
 
 
+SHARPE = 0.4  # what broad mixes of shares and bonds have paid for their risk over a century
+
+
+def steady(r: np.ndarray, cash: np.ndarray, sharpe: float = SHARPE) -> np.ndarray:
+    """The same daily moves around the return that `sharpe` pays for their risk above today's cash rate, in place of what they happened to earn."""
+    return r - r.mean() + cash[-63:].mean() + sharpe / np.sqrt(252) * r.std()
+
+
 @dataclass
 class Outcome:
     value: np.ndarray
@@ -89,8 +97,14 @@ class Outcome:
         return float((self.out_at >= 0).mean())
 
 
+def _paired(mix: np.ndarray, safe: np.ndarray) -> None:
+    if len(mix) != len(safe):
+        raise ValueError("The mix and the safe part need the same months")
+
+
 def run(plan: Plan, mix: np.ndarray, safe: np.ndarray, paths: int = 4000, block: float = 12, seed: int = 7) -> Outcome:
     months = plan.years * 12
+    _paired(mix, safe)
     return Outcome(*_paths(mix, safe, paths, months, block, seed, plan.start, plan.pay_in, min(plan.pay_years, plan.years) * 12, plan.take_out, plan.inflation, plan.fee, plan.safe_end, plan.guard, plan.step))
 
 
@@ -117,6 +131,7 @@ def _totals(mix, safe, paths, months, block, seed, pay_months, inflation, fee, s
 
 
 def _ends(plan: Plan, mix, safe, paths, block, seed) -> np.ndarray:
+    _paired(mix, safe)
     return _totals(mix, safe, paths, plan.years * 12, block, seed, min(plan.pay_years, plan.years) * 12, plan.inflation, plan.fee, plan.safe_end)
 
 

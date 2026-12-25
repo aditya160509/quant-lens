@@ -449,8 +449,9 @@ def test_plan_equals_the_annuity_formula_without_risk():
     want = 50_000 / ((1.005**120 - 1) / 0.005 * 1.005)
     assert plan.pay_for(grow, flat, flat, 50_000, [0.8])[0] == pytest.approx(want, rel=1e-4)
     rough = np.random.default_rng(1).normal(0.004, 0.04, 600)
-    for risk_, most in zip((0.05, 0.3), plan.most_out(p, rough, flat, [0.05, 0.3])):  # the month by month run agrees
-        assert plan.run(plan.replace(p, take_out=most), rough, flat).fails == pytest.approx(risk_, abs=0.002)
+    safe = np.full(600, 0.005)
+    for risk_, most in zip((0.05, 0.3), plan.most_out(p, rough, safe, [0.05, 0.3])):  # the month by month run agrees
+        assert plan.run(plan.replace(p, take_out=most), rough, safe).fails == pytest.approx(risk_, abs=0.002)
     assert np.expm1(np.log1p(plan.adjust(np.random.default_rng(0).normal(0, 0.05, 600), 0.06, 0.1)).mean() * 12) == pytest.approx(0.06, abs=1e-6)
 
 
@@ -509,3 +510,28 @@ def test_lots_and_tax_by_hand():
     assert len(found) == 1
     assert found[0]["recent"] is None
     assert orders.losses(lots, {"A": [date(2024, 5, 25)]}, {"A"}, today)[0]["planned"]
+
+
+def test_the_best_size_is_the_edge_over_the_variance():
+    rng = np.random.default_rng(4)
+    r = rng.normal(0, 1, 5000)
+    r = (r - r.mean()) / r.std() * 0.01 + 0.0002
+    got = compare.bet_size(r, np.zeros(5000), 0.0, draws=60)
+    assert got["best"] == pytest.approx(0.0002 / (0.01**2 + 0.0002**2), abs=0.06)
+    assert got["best_low"] < got["best"] < got["best_high"]
+
+
+def test_a_future_paid_for_its_risk_has_the_sharpe_ratio_asked_for():
+    r, cash = np.random.default_rng(5).normal(0.002, 0.012, 2000), np.full(2000, 0.0001)
+    new = plan.steady(r, cash, 0.4)
+    assert (new.mean() - 0.0001) / new.std() * np.sqrt(252) == pytest.approx(0.4)
+    assert np.allclose(np.diff(new), np.diff(r))
+
+
+def test_a_hedge_is_judged_beside_plain_cash():
+    rng = np.random.default_rng(6)
+    r, zero = rng.normal(0.0004, 0.01, 4000), np.zeros(4000)
+    got = {x["fund"]: x for x in stress.hedge(r, {"cash": zero, "against": -r, "same": r.copy()}, zero, 0.3)}
+    assert got["cash"]["size"] == pytest.approx(0.3) and got["cash"]["cut_after"] == pytest.approx(0.3, abs=1e-9)  # 30% less of it is 30% less loss
+    assert got["against"]["cut_after"] == pytest.approx(0.6, abs=1e-9)  # and 30% of its mirror takes away 60%
+    assert got["same"]["size"] == pytest.approx(-0.3)  # only selling it short helps

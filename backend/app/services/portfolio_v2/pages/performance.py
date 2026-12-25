@@ -220,9 +220,18 @@ def by_group(c: Ctx, o: dict) -> Answer:
     link = carino(p, b) / carino(np.array([whole_p]), np.array([whole_b]))
     total = np.einsum("t,tij->ij", link, np.array(parts))
     w, pw = np.mean(seen_w, axis=0), np.mean(seen_plan, axis=0)
+    years = (t.dates[-1] - t.dates[0]).days / 365.25
+    if years > 1.5:  # over many years the sums run into hundreds of points, so everything is given a year
+
+        def rate(x):
+            return np.sign(1 + x) * np.abs(1 + x) ** (1 / years) - 1
+
+        apart = whole_p - whole_b
+        total *= (rate(whole_p) - rate(whole_b)) / apart if abs(apart) > 1e-12 else 1 / years
+        whole_p, whole_b, grown, plan_grown = rate(whole_p), rate(whole_b), 1 + rate(grown - 1), 1 + rate(plan_grown - 1)
     a.tables["by_group"] = [{"group": k, "weight": w[i], "plan_weight": pw[i], "own": grown[i] - 1 if abs(w[i]) > 1e-6 else None, "plan": plan_grown[i] - 1 if abs(pw[i]) > 1e-6 else None, "allocation": total[i, 0], "selection": total[i, 1], "interaction": total[i, 2], "total": total[i].sum()}
                             for i, k in enumerate(keys) if abs(w[i]) + abs(pw[i]) > 1e-6]
-    a.detail |= {"name": name, "portfolio": float(whole_p), "plan": float(whole_b), "allocation": float(total[:, 0].sum()), "selection": float(total[:, 1].sum()), "interaction": float(total[:, 2].sum())}
+    a.detail |= {"name": name, "portfolio": float(whole_p), "plan": float(whole_b), "a_year": years > 1.5, "allocation": float(total[:, 0].sum()), "selection": float(total[:, 1].sum()), "interaction": float(total[:, 2].sum())}
     return a
 
 
@@ -245,7 +254,7 @@ def skill(c: Ctx, o: dict) -> Answer:
     a.tables["skill"] = [{"year": int(n), "market": x, "rest": v, "cash": w} for n, x, v, w in log.itertuples()]
     apart = r - b
     te = float(apart.std(ddof=1) * math.sqrt(252))
-    a.detail = {"alpha": alpha, "low": alpha - 1.96 * error, "high": alpha + 1.96 * error, "beta": beta, "sharpe": s["sharpe"], "benchmark_sharpe": z["sharpe"], "yearly": s["yearly"], "same_risk": k["yearly"], "te": te, "ir": float(apart.mean() * 252 / te) if te > 1e-9 else None,
+    a.detail = {"alpha": alpha, "low": alpha - 1.645 * error, "high": alpha + 1.645 * error, "beta": beta, "sharpe": s["sharpe"], "benchmark_sharpe": z["sharpe"], "yearly": s["yearly"], "same_risk": k["yearly"], "te": te, "ir": float(apart.mean() * 252 / te) if te > 1e-9 else None,
                 "years_needed": evidence.years_needed(rest) if alpha > 0 else None, "years": len(r) / 252, "benchmark": c.benchmark_name, "explained": float(np.corrcoef(y, m)[0, 1] ** 2) if m.std() > 0 else None}
     return a
 
@@ -339,9 +348,11 @@ def lots(c: Ctx, o: dict) -> Answer:
 
 def headline(c: Ctx, detail: dict) -> str:
     d = detail.get("earned") or {}
+    if not d.get("own"):
+        c.notes.insert(0, "No trades are recorded, so these are today's shares as if always held. You chose them knowing how they did, which makes the past look better than it was.")
     if d.get("own"):
         ahead = d["gain"] - d["same_gain"]
-        return f"{d['gain']:,.0f} gained; the same money in {d['benchmark']} would have made {abs(ahead):,.0f} {'less' if ahead > 0 else 'more'}"
+        return f"{'Gained' if d['gain'] >= 0 else 'Lost'} ${abs(d['gain']):,.0f}; the same money in {d['benchmark']} would have made ${abs(ahead):,.0f} {'less' if ahead > 0 else 'more'}"
     s = detail.get("skill") or {}
     return f"Today's holdings returned {risk_text(d.get('yearly'))} a year, {d.get('benchmark')} {risk_text(d.get('benchmark_yearly'))}" + (f", with a beta of {s['beta']:.2f}" if s.get("beta") is not None else "")
 

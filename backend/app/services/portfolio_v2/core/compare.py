@@ -220,11 +220,11 @@ def best_mix(x: np.ndarray, size: int, split: float = 0.6, most_corr: float = 1.
     )
 
 
-def bet_size(r: np.ndarray, cash: np.ndarray, borrow: float, most: float = 3.0, draws: int = 400) -> dict:
-    """Yearly growth against the share of the money in the mix, on the past and over resampled pasts. Above 1 is borrowed."""
+def bet_size(r: np.ndarray, cash: np.ndarray, borrow: float, draws: int = 400) -> dict:
+    """Yearly growth against the share of the money in the mix, over resampled pasts too. Above 1 is borrowed."""
     from .evidence import resample
 
-    f = np.linspace(0, most, 61)
+    f = np.linspace(0, 12, 241)
     cost = np.maximum(f - 1, 0) * borrow / 252
 
     each = np.log(np.maximum(1 + r[:, None] * f + cash[:, None] * (1 - f) - cost, 1e-9)) * 252

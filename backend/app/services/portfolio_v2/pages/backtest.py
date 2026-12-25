@@ -266,8 +266,8 @@ def after_tax(c: Ctx, o: dict) -> Answer:
         after = (run.value[-1] / run.value[0]) ** (1 / years) - 1
         sold = ((run.value[-1] - run.owed) / run.value[0]) ** (1 / years) - 1
         a.tables.setdefault("bt_tax", []).append({"rule": name, "before": before, "after": after, "sold": sold, "drag": before - sold, "paid": float(run.tax.sum() + run.owed)})
-    best = max(a.tables["bt_tax"], key=lambda x: x["sold"])
-    a.detail = {"best": best["rule"], "apart": best["sold"] - a.tables["bt_tax"][0]["sold"]}
+    traded = [r for r in a.tables["bt_tax"] if r["rule"] != "Never"]
+    a.detail = {"least": min(traded, key=lambda x: x["drag"])}
     return a
 
 
@@ -394,6 +394,7 @@ def calendar_(c: Ctx, o: dict) -> Answer:
 
 def headline(c: Ctx, detail: dict) -> str:
     d = detail.get("verdict")
+    c.notes.insert(0, "Holdings chosen today are ones that did well. Nobody could have known that at the start, so a backtest of them looks better than it would have been.")
     r = compare.summary(main(c).returns, test(c).cash)
     lead = f"{r['yearly']:.1%} a year with a worst fall of {-r['fall']:.0%}"
     if not d:

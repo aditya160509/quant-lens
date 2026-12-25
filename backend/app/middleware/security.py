@@ -120,7 +120,7 @@ class RateLimiter:
         # larger bucket so editing never locks the rest of the app out. So do the questions a page of cards asks of a finished
         # run, one per card. Runs stay in the normal bucket.
         path = request.url.path
-        editor = path == "/api/studio-v3/compile" or (path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run")) or (path.startswith("/api/studio-v3/jobs/") and "/ask/" in path)
+        editor = path == "/api/studio-v3/compile" or (path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run")) or (path.startswith("/api/studio-v3/jobs/") and "/ask/" in path) or path.startswith("/api/labs/portfolio/v2/ask/")
         scale = 5 if editor else 1
         if editor:
             key += ":editor"

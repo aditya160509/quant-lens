@@ -9,7 +9,7 @@ import re
 
 import numpy as np
 
-from ..core import compare, construction, evidence, panel, risk, store
+from ..core import compare, construction, evidence, panel, plan, risk, store
 from ..core.construction import METHODS, Infeasible, Limits
 from ..core.covariance import (
     ESTIMATORS,
@@ -490,19 +490,23 @@ def add(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("construct", "bet", {"bet": out("How much to bet", "pfBet", size=("Money in the mix", PCT, "x"), growth=("Growth a year", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"))},
-      (Opt("borrow", "Borrowing above cash", 0.015, 0, 0.1, 0.0025, kind="share"), Opt("most", "Up to", 3.0, 1, 6, 0.5, unit="times"), Opt("part", "Share of the best size", 0.5, 0.05, 1, 0.05, kind="share")))
+@card("construct", "bet", {"bet": out("How much to invest", "pfBet", size=("Money in the mix", PCT, "x"), growth=("Growth a year", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"))},
+      (Opt("part", "Share of the best size", 0.5, 0.05, 1, 0.05, kind="share"), Opt("returns", "Returns", "steady", kind="choice", choices=(("steady", "Paid for its risk"), ("past", "As in the past"))), Opt("sharpe", "Sharpe ratio", plan.SHARPE, 0, 2, 0.05, needs=("returns", "steady")), Opt("borrow", "Borrowing above cash", 0.015, 0, 0.1, 0.0025, kind="share")))
 def bet(c: Ctx, o: dict) -> Answer:
     a = Answer()
     held = abs(1 - c.book.cash_weight)
     if held < 1e-6:
         raise ValueError("Nothing is invested")
     mix = c.full[0] @ (c.w / held)
-    got = compare.bet_size(mix, c.cash, o["borrow"], o["most"])
-    a.tables["bet"] = [{"size": s, "growth": g, "low": lo, "high": hi} for s, g, lo, hi in zip(got["size"], got["growth"], got["low"], got["high"])]
+    past = float(mix.mean() * 252)
+    if o["returns"] == "steady":
+        mix = plan.steady(mix, c.cash, o["sharpe"])
+    got = compare.bet_size(mix, c.cash, o["borrow"])
+    to = max(1.5, held * 1.2, got["best"] * 1.5)
+    a.tables["bet"] = [{"size": s, "growth": g, "low": lo, "high": hi} for s, g, lo, hi in zip(got["size"], got["growth"], got["low"], got["high"]) if s <= to]
     at = lambda f: float(np.interp(f, got["size"], got["growth"]))
     vol = float(mix.std() * math.sqrt(252))
-    a.detail = {"best": got["best"], "best_low": got["best_low"], "best_high": got["best_high"], "now": held, "growth_now": at(held), "growth_best": at(got["best"]), "part": o["part"], "size": got["best"] * o["part"], "growth": at(got["best"] * o["part"]), "volatility": vol * got["best"] * o["part"], "edge": bool(got["best"] >= o["most"] - 1e-9)}
+    a.detail = {"best": got["best"], "best_low": got["best_low"], "best_high": got["best_high"], "now": held, "growth_now": at(held), "growth_best": at(got["best"]), "part": o["part"], "size": got["best"] * o["part"], "growth": at(got["best"] * o["part"]), "volatility": vol * got["best"] * o["part"], "earns": float(mix.mean() * 252), "past": past, "edge": bool(got["best"] >= got["size"][-1])}
     return a
 
 

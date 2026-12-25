@@ -102,8 +102,10 @@ def worst_spans(r: np.ndarray, dates: pd.DatetimeIndex) -> list[dict]:
     return out
 
 
-def hedge(r: np.ndarray, funds: dict[str, np.ndarray], most: float = 0.3, confidence: float = 0.95) -> list[dict]:
-    """Adds each fund, bought or sold short, at the size that cut the average bad day most on the first half of the past, and shows the second half with and without it."""
+def hedge(r: np.ndarray, funds: dict[str, np.ndarray], cash: np.ndarray, most: float = 0.3, confidence: float = 0.95) -> list[dict]:
+    """Takes each fund at the size that cut the average bad day most on the first half of the past, and shows the second half with and without it.
+
+    A fund that is bought takes the place of an even part of what is held. One that is sold short is added on top and its money earns the cash rate."""
     half = len(r) // 2
     out = []
     sizes = np.linspace(-most, most, 61)
@@ -112,9 +114,10 @@ def hedge(r: np.ndarray, funds: dict[str, np.ndarray], most: float = 0.3, confid
         if ok[:half].mean() < 0.9 or ok[half:].mean() < 0.99:
             continue
         f = np.nan_to_num(f)
-        first = [tail(r[:half] + h * f[:half], confidence)[1] for h in sizes]
+        instead, on_top = f - r, f - cash
+        first = [tail(r[:half] + h * (instead if h > 0 else on_top)[:half], confidence)[1] for h in sizes]
         h = float(sizes[int(np.argmin(first))])
-        seen, base = r[half:] + h * f[half:], r[half:]
+        seen, base = (r + h * (instead if h > 0 else on_top))[half:], r[half:]
 
         def fall(x):
             v = np.cumprod(1 + x)

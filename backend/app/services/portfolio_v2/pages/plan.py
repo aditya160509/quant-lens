@@ -9,18 +9,19 @@ import numpy as np
 from ..core import panel, plan
 from .base import COUNT, INPUTS, MONEY, PCT, TEXT, Answer, Ctx, Opt, card, inp, out
 
+RETURNS = (("steady", "Paid for its risk"), ("past", "As in the past"), ("own", "Your own"))
 INPUTS["plan"] = (
     inp("Money", "portfolio_id", "Portfolio", ""), inp("Money", "start", "Start with", 0.0, 0, 1e10, 1000, unit="$", help="0 uses what the portfolio is worth"), inp("Money", "years", "Years ahead", 30, 1, 60, 1, unit="years"),
     inp("Money", "pay_in", "Pay in each month", 0.0, 0, 1e7, 50, unit="$"), inp("Money", "pay_years", "For the first", 0, 0, 60, 1, unit="years"), inp("Money", "take_out", "Then take out each month", 0.0, 0, 1e7, 50, unit="$", help="0 takes 4% a year of what there is at the start"),
-    inp("Future", "yearly", "Return a year", "", kind="text", help="Leave empty to use the past"), inp("Future", "vol", "Volatility", "", kind="text", help="Leave empty to use the past"), inp("Future", "inflation", "Inflation", 0.025, 0, 0.15, 0.0025, kind="share"), inp("Future", "fee", "Fee a year", 0.0, 0, 0.05, 0.0005, kind="share"),
+    inp("Future", "returns", "Returns", "steady", kind="choice", choices=RETURNS), inp("Future", "sharpe", "Sharpe ratio", plan.SHARPE, -1, 2, 0.05, needs=("returns", "steady")),
+    inp("Future", "yearly", "Return a year", 0.06, -0.2, 0.4, 0.0025, kind="share", needs=("returns", "own")), inp("Future", "vol", "Volatility", 0.12, 0.01, 1, 0.005, kind="share", needs=("returns", "own")), inp("Future", "inflation", "Inflation", 0.025, 0, 0.15, 0.0025, kind="share"), inp("Future", "fee", "Fee a year", 0.0, 0, 0.05, 0.0005, kind="share"),
     inp("Rules", "guard", "Change what is taken out when its rate drifts by", 0.0, 0, 0.5, 0.05, kind="share", help="0 is off"), inp("Rules", "step", "By", 0.1, 0.01, 0.5, 0.01, kind="share"), inp("Rules", "safe_end", "Moved to bonds by the end", 0.0, 0, 1, 0.05, kind="share"),
 )
 SAFE = ("AGG", "BND", "IEF", "BIL")
 
 
-def _text(v: str) -> float | None:
-    v = str(v or "").replace("%", "").strip()
-    return float(v) / 100 if v else None
+def _yearly(months: np.ndarray) -> float:
+    return float(np.expm1(np.log1p(months).mean() * 12))
 
 
 class Future:
@@ -32,13 +33,15 @@ class Future:
         past = plan.months_of(c.mix)
         if len(past) < 60:
             raise ValueError("Needs two years of prices")
-        self.mix = plan.adjust(past, _text(p["yearly"]), _text(p["vol"]))
+        own = p["returns"] == "own"
+        self.mix = plan.adjust(past, p["yearly"], p["vol"]) if own else plan.months_of(plan.steady(c.mix, c.cash, p["sharpe"])) if p["returns"] == "steady" else past
+        self.past = _yearly(past)
         ref = next((r for r in SAFE if r in panel.known()), None)
         self.safe = plan.months_of(np.nan_to_num(panel.prices([ref])[ref].pct_change(fill_method=None).reindex(c.dates).to_numpy())) if ref else np.zeros(len(past))
         self.safe = self.safe[: len(self.mix)]
         self.safe_name = panel.label(ref) if ref else "cash"
         self.years = len(c.mix) / 252
-        self.yearly = float(np.expm1(np.log1p(self.mix).mean() * 12))
+        self.yearly = _yearly(self.mix)
         self.vol = float(self.mix.std() * np.sqrt(12))
 
 
@@ -61,7 +64,7 @@ def outlook(c: Ctx, o: dict) -> Answer:
     paid = got.income[:, min(f.plan.pay_years, f.plan.years - 1) * 12 :]
     least = np.where(paid.shape[1] > 0, paid.min(axis=1), 0) if paid.size else np.zeros(1)
     a.detail = {"fails": got.fails, "gap": float(got.unmet[bad].mean()) if bad.any() else 0.0, "gap_years": float(got.unmet[bad].mean() / f.plan.take_out / 12) if bad.any() and f.plan.take_out else 0.0, "out_year": float(np.median(got.out_at[bad]) / 12) if bad.any() else None, "middle": float(q[2, -1]), "low": float(q[0, -1]), "start": f.plan.start, "take_out": f.plan.take_out, "pay_in": f.plan.pay_in, "pay_years": f.plan.pay_years, "years": f.plan.years,
-                "yearly": f.yearly, "vol": f.vol, "past_years": f.years, "own": bool(c.p["yearly"] or c.p["vol"]), "goal": o["goal"], "goal_chance": float((got.value[:, -1] >= o["goal"]).mean()) if o["goal"] else None, "cut_low": float(np.quantile(least, 0.05)) if f.plan.guard and f.plan.take_out else None, "safe": f.safe_name}
+                "yearly": f.yearly, "vol": f.vol, "past": f.past, "past_years": f.years, "returns": c.p["returns"], "sharpe": c.p["sharpe"], "goal": o["goal"], "goal_chance": float((got.value[:, -1] >= o["goal"]).mean()) if o["goal"] else None, "cut_low": float(np.quantile(least, 0.05)) if f.plan.guard and f.plan.take_out else None, "safe": f.safe_name}
     return a
 
 
@@ -120,5 +123,5 @@ def headline(c: Ctx, detail: dict) -> str:
     if not d:
         return ""
     if d["take_out"]:
-        return f"Taking {d['take_out']:,.0f} a month for {d['years'] - d['pay_years']} years runs out in {d['fails']:.0%} of futures" + (f", {d['gap_years']:.0f} years short on average" if d["fails"] else "")
-    return f"{d['middle']:,.0f} in the middle future after {d['years']} years, {d['low']:,.0f} in a poor one, in today's money"
+        return f"Taking ${d['take_out']:,.0f} a month for {d['years'] - d['pay_years']} years runs out in {'under 1%' if d['fails'] < 0.01 else format(d['fails'], '.0%')} of futures" + (f", {d['gap_years']:.0f} years short on average" if d["fails"] >= 0.01 else "")
+    return f"${d['middle']:,.0f} in the middle future after {d['years']} years, ${d['low']:,.0f} in a poor one, in today's money"

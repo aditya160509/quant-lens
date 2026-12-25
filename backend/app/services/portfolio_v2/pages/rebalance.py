@@ -169,4 +169,4 @@ def headline(c: Ctx, detail: dict) -> str:
         return ""
     if not d["count"]:
         return "Nothing to trade"
-    return f"{d['count']} orders bring the drift from {d['off_before']:.1%} to {d['off_after']:.1%}, for {d['cost']:,.0f} in costs and about {d['tax']:,.0f} in tax"
+    return f"{d['count']} orders bring the drift from {d['off_before']:.1%} to {d['off_after']:.1%}, for ${d['cost']:,.0f} in costs and about ${d['tax']:,.0f} in tax"

@@ -155,7 +155,7 @@ def volatility(c: Ctx, o: dict) -> Answer:
             rows.append({"key": k, "method": name, "forecast": risk.forecast(r, k, h) if len(r) > 252 else None, "bias": None, "low": None, "high": None, "right": None, "miss": None})
     a.tables["volatility_methods"] = rows
     at = np.arange(min(252, len(r) // 2), len(r) - h, max(h, 5))
-    said = np.array([risk.forecast(r[:t], o["method"] if o["method"] != "garch" else "ewma", h) for t in at])
+    said = np.array([risk.forecast(r[:t], o["method"], h) for t in at])
     real = np.array([np.sqrt((r[t : t + h] ** 2).mean()) * risk.YEAR for t in at])
     a.tables["volatility_line"] = lines(c.dates[at], forecast=said, real=real)
     scored = [x for x in rows if x["miss"] is not None]
@@ -212,7 +212,8 @@ def correlation(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("risk", "tail_correlation", {"tail_correlation": out("On the market's worst days", "pfTail", when=("When", TEXT, "group"), correlation=("Average correlation", RATIO, "value"), kept=("Volatility removed by spreading", PCT, "value"))},
+@card("risk", "tail_correlation", {"tail_correlation": out("On the market's worst days", "pfTail", when=("When", TEXT, "group"), correlation=("Average correlation", RATIO, "value"), kept=("Volatility removed by spreading", PCT, "value")),
+                                   "tail_holdings": out("Each holding on the worst days", "pfTailHoldings", name=("Holding", TEXT, "group"), all=("With the rest, all days", RATIO, "was"), worst=("With the rest, worst days", RATIO, "value"))},
       (Opt("share", "Worst days", 0.1, 0.02, 0.25, 0.01, kind="share"), Opt("days", "Days", 2520, 250, 5000, 10, unit="days")))
 def tail_correlation(c: Ctx, o: dict) -> Answer:
     a = Answer()
@@ -229,7 +230,10 @@ def tail_correlation(c: Ctx, o: dict) -> Answer:
         return float(1 - (x[rows] @ w).std() / (np.abs(w) @ sd))
 
     low, high = np.quantile(m, o["share"]), np.quantile(m, 1 - o["share"])
-    a.tables["tail_correlation"] = [{"when": n, "correlation": got[k], "kept": kept(r) if r is not None else None} for k, n, r in (("all", "All days", slice(None)), ("best", "Market's best days", m >= high), ("worst", "Market's worst days", m <= low), ("normal", "Worst days, if moves were normal", None))]
+    a.tables["tail_correlation"] = [{"when": n, "correlation": got[k], "kept": kept(r) if r is not None else None} for k, n, r in (("all", "All days", slice(None)), ("best", "Market's best days", m >= high), ("worst", "Market's worst days", m <= low), ("normal", "Worst days, if normal", None))]
+    rest = (x @ w)[:, None] - x * w
+    pair = lambda rows: [float(np.corrcoef(x[rows, j], rest[rows, j])[0, 1]) for j in range(len(w))]
+    a.tables["tail_holdings"] = sorted(({"name": n, "all": p, "worst": q} for n, p, q in zip(np.array(c.names)[held], pair(slice(None)), pair(m <= low))), key=lambda r: r["all"] - r["worst"])
     a.detail = {**got, "days": int((m <= low).sum()), "excess": got["worst"] - got["normal"]}
     return a
 

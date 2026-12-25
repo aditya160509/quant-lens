@@ -103,13 +103,13 @@ def holdings(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("overview", "allocation", {"allocation": out("Where the money is", "pfAllocation", name=("Name", TEXT, "group"), group=("Group", TEXT, "group"), value=("Value", MONEY, "value"), weight=("Weight", PCT, "value"), day=("Day", PCT, "value"))})
+@card("overview", "allocation", {"allocation": out("Where the money is", "pfAllocation", name=("Name", TEXT, "group"), group=("Group", TEXT, "group"), value=("Value", MONEY, "value"), weight=("Weight", PCT, "value"), target=("Target", PCT, "was"), day=("Day", PCT, "value"))})
 def allocation(c: Ctx, o: dict) -> Answer:
-    day = last_day(c)
+    day, target = last_day(c), c.book.targets
     a = Answer()
-    a.tables["allocation"] = [{"name": n, "group": g or n, "value": c.w[j] * c.book.value, "weight": c.w[j], "day": day[j]} for j, (n, g) in enumerate(zip(c.names, c.book.groups))]
+    a.tables["allocation"] = [{"name": n, "group": g or n, "value": c.w[j] * c.book.value, "weight": c.w[j], "target": None if target is None else target[j], "day": day[j]} for j, (n, g) in enumerate(zip(c.names, c.book.groups))]
     if c.book.cash_weight > 1e-6:
-        a.tables["allocation"].append({"name": "Cash", "group": "Cash", "value": c.book.cash_weight * c.book.value, "weight": c.book.cash_weight, "day": 0.0})
+        a.tables["allocation"].append({"name": "Cash", "group": "Cash", "value": c.book.cash_weight * c.book.value, "weight": c.book.cash_weight, "target": None if target is None else 1 - target.sum(), "day": 0.0})
     a.tables["allocation"].sort(key=lambda r: -abs(r["value"]))
     return a
 
@@ -242,7 +242,8 @@ def remember(c: Ctx) -> None:
 def strip(c: Ctx) -> list[dict[str, Any]]:
     """The figures above the page."""
     b, paid = c.book, costs(c)
-    day = float(last_day(c) @ c.w + b.cash[-1] * b.cash_weight)
+    now, move = np.r_[c.w, b.cash_weight] * b.value, np.r_[last_day(c), b.cash[-1]]
+    moved = float((now - now / (1 + move)).sum())
     t = track(c)
     known = np.isfinite(paid)
     if t.own:
@@ -253,7 +254,7 @@ def strip(c: Ctx) -> list[dict[str, Any]]:
         gain = None
     rate = own_rate(t) if t.own else None
     return [
-        {"key": "value", "label": "Value", "value": b.value, "unit": MONEY}, {"key": "day", "label": "Day", "value": b.value * day / (1 + day), "share": day, "unit": MONEY},
+        {"key": "value", "label": "Value", "value": b.value, "unit": MONEY}, {"key": "day", "label": "Day", "value": moved, "share": moved / (b.value - moved) if b.value > moved else None, "unit": MONEY},
         {"key": "gain", "label": "Gain", "value": gain, "share": gain / float(paid[known].sum()) if gain is not None and known.any() and paid[known].sum() > 0 and not t.own else None, "unit": MONEY},
         {"key": "yearly", "label": "Return a year" if rate is not None else "Return a year, as held", "value": rate if rate is not None else yearly(t.returns, t.dates), "unit": PCT},
         {"key": "vol", "label": "Volatility", "value": c.volatility, "unit": PCT}, {"key": "fall", "label": "Worst fall", "value": _fall(t.returns), "unit": PCT},

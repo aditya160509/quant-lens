@@ -75,13 +75,19 @@ def crisis_path(c: Ctx, o: dict) -> Answer:
     return a
 
 
-READY = [("Shares fall 20%", {"market": -0.2}), ("Shares fall 40%", {"market": -0.4}), ("Shares rise 20%", {"market": 0.2}), ("Largest holding halves", {"largest": -0.5})]
+READY = [("Shares fall 20%", {"market": -0.2}), ("Shares fall 40%", {"market": -0.4}), ("Shares rise 20%", {"market": 0.2}), ("Largest holding halves", {"largest": -0.5}),
+         ("Technology shares fall 30%", {"QQQ": -0.3}), ("Long bonds fall 15%", {"TLT": -0.15}), ("Shares and long bonds fall 15%", {"market": -0.15, "TLT": -0.15}),
+         ("High-yield bonds fall 15%", {"HYG": -0.15}), ("Gold falls 20%", {"GLD": -0.2}), ("Oil rises 50%", {"USO": 0.5})]
+# What can be moved without being held; the holdings follow it.
+OUTSIDE = (("QQQ", "Technology shares"), ("IWM", "Small companies"), ("EFA", "Shares outside the US"), ("TLT", "Long bonds"), ("HYG", "High-yield bonds"), ("GLD", "Gold"), ("USO", "Oil"))
 
 
 def _moves(c: Ctx, shocks: dict[str, float], follow: bool, level: float | None) -> np.ndarray:
-    """Holdings' moves in a scenario. A shock is on `market`, `largest`, `group:<name>` or a ref."""
+    """Holdings' moves in a scenario. A shock is on `market`, `largest`, `group:<name>`, a holding, or a fund of `OUTSIDE` that is not held."""
     n = len(c.w)
-    x = np.column_stack([c.x, c.market[-len(c.x) :]])
+    apart = [k for k, _ in OUTSIDE if k in shocks and k not in c.book.refs and k in panel.known()]
+    more = [panel.prices([k])[k].pct_change(fill_method=None).reindex(c.dates).fillna(0).to_numpy()[-len(c.x) :] for k in apart]
+    x = np.column_stack([c.x, c.market[-len(c.x) :], *more])
     cov = covariance(x, c.p["estimator"], c.p["half_life"])
     if level is not None:
         cov = stress.jump(cov, level)
@@ -99,20 +105,22 @@ def _moves(c: Ctx, shocks: dict[str, float], follow: bool, level: float | None) 
                     known[j] = v
         elif k in c.book.refs:
             known[c.book.refs.index(k)] = v
+        elif k in apart:
+            known[n + 1 + apart.index(k)] = v
     if not known:
         raise ValueError("Give the market, a holding or a group a move")
     return stress.shock(cov, known, follow)[:n]
 
 
 @card("stress", "scenario", {"scenario": out("Your own scenario", "pfScenario", name=("Holding", TEXT, "group"), move=("Move", PCT, "value"), part=("Of the result", PCT, "value"), money=("Money", MONEY, "value"), given=("Set by you", TEXT, "group"))},
-      (Opt("shocks", "Moves", '{"market": -0.2}', kind="text"), Opt("follow", "The rest follows", True, kind="switch"), Opt("level", "Correlations at", 0, 0, 0.99, 0.01)))
+      (Opt("shocks", "Moves", '{"market": -0.2}', kind="text"), Opt("follow", "The rest follows", True, kind="switch"), Opt("level", "Correlations, 0 as usual", 0, 0, 0.99, 0.01)))
 def scenario(c: Ctx, o: dict) -> Answer:
     a = Answer()
     shocks = {str(k): float(v) for k, v in json.loads(o["shocks"]).items()}
     move = _moves(c, shocks, o["follow"], o["level"] or None)
     given = set(shocks)
     a.tables["scenario"] = sorted(({"name": n, "move": move[j], "part": c.w[j] * move[j], "money": c.w[j] * move[j] * c.book.value, "given": "Yes" if c.book.refs[j] in given or f"group:{c.book.groups[j]}" in given else ""} for j, n in enumerate(c.names)), key=lambda r: r["part"])
-    a.detail = {"result": float(move @ c.w), "money": float(move @ c.w * c.book.value), "shocks": shocks, "refs": [[r, n] for r, n in zip(c.book.refs, c.names)], "groups": sorted({g for g in c.book.groups if g})}
+    a.detail = {"result": float(move @ c.w), "money": float(move @ c.w * c.book.value), "shocks": shocks, "refs": [[r, n] for r, n in zip(c.book.refs, c.names)], "groups": sorted({g for g in c.book.groups if g}), "outside": [[k, n] for k, n in OUTSIDE if k not in c.book.refs and k in panel.known()]}
     return a
 
 
@@ -129,7 +137,7 @@ def scenarios(c: Ctx, o: dict) -> Answer:
         except ValueError:
             continue
         j = int(np.argmin(m * c.w))
-        rows.append({"name": name, "result": float(m @ c.w), "money": float(m @ c.w * c.book.value), "worst": f"{c.names[j]} {m[j] * c.w[j] * 100:.1f}", "mine": "Yes" if mine else "", "shocks": json.dumps(shocks), "follow": follow, "level": level or 0})
+        rows.append({"name": name, "result": float(m @ c.w), "money": float(m @ c.w * c.book.value), "worst": f"{c.names[j]} {m[j] * c.w[j] * 100:.1f}" if m[j] * c.w[j] < -0.0005 else "", "mine": "Yes" if mine else "", "shocks": json.dumps(shocks), "follow": follow, "level": level or 0})
     a.tables["scenarios"] = sorted(rows, key=lambda r: r["result"])
     return a
 
@@ -181,7 +189,7 @@ FUNDS = ("AGG", "IEF", "TLT", "GLD", "SLV", "USO", "HYG", "LQD", "SPY", "QQQ", "
 
 
 @card("stress", "hedge", {"hedge": out("What would cut the loss", "pfHedge", fund=("Fund", TEXT, "group"), size=("Size", PCT, "value"), cut_after=("Loss cut, unseen years", PCT, "value"), cut_before=("Loss cut, years chosen on", PCT, "was"), return_change=("Return a year", PCT, "value"), fall_without=("Worst fall without", PCT, "was"), fall_with=("Worst fall with", PCT, "value"), vol_with=("Volatility with", PCT, "value"))},
-      (Opt("most", "Largest size", 0.3, 0.05, 1, 0.05, kind="share"), Opt("confidence", "Worst days", 0.95, 0.9, 0.99, 0.01, kind="share"), Opt("short", "Allow selling short", True, kind="switch")))
+      (Opt("most", "Largest size", 0.3, 0.05, 1, 0.05, kind="share"), Opt("confidence", "Worst days", 0.95, 0.9, 0.99, 0.01, kind="share"), Opt("short", "Allow selling short", False, kind="switch")))
 def hedge(c: Ctx, o: dict) -> Answer:
     a = Answer()
     known = panel.known()
@@ -189,18 +197,17 @@ def hedge(c: Ctx, o: dict) -> Answer:
     if not refs:
         raise ValueError("No fund to hedge with has prices here")
     p = panel.prices(refs).pct_change(fill_method=None).reindex(c.dates)
-    rows = stress.hedge(c.mix, {r: p[r].to_numpy() for r in refs}, o["most"], o["confidence"])
-    if not o["short"]:
-        rows = [r for r in rows if r["size"] >= 0]
-    a.tables["hedge"] = [{**r, "ref": r["fund"], "fund": panel.label(r["fund"])} for r in rows if abs(r["size"]) > 1e-9][:12]
+    rows = stress.hedge(c.mix, {"": c.cash, **{r: p[r].to_numpy() for r in refs if r not in panel.CASH}}, c.cash, o["most"], o["confidence"])
+    rows = [r for r in rows if r["size"] > 1e-9 or (o["short"] and r["size"] < -1e-9)]
+    a.tables["hedge"] = [{**r, "ref": r["fund"], "fund": panel.label(r["fund"]) if r["fund"] else "Cash"} for r in rows if not r["fund"] or r["cut_before"] > 0.005][:14]
     half = len(c.dates) // 2
-    a.detail = {"split": str(c.dates[half].date()), "from": str(c.dates[0].date()), "worked": sum(1 for r in rows if r["cut_after"] > 0.02), "tried": len(refs)}
+    a.detail = {"split": str(c.dates[half].date()), "from": str(c.dates[0].date()), "worked": sum(1 for r in rows if r["fund"] and r["cut_after"] > 0.02), "tried": len(rows), "fall": rows[0]["fall_without"] if rows else 0.0}
     return a
 
 
 def headline(c: Ctx, detail: dict) -> str:
     w = (detail.get("crises") or {}).get("worst")
-    return f"{w['crisis']} would have taken {-w['portfolio']:.0%}, {-w['money']:,.0f}, against {-w['benchmark']:.0%} for {detail['crises']['benchmark']}" if w else ""
+    return f"{w['crisis']} would have taken {-w['portfolio']:.0%}, or ${-w['money']:,.0f}, against {-w['benchmark']:.0%} for {detail['crises']['benchmark']}" if w else ""
 
 
 __all__ = ["COUNT", "headline"]
