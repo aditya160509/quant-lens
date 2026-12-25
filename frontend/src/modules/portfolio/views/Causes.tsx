@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import type { ViewProps } from "@/modules/research/outputs/types";
+import { useDo } from "../api";
 import { useOptions } from "../card";
 import { Box } from "./Moves";
 import { Card, day, dollars, f2, found, gained, Grid, Leads, Pairs, pct, pts, rowsOf, Say, signed, tone } from "./parts";
@@ -47,5 +49,18 @@ export function BetweenView({ rows, result }: ViewProps) {
     <div className="pf-top"><Leads items={[[signed(d.result, 1), gained(d.money), tone(d.result)], [signed(d.market, 1), `From the market, which made ${signed(d.market_move, 1)}`, tone(d.market)], [signed(d.own, 1), "The holdings' own", tone(d.own)]]} />
       <div className="pf-foot"><input type="date" className="input sm" aria-label="From" value={d.from} onChange={(e) => { if (e.target.value) set({ start: e.target.value, end: d.to }); }} /><span>to</span><input type="date" className="input sm" aria-label="To" value={d.to} onChange={(e) => { if (e.target.value) set({ start: d.from, end: e.target.value }); }} /></div></div>
     <Pairs tones a="From the market" b="In all" format={(v) => pts(v)} rows={rows.map((r) => ({ label: String(r.name), a: r.market as number, b: r.part as number, note: `${pct(r.weight, 0)} of the money, moved ${signed(r.move, 0)}` }))} />
+  </> : null}</Card>;
+}
+
+type Inside = { funds: { ref: string; name: string; weight: number; named: number; count: number }[]; lists: Record<string, string>; known: number; twice: number; largest: string | null };
+/** Every company added up across the funds that hold it, from lists the reader pastes. */
+export function LookInside({ rows, result, spec }: ViewProps) {
+  const d = found<Inside>(result, "look_inside"), act = useDo(), [open, setOpen] = useState<string | null>(null), [text, setText] = useState(""), fund = d?.funds.find((f) => f.ref === open), some = Object.keys(d?.lists ?? {}).length > 0;
+  const start = (ref: string) => { setOpen(open === ref ? null : ref); setText(d?.lists[ref] ?? ""); };
+  return <Card result={result} card="look_inside">{() => d ? <>
+    {some ? <Leads items={[[pct(d.known, 0), "Of the portfolio seen through funds"], [String(d.twice), "Held in more than one place"], d.largest ? [d.largest, "Largest in all"] : null]} /> : null}
+    <div className="pf-foot"><span>What a fund holds</span>{d.funds.map((f) => <button key={f.ref} type="button" className="pf-tick" aria-pressed={open === f.ref} onClick={() => start(f.ref)}>{f.name}{f.count ? ` ${pct(f.named, 0)}` : ""}</button>)}</div>
+    {fund ? <form className="pf-view" onSubmit={(e) => { e.preventDefault(); void act.inside(fund.ref, text).then((ok) => { if (ok) setOpen(null); }); }}><label>{`What ${fund.name} holds, a name and its share on each line`}<textarea className="input mono" rows={7} spellCheck={false} placeholder={"AAPL 7.1\nMSFT 6.4\nNVDA 5.9"} value={text} onChange={(e) => setText(e.target.value)} /></label><div className="pf-foot"><button className="btn sm primary">Save</button><button type="button" className="btn sm ghost" onClick={() => setOpen(null)}>Cancel</button></div></form> : null}
+    {some ? <div className="pf-tall"><Grid rows={rows} fields={spec?.fields} cols={["name", { key: "total", write: (v) => pct(v, 2) }, { key: "direct", write: (v) => (Number(v) ? pct(v, 2) : "") }, { key: "through", write: (v) => (Number(v) ? pct(v, 2) : "") }, { key: "money", write: dollars }, { key: "funds", wide: true }]} /></div> : null}
   </> : null}</Card>;
 }

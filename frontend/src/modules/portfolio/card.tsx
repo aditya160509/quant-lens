@@ -34,7 +34,7 @@ export const useTrial = create<{ on: string | null; show: (id: string | null) =>
 /** The weights being tried on a portfolio, when they are shown on every page. */
 export const draftOf = (id: string | null, on: string | null, mine: Record<string, Values>) => (id && on === id ? String(mine[`${id}:whatif`]?.weights ?? "") : "");
 /** What to show of a portfolio on every page: the holdings that pass, and what to compare them with. */
-export type Slice = { group?: string[]; account?: string[]; tag?: string[]; ref?: string[]; age?: string[]; against?: string; since?: string; until?: string };
+export type Slice = { group?: string[]; account?: string[]; tag?: string[]; ref?: string[]; age?: string[]; against?: string; since?: string; until?: string; as_of?: string };
 type Views = { /** Every sum as a share of the portfolio. */ hide: boolean; setHide: (hide: boolean) => void; now: Record<string, Slice>; kept: { name: string; slice: Slice }[]; set: (id: string, s: Slice) => void; keep: (name: string, s: Slice) => void; forget: (name: string) => void };
 export const useSlices = create<Views>()(persist((set) => ({
   hide: false, setHide: (hide) => set({ hide }), now: {}, kept: [],
@@ -44,10 +44,10 @@ export const useSlices = create<Views>()(persist((set) => ({
 }), { name: "portfolio-slices", storage: createJSONStorage(() => localStorage) }));
 syncPart("portfolio_views", { get: () => useSlices.getState().kept, set: (kept: never) => useSlices.setState({ kept }), subscribe: useSlices.subscribe, empty: (v: unknown[]) => !v.length });
 /** What is asked of the server beside the portfolio itself: weights being tried, a filter, another benchmark. */
-export type Extra = { draft?: string; slice?: string; against_all?: string; since?: string; until?: string };
+export type Extra = { draft?: string; slice?: string; against_all?: string; since?: string; until?: string; as_of?: string };
 export const extraOf = (id: string | null, feature: string, on: string | null, mine: Record<string, Values>, now: Record<string, Slice>): Extra => {
-  const draft = feature === "pftry" ? "" : draftOf(id, on, mine), { against, since, until, ...rest } = (id && now[id]) || {}, some = Object.fromEntries(Object.entries(rest).filter(([, v]) => v?.length));
-  return { ...(draft ? { draft } : {}), ...(Object.keys(some).length ? { slice: JSON.stringify(some) } : {}), ...(against ? { against_all: against } : {}), ...(since ? { since } : {}), ...(until ? { until } : {}) };
+  const draft = feature === "pftry" ? "" : draftOf(id, on, mine), { against, since, until, as_of, ...rest } = (id && now[id]) || {}, some = Object.fromEntries(Object.entries(rest).filter(([, v]) => v?.length));
+  return { ...(draft ? { draft } : {}), ...(Object.keys(some).length ? { slice: JSON.stringify(some) } : {}), ...(against ? { against_all: against } : {}), ...(since ? { since } : {}), ...(until ? { until } : {}), ...(as_of ? { as_of } : {}) };
 };
 export const extraNow = (id: string | null, feature: string) => extraOf(id, feature, useTrial.getState().on, useSettings.getState().mine, useSlices.getState().now);
 export const useExtra = (id: string | null, feature: string): Extra => { const on = useTrial((s) => s.on), mine = useSettings((s) => s.mine), now = useSlices((s) => s.now), text = JSON.stringify(extraOf(id, feature, on, mine, now)); return useMemo(() => JSON.parse(text) as Extra, [text]); };
@@ -65,7 +65,7 @@ export function useOptions(card: string, result: FeatureResult): [Values, (chang
 
 type Answered = { tables: FeatureResult["tables"]; charts: FeatureResult["charts"]; detail: Values; options: Values; took: number };
 /** Settings a card shows in its own body, so its menu leaves them out. */
-const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights", "locked", "give"], holdings: ["by", "then"], waiting: ["yearly"], through: ["what", "as_"], lead: ["months"], scales: ["marks"], income: ["by"], worlds: ["sets"], sale: ["holding", "money"], money: ["start", "monthly", "streams"], spread: ["years"], beats: ["other"], contest: ["by", "which"], accounts: ["terms", "yields"], copy: ["fund", "count"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
+const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights", "locked", "give"], holdings: ["by", "then"], waiting: ["yearly"], through: ["what", "as_"], lead: ["months"], scales: ["marks"], income: ["by"], worlds: ["sets"], sale: ["holding", "money"], money: ["start", "monthly", "streams"], spread: ["years"], beats: ["other"], yardsticks: ["list"], contest: ["by", "which"], accounts: ["terms", "yields"], copy: ["fund", "count"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
 
 /** A card answered with the settings on it. The page's own answer is used while they are the ones it started with. */
 export function usePortfolioCard({ item, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: ReactNode; busy?: boolean } {
@@ -89,4 +89,16 @@ export function usePortfolioCard({ item, result }: { item: Item; feature: Featur
     result: shown, busy: other && (q.isFetching || asked !== wanted),
     tool: menu?.length && !item.opts?.second ? <CardSettings name={item.title ?? card!} opts={menu} now={now} start={start} used={start} names={[]} error={error} onChange={(v) => { const inside = Object.fromEntries(Object.entries(own).filter(([k]) => INSIDE[card!]?.includes(k))); set(key, { ...inside, ...v }); }} /> : undefined,
   };
+}
+
+/** How a card got its numbers: in words, with the settings and the days it used. */
+export function About({ item, feature, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }) {
+  const card = String(item.opts?.card ?? ""), m = metaOf(result), spec = feature.outputs.find((o) => o.key === item.keys[0]) as (FeatureSpec["outputs"][number] & { how?: string }) | undefined, [now] = useOptions(card, result), opts = (SETTINGS[card] ?? []).filter((o) => o.kind !== "text" || now[o.key]);
+  const said = (o: Opt) => { const v = now[o.key]; if (o.kind === "share") return `${Number((Number(v) * 100).toFixed(2))}%`; if (o.kind === "switch") return v ? "Yes" : "No"; if (o.kind === "choice") return String(o.choices?.find(([k]) => k === v)?.[1] ?? v); return `${String(v)}${o.unit ? ` ${o.unit}` : ""}`.slice(0, 120); };
+  const page = feature.inputs.filter((i) => i.key !== "portfolio_id" && m.run.payload[i.key] !== undefined && m.run.payload[i.key] !== "" && (!i.depends_on || i.depends_on.values.includes(m.run.payload[i.depends_on.field] as never))).map((i) => [i.label, String((i as { labels?: Record<string, string> }).labels?.[String(m.run.payload[i.key])] ?? m.run.payload[i.key]) + (i.unit ? ` ${i.unit}` : "")] as [string, string]), d = m.detail[card] as { from?: string; to?: string; days?: number } | undefined;
+  return <div className="pf-about"><p>{spec?.how}</p>
+    <h4 className="insp-h">Days</h4><p>{`${d?.from && /^\d{4}-/.test(d.from) ? `${d.from} to ` : "Prices to "}${d?.to && /^\d{4}-/.test(d.to) ? d.to : m.as_of}${typeof d?.days === "number" && d.days > 1 ? `, ${d.days.toLocaleString("en-US")} days` : ""}`}</p>
+    {opts.length ? <><h4 className="insp-h">This card</h4><dl>{opts.map((o) => <div key={o.key}><dt>{o.label}</dt><dd>{said(o)}</dd></div>)}</dl></> : null}
+    {page.length ? <><h4 className="insp-h">This page</h4><dl>{page.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.slice(0, 120)}</dd></div>)}</dl></> : null}
+    {typeof m.took?.[card] === "number" ? <p className="pf-say">{`Worked out in ${m.took[card] < 0.01 ? "under 0.01" : m.took[card].toFixed(2)} s.`}</p> : null}</div>;
 }

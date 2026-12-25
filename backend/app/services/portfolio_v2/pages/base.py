@@ -127,15 +127,20 @@ class Ctx:
         self.page, self.payload = page, dict(payload)
         self.p: dict[str, Any] = {i.opt.key: i.read(payload.get(i.opt.key)) for i in INPUTS.get(page, ())}
         pid, draft = str(payload.get("portfolio_id") or ""), str(payload.get("draft") or "")
-        self.book = book or (panel.drafted(pid, draft) if draft else panel.book(pid))
+        stood = str(payload.get("as_of") or "")
+        self.book = book or (panel.as_of(pid, stood) if stood else panel.drafted(pid, draft) if draft else panel.book(pid))
         if (only := str(payload.get("slice") or "")) and book is None:
             self.book = panel.sliced(self.book, only)
         if (against := str(payload.get("against_all") or "")) and book is None:
             self.book = panel.beside(self.book, against)
         self.span = (str(payload.get("since") or ""), str(payload.get("until") or ""))
+        if stood and book is None:
+            self.stood = f"This is the portfolio as it stood on {self.book.dates[-1].date()}."
         if any(self.span) and book is None and page in SPANNED:
             self.book = panel.within(self.book, *self.span)
         self.notes: list[str] = ["These are the weights you are trying, not the ones you hold."] if draft else []
+        if stood and book is None:
+            self.notes.append(self.stood)
         if only and book is None:
             self.notes.append("This is only the part that passes your filter, without cash.")
 

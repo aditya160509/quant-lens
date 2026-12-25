@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 
 import numpy as np
 import pandas as pd
@@ -253,4 +254,54 @@ def income(c: Ctx, o: dict) -> Answer:
     a.tables["income_by"] = sorted(({"name": n, "year": float(last[n]), "all": float(d[n].sum()), "on_cost": float(last[n] / paid[n]) if paid.get(n, 0) > 0 else None, "on_value": float(last[n] / worth[n]) if worth.get(n, 0) > 0 else None} for n in d if d[n].sum() > 0.005), key=lambda r: -r["year"])
     held = sum(paid.values())
     a.detail = {"year": float(last.sum()), "all": float(d.to_numpy().sum()), "on_cost": float(last.sum() / held) if held > 0 else None, "guessed": not t.replay.own_dividends, "before": float(d[(d.index <= d.index[-1] - pd.DateOffset(years=1)) & (d.index > d.index[-1] - pd.DateOffset(years=2))].to_numpy().sum())}
+    return a
+
+
+def yardstick(c: Ctx, text: str) -> tuple[str, np.ndarray]:
+    """A benchmark as it is written: a ticker, a blend such as 60 SPY 40 AGG, cash with a spread, a rate a year, or one of the reader's portfolios by name."""
+    said = " ".join(text.split())
+    from ..core import store
+
+    if m := re.fullmatch(r"cash(?:\s*\+\s*([\d.]+)\s*%?)?", said, re.IGNORECASE):
+        more = float(m[1] or 0) / 100
+        return f"Cash plus {more:.1%}" if more else "Cash", c.book.cash + (1 + more) ** (1 / YEAR) - 1
+    if m := re.fullmatch(r"(-?[\d.]+)\s*%", said):
+        return f"{float(m[1]):g}% a year", np.full(len(c.book.dates), (1 + float(m[1]) / 100) ** (1 / YEAR) - 1)
+    own = next((q for q in store.listing() if q["name"].lower() == said.lower() or f"p:{q['id']}" == said), None)
+    if own:
+        ref = f"p:{own['id']}"
+        return own["name"], np.nan_to_num(panel.prices([ref]).pct_change(fill_method=None)[ref].reindex(c.book.dates).to_numpy())
+    parts = re.findall(r"([\d.]+)\s*%?\s+([A-Za-z][\w.\-]*)", said)
+    pairs = [(float(w), panel.data_loader.normalize_symbol(r.upper())) for w, r in parts] if parts and " ".join(f"{w} {r}" for w, r in parts) == said.replace("%", "") else [(100.0, panel.data_loader.normalize_symbol(said.upper()))]
+    if strange := [r for _, r in pairs if r not in panel.known()]:
+        raise ValueError(f"No prices for {strange[0]}")
+    x = panel.prices(list(dict.fromkeys(r for _, r in pairs))).pct_change(fill_method=None).reindex(c.book.dates)
+    total = sum(w for w, _ in pairs)
+    line = sum(w / total * x[r].to_numpy() for w, r in pairs)
+    return (panel.label(pairs[0][1]) if len(pairs) == 1 else ", ".join(f"{w:g} {panel.label(r)}" for w, r in pairs)), line
+
+
+@card("performance", "yardsticks", {"yardsticks": out("Against several benchmarks", "pfYardsticks", name=("Benchmark", TEXT, "group"), yearly=("Return a year", PCT, "value"), volatility=("Volatility", PCT, "value"), sharpe=("Sharpe", RATIO, "value"), fall=("Worst fall", PCT, "value"), apart=("Your lead a year", PCT, "value"), tracking=("Tracking error", PCT, "value")), "yardstick_lines": out("Growth beside them", "pfYardstickLines", date=("Date", DATE, "x"), name=("Name", TEXT, "group"), value=("Growth", RATIO, "value"))},
+      (Opt("list", "Benchmarks", "", kind="text"),))
+def yardsticks(c: Ctx, o: dict) -> Answer:
+    """Every one over the days that all of them have, a blend put back to its shares each day."""
+    a, t = Answer(), track(c)
+    asked = [x for x in re.split(r"[,;\n]", o["list"]) if x.strip()] or [c.benchmark_name, "60 SPY 40 AGG", "cash"]
+    if len(asked) > 10:
+        raise ValueError("At most ten benchmarks")
+    got = dict(yardstick(c, x) for x in asked)
+    frame = pd.DataFrame(got, index=c.book.dates).reindex(t.dates)
+    frame.insert(0, "Portfolio", t.returns)
+    frame = frame.iloc[1:].dropna()
+    if len(frame) < 60:
+        raise ValueError("These share less than 60 days with the portfolio")
+    cash = pd.Series(t.cash, index=t.dates).reindex(frame.index).to_numpy()
+    x = frame.to_numpy(float)
+    s = compare.summaries(x, cash)
+    for j, name in enumerate(frame.columns):
+        a.tables.setdefault("yardsticks", []).append({"name": name, "own": j == 0, **{k: float(s[k][j]) if np.isfinite(s[k][j]) else None for k in ("yearly", "volatility", "sharpe", "fall")}, "apart": float(s["yearly"][0] - s["yearly"][j]) if j else None, "tracking": float((x[:, 0] - x[:, j]).std(ddof=1) * math.sqrt(YEAR)) if j else None})
+    at = dated(frame.index, 400)
+    v = np.cumprod(1 + x, axis=0)
+    a.tables["yardstick_lines"] = [{"date": str(frame.index[k].date()), "name": n, "value": float(v[k, j])} for k in at for j, n in enumerate(frame.columns)]
+    a.detail = {"asked": [q.strip() for q in asked], "from": str(frame.index[0].date()), "beat": sum(1 for r in a.tables["yardsticks"][1:] if r["apart"] > 0), "of": len(asked)}
     return a

@@ -154,9 +154,9 @@ def _others(c: Ctx) -> tuple[tuple[str, str], ...]:
 
 
 @card("performance", "by_group", {"by_group": out("Against a plan, by group", "pfByGroup", group=("Group", TEXT, "group"), weight=("Weight", PCT, "value"), plan_weight=("In the plan", PCT, "was"), own=("Return", PCT, "value"), plan=("Plan's return", PCT, "was"), allocation=("Weights", PCT, "value"), selection=("Picks", PCT, "value"), interaction=("Both", PCT, "value"), total=("Total", PCT, "value"))},
-      (Opt("against", "Against", "targets", kind="text"),))
+      (Opt("against", "Against", "targets", kind="text"), Opt("level", "By", "group", kind="choice", choices=(("group", "Group"), ("name", "Holding"), ("both", "Group, then holding"))), Opt("formula", "Formula", "fachler", kind="choice", choices=(("fachler", "Brinson and Fachler"), ("beebower", "Brinson, Hood and Beebower"))), Opt("join", "Months joined", "carino", kind="choice", choices=(("carino", "Carino"), ("menchero", "Menchero"), ("simple", "Added up as they are")))))
 def by_group(c: Ctx, o: dict) -> Answer:
-    """Brinson, Hood and Beebower by month, linked with Carino's factors. A group held on one side only has no pick to judge, so all of its effect is its weight."""
+    """Month by month, the lead over the plan is split into weights that differed, picks inside each group, and both at once. The months are joined so that the parts add up to the whole lead, unless they are added up as they are. A group held on one side only has no pick to judge, so all of its effect is its weight."""
     t, a = _t(c), Answer()
     a.detail["others"] = _others(c)
     if o["against"] in ("", "targets"):
@@ -172,8 +172,9 @@ def by_group(c: Ctx, o: dict) -> Answer:
     r[0] = 0
     if np.isnan(r).any():
         r = np.where(np.isnan(r), t.against[:, None], r)
-    by = [g or n for g, n in zip(t.groups, t.names)]
-    plan_by = [g or panel.label(x) for g, x in zip(groups, refs)]
+    name_of = {"group": lambda g, n: g or n, "name": lambda g, n: n, "both": lambda g, n: f"{g or 'No group'}, {n}"}[o["level"]]
+    by = [name_of(g, n) for g, n in zip(t.groups, t.names)]
+    plan_by = [name_of(g, panel.label(x)) for g, x in zip(groups, refs)]
     keys = list(dict.fromkeys([*by, *plan_by, "Cash"]))
     month = np.asarray(t.dates.year * 12 + t.dates.month)
     parts, totals = [], []
@@ -212,7 +213,7 @@ def by_group(c: Ctx, o: dict) -> Answer:
             rb = np.where(np.abs(pw) > 1e-9, pr / pw, np.nan)
         rp, rb = np.where(np.isnan(rp), rb, rp), np.where(np.isnan(rb), np.where(np.isnan(rp), 0, rp), rb)
         rp = np.nan_to_num(rp)
-        effect = np.column_stack([(w - pw) * (rb - plan_total), pw * (rp - rb), (w - pw) * (rp - rb)])
+        effect = np.column_stack([(w - pw) * (rb - (plan_total if o["formula"] == "fachler" else 0.0)), pw * (rp - rb), (w - pw) * (rp - rb)])
         effect[:, 0] += got - w * rp  # a group bought within the month
         parts.append(effect)
         totals.append((path, plan_total))
@@ -228,7 +229,14 @@ def by_group(c: Ctx, o: dict) -> Answer:
     def carino(x, y):
         return np.where(np.abs(x - y) > 1e-12, (np.log1p(x) - np.log1p(y)) / np.where(np.abs(x - y) > 1e-12, x - y, 1), 1 / (1 + x))
 
-    link = carino(p, b) / carino(np.array([whole_p]), np.array([whole_b]))
+    if o["join"] == "carino":
+        link = carino(p, b) / carino(np.array([whole_p]), np.array([whole_b]))
+    elif o["join"] == "menchero":  # one factor for all months, and the least change to each month that makes up the rest
+        n, apart_ = len(p), p - b
+        scale = (whole_p - whole_b) / n / ((1 + whole_p) ** (1 / n) - (1 + whole_b) ** (1 / n)) if abs(whole_p - whole_b) > 1e-12 else (1 + whole_b) ** ((n - 1) / n)
+        link = scale + (whole_p - whole_b - scale * apart_.sum()) * apart_ / max(float((apart_**2).sum()), 1e-300)
+    else:
+        link = np.ones(len(p))
     total = np.einsum("t,tij->ij", link, np.array(parts))
     w, pw = np.mean(seen_w, axis=0), np.mean(seen_plan, axis=0)
     years = (t.dates[-1] - t.dates[0]).days / 365.25

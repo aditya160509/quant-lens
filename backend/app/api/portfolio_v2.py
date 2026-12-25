@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from app.services.portfolio_v2 import pages, service
+from app.services.portfolio_v2 import pages, record, service
 from app.services.portfolio_v2.core import figures, importer, panel, store
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
 from app.services.portfolio_v2.pages import measures as own_measures
@@ -203,12 +203,12 @@ async def copy(pid: str, to: Name) -> dict[str, Any]:
 
 
 @router.get("/portfolios/{pid}/overview")
-async def overview(pid: str, draft: str = Query("", max_length=8000), slice: str = Query("", max_length=8000), against_all: str = Query("", max_length=80), since: str = Query("", max_length=10), until: str = Query("", max_length=10)) -> dict[str, Any]:
+async def overview(pid: str, draft: str = Query("", max_length=8000), slice: str = Query("", max_length=8000), against_all: str = Query("", max_length=80), since: str = Query("", max_length=10), until: str = Query("", max_length=10), as_of: str = Query("", max_length=10)) -> dict[str, Any]:
     """`draft` is a JSON object of weights being tried, `slice` one of what to show: {"group": ["Shares"], "age": ["long"]}."""
 
     def look() -> dict[str, Any]:
-        out = pages.run("overview", {"portfolio_id": pid, "draft": draft, "slice": slice, "against_all": against_all, "since": since, "until": until})
-        if not (draft or slice or against_all or since or until):
+        out = pages.run("overview", {"portfolio_id": pid, "draft": draft, "slice": slice, "against_all": against_all, "since": since, "until": until, "as_of": as_of})
+        if not (draft or slice or against_all or since or until or as_of):
             remember(pages.Ctx("overview", {"portfolio_id": pid}))
         return out
 
@@ -259,6 +259,54 @@ async def done(pid: str, body: Done) -> dict[str, Any]:
 
 class PaperStart(BaseModel):
     since: date | None = None
+
+
+@router.get("/portfolios/{pid}/steps")
+async def steps(pid: str) -> dict[str, int]:
+    """How many changes can be undone and brought back."""
+    return await _do(store.steps, pid)
+
+
+@router.post("/portfolios/{pid}/undo")
+async def undo(pid: str) -> dict[str, Any]:
+    return await _do(store.undo, pid)
+
+
+@router.post("/portfolios/{pid}/redo")
+async def redo(pid: str) -> dict[str, Any]:
+    return await _do(store.redo, pid)
+
+
+@router.get("/portfolios/{pid}/problems")
+async def problems(pid: str) -> dict[str, Any]:
+    """What does not add up in the record of trades, each with a way to mend it."""
+    return {"problems": await _do(record.problems, pid)}
+
+
+@router.post("/portfolios/{pid}/mend")
+async def mend(pid: str, fix: dict[str, Any]) -> dict[str, Any]:
+    """Apply the `fix` of one of the problems."""
+    return await _do(record.mend, pid, fix)
+
+
+class Happened(BaseModel):
+    kind: str = Field(pattern="^(split|merge|spin|move)$")
+    ref: str = Field(max_length=80)
+    date: date
+    ratio: float = Field(1, gt=0, le=1000)
+    into: str = Field("", max_length=80)
+    cash: float = Field(0, ge=0, le=1e6)
+    part: float = Field(0, ge=0, lt=1)
+    account: str = Field("", max_length=60)
+    to: str = Field("", max_length=60)
+    shares: float = Field(0, ge=0, le=1e12)
+
+
+@router.post("/portfolios/{pid}/happened")
+async def happened(pid: str, body: Happened) -> dict[str, Any]:
+    """A split, a merger, a spin-off, or shares moved between accounts. Cost and buying day are kept."""
+    more = body.model_dump(exclude={"kind", "ref", "date"})
+    return await _do(lambda: record.happened(pid, body.kind, body.ref, body.date, **more))
 
 
 @router.put("/portfolios/{pid}/views/{ref}")
@@ -391,6 +439,22 @@ class Scenario(BaseModel):
     shocks: dict[str, float] = Field(min_length=1, max_length=100)
     follow: bool = True
     level: float = Field(0, ge=0, lt=1)
+
+
+class Inside(BaseModel):
+    text: str = Field("", max_length=200_000)
+
+
+@router.get("/inside")
+async def inside() -> dict[str, Any]:
+    """What the reader says each fund holds."""
+    return {"inside": await _do(lambda: store.kv("inside") or {})}
+
+
+@router.put("/inside/{ref}")
+async def set_inside(ref: str, body: Inside) -> dict[str, Any]:
+    """Names and shares of what a fund holds, a line each. Empty text forgets them."""
+    return {"inside": await _do(service.set_inside, ref, body.text)}
 
 
 @router.get("/measures")

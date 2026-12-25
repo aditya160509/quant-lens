@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 77 | 2 | 21 | 7 |
+| Second pass | 84 | 3 | 13 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 199 | 6 | 21 | 21 |
+| **Total** | 206 | 7 | 13 | 21 |
 
 ## Next
 
@@ -249,16 +249,16 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-201 **Top** Own measures: a formula over any figure, then used as a headline, a column, a limit and an aim for Construct (Stock Rover Premium Plus; Koyfin custom formulas, all in Premium $79 a month; testfolio My Metrics, Pro. Reuse Optimise's formula engine)
 - [x] PF-202 **Top** Slice everything: one filter (holding, account, group, tag, age of the lot) that every card on the page follows, grouped by up to two things (Capitally $7 to $27 a month)
 - [ ] PF-203 Saved views: filter, period, benchmark, columns and grouping under a name in the menu, opened with a key (Capitally bookmarks) **Partly** Left: the period and the columns in a kept view (filter, benchmark and the key work)
-- [ ] PF-204 Up to ten benchmarks at once: symbols, blends, own portfolios, inflation, cash plus a spread (Capitally, paid plans)
+- [x] PF-204 Up to ten benchmarks at once: symbols, blends, own portfolios, inflation, cash plus a spread (Capitally, paid plans)
 - [x] PF-205 Any return with something taken off it: inflation, cash or a benchmark, with every deposit deflated on its own day (Capitally, Discount by)
 - [x] PF-206 Any period: two dates, named periods of your own, or a stretch dragged on any chart that the whole page follows (Studio's Backtest has the drag; portfolio-lab.net has return between two dates)
 - [x] PF-207 **Top** Try it in a copy: every change to a portfolio made in a scratch copy with a list of the changes and all figures before and after, then kept or thrown away (Capitally project copies; Novus and FactSet PM Hub)
-- [ ] PF-208 Undo and redo for everything, and the portfolio as it stood on any day (Capitally)
+- [x] PF-208 Undo and redo for everything, and the portfolio as it stood on any day (Capitally)
 - [ ] PF-209 Portfolio actions and a calculator in the search box, and a key for each main action (Capitally v2.74)
 - [ ] PF-210 Own presets for costs, tax, limits and methods, and defaults for each new portfolio (Venn Portfolio Policy; ArthaPilot)
 - [ ] PF-211 Tables that work like a sheet: search with wildcards and minus, colours by size, small charts in cells, totals that follow the filter (Capitally v2.72; Koyfin)
 - [x] PF-212 Marks on the value line: trades, rebalances with their orders, deposits and your own notes (EuroFolio; Portfolio Performance)
-- [ ] PF-213 Show how any number was made: its formula, its inputs and the days it used, from a click (ArthaPilot publishes its methods; not seen on the number itself in the tools read)
+- [x] PF-213 Show how any number was made: its formula, its inputs and the days it used, from a click (ArthaPilot publishes its methods; not seen on the number itself in the tools read)
 - [x] PF-214 Hide money: every sum as a share, on screen and in what is shared (Capitally)
 
 ### Ideas and sizes
@@ -290,7 +290,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-236 Slide along the frontier and watch the weights, risk and past move (testfolio Interactive Frontier; EuroFolio transition map)
 - [x] PF-237 **Top** Nearly as good: a hundred quite different mixes within a hair of the best, to choose from by taste (testfolio Allocation Explorer shows nearby weights; no tool read shows this)
 - [x] PF-238 Copy the behaviour of a fund, an index or a portfolio with a few names of your choice, with the distance on unseen days (portfolio-lab.net index replication; testfolio Match Factors, Pro)
-- [ ] PF-239 Your own index: a list, a rule for the weights, tilts, names and groups left out, a cap, a day to refresh (Frec 0.09% a year from $5,000; Vise; Parametric. By market value needs the owner's full files)
+- [ ] PF-239 Your own index: a list, a rule for the weights, tilts, names and groups left out, a cap, a day to refresh (Frec 0.09% a year from $5,000; Vise; Parametric. By market value needs the owner's full files) **Partly** Left: weights by market value, which need the full files (a list, a rule, a score for tilts, names left out, a cap and a day to refresh work in Construct and Backtest)
 - [x] PF-240 Weights from a score of your own: rank, cut, cap, neutral by group (Portfolio123; Studio strategies already give scores)
 - [x] PF-241 A fixed core and a part run by a method (Portfolio Visualizer Core-Satellite)
 
@@ -343,11 +343,11 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 ### Performance and records
 
 - [x] PF-279 Against yourself, frozen at the start, at the end or today (Capitally. PF-36 has the start)
-- [ ] PF-280 Attribution your way: two levels of groups, the formula and the way periods are joined (FactSet; portfolio-lab.net offers three ways to join)
+- [x] PF-280 Attribution your way: two levels of groups, the formula and the way periods are joined (FactSet; portfolio-lab.net offers three ways to join)
 - [x] PF-281 Lead over the benchmark by year, rolling, by market phase and by holding (portfolio-lab.net)
 - [x] PF-282 **Top** Import anything: drop a file anywhere, columns guessed from their values, taught once and remembered for each account (Capitally v2.60; Ghostfolio issue 6003)
-- [ ] PF-283 Lots that keep their cost and date through moves, splits, mergers and spin-offs (Capitally v2.56)
-- [ ] PF-284 One list of what is wrong in the record: gaps, doubles, cash below zero, prices that do not match, each with its fix (Portfolio Performance; Ghostfolio issues)
+- [x] PF-283 Lots that keep their cost and date through moves, splits, mergers and spin-offs (Capitally v2.56)
+- [x] PF-284 One list of what is wrong in the record: gaps, doubles, cash below zero, prices that do not match, each with its fix (Portfolio Performance; Ghostfolio issues)
 - [x] PF-285 Income received by month and holding, on what you paid, from your own file (Snowball $79.99 to $249.99 a year; Sharesight)
 
 ### Plan
@@ -374,7 +374,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Blocked, later or dropped, and one that can be built
 
-- [ ] PF-299 Look inside funds from your own list: type or import what a fund holds, and see each company added up across all funds (Capitally v3.0 and ArthaPilot do it from fund filings. The part from filings stays blocked with PF-194)
+- [x] PF-299 Look inside funds from your own list: type or import what a fund holds, and see each company added up across all funds (Capitally v3.0 and ArthaPilot do it from fund filings. The part from filings stays blocked with PF-194)
 - [ ] PF-300 Dividend calendar, income ahead and how safe a dividend is **Blocked.** The price file has no dividends (DR-1) (Simply Safe Dividends $468 a year; DivTracker $30)
 - [ ] PF-301 Overlap with what large funds hold **Blocked.** No fund filings (SEI Novus)
 - [ ] PF-302 Email when something watched happens, and a weekly letter **Later.** With PF-27, once prices update by themselves (portfolio-lab.net Pro)

@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -157,13 +157,13 @@ export function OutputCard({ item, feature, result: given, maximized, onToggleMa
         {onHide ? <MenuItem icon={<EyeOff size={13} />} onClick={onHide}>{item.copy ? "Remove copy" : mine ? "Remove" : "Hide"}</MenuItem> : null}
         <div className="sep" />
         <MenuItem icon={<Settings2 size={13} />} onClick={() => useLayout.getState().set("right", true, true)}>Run settings</MenuItem>
-        {hint || feature.description ? <MenuItem icon={<BookOpen size={13} />} onClick={() => setAbout(true)}>About this method</MenuItem> : null}
+        {hint || feature.description || lab().about ? <MenuItem icon={<BookOpen size={13} />} onClick={() => setAbout(true)}>About this method</MenuItem> : null}
         {(custom || lens || lookText || logged !== undefined) && !mine ? <MenuItem icon={<RotateCcw size={13} />} onClick={() => { designedView(null); setLens(`look:${cfgId}`, null); setLens(`log:${cfgId}`, null); }}>Reset this card</MenuItem> : null}
         <MenuItem icon={<RotateCcw size={13} />} onClick={() => { useExplore.setState({ configs: {} }); useLens.setState({ lens: {} }); }}>Reset every card</MenuItem>
       </PopMenu>
       <PopMenu at={lookAt} onClose={() => setLookAt(null)} width={300} sticky>{drawnBy ? <LookPanel lines={drawnBy.lines} format={drawnBy.format} look={look} log={logged} onLook={(l) => setLens(`look:${cfgId}`, Object.keys(l).length ? JSON.stringify(l) : null)} onLog={(on) => setLens(`log:${cfgId}`, on ? "on" : "off")} onReset={() => { setLens(`look:${cfgId}`, null); setLens(`log:${cfgId}`, null); }} /> : null}</PopMenu>
       {exporting ? <ExportCard name={name} title={title} onClose={() => setExporting(false)}>{drawn}</ExportCard> : null}
-      {about ? <MethodDrawer title={title} hint={hint} feature={feature} result={result} onClose={() => setAbout(false)} /> : null}
+      {about ? <MethodDrawer title={title} hint={hint} feature={feature} result={result} own={lab().about?.({ item, feature, result })} onClose={() => setAbout(false)} /> : null}
       </>}>
         <CardCharts value={charts}>{empty && !custom ? <Empty text={`No rows for ${title.toLowerCase()} with these settings.`} /> : chart && !live ? chart : createElement(viewFor(chart ? designed : viewName), { rows: first, result, feature, spec, keys: item.keys, opts: item.opts, scope, chart })}</CardCharts>
     </Exhibit>
@@ -188,7 +188,7 @@ export function fit(t: ExploreConfig, rows: Parameters<typeof viewsFor>[0], fiel
   return { ...t, kind, x: ok(t.x) ?? start.x, ys: ys.length ? ys : start.ys, group: ok(t.group) ?? (t.group ? undefined : start.group), facet: ok(t.facet), size: ok(t.size), color: ok(t.color), agg: t.agg && cols.has(t.agg.by) ? t.agg : undefined, where: t.where?.filter((w) => cols.has(w.col)) };
 }
 
-function MethodDrawer({ title, hint, feature, result, onClose }: { title: string; hint?: string; feature: FeatureSpec; result: FeatureResult; onClose: () => void }) {
+function MethodDrawer({ title, hint, feature, result, own, onClose }: { own?: ReactNode; title: string; hint?: string; feature: FeatureSpec; result: FeatureResult; onClose: () => void }) {
   const assumptions = feature.inputs.filter((i) => i.help).slice(0, 12);
   return (
     <aside className="drawer" role="dialog" aria-label="About this method">
@@ -196,10 +196,10 @@ function MethodDrawer({ title, hint, feature, result, onClose }: { title: string
         <h3 style={{ fontSize: 15, fontWeight: 600, color: "var(--text)", flex: 1 }}>{title}</h3>
         <button className="btn sm icon ghost" onClick={onClose} aria-label="Close"><X size={13} /></button>
       </div>
-      {hint ? <p style={{ marginBottom: 12 }}>{hint}</p> : null}
+      {own ?? <>{hint ? <p style={{ marginBottom: 12 }}>{hint}</p> : null}
       <h4 className="insp-h">{feature.name}</h4>
-      <p style={{ marginBottom: 14 }}>{feature.description}</p>
-      {assumptions.length ? <><h4 className="insp-h">Inputs and assumptions</h4>
+      <p style={{ marginBottom: 14 }}>{feature.description}</p></>}
+      {assumptions.length && !own ? <><h4 className="insp-h">Inputs and assumptions</h4>
         <dl style={{ margin: "0 0 14px" }}>{assumptions.map((i) => <div key={i.key} style={{ marginBottom: 8 }}><dt style={{ color: "var(--text)", fontWeight: 500 }}>{i.label}</dt><dd style={{ margin: 0 }}>{i.help}</dd></div>)}</dl></> : null}
       {result.meta.research_caveats?.length ? <><h4 className="insp-h">Caveats</h4><ul style={{ paddingLeft: 18 }}>{result.meta.research_caveats.map((c) => <li key={c}>{c}</li>)}</ul></> : null}
     </aside>

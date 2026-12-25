@@ -72,6 +72,8 @@ export type LabConfig = {
    * also serves /<root>/verified/[id], with the id passed in. */
   specials?: Record<string, ComponentType<{ features: FeatureSpec[]; id?: string }>>;
   /** Exhibit titles that state the finding; null keeps the descriptive title. Labs that set it also number their exhibits. */
+  /** What a card says about how it was made, in place of the feature's own description. */
+  about?: (card: { item: Item; feature: FeatureSpec; result: FeatureResult }) => ReactNode;
   takeaway?: (featureId: string, key: string, view: string | undefined, result: FeatureResult) => string | null;
   /** Verb on the run button for a feature, e.g. "Train and test"; defaults to "Run study". */
   runLabel?: (featureId: string) => string;

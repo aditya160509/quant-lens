@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { ArrowLeftRight, CloudLightning, FlaskConical, Hourglass, Pencil, PieChart, ShieldCheck, SlidersHorizontal, TrendingUp } from "@/kit/icons";
 import { group, registerAlternates, registerLive, registerViews } from "@/modules/research/outputs/registry";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
@@ -6,7 +7,7 @@ import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
 import { useActive } from "./api";
 import { PORTFOLIO_BASE } from "./base";
-import { extraNow, SETTINGS, usePortfolioCard } from "./card";
+import { About, extraNow, SETTINGS, usePortfolioCard } from "./card";
 import { ContextBar } from "./ContextBar";
 import { MeasureSelect } from "./edit/Measures";
 import { Home } from "./home/Home";
@@ -39,6 +40,7 @@ registerViews({
   pfBacktest: B.BacktestLine, pfStats: B.StatsView, pfVerdict: B.VerdictView, pfRules: B.RulesView, pfTiming: B.TimingView, pfStartEnd: B.StartEnd, pfCosts: B.CostsView, pfTax: B.TaxView, pfMoney: B.MoneyView, pfSwitches: B.SwitchesView, pfSwitchLines: B.SwitchLines,
   pfPlan: L.PlanView, pfPlanOut: L.PlanOut, pfSpending: L.SpendingView, pfSpendRates: L.SpendRates, pfSaving: L.SavingView, pfPlanGuards: L.PlanGuards,
   pfNames: T.NamesView, pfNamesTable: T.NamesTable, pfNameLimits: T.NameLimits, pfTogether: T.TogetherView, pfCapacity: T.CapacityView, pfWithout: T.WithoutView, pfPaper: T.PaperView, pfPaperBy: T.PaperBy, pfStrategyOrders: T.StrategyOrders,
+  pfYardsticks: Q.Yardsticks, pfYardstickLines: Q.YardstickLines, pfLookInside: K.LookInside,
   pfSpread: N.SpreadView, pfInto: N.IntoView, pfBeats: N.BeatsView, pfContest: N.ContestView,
   pfCheck: G.CheckView, pfSchedule: G.ScheduleView, pfSale: G.SaleView, pfSaleWays: G.SaleWays, pfBuyBack: G.BuyBack, pfAccounts: G.AccountsView, pfAccountMix: G.AccountMix, pfConduct: G.ConductView, pfSellingDry: G.SellingDry,
   pfWhy: D.WhyView, pfHowFar: D.HowFar, pfWorlds: D.WorldsView, pfWorldWeights: D.WorldWeights, pfCopy: D.CopyView, pfCopyCount: D.CopyCount, pfCopyLine: D.CopyLine, pfSlide: D.Slide,
@@ -70,11 +72,11 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "holdings", label: "What made it", items: [put("added", "added", 12), put("sources", "sources", 5, { when: traded }), put("untouched", "untouched", 7, { when: traded }), put("lots", "lots", 12, { when: traded }), put("quilt", "quilt", 12), put("beside", "beside", 12)] },
     { id: "income", label: "Income", items: [put("income", "income", 7, { when: traded }), also("income_by", "income", 5, { when: traded })] },
     { id: "decisions", label: "Decisions", items: [put("trade_skill", "trade_skill", 6, { when: traded }), put("sizes", "sizes", 6, { when: traded }), also("trade_list", "trade_skill", 12, { when: traded }), put("conduct", "conduct", 12, { when: traded }), put("decisions", "decisions", 12)] },
-    { id: "benchmark", label: "Against the benchmark", items: [put("skill", "skill", 12), put("factors", "factors", 12, { when: has("factors") }), put("by_group", "by_group", 12), also("lead_line", "lead", 7), also("lead_holdings", "lead", 5), put("lead_phases", "lead", 12)] },
+    { id: "benchmark", label: "Against the benchmark", items: [put("yardsticks", "yardsticks", 7), also("yardstick_lines", "yardsticks", 5), put("skill", "skill", 12), put("factors", "factors", 12, { when: has("factors") }), put("by_group", "by_group", 12), also("lead_line", "lead", 7), also("lead_holdings", "lead", 5), put("lead_phases", "lead", 12)] },
     { id: "falls", label: "Falls", items: [also("under", "falls", 12), put("falls", "falls", 12), put("rolling", "rolling", 12)] },
   ] },
   pfrisk: { sections: [
-    { id: "causes", label: "What causes it", items: [put("risk_shares", "shares", 6), put("drivers", "drivers", 6), put("hidden", "hidden", 12), put("between", "between", 12)] },
+    { id: "causes", label: "What causes it", items: [put("risk_shares", "shares", 6), put("drivers", "drivers", 6), put("hidden", "hidden", 12), put("between", "between", 12), put("look_inside", "look_inside", 12)] },
     { id: "loss", label: "What you can lose", items: [put("loss_methods", "loss", 7), also("loss_line", "loss", 5), put("volatility_methods", "volatility", 7), also("volatility_line", "volatility", 5), put("fall_chance", "fall_chance", 12)] },
     { id: "together", label: "What moves together", items: [put("correlation", "correlation", 7), also("tail_holdings", "tail_correlation", 5), put("tail_correlation", "tail_correlation", 5), put("one_bet", "one_bet", 7), put("pair", "pair", 12)] },
     { id: "time", label: "Through time", items: [put("through", "through", 6), also("through_shares", "through", 6), put("scales", "scales", 12)] },
@@ -145,5 +147,6 @@ export const PORTFOLIO_LAB: LabConfig = {
   overview: { home: Home, intro: "", stages: [] },
   runLabel: () => "Run",
   useCard: usePortfolioCard,
+  about: (card) => createElement(About, card),
   signal: false,
 };

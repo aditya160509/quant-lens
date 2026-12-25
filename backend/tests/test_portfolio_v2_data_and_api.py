@@ -564,6 +564,98 @@ def test_money_by_date_and_portfolios_against_each_other(client):  # PF-243, PF-
     assert -1 <= joined["fit"]["correlation"] <= 1 and joined["fit"]["days"] > 60
 
 
+def _deal(ref: str, day: str, kind: str, n: float, price: float | None = None, **k) -> dict:
+    price = float(panel.prices([ref])[ref].loc[day]) if price is None else price
+    return {"date": day, "kind": kind, "ref": ref, "shares": n, "price": price, "amount": n * price, **k}
+
+
+def test_the_record_says_what_is_wrong_and_can_be_mended(client):  # PF-284
+    same = _deal("AAA", "2019-03-01", "buy", 10)
+    trades = [same, dict(same), _deal("BBB", "2019-04-01", "sell", 5), _deal("SPY", "2019-05-01", "buy", 1, 0.7 * float(panel.prices(["SPY"])["SPY"].loc["2019-05-01"])), {"date": "2019-02-01", "kind": "deposit", "amount": 100}]
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Wrong", "benchmark": "SPY", "trades": trades}).json()["id"]
+    see = lambda: client.get(f"{BASE}/portfolios/{pid}/problems").json()["problems"]
+    said = [q["what"] for q in see()]
+    assert "2 rows are the same" in said and "More BBB is sold than was held" in said and any("far from the market" in q for q in said) and "Cash falls below zero" in said
+    for _ in range(12):
+        left = [q for q in see() if q["fix"]]
+        if not left:
+            break
+        assert client.post(f"{BASE}/portfolios/{pid}/mend", json=left[0]["fix"]).status_code == 200
+    assert see() == []
+    doc = client.get(f"{BASE}/portfolios/{pid}").json()
+    assert next(h["shares"] for h in doc["holdings"] if h["ref"] == "AAA") == 10
+    assert client.post(f"{BASE}/portfolios/{pid}/mend", json={"do": "remove", "ids": ["none"]}).status_code == 422
+
+
+def test_what_companies_do_keeps_cost_and_days(client):  # PF-283
+    new = lambda: client.post(f"{BASE}/portfolios", json={"name": "Acts", "benchmark": "SPY", "trades": [_deal("AAA", "2019-03-01", "buy", 10, 50.0, account="Broker")]}).json()["id"]
+    lots = lambda pid: {(r["name"], r["account"]): r for r in client.post(f"{BASE}/ask/lots", json={"page": "performance", "payload": {"portfolio_id": pid}}).json()["tables"]["lots"]}
+    act = lambda pid, **k: client.post(f"{BASE}/portfolios/{pid}/happened", json={"ref": "AAA", "date": "2020-06-01", **k})
+    pid = new()
+    assert act(pid, kind="split", ratio=2).status_code == 200
+    row = lots(pid)["AAA", "Broker"]
+    assert row["shares"] == 20 and row["cost"] == pytest.approx(25) and row["bought"] == "2019-03-01"
+    pid = new()
+    act(pid, kind="merge", into="BBB", ratio=0.5, cash=3)
+    row = lots(pid)["BBB", "Broker"]
+    assert row["shares"] == 5 and row["cost"] == pytest.approx(100) and any(t["kind"] == "dividend" and t["amount"] == 30 for t in client.get(f"{BASE}/portfolios/{pid}").json()["trades"])
+    pid = new()
+    act(pid, kind="spin", into="BBB", ratio=0.2, part=0.3)
+    got = lots(pid)
+    assert got["AAA", "Broker"]["cost"] == pytest.approx(35) and got["BBB", "Broker"]["shares"] == 2 and got["BBB", "Broker"]["cost"] == pytest.approx(75) and got["BBB", "Broker"]["bought"] == "2019-03-01"  # 10 x 35 + 2 x 75 = 500
+    pid = new()
+    act(pid, kind="move", account="Broker", to="Pension", shares=4)
+    got = lots(pid)
+    assert got["AAA", "Pension"]["shares"] == pytest.approx(4) and got["AAA", "Broker"]["shares"] == pytest.approx(6) and got["AAA", "Pension"]["cost"] == pytest.approx(50)
+    assert act(pid, kind="merge", into="NOPE").status_code == 422
+
+
+def test_undo_bring_back_and_any_past_day(client):  # PF-208
+    pid = _make(client)["id"]
+    first = client.get(f"{BASE}/portfolios/{pid}").json()
+    client.put(f"{BASE}/portfolios/{pid}", json={**first, "name": "Second"})
+    client.put(f"{BASE}/portfolios/{pid}", json={**first, "name": "Third"})
+    name = lambda r: r.json()["name"]
+    assert client.get(f"{BASE}/portfolios/{pid}/steps").json() == {"undo": 2, "redo": 0}
+    assert name(client.post(f"{BASE}/portfolios/{pid}/undo")) == "Second" and name(client.post(f"{BASE}/portfolios/{pid}/undo")) == first["name"]
+    assert client.post(f"{BASE}/portfolios/{pid}/undo").status_code == 422
+    assert name(client.post(f"{BASE}/portfolios/{pid}/redo")) == "Second" and client.get(f"{BASE}/portfolios/{pid}/steps").json() == {"undo": 1, "redo": 1}
+    client.put(f"{BASE}/portfolios/{pid}", json={**first, "name": "Fourth"})
+    assert client.post(f"{BASE}/portfolios/{pid}/redo").status_code == 422  # a new change ends what could be brought back
+    p = panel.prices(["AAA"])["AAA"]
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Then", "benchmark": "SPY", "trades": [_deal("AAA", "2019-03-01", "buy", 10), _deal("AAA", "2021-03-01", "buy", 5)]}).json()["id"]
+    look = client.get(f"{BASE}/portfolios/{pid}/overview", params={"as_of": "2020-06-01"}).json()
+    assert next(c["value"] for c in look["summary_cards"] if c["key"] == "value") == pytest.approx(10 * p.loc["2020-06-01"], rel=1e-6)
+    assert look["tables"]["value_line"][-1]["date"] == "2020-06-01" and look["meta"]["as_of"] == "2020-06-01"
+    assert client.get(f"{BASE}/portfolios/{pid}/overview", params={"as_of": "2018-06-01"}).status_code == 422
+
+
+def test_benchmarks_funds_inside_and_attribution_your_way(client):  # PF-204, PF-213, PF-280, PF-299
+    held = [{"ref": "AAA", "shares": 10, "group": "Shares", "target": 0.4}, {"ref": "SPY", "shares": 400, "group": "Shares", "target": 0.3}, {"ref": "AGG", "shares": 20, "group": "Bonds", "target": 0.3}]
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Ways", "benchmark": "SPY", "holdings": held}).json()["id"]
+    ask = lambda card, page="performance", **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o}).json()
+    rows = {r["name"]: r for r in ask("yardsticks", list="SPY, 60 SPY 40 AGG, 5%, cash + 2, Ways")["tables"]["yardsticks"]}
+    assert rows["5% a year"]["yearly"] == pytest.approx(0.05) and rows["5% a year"]["volatility"] == pytest.approx(0, abs=1e-9) and set(rows) == {"Portfolio", "SPY", "60 SPY, 40 AGG", "5% a year", "Cash plus 2.0%", "Ways"}
+    assert "No prices" in ask("yardsticks", list="NOPE")["detail"]
+    for level in ("group", "name", "both"):
+        for formula in ("fachler", "beebower"):
+            whole = {}
+            for join in ("carino", "menchero"):
+                d = ask("by_group", level=level, formula=formula, join=join)["detail"]["by_group"]
+                whole[join] = d["allocation"] + d["selection"] + d["interaction"]
+                if formula == "fachler":
+                    assert whole[join] == pytest.approx(d["portfolio"] - d["plan"], abs=1e-6)
+    try:
+        client.put(f"{BASE}/inside/SPY", json={"text": "AAA 10\nSome Other Co 5.5\nBBB 2%"})
+        got = ask("look_inside", "risk")
+        by, w = {r["name"]: r for r in got["tables"]["look_inside"]}, {f["name"]: f["weight"] for f in got["detail"]["look_inside"]["funds"]}
+        assert by["AAA"]["total"] == pytest.approx(w["AAA"] + 0.1 * w["SPY"]) and by["Some Other Co"]["through"] == pytest.approx(0.055 * w["SPY"]) and "SPY" not in by
+        assert client.put(f"{BASE}/inside/SPY", json={"text": "AAA 80\nBBB 70"}).status_code == 422
+    finally:
+        client.put(f"{BASE}/inside/SPY", json={"text": ""})
+    assert all(o["how"].endswith(".") and len(o["how"]) > 20 for f in client.get(f"{BASE}/features").json()["features"] for o in f["outputs"])
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]

@@ -404,6 +404,30 @@ def made_line(ref: str, *, times: float = 1.0, fee: float = 0.0, borrow: float =
     return out
 
 
+def set_inside(ref: str, text: str) -> dict[str, dict[str, float]]:
+    """What a fund holds, as pasted from its page: a name and a share on each line. What is missing from 100% stays unnamed."""
+    kept = store.kv("inside") or {}
+    kept.pop(ref, None)
+    if text.strip():
+        got: dict[str, float] = {}
+        for row in importer.cells(text):
+            cells = [str(x).strip() for x in row if str(x).strip()]
+            size = next((v for x in reversed(cells) if (v := importer.number(x)) is not None), None)
+            words = " ".join(x for x in cells if importer.number(x) is None)
+            if size is None or not words:
+                continue
+            name = panel.data_loader.normalize_symbol(words.upper()) if panel.data_loader.normalize_symbol(words.upper()) in panel.known() else words[:60]
+            got[name] = got.get(name, 0.0) + size
+        if not got:
+            raise ValueError("Give a name and a share on each line, for example: AAPL 7.1")
+        total = sum(got.values())
+        scale = 100.0 if total > 1.5 else 1.0
+        if total / scale > 1.02:
+            raise ValueError(f"These add up to {total / scale:.0%}")
+        kept[ref] = {k: v / scale for k, v in got.items()}
+    return store.kv("inside", kept)
+
+
 def set_view(pid: str, ref: str, view: store.View | None) -> dict[str, Any]:
     """Write down, change or forget what the reader expects of a holding. The day and the price are the last ones known here."""
     doc = Portfolio(**store.get(pid))

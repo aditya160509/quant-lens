@@ -288,6 +288,43 @@ def saved(pid: str) -> dict[str, Any]:
     return out
 
 
+def as_of(pid: str, day: str) -> Book:
+    """The portfolio as it stood at the close of a day, with nothing known of what came after: from the trades up to then, or the version saved then."""
+    try:
+        end = pd.Timestamp(day)
+    except ValueError:
+        raise ValueError("Give the day as 2020-03-31") from None
+    doc = saved(pid)
+    key = ("as of", pid, doc["updated"], data_loader.source_version(), str(end.date()))
+    if key in _BOOKS:
+        return _BOOKS[key]
+    if doc["trades"]:
+        mine = [store.Trade(**t) for t in doc["trades"] if pd.Timestamp(t["date"]) <= end]
+        if not mine:
+            raise ValueError(f"The record begins on {min(str(t['date']) for t in doc['trades'])}")
+        p = prices(list(dict.fromkeys(t.ref for t in mine if t.ref)))
+        got = ledger.replay(mine, p[p.index <= end])
+        was = {(h["ref"], h["account"]): h for h in doc["holdings"]} | {(h["ref"], ""): h for h in doc["holdings"]}
+        size: dict[tuple[str, str], list[float]] = {}
+        for x in got.open_lots:
+            q = size.setdefault((x.ref, x.account), [0.0, 0.0])
+            q[0] += x.shares
+            q[1] += x.shares * x.cost
+        if not size:
+            raise ValueError("Nothing was held on that day")
+        rows = [store.Holding(ref=r, account=a, shares=n, cost=paid / n, group=(was.get((r, a)) or was.get((r, "")) or {}).get("group", ""), target=(was.get((r, a)) or was.get((r, "")) or {}).get("target")) for (r, a), (n, paid) in size.items()]
+        whole = store.Portfolio(**{**doc, "holdings": rows, "trades": mine, "cash": float(got.cash[-1]) if got.own_cash else 0.0, "cash_target": None, "paper": None})
+    else:
+        old = store.version(pid.partition("@")[0], end.timestamp() + 86400)
+        if old is None:
+            raise ValueError("No version of this portfolio is kept from that day. With trades, any day can be shown")
+        whole = store.Portfolio(**old)
+    _BOOKS[key] = build(whole, pid, doc["updated"], end)
+    while len(_BOOKS) > 128:
+        _BOOKS.popitem(last=False)
+    return _BOOKS[key]
+
+
 def typed_weights(text: str) -> dict[str, float]:
     """Weights sent as JSON, a share of the money for each ref."""
     try:
@@ -403,12 +440,16 @@ def book(pid: str) -> Book:
     return _BOOKS[key]
 
 
-def build(doc: store.Portfolio, pid: str = "", updated: float = 0.0) -> Book:
+def build(doc: store.Portfolio, pid: str = "", updated: float = 0.0, end: pd.Timestamp | None = None) -> Book:
     live = [h for h in doc.holdings if not h.off]
     if not live:
         raise ValueError("Add a holding first")
     refs = list(dict.fromkeys(h.ref for h in live))
     p = prices([*refs, doc.benchmark], (f"p:{pid.partition('@')[0]}",) if pid else ())
+    if end is not None:
+        p = p[p.index <= end]
+        if len(p) < 3:
+            raise ValueError("There are no prices yet on that day")
     each, value = weights_of(doc, p)
     sector = data_loader.sectors()
     w = np.zeros(len(refs))

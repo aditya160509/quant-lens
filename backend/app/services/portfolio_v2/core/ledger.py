@@ -102,7 +102,7 @@ def replay(trades: list[Trade], prices: pd.DataFrame) -> Replay:
         if t.kind in ("buy", "open") and j is not None:
             units[k, j] += shares
             spent[k, j] += shares * price
-            open_lots.append(Lot(t.ref, t.account, pd.Timestamp(t.date), shares, price + (t.fee / shares if shares else 0) if t.cost is None else t.cost / t.split))
+            open_lots.append(Lot(t.ref, t.account, pd.Timestamp(t.since or t.date), shares, price + (t.fee / shares if shares else 0) if t.cost is None else t.cost / t.split))
             if t.kind == "open":
                 outside[k] += shares * price
                 moved[k] += shares * price  # these shares arrive without cash

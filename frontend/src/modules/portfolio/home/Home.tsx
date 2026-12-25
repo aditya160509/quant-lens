@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Sigma, SlidersHorizontal, ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
+import { Redo2, Sigma, Undo2, SlidersHorizontal, ClipboardPaste, Copy, Download, MoreHorizontal, Pencil, Trash2 } from "@/kit/icons";
 import { ChartScope } from "@/charts/ChartScope";
 import { KpiStrip } from "@/kit/KpiStrip";
 import { useCardSync } from "@/modules/research/cardSync";
@@ -47,6 +47,8 @@ function One({ features }: { features: FeatureSpec[] }) {
           <button type="button" className="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 200, y: r.bottom + 6 }); }}><MoreHorizontal size={15} /></button></span></header>
       <PopMenu at={menu} onClose={() => setMenu(null)} width={200}>
         {card?.parent ? null : <MenuItem icon={<Copy size={13} />} onClick={() => { if (id && card) void act.copy(id, `${card.name} copy`.slice(0, 80)); }}>Make a copy</MenuItem>}
+        <MenuItem icon={<Undo2 size={13} />} hint="Ctrl Z" onClick={() => { if (id) void act.undo(id); }}>Undo the last change</MenuItem>
+        <MenuItem icon={<Redo2 size={13} />} hint="Ctrl Shift Z" onClick={() => { if (id) void act.redo(id); }}>Bring it back</MenuItem>
         <MenuItem icon={<Download size={13} />} onClick={() => location.assign(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
         <MenuItem icon={<Sigma size={13} />} onClick={() => open({ kind: "measures" })}>Your measures</MenuItem>
         <MenuItem icon={<SlidersHorizontal size={13} />} onClick={() => open({ kind: "line" })}>Change a line before use</MenuItem>

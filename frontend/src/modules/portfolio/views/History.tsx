@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { StackedArea } from "@/charts/StackedArea";
 import { TimeSeries } from "@/charts/TimeSeries";
+import { X } from "@/kit/icons";
 import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
-import { useOptions } from "../card";
+import { metaOf, useOptions } from "../card";
 import { said } from "../edit/Measures";
 import { Box } from "./Moves";
 import { Card, day, dollars, f2, found, gained, Grid, Leads, pct, Pick, pts, Say, shades, signed, tone, type Row } from "./parts";
@@ -96,3 +97,21 @@ export function IncomeView({ rows, result }: ViewProps) {
   </> : null}</Card>;
 }
 export const IncomeBy = ({ rows, result, spec }: ViewProps) => <Card result={result} card="income">{() => <Grid rows={rows} fields={spec?.fields} cols={["name", { key: "year", write: dollars }, { key: "on_cost", write: (v) => (isNum(v) ? pct(v, 1) : "") }, { key: "on_value", write: (v) => (isNum(v) ? pct(v, 1) : "") }, { key: "all", write: gained }]} />}</Card>;
+
+/** Up to ten benchmarks at once: tickers, blends, cash with a spread, a rate a year or a portfolio of the reader's own. */
+export function Yardsticks({ rows, result, spec }: ViewProps) {
+  const [, set] = useOptions("yardsticks", result), d = found<{ asked: string[]; from: string; beat: number; of: number }>(result, "yardsticks"), [text, setText] = useState(""), why = metaOf(result).refused.yardsticks;
+  const put = (list: string[]) => set({ list: list.join(", ") }), add = () => { const t = text.replace(/,/g, " ").trim(); if (t && d) put([...d.asked, t].slice(0, 10)); setText(""); };
+  if (why) return <div className="pf-none"><Say>{why}</Say><button type="button" className="btn sm" onClick={() => set({ list: "" })}>Start again</button></div>;
+  return <Card result={result} card="yardsticks">{() => d ? <>
+    <Leads items={[[`${d.beat} of ${d.of}`, `Beaten since ${day(d.from)}`]]} />
+    <Grid rows={rows} fields={spec?.fields} on={(r) => r.own === true} cols={["name", { key: "yearly", write: (v) => pct(v, 1) }, { key: "volatility", write: (v) => pct(v, 1) }, "sharpe", { key: "fall", write: (v) => pct(v, 0) }, { key: "apart", tone: true, write: (v) => (isNum(v) ? pts(v) : "") }, { key: "tracking", write: (v) => (isNum(v) ? pct(v, 1) : "") }]} />
+    <div className="pf-foot">{d.asked.map((a, i) => <button key={`${a}${i}`} type="button" className="pf-tick" aria-label={`Remove ${a}`} onClick={() => put(d.asked.filter((_, k) => k !== i))}>{a}<X size={11} /></button>)}
+      <form onSubmit={(e) => { e.preventDefault(); add(); }}><input className="input sm" aria-label="Add a benchmark" placeholder="60 SPY 40 AGG, cash + 2, 5%" value={text} onChange={(e) => setText(e.target.value)} /></form></div>
+  </> : null}</Card>;
+}
+export function YardstickLines({ rows, result }: ViewProps) {
+  const names = [...new Set(rows.map((r) => String(r.name)))], by = new Map<string, Row>(), color = shades(names.filter((n) => n !== "Portfolio"));
+  rows.forEach((r) => { const x = by.get(String(r.date)) ?? { date: r.date }; x[String(r.name)] = r.value; by.set(String(r.date), x); });
+  return <Card result={result} card="yardsticks">{() => <TimeSeries data={[...by.values()]} height={300} log format={(v) => `${v.toFixed(1)}×`} series={[...names.filter((n) => n !== "Portfolio"), "Portfolio"].map((n) => ({ key: n, label: n, color: n === "Portfolio" ? "var(--text)" : color[n], width: n === "Portfolio" ? 2.25 : 1.4 }))} />}</Card>;
+}

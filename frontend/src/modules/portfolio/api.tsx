@@ -63,6 +63,11 @@ export function useDo() {
     fresh, save,
     create: async (doc: Doc, say = "Portfolio saved") => { const p = await wrap(call<Saved>("POST", "/portfolios", doc), say); if (p) setActive(p.id); return p; },
     view: (id: string, ref: string, view: View | null) => wrap(call<Saved>("PUT", `/portfolios/${id}/views/${encodeURIComponent(ref)}`, view)),
+    inside: (ref: string, text: string) => wrap(call("PUT", `/inside/${encodeURIComponent(ref)}`, { text }), "Saved"),
+    undo: (id: string) => wrap(call<Saved>("POST", `/portfolios/${wholeOf(id)}/undo`), "Undone"),
+    redo: (id: string) => wrap(call<Saved>("POST", `/portfolios/${wholeOf(id)}/redo`), "Brought back"),
+    mend: (id: string, fix: unknown) => wrap(call<Saved>("POST", `/portfolios/${id}/mend`, fix), "Mended"),
+    happened: (id: string, body: unknown) => wrap(call<Saved>("POST", `/portfolios/${id}/happened`, body), "Recorded"),
     decide: (id: string, text: string) => wrap(call<Saved>("POST", `/portfolios/${id}/decisions`, { text }), "Written down"),
     undecide: (id: string, did: string) => wrap(call<Saved>("DELETE", `/portfolios/${id}/decisions/${did}`)),
     /** Save, and offer the way back. */

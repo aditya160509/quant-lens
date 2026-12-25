@@ -154,3 +154,31 @@ def between(c: Ctx, o: dict) -> Answer:
     a.detail = {"from": str(dates[lo - 1 if lo else 0].date()), "to": str(dates[hi - 1].date()), "days": hi - lo, "result": total, "money": total * c.book.value, "market": sum(q["market"] for q in rows), "own": sum(q["own"] for q in rows), "market_move": market}
     return a
 
+
+
+@card("risk", "look_inside", {"look_inside": out("Inside your funds", "pfLookInside", name=("Company", TEXT, "group"), direct=("Held directly", PCT, "was"), through=("Through funds", PCT, "value"), total=("In all", PCT, "value"), money=("Money", MONEY, "value"), funds=("Found in", TEXT, "group"))},
+      (Opt("smallest", "Leave out below", 0.001, 0, 0.1, 0.0005, kind="share"),))
+def look_inside(c: Ctx, o: dict) -> Answer:
+    """What each fund holds is your own list. A company's share is its share of the fund times the fund's share of the portfolio, added to what is held directly."""
+    from ..core import store
+
+    a, b = Answer(), c.book
+    lists = store.kv("inside") or {}
+    rows: dict[str, dict] = {}
+    known = 0.0
+    for r, name, w in zip(b.refs, b.names, b.weights, strict=True):
+        if r in lists:
+            for q, share in lists[r].items():
+                row = rows.setdefault(q, {"direct": 0.0, "through": 0.0, "funds": []})
+                row["through"] += float(w) * share
+                row["funds"].append(f"{name} {share:.1%}")
+                known += float(w) * share
+        else:
+            row = rows.setdefault(r, {"direct": 0.0, "through": 0.0, "funds": []})
+            row["direct"] += float(w)
+    funds = [{"ref": r, "name": n, "weight": float(w), "named": sum(lists.get(r, {}).values()), "count": len(lists.get(r, {}))} for r, n, w in zip(b.refs, b.names, b.weights, strict=True)]
+    listed = [{"ref": k, "name": panel.label(k) if k in panel.known() else k, "direct": v["direct"], "through": v["through"], "total": v["direct"] + v["through"], "money": (v["direct"] + v["through"]) * b.value, "funds": ", ".join(v["funds"])} for k, v in rows.items()]
+    a.tables["look_inside"] = sorted((q for q in listed if abs(q["total"]) >= o["smallest"]), key=lambda q: -abs(q["total"]))[:300]
+    both = [q for q in listed if q["direct"] > 0 and q["through"] > 0 or q["funds"].count(",") > 0]
+    a.detail = {"funds": funds, "lists": {r: "\n".join(f"{panel.label(k) if k in panel.known() else k} {v * 100:g}" for k, v in lists[r].items()) for r in b.refs if r in lists}, "known": known, "twice": len(both), "largest": a.tables["look_inside"][0]["name"] if a.tables["look_inside"] else None}
+    return a

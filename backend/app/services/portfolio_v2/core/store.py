@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS portfolios (id TEXT PRIMARY KEY, name TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS series (id TEXT PRIMARY KEY, name TEXT NOT NULL, doc TEXT NOT NULL, created REAL);
 CREATE TABLE IF NOT EXISTS tries (portfolio TEXT, hash TEXT, sharpe REAL, at REAL, PRIMARY KEY (portfolio, hash));
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY AUTOINCREMENT, portfolio TEXT, doc TEXT, at REAL);
+CREATE INDEX IF NOT EXISTS history_of ON history (portfolio, id);
 """
 TRASH_DAYS = 30
 KINDS = ("buy", "sell", "dividend", "interest", "deposit", "withdraw", "fee", "tax", "open")
@@ -60,6 +62,7 @@ class Trade(_Model):
     fee: float = Field(0, ge=0, le=1e9)
     split: float = Field(1, gt=0, le=1000)  # shares today for each share then
     cost: float | None = Field(None, ge=0, le=1e9)  # paid for each share that was already held when the record opens
+    since: date | None = None  # when the shares were first bought, where that is not the day of this row
     account: str = Field("", max_length=60)
 
 
@@ -193,16 +196,66 @@ def create(doc: Portfolio, pid: str = "") -> dict[str, Any]:
     return get(pid)
 
 
-def save(pid: str, doc: Portfolio, seen: float | None = None) -> dict[str, Any]:
+KEPT = 100  # versions of each portfolio
+
+
+def save(pid: str, doc: Portfolio, seen: float | None = None, step: str = "") -> dict[str, Any]:
     """Replace a portfolio. `seen` is the `updated` the caller started from; a newer one is refused."""
     with db() as con:
-        r = con.execute("SELECT updated FROM portfolios WHERE id = ?", (pid,)).fetchone()
+        r = con.execute("SELECT updated, doc FROM portfolios WHERE id = ?", (pid,)).fetchone()
         if r is None:
             raise KeyError("No such portfolio")
         if seen is not None and abs(r["updated"] - seen) > 1e-3:
             raise Changed("This portfolio was changed somewhere else. Reload it first.")
+        text = doc.model_dump_json()
+        if text != r["doc"] and step != "undo":
+            con.execute("INSERT INTO history (portfolio, doc, at) VALUES (?,?,?)", (pid, r["doc"], r["updated"]))
+            con.execute("DELETE FROM history WHERE portfolio = ? AND id NOT IN (SELECT id FROM history WHERE portfolio = ? ORDER BY id DESC LIMIT ?)", (pid, pid, KEPT))
+        if step == "":
+            con.execute("DELETE FROM kv WHERE key = ?", (f"undone:{pid}",))
         con.execute("UPDATE portfolios SET name = ?, doc = ?, updated = ? WHERE id = ?", (doc.name, doc.model_dump_json(), max(time.time(), r["updated"] + 0.01), pid))
     return get(pid)
+
+
+def undo(pid: str) -> dict[str, Any]:
+    """Back to the version before the last change. The one left can be brought back with `redo` until something else is saved."""
+    with db() as con:
+        r = con.execute("SELECT * FROM history WHERE portfolio = ? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
+        now = con.execute("SELECT doc FROM portfolios WHERE id = ?", (pid,)).fetchone()
+        if now is None:
+            raise KeyError("No such portfolio")
+        if r is None:
+            raise ValueError("There is nothing to undo")
+        con.execute("DELETE FROM history WHERE id = ?", (r["id"],))
+    left = kv(f"undone:{pid}") or []
+    kv(f"undone:{pid}", [*left, json.loads(now["doc"])][-KEPT:])
+    return save(pid, Portfolio(**json.loads(r["doc"])), step="undo")
+
+
+def redo(pid: str) -> dict[str, Any]:
+    left = kv(f"undone:{pid}") or []
+    if not left:
+        raise ValueError("There is nothing to bring back")
+    got = save(pid, Portfolio(**left[-1]), step="redo")
+    kv(f"undone:{pid}", left[:-1])
+    return got
+
+
+def steps(pid: str) -> dict[str, int]:
+    """How many changes can be undone, and how many brought back."""
+    with db() as con:
+        n = con.execute("SELECT COUNT(*) AS n FROM history WHERE portfolio = ?", (pid,)).fetchone()["n"]
+    return {"undo": n, "redo": len(kv(f"undone:{pid}") or [])}
+
+
+def version(pid: str, at: float) -> dict[str, Any] | None:
+    """The portfolio as it was saved at a moment, or None before the first version still kept."""
+    with db() as con:
+        now = con.execute("SELECT * FROM portfolios WHERE id = ?", (pid,)).fetchone()
+        if now is not None and now["updated"] <= at:
+            return json.loads(now["doc"])
+        r = con.execute("SELECT doc FROM history WHERE portfolio = ? AND at <= ? ORDER BY id DESC LIMIT 1", (pid, at)).fetchone()
+    return json.loads(r["doc"]) if r else None
 
 
 def trash(pid: str, back: bool = False) -> None:

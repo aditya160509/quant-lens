@@ -119,6 +119,8 @@ def _group_of(c: Ctx, refs: list[str]) -> list[str]:
 def _recorded(c: Ctx) -> Track:
     refs = list(dict.fromkeys(t.ref for t in c.book.doc.trades if t.ref))
     p = panel.prices(refs or c.book.refs)
+    if c.payload.get("as_of"):
+        p = p[p.index <= pd.Timestamp(str(c.payload["as_of"]))]
     got = ledger.replay(c.book.doc.trades, p)
     at = c.book.dates.get_indexer(got.dates)
     bench, cash = (np.where(at >= 0, x[np.maximum(at, 0)], 0.0) for x in (c.book.benchmark, c.book.cash))

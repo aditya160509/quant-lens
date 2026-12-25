@@ -26,6 +26,7 @@ from . import (
 )
 from . import risk as risk_page
 from .base import CARDS, INPUTS, Ctx, answer, clean
+from .how import HOW
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
     "overview": ("Overview", "How is my portfolio, and what should I do?", lambda c, d: c.book.doc.name),
@@ -75,13 +76,18 @@ def page_of(fid: str) -> str:
     return page
 
 
+def how_of(key: str) -> str:
+    """In a few words, how a card gets its numbers."""
+    return HOW.get(key) or " ".join((CARDS[key].run.__doc__ or "").split()).replace("`", "")
+
+
 def manifest() -> list[dict[str, Any]]:
     out = []
     for page, (name, question, _) in PAGES.items():
         cards = [k for k in CARDS.values() if k.page == page]
         out.append({
             "id": feature_id(page), "name": name, "description": question, "inputs": [i.shown() for i in INPUTS[page]],
-            "outputs": [{"key": key, "title": o.title, "source": "tables", "render": o.render, "fields": {f: {"label": a, "unit": u, "part": p} for f, (a, u, p) in o.fields.items()}} for k in cards for key, o in k.outputs.items()],
+            "outputs": [{"key": key, "title": o.title, "source": "tables", "render": o.render, "how": how_of(k.key), "fields": {f: {"label": a, "unit": u, "part": p} for f, (a, u, p) in o.fields.items()}} for k in cards for key, o in k.outputs.items()],
             "settings": {k.key: [o.shown({}) for o in k.opts] for k in cards if k.opts},
         })
     return out
