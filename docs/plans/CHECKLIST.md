@@ -87,7 +87,7 @@ Tick items here only. The plan is in [PLAN.md](PLAN.md).
 
 ## Step 4: Volatility
 - [ ] Redo product review against the feature rule (listed under Planning)
-- [ ] Build: see [VOLATILITY_CHECKLIST.md](VOLATILITY_CHECKLIST.md); ship and tag `volatility-v1`
+- [ ] Build: see [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md); ship and tag `volatility-v1`
 
 ## Step 5: PCA
 Merged into Factors as a section (2026-11-17). See Step 3.

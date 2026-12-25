@@ -292,7 +292,7 @@ Spec: `../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md`. About 5 to 7 session
 
 #### 4a. Volatility checklist and order
 
-Build list: [VOLATILITY_CHECKLIST.md](VOLATILITY_CHECKLIST.md), 10 batches, 23 items. Its review is due to be redone against the feature rule, so the list is provisional. Order: Clean, Workspace, Estimators and Forecast, Regime, Cross-asset and stress, Risk premium, Budget, Trust, Consolidate, Ship.
+Build list: [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md), which replaces this step (2026-12-25). What follows is the old plan, 10 batches, 23 items. Its review is due to be redone against the feature rule, so the list is provisional. Order: Clean, Workspace, Estimators and Forecast, Regime, Cross-asset and stress, Risk premium, Budget, Trust, Consolidate, Ship.
 
 - **Needs Screener:** the kit and universe picker.
 - **Owns:** the regime kernel (Batch 4) and the DCC. Factors Batch 4 and PCA contagion reuse them.

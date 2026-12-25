@@ -132,7 +132,7 @@ These print on every result (checklist, Batch 10 and Trust batch):
 
 ## 8. Build checklist (E easy, M medium, H hard)
 
-The list lives in `docs/plans/VOLATILITY_CHECKLIST.md`. Summary of the changes this review makes to it:
+The list lives in `docs/plans/archive/VOLATILITY_CHECKLIST.md`, replaced by `docs/plans/FEATURES_VOLATILITY.md`. Summary of the changes this review makes to it:
 
 - Step 1 (clean) is partly done in code. Hero literals and stale keys are gone. The test run is still open.
 - Step 2 (remove literals) is done in code except the `asset` alias and display-only controls, which need a frontend read.
