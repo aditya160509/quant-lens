@@ -126,3 +126,34 @@ def hedge(r: np.ndarray, funds: dict[str, np.ndarray], cash: np.ndarray, most: f
         out.append({"fund": name, "size": h, "cut_before": 1 - min(first) / tail(r[:half], confidence)[1], "cut_after": 1 - tail(seen, confidence)[1] / tail(base, confidence)[1],
                     "return_change": float((seen.mean() - base.mean()) * 252), "fall_without": fall(base), "fall_with": fall(seen), "vol_without": float(base.std() * YEAR), "vol_with": float(seen.std() * YEAR)})
     return sorted(out, key=lambda x: -x["cut_after"])
+
+
+def futures(result: float, sd: float, days: int, swings: float = 1.0, back: float = 0.0, back_days: int = 0, paths: int = 4000, seed: int = 7) -> np.ndarray:
+    """Values of a mix, from 1, on the way to a scenario: `result` is the average end after `days`, `sd` its usual daily swing, `swings` how many times as wild it gets.
+
+    Then a `back` share of the fall is won back over `back_days` at the usual swing. Days have fat tails (Student t, 5 degrees of freedom)."""
+    rng = np.random.default_rng(seed)
+    end = 1 + max(result, -0.9999)
+    after = end + back * (1 - end)
+    drift = np.r_[np.full(days, end ** (1 / days) - 1), np.full(back_days, (after / end) ** (1 / max(back_days, 1)) - 1)]
+    size = np.r_[np.full(days, sd * swings), np.full(back_days, sd)]
+    noise = rng.standard_t(5, (paths // 2, days + back_days)) * np.sqrt(3 / 5)
+    moves = drift + np.vstack([noise, -noise]) * size  # each draw and its mirror, so that the average is the scenario itself
+    return np.column_stack([np.ones(len(moves)), np.cumprod(1 + np.maximum(moves, -0.95), axis=1)])
+
+
+def falls_of(r: np.ndarray, dates: pd.DatetimeIndex, size: float) -> list[tuple[str, str, float]]:
+    """Every fall of at least `size` from a high to the low before the next high: (day of the high, day of the low, depth)."""
+    v = np.r_[1.0, np.cumprod(1 + np.nan_to_num(r))]
+    days = [dates[0], *dates]
+    out, top, low = [], 0, 0
+    for t in range(1, len(v)):
+        if v[t] >= v[top]:
+            if v[low] / v[top] - 1 <= -size:
+                out.append((str(days[top].date()), str(days[low].date()), float(v[low] / v[top] - 1)))
+            top = low = t
+        elif v[t] < v[low]:
+            low = t
+    if v[low] / v[top] - 1 <= -size:
+        out.append((str(days[top].date()), str(days[low].date()), float(v[low] / v[top] - 1)))
+    return out

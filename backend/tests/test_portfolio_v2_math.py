@@ -765,3 +765,15 @@ def test_figures_of_many_mixes_are_those_of_each(x):
         one = compare.summary(x[:, j], cash)
         for k, v in many.items():
             assert v[j] == pytest.approx(one[k], rel=1e-9)
+
+
+def test_futures_average_the_scenario_and_falls_are_found_by_hand():  # PF-266, PF-268
+    v = stress.futures(-0.3, 0.01, 60, 2.0, 0.5, 40, paths=20_000)
+    assert v[:, 60].mean() == pytest.approx(0.7, abs=0.004) and v[:, -1].mean() == pytest.approx(0.85, abs=0.006)
+    assert np.std(v[:, 60]) == pytest.approx(0.7 * 0.02 * np.sqrt(60), rel=0.08) and (v > 0).all()
+    days = pd.bdate_range("2024-01-01", periods=8)
+    r = np.array([0.1, -0.1, -0.1, 0.05, 0.3, -0.05, 0.1, -0.2])
+    got = stress.falls_of(r, days, 0.1)
+    assert [(a, b) for a, b, _ in got] == [(str(days[0].date()), str(days[2].date())), (str(days[6].date()), str(days[7].date()))]
+    assert [d for *_, d in got] == pytest.approx([-0.19, -0.2])
+    assert len(stress.falls_of(r, days, 0.04)) == 3

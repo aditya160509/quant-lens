@@ -241,6 +241,33 @@ def test_own_rules_equal_the_built_in_one_and_do_not_know_what_comes_next(client
     assert ask("random", {"runs": 200, "drawn": "weights"}, early="estimate").status_code in (200, 422)
 
 
+def test_causes_and_scenarios_add_up(client):  # PF-257 to PF-259, PF-264, PF-266 to PF-269
+    pid = _make(client, cash=0)["id"]
+    ask = lambda page, card, **options: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": options})
+    own = ask("risk", "drivers", by="own", own="SPY, TLT less AGG").json()
+    assert {r["driver"] for r in own["tables"]["drivers"]} == {"SPY", "TLT less AGG"} and sum(r["share"] for r in own["tables"]["drivers"]) == pytest.approx(own["detail"]["drivers"]["explained"])
+    assert ask("risk", "drivers", by="own", own="NOPE").status_code == 422
+    hedge = ask("risk", "neutral", own="SPY").json()
+    before, after = (hedge["tables"]["neutral_drivers"][0][k] for k in ("before", "after"))
+    assert before > 0.4 and abs(after) < 0.12 and hedge["detail"]["neutral"]["hedged"]["volatility"] < hedge["detail"]["neutral"]["plain"]["volatility"]
+    under = ask("risk", "hidden", count=4).json()
+    assert sum(r["of"] for r in under["tables"]["hidden"]) == pytest.approx(1) and "SPY" in under["tables"]["hidden"][0]["like"]
+    lost = ask("risk", "between", start="2020-01-02", end="2020-12-31").json()
+    assert sum(r["part"] for r in lost["tables"]["between"]) == pytest.approx(lost["detail"]["between"]["result"]) and lost["detail"]["between"]["market"] + lost["detail"]["between"]["own"] == pytest.approx(lost["detail"]["between"]["result"])
+    assert ask("risk", "between", start="soon").status_code == 422 and ask("risk", "pair", first="AAA", second="SPY", what="beta").json()["detail"]["pair"]["now"] == pytest.approx(1, abs=0.4)
+    falls = ask("stress", "replay", size=0.05).json()
+    two = [r for r in falls["tables"]["replay"]][:2]
+    both = ask("stress", "replay", size=0.05, chain=",".join(r["start"] for r in two)).json()["detail"]["replay"]
+    assert 1 + both["end"] == pytest.approx((1 + two[0]["portfolio"]) * (1 + two[1]["portfolio"])) and len(both["chain"]) == 2
+    mine = ask("stress", "replay", start="2020-01-02", end="2020-12-31").json()["tables"]["replay"][0]
+    assert mine["stretch"] == "Your stretch" and mine["portfolio"] == pytest.approx(lost["detail"]["between"]["result"], abs=0.02)
+    all_ = {r["name"]: r["result"] for r in ask("stress", "scenarios").json()["tables"]["scenarios"]}
+    odds = {"Shares fall 20%": 0.25, "Shares rise 20%": 0.25}
+    d = ask("stress", "scenarios", chances=json.dumps(odds)).json()["detail"]["scenarios"]
+    assert d["expected"] == pytest.approx(sum(v * all_[k] for k, v in odds.items())) and d["best"] >= d["expected"] - 1e-6
+    assert ask("stress", "scenarios", chances='{"Shares fall 20%": 1.2}').status_code == 422
+
+
 def test_a_card_answers_again_with_its_own_settings(client):
     pid = _make(client)["id"]
     ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})

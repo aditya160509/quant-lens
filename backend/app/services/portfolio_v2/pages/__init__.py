@@ -8,6 +8,7 @@ from typing import Any
 
 from . import (
     backtest,
+    causes,
     construct,
     moves,
     overview,
@@ -106,4 +107,4 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
     })
 
 
-__all__ = ["CARDS", "INPUTS", "PAGES", "Ctx", "answer", "manifest", "moves", "page_of", "run", "strategies"]
+__all__ = ["CARDS", "INPUTS", "PAGES", "Ctx", "answer", "causes", "manifest", "moves", "page_of", "run", "strategies"]

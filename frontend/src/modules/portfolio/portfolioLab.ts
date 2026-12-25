@@ -27,7 +27,7 @@ const page = (id: string, ...more: string[]): Page => ({ id, label: CATALOG[`pf$
 const PAGES: Page[] = [page("performance"), page("risk"), page("stress"), page("construct"), { ...page("backtest", "pfplan"), label: "Backtest and plan" }, page("rebalance")];
 
 const V = group(() => import("./views/Overview") as Promise<Record<string, unknown>>), P = group(() => import("./views/Performance") as Promise<Record<string, unknown>>), R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>), S = group(() => import("./views/Stress") as Promise<Record<string, unknown>>);
-const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>), X = group(() => import("./views/Choices") as Promise<Record<string, unknown>>), M = group(() => import("./views/Moves") as Promise<Record<string, unknown>>);
+const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>), X = group(() => import("./views/Choices") as Promise<Record<string, unknown>>), M = group(() => import("./views/Moves") as Promise<Record<string, unknown>>), K = group(() => import("./views/Causes") as Promise<Record<string, unknown>>);
 registerViews({
   pfValue: V.ValueLine, pfActions: V.Actions, pfHoldings: V.Holdings, pfAllocation: V.Allocation, pfChanges: V.ChangesView, pfGuard: V.GuardView,
   pfEarned: P.EarnedView, pfGrowth: P.GrowthView, pfPeriods: P.PeriodsView, pfYears: P.YearsView, pfMonths: P.MonthsView, pfAdded: P.AddedView, pfSources: P.SourcesView, pfByGroup: P.ByGroupView, pfSkill: P.SkillView, pfFactors: P.FactorsView, pfUntouched: P.UntouchedView, pfFalls: P.FallsView, pfUnder: P.UnderView, pfRolling: P.RollingView, pfLots: P.LotsView,
@@ -37,6 +37,7 @@ registerViews({
   pfBacktest: B.BacktestLine, pfStats: B.StatsView, pfVerdict: B.VerdictView, pfRules: B.RulesView, pfTiming: B.TimingView, pfStartEnd: B.StartEnd, pfCosts: B.CostsView, pfTax: B.TaxView, pfMoney: B.MoneyView, pfSwitches: B.SwitchesView, pfSwitchLines: B.SwitchLines,
   pfPlan: L.PlanView, pfPlanOut: L.PlanOut, pfSpending: L.SpendingView, pfSpendRates: L.SpendRates, pfSaving: L.SavingView, pfPlanGuards: L.PlanGuards,
   pfNames: T.NamesView, pfNamesTable: T.NamesTable, pfNameLimits: T.NameLimits, pfTogether: T.TogetherView, pfCapacity: T.CapacityView, pfWithout: T.WithoutView, pfPaper: T.PaperView, pfPaperBy: T.PaperBy, pfStrategyOrders: T.StrategyOrders,
+  pfNeutral: K.NeutralView, pfHidden: K.HiddenView, pfPair: K.PairView, pfBetween: K.BetweenView, pfScenarioFan: S.ScenarioFan, pfScenarioMix: S.ScenarioMix, pfReplay: S.ReplayView, pfReplayPath: S.ReplayPath,
   pfOwnRules: M.OwnRules, pfSwitchList: M.SwitchList, pfBorrow: M.BorrowView, pfBorrowLevels: M.BorrowLevels, pfCut: M.CutView, pfCutWays: M.CutWays,
   pfResultRisks: X.ResultRisks, pfNear: X.NearView, pfRandom: X.RandomView,
   pfOrders: O.OrdersView, pfDrift: O.DriftView, pfWorthIt: O.WorthIt, pfLotsSold: O.LotsSold, pfHarvest: O.HarvestView,
@@ -61,15 +62,16 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "falls", label: "Falls", items: [also("under", "falls", 12), put("falls", "falls", 12), put("rolling", "rolling", 12)] },
   ] },
   pfrisk: { sections: [
-    { id: "causes", label: "What causes it", items: [put("risk_shares", "shares", 6), put("drivers", "drivers", 6), put("whatif", "whatif", 12)] },
+    { id: "causes", label: "What causes it", items: [put("risk_shares", "shares", 6), put("drivers", "drivers", 6), put("whatif", "whatif", 12), put("hidden", "hidden", 12), put("between", "between", 12)] },
     { id: "loss", label: "What you can lose", items: [put("loss_methods", "loss", 7), also("loss_line", "loss", 5), put("volatility_methods", "volatility", 7), also("volatility_line", "volatility", 5), put("fall_chance", "fall_chance", 12)] },
-    { id: "together", label: "What moves together", items: [put("correlation", "correlation", 7), also("tail_holdings", "tail_correlation", 5), put("tail_correlation", "tail_correlation", 5), put("one_bet", "one_bet", 7)] },
+    { id: "together", label: "What moves together", items: [put("correlation", "correlation", 7), also("tail_holdings", "tail_correlation", 5), put("tail_correlation", "tail_correlation", 5), put("one_bet", "one_bet", 7), put("pair", "pair", 12)] },
+    { id: "hedge", label: "Hedge", items: [put("neutral", "neutral", 12)] },
     { id: "selling", label: "Selling", items: [put("selling", "selling", 12)] },
     { id: "strategies", label: "Strategies", items: [put("names", "names", 7, { when: has("names") }), put("name_limits", "name_limits", 5, { when: has("together") }), put("together", "together", 12, { when: has("together") }), put("capacity", "capacity", 12, { when: has("capacity") })] },
-  ], drop: ["whatif_weights"] },
+  ], drop: ["whatif_weights", "hidden_loads", "neutral_drivers"] },
   pfstress: { sections: [
-    { id: "past", label: "Past crises", items: [put("crises", "crises", 6), put("crisis_path", "crisis_path", 6), put("crisis_holdings", "crises", 12), put("worst", "worst", 12)] },
-    { id: "own", label: "Your own", items: [put("scenario", "scenario", 7), put("scenarios", "scenarios", 5), put("reverse", "reverse", 6), put("jump", "jump", 6)] },
+    { id: "past", label: "Past crises", items: [put("crises", "crises", 6), put("crisis_path", "crisis_path", 6), put("crisis_holdings", "crises", 12), put("replay", "replay", 7), also("replay_path", "replay", 5), put("worst", "worst", 12)] },
+    { id: "own", label: "Your own", items: [put("scenario", "scenario", 6), also("scenario_fan", "scenario", 6), put("scenarios", "scenarios", 12), also("scenario_mix", "scenarios", 12, { always: false, when: (r) => Boolean((r.meta as { detail?: Record<string, { chances?: number }> }).detail?.scenarios?.chances) }), put("reverse", "reverse", 6), put("jump", "jump", 6)] },
     { id: "hedge", label: "Hedges", items: [put("hedge", "hedge", 12)] },
   ] },
   pfconstruct: { sections: [

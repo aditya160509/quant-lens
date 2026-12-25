@@ -15,7 +15,7 @@ const WHEN: [string, string][] = [["average", "Against its average"], ["return",
 const NEW: Record<string, Partial<Rule>> = { average: { is: "below", value: 0, days: 200 }, return: { is: "below", value: 0, days: 126 }, fall: { is: "above", value: 10, days: 0 }, volatility: { is: "above", value: 20, days: 21 }, month: { value: "5, 6, 7, 8, 9, 10" }, formula: { text: "close < sma(close, 200)" } };
 
 /** A box that hands its value on when it is left or Enter is pressed. */
-function Box({ label, value, onChange, unit, width = 58, text }: { label: string; value: string | number; onChange: (v: string) => void; unit?: string; width?: number; text?: boolean }) {
+export function Box({ label, value, onChange, unit, width = 58, text }: { label: string; value: string | number; onChange: (v: string) => void; unit?: string; width?: number; text?: boolean }) {
   const [typed, set] = useState(String(value));
   useEffect(() => set(String(value)), [value]);
   const send = () => { if (typed.trim() !== String(value)) onChange(typed.trim()); };

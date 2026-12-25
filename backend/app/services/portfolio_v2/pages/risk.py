@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import numpy as np
 import pandas as pd
@@ -150,14 +151,31 @@ def driver_moves(c: Ctx, rows: slice) -> dict[str, np.ndarray]:
     return {n: (p[r] - (p[less] if less else 0)).to_numpy()[rows] for n, (r, less) in wanted.items()}
 
 
+def own_moves(c: Ctx, text: str, rows: slice) -> dict[str, np.ndarray]:
+    """`SPY, HYG less IEF` as the daily moves of each, the second taken from the first."""
+    from .construct import refs_of
+
+    out = {}
+    for part in filter(None, (x.strip() for x in re.split(r"[,;\n]", text))):
+        names = re.split(r"\s+(?:less|minus|over)\s+", part, flags=re.IGNORECASE)
+        refs = [refs_of(x)[0] for x in names if x.strip()]
+        if not 1 <= len(refs) <= 2:
+            raise ValueError(f"Could not read “{part}”. Write a symbol, or one less another.")
+        p = panel.prices(refs).pct_change(fill_method=None).reindex(c.dates)
+        out[" less ".join(panel.label(x) for x in refs)] = (p[refs[0]] - (p[refs[1]] if len(refs) == 2 else 0)).to_numpy()[rows]
+    if not 1 <= len(out) <= 12:
+        raise ValueError("Give one to twelve drivers")
+    return out
+
+
 @card("risk", "drivers", {"drivers": out("What it moves with", "pfDrivers", driver=("Driver", TEXT, "group"), beta=("Moves", RATIO, "value"), low=("Low", RATIO, "low"), high=("High", RATIO, "high"), share=("Of the risk", PCT, "value"), clear=("Clear", BOOL, "group"))},
-      (Opt("days", "Days", 504, 120, 2520, 21, unit="days"), Opt("of", "Of", "", kind="text"), Opt("by", "Measured with", "funds", kind="choice", choices=(("funds", "Funds"), ("factors", "Fama-French factors"), ("macro", "Volatility, rates and credit")))))
+      (Opt("days", "Days", 504, 120, 2520, 21, unit="days"), Opt("of", "Of", "", kind="text"), Opt("own", "Your drivers", "SPY, TLT, GLD, HYG less IEF", kind="text", needs=("by", "own")), Opt("by", "Measured with", "funds", kind="choice", choices=(("funds", "Funds"), ("own", "Your own"), ("factors", "Fama-French factors"), ("macro", "Volatility, rates and credit")))))
 def drivers(c: Ctx, o: dict) -> Answer:
     a = Answer()
     r = c.full[0][:, c.book.refs.index(o["of"])] if o["of"] in c.book.refs else c.mix
-    if o["by"] == "funds":
+    if o["by"] in ("funds", "own"):
         n = min(int(o["days"]), len(r))
-        rows, explained, _ = risk.drivers(r[-n:], driver_moves(c, slice(-n, None)))
+        rows, explained, _ = risk.drivers(r[-n:], driver_moves(c, slice(-n, None)) if o["by"] == "funds" else own_moves(c, o["own"], slice(-n, None)))
         to = c.dates[-1]
     else:
         moves = known_factors() if o["by"] == "factors" else panel.data_loader.macro_moves()

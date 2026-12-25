@@ -222,3 +222,5 @@
 .pf-box { display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); }
 .pf-box i { font-style: normal; }
 .pf-tall { max-height: 380px; overflow: auto; }
+.pf-foot input[type="date"] { width: auto; }
+.pf-halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 40px; align-items: start; }

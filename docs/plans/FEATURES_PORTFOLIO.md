@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 10 | 0 | 90 | 7 |
+| Second pass | 19 | 0 | 81 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 132 | 4 | 90 | 21 |
+| **Total** | 141 | 4 | 81 | 21 |
 
 ## Next
 
@@ -314,19 +314,19 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Risk and stress
 
-- [ ] PF-257 **Top** Your own drivers: any symbols, or one less another, as the things that move the portfolio, and how much of the risk is left over (testfolio custom factors; Venn; Clearwater Factor Risk Lens)
-- [ ] PF-258 The hedge that takes the unwanted drivers to zero with a few funds, tested on unseen days (multi-manager funds do this daily. PF-77 finds one fund)
-- [ ] PF-259 Hidden drivers found in the prices themselves, and the share of the risk in each (testfolio, ArthaPilot and Portfolio Visualizer, principal components)
+- [x] PF-257 **Top** Your own drivers: any symbols, or one less another, as the things that move the portfolio, and how much of the risk is left over (testfolio custom factors; Venn; Clearwater Factor Risk Lens)
+- [x] PF-258 The hedge that takes the unwanted drivers to zero with a few funds, tested on unseen days (multi-manager funds do this daily. PF-77 finds one fund)
+- [x] PF-259 Hidden drivers found in the prices themselves, and the share of the risk in each (testfolio, ArthaPilot and Portfolio Visualizer, principal components)
 - [x] PF-260 **Top** Risk rules tried on the past: cut by half after one fall, stop after another, come back when; what they saved and cost (reported for multi-manager funds, 5% and 7.5%, second-hand. PF-109 has one throttle)
 - [ ] PF-261 Risk through time: swings, beta, bets and shares of risk, for the portfolio as it was or for today's holdings (Capitally Historical allocation)
 - [ ] PF-262 Each measure on its own scale beside the benchmark, with your own marks for good and bad (Capitally Risk Report. Its single score is left out: one number hides the cause)
 - [ ] PF-263 How much can be sold in 1, 5 and 20 days, as volume dries up (Bloomberg PORT, Risk Shell. PF-61 has the days for each holding)
-- [ ] PF-264 Two holdings together through time, with the normal range and the days they broke it (OutputLens, testfolio)
-- [ ] PF-265 A loss explained: between two dates, by holding and by driver, adding up to it (Bloomberg PORT, FactSet)
-- [ ] PF-266 **Top** Scenario builder: moves for the market, drivers, groups or names, with swings, correlation, length and way back; the whole range of results and not one figure (Komaris Pro $19.99 a month; Orion $275 a month)
-- [ ] PF-267 Scenarios with a chance for each, what they add up to, and the mix that does best over them (Reflexivity; entropy pooling)
-- [ ] PF-268 Any stretch of the past replayed on today's holdings: dragged on a chart, or every fall of an index past a size (Orion and Risk Shell sell libraries of 50 to 100. PF-70 has a fixed list)
-- [ ] PF-269 One crisis after another, in an order you set (no tool read has this)
+- [x] PF-264 Two holdings together through time, with the normal range and the days they broke it (OutputLens, testfolio)
+- [x] PF-265 A loss explained: between two dates, by holding and by driver, adding up to it (Bloomberg PORT, FactSet)
+- [x] PF-266 **Top** Scenario builder: moves for the market, drivers, groups or names, with swings, correlation, length and way back; the whole range of results and not one figure (Komaris Pro $19.99 a month; Orion $275 a month)
+- [x] PF-267 Scenarios with a chance for each, what they add up to, and the mix that does best over them (Reflexivity; entropy pooling)
+- [x] PF-268 Any stretch of the past replayed on today's holdings: dragged on a chart, or every fall of an index past a size (Orion and Risk Shell sell libraries of 50 to 100. PF-70 has a fixed list)
+- [x] PF-269 One crisis after another, in an order you set (no tool read has this)
 
 ### Rebalance and tax
 

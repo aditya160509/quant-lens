@@ -9,7 +9,8 @@ import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useDo } from "../api";
-import { SETTINGS, useOptions } from "../card";
+import { SETTINGS, metaOf, useOptions } from "../card";
+import { Box } from "./Moves";
 import { Card, day, dollars, f2, found, gained, Grid, Leads, Pairs, pct, pts, Say, signed, tone, type Row } from "./parts";
 
 type Crises = { worst: Row; benchmark: string; missing: string[] };
@@ -59,10 +60,47 @@ export function ScenarioView({ rows, result }: ViewProps) {
     </>) : null}</Card>;
 }
 
+type Fan = { days: number; back_days: number; bad: number; lowest: number; lowest_bad: number; end: number; under: number };
+export function ScenarioFan({ rows, result }: ViewProps) {
+  const [o, set] = useOptions("scenario", result), f = found<{ fan: Fan }>(result, "scenario")?.fan, line = (k: string) => rows.map((r) => ({ x: Number(r.day), y: Number(r[k]) }));
+  return <Card result={result} card="scenario">{() => f ? <>
+    <Leads items={[[signed(f.lowest, 0), "Usual lowest point", "down"], [signed(f.lowest_bad, 0), "Lowest in 1 of 20", "down"], [signed(f.bad, 0), `1 in 20 worse after ${f.days} days`, "down"], f.back_days ? [pct(f.under, 0), `Still down after ${f.days + f.back_days} days`] : null]} />
+    <XYPlot points={[]} height={250} xLabel="Days" yLabel="" formatX={(v) => v.toFixed(0)} formatY={(v) => pct(v, 0)} refY={[{ y: 0 }]} refX={f.back_days ? [{ x: f.days, label: "Recovery" }] : []} band={rows.map((r) => ({ x: Number(r.day), lo: Number(r.low), hi: Number(r.high) }))} lines={[{ label: "Middle", color: "var(--s1)", width: 2, points: line("middle") }, { label: "Lower quarter", color: "var(--down)", points: line("lower") }, { label: "Upper quarter", color: "var(--up)", points: line("upper") }]} />
+    <div className="pf-dials"><Dial label="Swings" value={Number(o.swings)} min={0.5} max={6} step={0.1} unit="×" onChange={(swings) => set({ swings })} /><Dial label="It takes" value={Number(o.length)} min={1} max={504} step={1} unit=" days" onChange={(length) => set({ length })} /><Dial label="Then wins back" value={Number(o.back)} min={0} max={150} step={5} times={100} unit="%" onChange={(back) => set({ back })} /><Dial label="Over" value={Number(o.back_days)} min={0} max={756} step={21} unit=" days" onChange={(back_days) => set({ back_days })} /></div>
+  </> : null}</Card>;
+}
+
+type Replay = { chain: string[]; starts: string[]; end: number; benchmark_end: number; benchmark: string; worst: number; days: number; from: string; to: string };
+/** Today's holdings through any stretch, every large fall, or several of them in a row. */
+export function ReplayView({ rows, result, spec }: ViewProps) {
+  const [o, set] = useOptions("replay", result), d = found<Replay>(result, "replay"), chain = String(o.chain || "").split(",").filter(Boolean), flip = (s: string) => set({ chain: (chain.includes(s) ? chain.filter((x) => x !== s) : [...chain, s]).join(",") });
+  return <Card result={result} card="replay">{() => d ? <>
+    <div className="pf-foot"><input type="date" className="input sm" aria-label="From" min={d.from} max={d.to} value={String(o.start || "")} onChange={(e) => set({ start: e.target.value })} /><span>to</span><input type="date" className="input sm" aria-label="To" min={d.from} max={d.to} value={String(o.end || "")} onChange={(e) => set({ end: e.target.value })} /></div>
+    <Grid rows={rows} fields={spec?.fields} on={(r) => d.starts.includes(String(r.start))} onRow={(r) => flip(String(r.start))} first={(r) => { const at = chain.indexOf(String(r.start)); return at >= 0 && chain.length > 1 ? `${at + 1}. ${String(r.stretch)}` : String(r.stretch); }} cols={["stretch", "days", { key: "portfolio", tone: true, write: (v) => signed(v, 1) }, { key: "money", tone: true, write: (v) => gained(v) }, { key: "benchmark", write: (v) => signed(v, 1) }, { key: "worst", write: (v) => signed(v, 1) }, "by"]} />
+  </> : null}</Card>;
+}
+export function ReplayPath({ rows, result }: ViewProps) {
+  const d = found<Replay>(result, "replay"), line = (k: string) => rows.map((r) => ({ x: Number(r.day), y: Number(r[k]) }));
+  return <Card result={result} card="replay">{() => d ? <>
+    <Leads items={[[signed(d.end, 0), d.chain.length > 1 ? `After ${d.chain.length} in a row` : d.chain[0], tone(d.end)], [signed(d.benchmark_end, 0), d.benchmark], [signed(d.worst, 0), "Lowest point"]]} />
+    <XYPlot points={[]} height={300} xLabel="Trading days" yLabel="" formatX={(v) => v.toFixed(0)} formatY={(v) => pct(v, 0)} refY={[{ y: 0 }]} lines={[{ label: "Portfolio", color: "var(--s1)", width: 2, points: line("portfolio") }, { label: d.benchmark, color: "var(--text-3)", points: line("benchmark") }]} />
+  </> : null}</Card>;
+}
+
+type Chances = { chances: number; expected: number; money: number; worst: string; best?: number; volatility?: number };
+export function ScenarioMix({ rows, result }: ViewProps) {
+  const d = found<Chances>(result, "scenarios"), act = useDo(), id = metaOf(result).portfolio.id;
+  return <Card result={result} card="scenarios">{() => d?.chances ? <>
+    <div className="pf-top"><Leads items={[[signed(d.expected, 1), "Expected with your chances", tone(d.expected)], isNum(d.best) ? [signed(d.best, 1), "For the mix below, at the same volatility", tone(d.best)] : null]} />{rows.length ? <button type="button" className="btn sm" onClick={() => void act.targets(id, Object.fromEntries(rows.map((r) => [String(r.ref), Number(r.then)])), undefined)}>Use as targets</button> : null}</div>
+    {rows.length ? <Pairs a="Now" b="Best over them" format={(v) => pct(v, 0)} rows={rows.map((r) => ({ label: String(r.name), a: r.now as number, b: r.then as number }))} /> : null}
+  </> : null}</Card>;
+}
+
 export function ScenariosView({ rows, result, spec }: ViewProps) {
-  const [, set] = useOptions("scenario", result), act = useDo();
-  return <Card result={result} card="scenarios">{() => <Grid rows={rows} fields={spec?.fields} onRow={(r) => { set({ shocks: String(r.shocks), follow: Boolean(r.follow), level: Number(r.level) }); window.dispatchEvent(new CustomEvent("research:jump", { detail: "scenario" })); }}
-    cols={["name", { key: "result", tone: true, write: (v) => signed(v, 1) }, { key: "money", tone: true, write: (v) => gained(v) }, "worst", ...(rows.some((r) => r.mine) ? [{ key: "mine", label: " ", write: (v: unknown, r: Row) => (v ? <button type="button" className="icon-btn" aria-label={`Remove ${String(r.name)}`} onClick={(e) => { e.stopPropagation(); void act.forgetScenario(String(r.name)); }}><X size={12} /></button> : null) }] : [])]} />}</Card>;
+  const [, set] = useOptions("scenario", result), [own, setOwn] = useOptions("scenarios", result), act = useDo(), odds = (() => { try { return JSON.parse(String(own.chances || "{}")) as Record<string, number>; } catch { return {}; } })();
+  const chance = (r: Row) => <span onClick={(e) => e.stopPropagation()} role="presentation"><Box label={`Chance of ${String(r.name)}`} width={48} unit="%" value={odds[String(r.name)] ? Math.round(odds[String(r.name)] * 100) : ""} onChange={(v) => { const next = { ...odds }, n = Number(v) / 100; if (n > 0) next[String(r.name)] = n; else delete next[String(r.name)]; setOwn({ chances: Object.keys(next).length ? JSON.stringify(next) : "" }); }} /></span>;
+  return <Card result={result} card="scenarios">{() => <Grid rows={rows.map((r) => ({ ...r, chance: odds[String(r.name)] ?? 0 }))} fields={spec?.fields} onRow={(r) => { set({ shocks: String(r.shocks), follow: Boolean(r.follow), level: Number(r.level) }); window.dispatchEvent(new CustomEvent("research:jump", { detail: "scenario" })); }}
+    cols={["name", { key: "result", tone: true, write: (v) => signed(v, 1) }, { key: "money", tone: true, write: (v) => gained(v) }, "worst", { key: "chance", label: "Chance", write: (_: unknown, r: Row) => chance(r) }, ...(rows.some((r) => r.mine) ? [{ key: "mine", label: " ", write: (v: unknown, r: Row) => (v ? <button type="button" className="icon-btn" aria-label={`Remove ${String(r.name)}`} onClick={(e) => { e.stopPropagation(); void act.forgetScenario(String(r.name)); }}><X size={12} /></button> : null) }] : [])]} />}</Card>;
 }
 
 type Reverse = { loss: number; money: number; days: number; sigmas: number; hits: number; spans: number; years: number; market: number };
