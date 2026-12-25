@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
+import { ChartCandlestick, Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
 import { STUDIO_BASE } from "./base";
 import { StudioContext, StrategiesPicker, StrategyPicker } from "./RunHeader";
 import {  pct } from "@/modules/research/format";
@@ -23,6 +23,7 @@ const CATALOG: Record<string, FeatureMeta> = {
 };
 
 const PAGES: Page[] = [
+  { id: "chart", label: "Chart", icon: ChartCandlestick, question: "", features: [], slug: "chart" },
   { id: "build", label: "Build", icon: PencilRuler, question: "", features: [], slug: "build" },
   { id: "backtest", label: "Backtest", icon: ChartLine, question: "", features: ["st01"] },
   { id: "optimise", label: "Optimise", icon: SlidersHorizontal, question: "", features: ["st02"] },
@@ -111,6 +112,7 @@ registerViews({ stRecord: RR.RunRecord, stOrderOutcomes: RR.OrderOutcomes, stCod
 registerAlternates({ stTradeShape: [{ label: "Returns", view: "stTradeReturns" }, { label: "Hold time", view: "stHoldTime" }], stCarriedBy: [{ label: "Table", view: "dataTable" }],
   stStartDates: [{ label: "Table", view: "dataTable" }], stDrawdowns: [{ label: "Table", view: "dataTable" }] });
 
+const ChartPage = dynamic<{ features: FeatureSpec[] }>(() => import("@/modules/charts/ChartPage"), { ssr: false });
 const BuildPage = dynamic<{ features: FeatureSpec[]; id?: string }>(() => import("./build/BuildPage"), { ssr: false });
 const ReportPage = dynamic<{ features: FeatureSpec[]; id?: string }>(() => import("./report/ReportPage"), { ssr: false });
 const SharePage = dynamic<{ features: FeatureSpec[]; id?: string }>(() => import("./share/SharePage"), { ssr: false });
@@ -368,8 +370,8 @@ export const STUDIO_LAB: LabConfig = {
   takeaway: (_feature, key, view, result) => lead(view ?? key, result),
   runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",
-  specials: { build: BuildPage, data: DataPage, report: ReportPage, share: SharePage },
-  ownPanels: ["build"],
+  specials: { chart: ChartPage, build: BuildPage, data: DataPage, report: ReportPage, share: SharePage },
+  ownPanels: ["build", "chart"],
   fullWidth: ["home", "data", "report", "share"],
   overview: { home: HomePage, intro: "", stages: [] },
 };

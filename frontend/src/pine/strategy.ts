@@ -39,6 +39,7 @@ export class Broker {
   close(from: string, o: Partial<Order>, all = false, now = false) {
     if (!this.open.some((t) => all || t.id === from)) return;
     const next: Order = { ...NONE, ...clean(o), id: all ? "Close position order" : `Close entry(s) order ${from}`, kind: "close", side: 1, from, qty: nan(o.qty) ? NaN : o.qty!, made: this.bar, all };
+    next.said ||= all ? "Close all" : `Close ${from}`;
     if (now) this.leave(next, this.slipped(this.price, -Math.sign(this.size))); else this.orders = [...this.orders.filter((x) => !(x.kind === "close" && x.id === next.id)), next];
   }
   cancel(id?: string) { this.orders = id === undefined ? [] : this.orders.filter((x) => x.id !== id); }

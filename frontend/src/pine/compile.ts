@@ -10,7 +10,7 @@ export type Problem = { message: string; line: number; col: number; end: number;
 export type Program = { source: string; version: number; code: string; make: (rt: unknown, lib: Record<string, unknown>) => () => void; warnings: Problem[]; kind: "indicator" | "strategy" | "library"; usesView: boolean; lines: number[] };
 export type Mode = { debug?: boolean; profile?: boolean };
 
-type Var = { js: string; past: string | null; kind: "var" | "param" | "loop"; line: number; used: boolean };
+type Var = { js: string; past: string | null; kind: "var" | "param" | "loop"; line: number; used: boolean; steady?: boolean };
 type Func = { js: string; node: Extract<Node, { t: "func" }>; module: Module };
 type Kind = { js: string; fields: string[] };
 type Module = { funcs: Map<string, Func[]>; types: Map<string, Kind>; enums: Map<string, { js: string; members: Set<string> }>; libs: Map<string, Module> };
@@ -48,6 +48,17 @@ export function compile(source: string, library: (path: string) => string | null
 
     const builtin = (name: string) => { let js = builtins.get(name); if (!js) { js = `b${builtins.size}`; builtins.set(name, js); } return js; };
     const find = (s: Scope | null, name: string): Var | null => { for (; s; s = s.up) { const v = s.vars.get(name); if (v) return v; } return null; };
+    /** Names given a new value anywhere, which therefore can change from bar to bar. */
+    const moved = new Set<string>(); walk(tree.body, (n) => { if (n.t === "set" && n.target.t === "id") moved.add(n.target.name); });
+    /** A value that is the same on every bar: a setting, a fact about the symbol, or something worked out from those. A choice made by it is made once, so what it picks still runs on every bar. */
+    const steady = (n: Node, s: Scope): boolean => {
+      const same = (k: string) => CONSTANTS[k] !== undefined || /^(const|simple|input)\b/.test(VARIABLES[k]?.gives ?? "");
+      switch (n.t) {
+        case "num": case "str": case "color": case "bool": case "na": return true; case "id": return find(s, n.name)?.steady ?? same(n.name); case "dot": { const k = path(n); return !!k && (same(k) || module.enums.has(k.split(".")[0]!)); }
+        case "un": return steady(n.a, s); case "bin": return steady(n.a, s) && steady(n.b, s); case "cond": return steady(n.c, s) && steady(n.a, s) && steady(n.b, s);
+        case "call": { const k = path(n.fn) ?? ""; return /^input(\.|$)/.test(k) || (/^(math\.(?!random|sum)|str\.|timeframe\.in_seconds|int$|float$|bool$|string$)/.test(k) && n.args.every((a) => steady(a.value, s))); } default: return false;
+      }
+    };
     const inner = (up: Scope, more: Partial<Scope> = {}): Scope => ({ vars: new Map(), up, fn: up.fn, loop: up.loop, maybe: up.maybe, ...more });
     const known = (s: Scope | null): string[] => { const out: string[] = []; for (; s; s = s.up) out.push(...s.vars.keys()); return [...out, ...module.funcs.keys(), ...Object.keys(VARIABLES), ...Object.keys(BUILTINS)]; };
     const past = () => `$h(${frame},${slots.h++})`;
@@ -79,7 +90,7 @@ export function compile(source: string, library: (path: string) => string | null
         case "past": return before(n, s);
         case "un": return n.op === "not" ? `(!${ex(n.a, s)})` : `(${n.op}${ex(n.a, s)})`;
         case "bin": return binary(n, s);
-        case "cond": return `(${ex(n.c, s)}?${ex(n.a, inner(s, { maybe: true }))}:${ex(n.b, inner(s, { maybe: true }))})`;
+        case "cond": { const m = steady(n.c, s) ? {} : { maybe: true }; return `(${ex(n.c, s)}?${ex(n.a, inner(s, m))}:${ex(n.b, inner(s, m))})`; }
         case "tuple": return `[${n.items.map((i) => ex(i, s)).join(",")}]`;
         case "call": return call(n, s);
         case "if": case "switch": case "for": case "each": case "while": return bad("Give this a name first: it can only stand to the right of an equals sign", n);
@@ -88,7 +99,7 @@ export function compile(source: string, library: (path: string) => string | null
     }
     function binary(n: Extract<Node, { t: "bin" }>, s: Scope): string {
       const a = ex(n.a, s);
-      if (n.op === "and" || n.op === "or") { const b = ex(n.b, version >= 6 ? inner(s, { maybe: true }) : s); return version >= 6 ? `(!!${a}${n.op === "and" ? "&&" : "||"}!!${b})` : `$${n.op}(${a},${b})`; } // before version 6 both sides always ran
+      if (n.op === "and" || n.op === "or") { const b = ex(n.b, version >= 6 && !steady(n.a, s) ? inner(s, { maybe: true }) : s); return version >= 6 ? `(!!${a}${n.op === "and" ? "&&" : "||"}!!${b})` : `$${n.op}(${a},${b})`; } // before version 6 both sides always ran
       const b = ex(n.b, s);
       if (n.op === "==") return `(${a}===${b})`;
       if (n.op === "!=") return `$ne(${a},${b})`;
@@ -233,7 +244,7 @@ export function compile(source: string, library: (path: string) => string | null
       const empty = n.value.t === "na" && n.type && !/^(int|float)$/.test(plain(n.type)) ? "null" : null; // a missing thing that is no number
       if (n.tuple) {
         const r = `r${++ids}`; let code = into(n.value, s, (js) => `const ${r}=$t(${js},${n.names.length});`);
-        n.names.forEach((name, i) => { const v = declare(s, name === "_" ? `_${ids + 1}` : name, n, n.keep); code += `${s.up && !n.keep ? "let " : ""}${v.js}=${r}[${i}];${keep(v)}`; });
+        n.names.forEach((name, i) => { const v = declare(s, name === "_" ? `_${ids + 1}` : name, n, n.keep); v.used = true; code += `${s.up && !n.keep ? "let " : ""}${v.js}=${r}[${i}];${keep(v)}`; });
         return code;
       }
       const name = n.names[0]!;
@@ -241,19 +252,19 @@ export function compile(source: string, library: (path: string) => string | null
         const slot = slots.v, code = into(n.value, s, (js) => `\0=${empty ?? js};`), v = declare(s, name, n, n.keep); void slot;
         return `if(${v.js}===void 0){${code.replace("\0", v.js)}if(${v.js}===void 0)${v.js}=null;}${keep(v)}${to ? `${to}=${v.js};` : ""}`;
       }
-      let code = into(n.value, s, (js) => `\0${empty ?? js};`); const v = declare(s, name, n, "");
+      let code = into(n.value, s, (js) => `\0${empty ?? js};`); const v = declare(s, name, n, ""); v.steady = !moved.has(name) && steady(n.value, s);
       code = code.replace("\0", `${s.up ? "let " : ""}${v.js}=`);
       return code + keep(v) + (to ? `${to}=${v.js};` : "");
     }
     function flow(n: Node, s: Scope, to: string | null): string {
-      const maybe = { maybe: true };
+      const maybe = (n.t === "if" && steady(n.c, s)) || (n.t === "switch" && (n.on ? steady(n.on, s) : n.cases.every((c) => !c.test || steady(c.test, s)))) ? {} : { maybe: true };
       if (n.t === "if") return `if(${ex(n.c, s)}){${block(n.a, inner(s, maybe), to)}}${n.b ? `else{${block(n.b, inner(s, maybe), to)}}` : ""}`;
       if (n.t === "switch") {
         const on = `q${++ids}`; let code = n.on ? `const ${on}=${ex(n.on, s)};` : "", otherwise = "";
         const parts = n.cases.flatMap((c) => { const body = `{${block(c.body, inner(s, maybe), to)}}`; if (!c.test) { otherwise = body; return []; } return [`if(${n.on ? `${on}===${ex(c.test, s)}` : ex(c.test, s)})${body}`]; });
         code += parts.join("else ") + (otherwise ? (parts.length ? `else${otherwise}` : otherwise) : ""); return n.on ? `{${code}}` : code;
       }
-      const body = inner(s, { loop: true, ...maybe }), turn = "$.turn();";
+      const body = inner(s, { loop: true, maybe: true }), turn = "$.turn();";
       if (n.t === "while") return `while(${ex(n.c, s)}){${turn}${block(n.body, body, to)}}`;
       if (n.t === "for") {
         const k = ++ids, v: Var = { js: `${n.name}_${k}`, past: null, kind: "loop", line: n.line, used: true }; body.vars.set(n.name, v);

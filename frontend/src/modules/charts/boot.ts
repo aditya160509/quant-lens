@@ -1,0 +1,37 @@
+import "@luxalgo/vela/workspace";
+import { createTheme } from "@luxalgo/vela";
+import { registerIcon, registerSidePanel, registerWidgetAction, type WidgetContext } from "@luxalgo/vela/plugin";
+import { VelaWorkspace } from "@luxalgo/vela/workspace";
+import { cv } from "@/modules/studio/chart/vela";
+import { desk, useDesk, type Window_ } from "./desk";
+import { ScriptEngine } from "./engine";
+import { INTERVALS, Prices } from "./provider";
+import { register } from "./scripts";
+
+/** Everything the chart library must know before the first chart: our buttons, panels, chart types and studies. */
+
+const svg = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONS: Record<string, string> = {
+  "a-list": svg('<path d="M4 6h10M4 12h10M4 18h7"/><path d="m18 11 1 2.2 2.3.3-1.7 1.6.4 2.4-2-1.2-2 1.2.4-2.4-1.7-1.6 2.3-.3z"/>'), "a-info": svg('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/>'), "a-bell": svg('<path d="M6 10a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 20h4"/>'), "a-date": svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  "a-code": svg('<path d="m9 8-4 4 4 4M15 8l4 4-4 4"/>'), "a-save": svg('<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1"/>'), "a-fx": svg('<path d="M4 18c3 0 3-12 6-12s3 9 6 9 2-4 4-4"/>'), "a-back": svg('<path d="M12 6 5 12l7 6zM19 6l-7 6 7 6z"/>'), "a-test": svg('<path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/>'), "a-note": svg('<path d="M6 4h12v12l-4 4H6zM14 20v-4h4"/>'),
+};
+let done = false;
+const button = (id: string, label: string, icon: string, w: Exclude<Window_, null>, order: number, align: "left" | "right" = "right") => registerWidgetAction({ id, target: "topbar", label, icon, iconOnly: align === "right", align, order, mobile: "menu", run: (ctx: WidgetContext) => { const b = ctx.host.querySelector<HTMLElement>(`[data-action-id="${id}"]`)?.getBoundingClientRect(); const s = desk(); if (s.open === w) s.show(null); else s.show(w, b ? { x: b.left, y: b.bottom + 6 } : null); } });
+function once() {
+  if (done) return; done = true; for (const [k, v] of Object.entries(ICONS)) registerIcon(k, v); register();
+  registerWidgetAction({ id: "indicators", target: "topbar", label: "Indicators", icon: "indicators", align: "left", run: () => desk().show("indicators") });
+  button("atlas.layouts", "Layouts", "a-save", "layouts", 5); button("atlas.replay", "Replay", "a-back", "replay", 3);
+  registerWidgetAction({ id: "atlas.code", target: "topbar", label: "Code", icon: "a-code", align: "left", order: 40, mobile: "menu", run: () => useDesk.setState((s) => ({ dock: s.dock === "editor" ? null : "editor" })) });
+  for (const [id, title, icon, order, width] of [["list", "Watchlist", "a-list", 1, 320], ["about", "Details", "a-info", 2, 320], ["alerts", "Alerts", "a-bell", 3, 320], ["dates", "Calendar", "a-date", 4, 320]] as const)
+    registerSidePanel({ id, title, icon, order, width, resizable: true, minWidth: 240, maxWidth: 640, header: "none", mount: (_ctx, body) => { useDesk.setState((s) => ({ bodies: { ...s.bodies, [id]: body } })); return { destroy: () => useDesk.setState((s) => { const { [id]: _gone, ...rest } = s.bodies; return { bodies: rest }; }) }; } });
+}
+export const theme = (el: Element, dark: boolean) => createTheme({ base: dark ? "dark" : "light", colors: { background: cv("--island", el), text: cv("--text", el), accent: cv("--accent", el), up: cv("--up", el), down: cv("--down", el) }, tokens: { font: getComputedStyle(el).fontFamily } as never });
+
+export function open(el: HTMLElement, dark: boolean): VelaWorkspace {
+  once(); const up = cv("--up", el), down = cv("--down", el);
+  return new VelaWorkspace(el, {
+    layout: "1", symbol: "AAPL", timeframe: "1D", bars: 5000, live: true, theme: theme(el, dark), upColor: up, downColor: down, timezone: "exchange", timeframes: INTERVALS, sidebar: { top: ["list", "about", "alerts", "dates"], bottom: ["objects", "dataWindow"] }, autofocus: true,
+    topbar: { left: ["symbol", "compare", "timeframes", "style", "indicators", "atlas.code", "layout", "undo-redo"], right: ["atlas.replay", "atlas.layouts", "screenshot", "fullscreen"] },
+    providers: { atlas: () => new Prices() }, engines: { pine: () => new ScriptEngine() }, persist: "atlas-charts", animations: { intro: false }, defaultLanguage: "pine",
+  } as never);
+}

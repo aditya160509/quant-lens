@@ -10,7 +10,7 @@ export const MODULES: ModuleLink[] = [
     { label: "Monitor", href: "/screener/alerts" }, { label: "Saved", href: "/screener/saved" }, { label: "More", href: "/screener/more" }] },
   { id: "studio", blurb: "Write, test and run strategies", label: "Studio", href: "/studio", icon: CandlestickChart, pages: [
     { label: "Home", href: "/studio" },
-    { label: "Build", href: "/studio/build" }, { label: "Backtest", href: "/studio/backtest" }, { label: "Optimise", href: "/studio/optimise" },
+    { label: "Chart", href: "/studio/chart" }, { label: "Build", href: "/studio/build" }, { label: "Backtest", href: "/studio/backtest" }, { label: "Optimise", href: "/studio/optimise" },
     { label: "Validate", href: "/studio/validate" }, { label: "Live", href: "/studio/live" }, { label: "Data", href: "/studio/data" }] },
   { id: "portfolio", blurb: "What you own, its risk and what to change", label: "Portfolio", href: "/portfolio", icon: PieChart, pages: [
     { label: "Overview", href: "/portfolio" },

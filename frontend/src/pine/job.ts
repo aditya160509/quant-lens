@@ -10,7 +10,7 @@ import { text } from "./lib/core.ts";
 
 export type Job = { source: string; bars: Bar[]; tf: string; symbol: Symbol_; session?: string; style?: string; forming?: boolean; inputs?: Options["inputs"]; props?: Options["props"]; view?: { left: number; right: number }; look?: { bg: string; fg: string }; from?: number; to?: number; budget?: number;
   /** Fetched for it so far, by "SYMBOL|TF" and "SYMBOL|figure"; null is a name without any. */ series: Record<string, { bars: Bar[]; symbol?: Symbol_ } | null>; figures: Record<string, { time: number[]; value: number[] } | null>; libraries: Record<string, string>;
-  profile?: boolean; debug?: Debug; /** The offered conditions and alerts only. */ quiet?: boolean };
+  profile?: boolean; debug?: Debug; /** The offered conditions and alerts only. */ quiet?: boolean; /** Only what the script asks its reader: other series stand empty and a stop after the first bar is no failure. */ probe?: boolean };
 /** Where the debugger should stand: after so many stops, or at the next one that a breakpoint, a line or a bar asks for. */
 export type Debug = { from: number; until: "stop" | "break" | "over" | "out" | "bar" | "end" | "at"; depth?: number; at?: number; bar?: number; breaks: { line: number; when?: string; hits?: number; log?: string }[]; watch: string[] };
 export type Paused = { step: number; line: number; bar: number; time: number; depth: number; stack: { name: string; line: number }[]; values: { name: string; value: string; kind: string; more?: string[] }[]; watch: { expr: string; value: string }[]; logs: { line: number; bar: number; text: string }[]; ended: boolean };
@@ -51,8 +51,8 @@ function debug(r: Run, j: Job): Paused {
 export function work(j: Job): Answer {
   const t0 = performance.now();
   try {
-    const p = ready(j), r = new Run(p, { bars: j.bars, tf: j.tf, symbol: j.symbol, session: j.session, forming: j.forming, style: j.style }, { inputs: j.inputs, props: j.props, view: j.view, look: j.look, from: j.from, to: j.to, budget: j.budget, feed: (s, tf) => j.series[`${s}|${tf}`], figure: (s, w) => j.figures[`${s}|${w}`] });
-    let paused: Paused | undefined; if (j.profile) r.laps = new Map(); if (j.debug) paused = debug(r, j); else r.go();
+    const p = ready(j), r = new Run(p, { bars: j.bars, tf: j.tf, symbol: j.symbol, session: j.session, forming: j.forming, style: j.style }, { inputs: j.inputs, props: j.props, view: j.view, look: j.look, from: j.from, to: j.to, budget: j.budget, feed: (s, tf) => (j.probe ? { bars: [] } : j.series[`${s}|${tf}`]), figure: (s, w) => (j.probe ? null : j.figures[`${s}|${w}`]) });
+    let paused: Paused | undefined; if (j.profile) r.laps = new Map(); if (j.debug) paused = debug(r, j); else if (j.probe) try { r.go(); } catch (e) { if (!Object.keys(r.said).length) throw e; } else r.go();
     const s = r.said as Record<string, unknown>, title = String(s.title ?? "Untitled");
     return { ok: true, kind: p.kind, title, short: s.shorttitle as string, overlay: !!s.overlay, precision: s.precision as number, format: s.format as string, drawn: j.quiet ? { series: [], fills: [] } : draw(r), asked: r.asked, props: p.kind === "strategy" ? PROPS.map(([key, t, kind, d, options]) => ({ key, title: t, kind, defval: ((x) => (nan(x) ? d : x) as never)((r.said as Record<string, unknown>)[key]), ...(options ? { options } : {}) })) : [], logs: r.logs, alarms: r.alarms, offers: [...r.offers.values()], notes: r.notes, warnings: p.warnings, report: report(r), ms: performance.now() - t0, lap: r.laps ? [...r.laps].map(([line, x]) => ({ line, ...x })).sort((a, b) => b.ms - a.ms) : undefined, paused, usesView: p.usesView, vars: {} };
   } catch (e) {
