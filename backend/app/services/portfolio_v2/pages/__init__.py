@@ -13,6 +13,7 @@ from . import (
     performance,
     plan,
     rebalance,
+    strategies,
     stress,
 )
 from . import risk as risk_page
@@ -81,4 +82,4 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
     })
 
 
-__all__ = ["CARDS", "PAGES", "Ctx", "answer", "manifest", "page_of", "run"]
+__all__ = ["CARDS", "INPUTS", "PAGES", "Ctx", "answer", "manifest", "page_of", "run", "strategies"]

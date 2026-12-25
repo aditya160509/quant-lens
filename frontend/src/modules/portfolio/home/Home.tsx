@@ -38,9 +38,9 @@ export function Home({ features }: { features: FeatureSpec[] }) {
         <div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => c.id !== id)?.id ?? null); }}>Delete</MenuItem>
       </PopMenu>
       {overview.error && id ? <div className="pf-none"><p className="pf-why" role="alert">{(overview.error as Error).message}</p><button type="button" className="btn sm" onClick={() => open({ kind: "edit", id })}>Edit holdings</button></div> : null}
-      {result ? <KpiStrip items={figures.filter((f) => f.key !== "holdings").map((f) => {
+      {result ? <KpiStrip items={figures.filter((f) => f.key !== "holdings" && f.value !== null).map((f) => {
         const money = f.unit === "money", t = ["day", "gain", "yearly"].includes(f.key) ? tone(f.value) : undefined;
-        return { label: f.label, value: f.value === null ? "–" : money ? (f.key === "value" ? dollars(f.value) : gained(f.value)) : f.key === "vol" ? pct(f.value, 1) : signed(f.value, 1), tone: t ? COLOR[t] : undefined, delta: typeof f.share === "number" ? signed(f.share, f.key === "day" ? 2 : 1) : undefined };
+        return { label: f.label, value: money ? (f.key === "value" ? dollars(f.value) : gained(f.value)) : f.key === "vol" ? pct(f.value, 1) : signed(f.value, 1), tone: t ? COLOR[t] : undefined, delta: typeof f.share === "number" ? signed(f.share, f.key === "day" ? 2 : 1) : undefined };
       })} /> : overview.isLoading || loading ? <div className="skel pf-skel" /> : null}
       {result?.meta.research_caveats?.length ? <p className="pf-caveat">{result.meta.research_caveats.join(" ")}</p> : null}
       <div className="out-grid">{result && feature ? shown.map((item) => (

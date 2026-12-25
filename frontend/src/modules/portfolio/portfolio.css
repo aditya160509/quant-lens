@@ -22,6 +22,7 @@
 .pf-why, .pf-say { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); max-width: 88ch; }
 .pf-why { padding: 28px 0; text-align: center; margin-inline: auto; color: var(--text-3); }
 .pf-none { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pf-take { display: inline-flex; gap: 2px; }
 .pf-ask { padding: 12px 0; }
 .pf-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
 .pf-top select, .pf-self { width: auto; max-width: 240px; }
@@ -58,7 +59,7 @@
 .pf-bar { display: block; width: 100%; min-width: 60px; height: 8px; border-radius: 2px; }
 .pf-bar i { display: block; height: 100%; min-width: 1px; border-radius: 2px; background: var(--accent); }
 
-.pf-acts, .pf-moves, .pf-guard, .pf-lines { margin: 0; padding: 0; list-style: none; }
+.pf-acts, .pf-guard, .pf-lines { margin: 0; padding: 0; list-style: none; }
 .pf-acts li + li { border-top: 1px solid var(--line); }
 .pf-acts button { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: 0; background: none; text-align: start; color: var(--text); cursor: pointer; }
 .pf-acts button > svg { color: var(--text-4); }
@@ -67,12 +68,6 @@
 .pf-acts b { font-weight: 550; }
 .pf-acts span > span { font-size: 12.5px; color: var(--text-3); }
 .pf-acts .num { font-size: 12.5px; color: var(--text-2); }
-.pf-moves li { display: grid; grid-template-columns: minmax(64px, 100px) minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 26px; font-size: 12.5px; }
-.pf-moves li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-moves i { height: 8px; min-width: 2px; border-radius: 2px; background: var(--up); }
-.pf-moves i[data-tone="down"] { background: var(--down); }
-.pf-moves .num[data-tone="up"] { color: var(--up); }
-.pf-moves .num[data-tone="down"] { color: var(--down); }
 .pf-guard { display: grid; gap: 14px; }
 .pf-guard li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; font-size: 12.5px; }
 .pf-guard em { margin-inline-start: 6px; font-style: normal; color: var(--text-3); }

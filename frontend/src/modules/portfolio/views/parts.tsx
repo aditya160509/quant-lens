@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import toast from "react-hot-toast";
+import { downloadCsv } from "@/charts/export";
+import { Copy, Download } from "@/kit/icons";
 import { Th, useSort } from "@/kit/useSort";
 import { isNum } from "@/modules/research/format";
 import { write, type Fields, type Unit } from "@/modules/research/outputs/columns";
@@ -95,4 +98,10 @@ export function Amount({ label, value, onChange, least = 0 }: { label: string; v
 export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return <div className="pf-pick" role="radiogroup" aria-label={label}>{options.map(([k, text]) => <button key={k} type="button" role="radio" aria-checked={k === value} onClick={() => onChange(k)}>{text}</button>)}</div>;
 }
+/** Orders to take away, as text or as a file. */
+export function TakeOrders({ rows }: { rows: { side: string; name: string; shares: number; price: number; money: number }[] }) {
+  const copy = () => void navigator.clipboard.writeText(rows.map((r) => `${r.side} ${shares(r.shares)} ${r.name}`).join("\n")).then(() => toast.success("Orders copied"));
+  return <span className="pf-take"><button type="button" className="icon-btn" aria-label="Copy orders" title="Copy" onClick={copy}><Copy size={14} /></button><button type="button" className="icon-btn" aria-label="Download orders" title="Download CSV" onClick={() => downloadCsv(rows.map((r) => ({ Side: r.side, Symbol: r.name, Shares: r.shares, "Last price": r.price, Money: r.money })), "orders")}><Download size={14} /></button></span>;
+}
+export const shares = (v: unknown) => (isNum(v) ? v.toLocaleString("en-US", { maximumFractionDigits: Number.isInteger(v) ? 0 : 4 }) : "–");
 export const Say = ({ children }: { children: ReactNode }) => <p className="pf-say">{children}</p>;

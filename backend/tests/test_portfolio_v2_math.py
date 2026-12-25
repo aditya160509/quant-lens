@@ -12,6 +12,7 @@ from app.services.portfolio_v2.core import (
     compare,
     construction,
     evidence,
+    inside,
     ledger,
     orders,
     plan,
@@ -535,3 +536,32 @@ def test_a_hedge_is_judged_beside_plain_cash():
     assert got["cash"]["size"] == pytest.approx(0.3) and got["cash"]["cut_after"] == pytest.approx(0.3, abs=1e-9)  # 30% less of it is 30% less loss
     assert got["against"]["cut_after"] == pytest.approx(0.6, abs=1e-9)  # and 30% of its mirror takes away 60%
     assert got["same"]["size"] == pytest.approx(-0.3)  # only selling it short helps
+
+
+def _member(held: np.ndarray, symbols: list[str], days: pd.DatetimeIndex, name: str = "A", **k) -> inside.Inside:
+    flow = np.diff(held, axis=0, prepend=np.zeros((1, held.shape[1])))
+    return inside.Inside(f"s:{name}", name, days, symbols, held, flow, **({"trades": 1, "size": 0.1, "volume": 1e6} | k))
+
+
+def test_opposite_trades_cancel_and_the_same_ones_do_not():
+    days = pd.bdate_range("2024-01-01", periods=4)
+    buys, sells = np.array([[0.0], [1], [1], [1]]), np.array([[1.0], [0], [0], [0]])
+    a, b = _member(buys, ["KO"], days), _member(sells, ["KO"], days, "B")
+    flows = np.stack([a.flow, b.flow])
+    assert inside.cancels(flows) == (3.0, 1.0)  # buys 1, buys 1 and sells 1; the last two meet on day 2
+    assert inside.pair(a.flow, b.flow) == pytest.approx(2 / 3)
+    assert inside.pair(a.flow, a.flow) == 0
+    assert inside.alike(buys, buys) == 1 and inside.alike(buys, sells) == 0  # never held on the same day
+
+
+def test_a_limit_on_names_acts_on_the_next_day_and_only_where_it_is_broken():
+    held = np.array([[0.05, 0.1], [0.2, 0.1], [0.05, -0.1], [0.05, 0.1]])
+    assert inside.held_back(held, one=0.1).tolist() == [1, 1, 0.5, 1]
+    assert inside.held_back(held, gross=0.15).tolist() == pytest.approx([1, 1, 0.5, 1])
+    assert inside.held_back(held).tolist() == [1, 1, 1, 1]
+
+
+def test_orders_of_two_strategies_become_one():
+    rows, saved = inside.netted([{"symbol": "KO", "through": "A", "shares": 100, "price": 50.0}, {"symbol": "KO", "through": "B", "shares": -60, "price": 50.0}, {"symbol": "PEP", "through": "B", "shares": 0.3, "price": 100.0}])
+    assert [(r["symbol"], r["side"], r["shares"]) for r in rows] == [("KO", "Buy", 40)]
+    assert saved == pytest.approx(6000 / 8030)

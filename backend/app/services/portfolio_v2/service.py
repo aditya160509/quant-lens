@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import json
 from datetime import date
 from typing import Any
 
@@ -12,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .core import importer, ledger, panel, store
-from .core.store import Holding, Portfolio, Trade
+from .core.store import Holding, Paper, Portfolio, Trade
 
 
 def _prices(refs: list[str]) -> pd.Series:
@@ -218,6 +219,66 @@ def mark_done(pid: str, orders: list[dict[str, Any]], cost: float = 0.0, money: 
     doc.cash += money - cost
     doc.holdings = [h for h in doc.holdings if (h.shares or 0) > 1e-9 or (h.target or 0) != 0]
     return store.save(pid, doc)
+
+
+def start_paper(pid: str, since: date | None = None) -> dict[str, Any]:
+    """Follow the portfolio from a day on with today's weights and the strategy versions of today."""
+    doc, book = Portfolio(**store.get(pid)), panel.book(pid)
+    pinned = {r: _pinned(r) for r in book.refs}
+    doc.paper = Paper(since=since or _today(), started=_today(), weights={pinned[r]: float(w) for r, w in zip(book.refs, book.weights)})
+    return store.save(pid, doc)
+
+
+def stop_paper(pid: str) -> dict[str, Any]:
+    doc = Portfolio(**store.get(pid))
+    doc.paper = None
+    return store.save(pid, doc)
+
+
+def _pinned(ref: str) -> str:
+    if panel.kind(ref) != "strategy" or "@" in ref:
+        return ref
+    from app.services.studio_v3.core import store as studio
+
+    return f"{ref}@{studio.get(ref[2:])['version']}"
+
+
+def _studio_set(name: str, members: list[dict[str, Any]], **more: Any) -> Portfolio:
+    """Strategies and their shares, as Studio kept them, as a portfolio."""
+    return Portfolio(name=(name or "Strategies")[:80], holdings=[Holding(ref=f"p:b{m['book_id']}" if m.get("book_id") else f"s:{m['strategy_id']}@{m['version']}", weight=m["weight"], target=m["weight"]) for m in members], **more)
+
+
+def bring_books() -> None:
+    """Sets of strategies that Studio saved as paper books become portfolios, once each, still running from their day."""
+    from app.services.studio_v3.core import store as studio
+
+    ids = studio.kv_get("books", [])
+    brought = store.kv("books_brought") or []
+    for bid in ids:
+        if bid in brought:
+            continue
+        if b := studio.kv_get(f"book:{bid}"):
+            doc = _studio_set(b["name"], b["members"])
+            doc.paper = Paper(since=b["from"], started=date.fromtimestamp(b["at"]), weights={h.ref: h.weight for h in doc.holdings})
+            store.create(doc, f"b{bid}")
+        brought = store.kv("books_brought", [*brought, bid])
+
+
+def from_run(job: str) -> dict[str, Any]:
+    """The portfolio of an old run of Studio's own Portfolio page, for links that point to one."""
+    pid = f"r{job[:11]}"
+    try:
+        return store.get(pid)
+    except KeyError:
+        pass
+    path = panel.data_loader.BACKEND_DATA / "studio_v3" / "results" / f"{job}.json"
+    if not job.isalnum() or not path.is_file():
+        raise KeyError("That run is no longer kept")
+    meta = json.loads(path.read_text()).get("meta", {})
+    members = [m if m.get("version") else {"book_id": m["strategy_id"], "weight": m["weight"]} for m in meta.get("member_ids") or []]
+    if not members:
+        raise KeyError("That run has no strategies in it")
+    return store.create(_studio_set("Strategies", members, value=float(meta.get("settings", {}).get("capital") or 100_000)), pid)
 
 
 def cards(trashed: bool = False) -> list[dict[str, Any]]:

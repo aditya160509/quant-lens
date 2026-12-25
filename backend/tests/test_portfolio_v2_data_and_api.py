@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import time
 import zipfile
 
@@ -42,9 +43,11 @@ def prices(tmp_path_factory):
 def client(prices, tmp_path, monkeypatch):
     from app.api import portfolio_v2 as api
     from app.services.studio.jobs import JobStore
+    from app.services.studio_v3.core import store as studio_store
 
     monkeypatch.setattr(data_loader, "PRICES", (prices,))
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "portfolios.sqlite")
+    monkeypatch.setattr(studio_store, "DB_PATH", tmp_path / "studio.sqlite")
     monkeypatch.setattr(api, "JOBS", JobStore(tmp_path / "jobs.json"))
     monkeypatch.setattr(api, "RESULTS", tmp_path / "results")
     app = FastAPI()
@@ -93,8 +96,8 @@ def test_every_page_answers_every_card(client, page):
         time.sleep(0.1)
     assert got["status"] == "completed", got["error"]
     result = got["result"]
-    needs_trades = {"sources", "untouched", "lots"}
-    assert set(result["meta"]["refused"]) <= needs_trades, result["meta"]["refused"]
+    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders"}  # trades, or strategies
+    assert set(result["meta"]["refused"]) <= needs, result["meta"]["refused"]
     assert result["meta"]["headline"]
     spec = next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == f"pf{page}")
     for o in spec["outputs"]:
@@ -310,3 +313,71 @@ def test_rebalance_without_targets_says_so_and_does_not_fail(client):
     p = client.post(f"{BASE}/portfolios", json={"name": "No plan", "holdings": [{"ref": "AAA", "shares": 5}, {"ref": "AGG", "shares": 5}]}).json()
     got = pages.run("rebalance", {"portfolio_id": p["id"]})
     assert got["status"] == "ok" and "target" in got["meta"]["refused"]["orders"].lower()
+
+
+@pytest.fixture
+def studio(client):
+    """Two saved strategies in a Studio store of their own, on the same made-up prices."""
+    from app.services.studio_v3.core import store as studio_store
+    from app.services.studio_v3.core.spec import Strategy
+
+    rules = (("Trend", "close > sma(close, 50)", "close < sma(close, 50)"), ("Dip", "rsi(close, 5) < 35", "rsi(close, 5) > 60"))
+    return [studio_store.create(Strategy(name=n, entry_long=a, exit_long=b))["id"] for n, a, b in rules]
+
+
+def test_names_inside_strategies_are_the_engines_own_exposure(client, studio):
+    from app.services.portfolio_v2.core import inside
+
+    p = client.post(f"{BASE}/portfolios", json={"name": "Both", "value": 100000, "holdings": [{"ref": f"s:{studio[0]}", "weight": 0.5}, {"ref": f"s:{studio[1]}", "weight": 0.3}, {"ref": "AAA", "weight": 0.1}]}).json()
+    book = panel.book(p["id"])
+    for w, one in inside.members(book):
+        prep, run, _ = panel.strategy_run(one.ref)
+        np.testing.assert_allclose(np.abs(one.held).sum(axis=1), run.gross_exposure, atol=1e-9)
+        assert one.held.shape[0] == len(prep.panel.dates)
+    names = inside.names(book)
+    assert sum(x["weight"] for x in names if not x["through"]) == pytest.approx(0.1)
+    got = pages.run("risk", {"portfolio_id": p["id"]})
+    assert not {"names", "together", "capacity", "name_limits"} & set(got["meta"]["refused"])
+    assert got["meta"]["detail"]["names"]["net"] == pytest.approx(sum(x["weight"] for x in names))
+    plain = _make(client)
+    assert "strategy" in pages.run("risk", {"portfolio_id": plain["id"]})["meta"]["refused"]["together"]
+
+
+def test_paper_keeps_the_weights_and_versions_of_its_first_day(client, studio):
+    from app.services.studio_v3.core import store as studio_store
+    from app.services.studio_v3.core.spec import Strategy
+
+    p = client.post(f"{BASE}/portfolios", json={"name": "Paper", "holdings": [{"ref": f"s:{studio[0]}", "weight": 0.5}, {"ref": "AAA", "weight": 0.5}]}).json()
+    close = panel.prices(["AAA"])["AAA"]
+    since = str(close.index[-100].date())
+    assert client.post(f"{BASE}/portfolios/{p['id']}/paper", json={"since": since}, headers={"X-Studio-Actor": "agent:x"}).status_code == 403
+    paper = client.post(f"{BASE}/portfolios/{p['id']}/paper", json={"since": since}).json()["paper"]
+    assert set(paper["weights"]) == {f"s:{studio[0]}@1", "AAA"}
+    ask = lambda: client.post(f"{BASE}/ask/paper", json={"page": "rebalance", "payload": {"portfolio_id": p["id"]}}).json()
+    first = ask()
+    own = {r["name"]: r for r in first["tables"]["paper_by"]}["AAA"]
+    assert own["return"] == pytest.approx(close.iloc[-1] / close.iloc[-101] - 1)  # bought at the close before
+    assert sum(r["added"] for r in first["tables"]["paper_by"]) == pytest.approx(first["detail"]["paper"]["return"], abs=1e-9)
+    studio_store.save_version(studio[0], Strategy(name="Trend", entry_long="close > sma(close, 10)", exit_long="close < sma(close, 10)"))
+    client.put(f"{BASE}/portfolios/{p['id']}", json=client.get(f"{BASE}/portfolios/{p['id']}").json() | {"holdings": [{"ref": "AGG", "weight": 1}]})
+    assert ask()["detail"]["paper"]["return"] == pytest.approx(first["detail"]["paper"]["return"])
+    assert client.delete(f"{BASE}/portfolios/{p['id']}/paper").json()["paper"] is None
+
+
+def test_studio_sets_and_old_runs_open_as_portfolios(client, studio, tmp_path, monkeypatch):
+    from app.services.studio_v3.core import book as studio_book
+
+    kept = studio_book.freeze([{"strategy_id": s, "version": 1, "weight": w} for s, w in zip(studio, (3, 1))], "My set", "2023-01-03", "human")
+    for _ in range(2):  # brought once, however often the list is read
+        cards = [c for c in client.get(f"{BASE}/portfolios").json()["portfolios"] if c["name"] == "My set"]
+        assert [c["id"] for c in cards] == [f"b{kept['id']}"]
+    doc = client.get(f"{BASE}/portfolios/b{kept['id']}").json()
+    assert [h["weight"] for h in doc["holdings"]] == [0.75, 0.25] and doc["paper"]["since"] == "2023-01-03"
+    monkeypatch.setattr(data_loader, "BACKEND_DATA", tmp_path)
+    (tmp_path / "studio_v3" / "results").mkdir(parents=True)
+    meta = {"member_ids": [{"strategy_id": s, "version": 1, "weight": w} for s, w in zip(studio, (0.6, 0.4))], "settings": {"capital": 50000}}
+    (tmp_path / "studio_v3" / "results" / "abc123def456.json").write_text(json.dumps({"meta": meta}))
+    run = client.post(f"{BASE}/portfolios/from-run/abc123def456").json()
+    assert run["value"] == 50000 and [h["target"] for h in run["holdings"]] == [0.6, 0.4]
+    assert client.post(f"{BASE}/portfolios/from-run/abc123def456").json()["id"] == run["id"]
+    assert client.post(f"{BASE}/portfolios/from-run/nothere").status_code == 404

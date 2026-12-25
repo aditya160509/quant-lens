@@ -7,9 +7,10 @@ from __future__ import annotations
 import json
 import re
 from concurrent.futures import TimeoutError as Waited
+from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Header, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
@@ -131,7 +132,14 @@ async def ask(card: str, request: Ask) -> dict[str, Any]:
 
 @router.get("/portfolios")
 async def listing(trashed: bool = False) -> dict[str, Any]:
+    await _do(service.bring_books)
     return {"portfolios": await _do(service.cards, trashed)}
+
+
+@router.post("/portfolios/from-run/{job_id}")
+async def from_run(job_id: str) -> dict[str, Any]:
+    """Opens what an old link to Studio's Portfolio pointed at."""
+    return await _do(service.from_run, job_id)
 
 
 @router.post("/portfolios")
@@ -224,6 +232,23 @@ class Done(BaseModel):
 @router.post("/portfolios/{pid}/done")
 async def done(pid: str, body: Done) -> dict[str, Any]:
     return await _do(service.mark_done, pid, [o.model_dump() for o in body.orders], body.cost, body.money)
+
+
+class PaperStart(BaseModel):
+    since: date | None = None
+
+
+@router.post("/portfolios/{pid}/paper")
+async def start_paper(pid: str, body: PaperStart, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    """Follow a portfolio on paper from a day on. As in Studio, an agent cannot start one."""
+    if (x_studio_actor or "").startswith("agent"):
+        raise HTTPException(403, "Starting on paper needs a person's click")
+    return await _do(service.start_paper, pid, body.since)
+
+
+@router.delete("/portfolios/{pid}/paper")
+async def stop_paper(pid: str) -> dict[str, Any]:
+    return await _do(service.stop_paper, pid)
 
 
 # --- import, series, scenarios ----------------------------------------------

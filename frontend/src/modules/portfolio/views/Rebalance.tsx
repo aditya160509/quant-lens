@@ -1,18 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import toast from "react-hot-toast";
-import { Copy, Download } from "@/kit/icons";
-import { downloadCsv } from "@/charts/export";
 import { featureHref } from "@/modules/research/catalog";
 import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { useDo, useOverview, usePanel } from "../api";
 import { metaOf } from "../card";
-import { Card, dollars, f2, found, gained, Grid, Leads, pct, pts, Say, type Row } from "./parts";
+import { Card, dollars, f2, found, gained, Grid, Leads, pct, pts, Say, shares, TakeOrders, type Row } from "./parts";
 
 type Orders = { sold: number; bought: number; cash: number; cost: number; tax: number; unknown: number; off_before: number; off_after: number; date: string; count: number; by_weight: boolean; big: string[] };
-const amount = (v: unknown) => (isNum(v) ? (Number.isInteger(v) ? v.toLocaleString("en-US") : v.toLocaleString("en-US", { maximumFractionDigits: 4 })) : "–");
 /** Orders need something to aim at, so without targets the card offers three ways to set them. */
 function NoTargets({ id, why }: { id: string; why: string }) {
   const act = useDo(), open = usePanel((s) => s.open), router = useRouter(), held = ((useOverview(id).data?.tables.holdings ?? []) as { ref: string; weight: number }[]).filter((r) => r.ref);
@@ -22,13 +18,12 @@ function NoTargets({ id, why }: { id: string; why: string }) {
 /** What to trade, with its cost and tax, to take away as text or a file or to mark as done. */
 export function OrdersView({ rows, result, spec }: ViewProps) {
   const d = found<Orders>(result, "orders"), act = useDo(), m = metaOf(result), money = Number(m.run.payload.money ?? 0) || 0;
-  const copy = () => void navigator.clipboard.writeText(rows.map((r) => `${String(r.side)} ${amount(r.shares)} ${String(r.name)}`).join("\n")).then(() => toast.success("Orders copied"));
   const done = () => { if (window.confirm(`Change the holdings of ${m.portfolio.name} as if these ${d?.count} orders filled at the last price?`)) void act.done(m.portfolio.id, { orders: rows.map((r) => ({ ref: String(r.ref), shares: Number(r.shares) * (r.side === "Buy" ? 1 : -1), price: Number(r.price) })), cost: d?.cost ?? 0, money }); };
   if (m.refused.orders) return <NoTargets id={m.portfolio.id} why={m.refused.orders} />;
   return <Card result={result} card="orders">{() => d ? d.count ? <>
     <div className="pf-top"><Leads items={[[`${pct(d.off_before, 1)} to ${pct(d.off_after, 1)}`, "Off target"], [dollars(d.sold), "To sell"], [dollars(d.bought), "To buy"], [dollars(d.cash), "Cash left"], [dollars(d.cost), "Costs"], [dollars(d.tax), "Tax, estimate"]]} />
-      <span className="pf-btns"><button type="button" className="icon-btn" aria-label="Copy orders" title="Copy" onClick={copy}><Copy size={14} /></button><button type="button" className="icon-btn" aria-label="Download orders" title="Download CSV" onClick={() => downloadCsv(rows.map(({ side, name, shares, price, money: v }) => ({ Side: side, Symbol: name, Shares: shares, "Last price": price, Money: v })) as Row[], "orders")}><Download size={14} /></button><button type="button" className="btn sm" onClick={done}>Mark as done</button></span></div>
-    <Grid rows={rows} fields={spec?.fields} cols={["name", { key: "side" }, { key: "shares", write: amount }, "price", "money", { key: "gain", tone: true, write: (v) => (isNum(v) ? gained(v) : "") }, { key: "tax", write: (v) => (isNum(v) ? dollars(v) : "") }, ...(rows.some((r) => Number(r.of_volume) >= 0.001) ? [{ key: "of_volume", write: (v: unknown, r: Row) => (r.big ? <span className="pf-verdict" data-bad>{pct(v, 1)}</span> : isNum(v) && v >= 0.001 ? pct(v, 1) : "") }] : [])]} />
+      <span className="pf-btns"><TakeOrders rows={rows.map((r) => ({ side: String(r.side), name: String(r.name), shares: Number(r.shares), price: Number(r.price), money: Number(r.money) }))} /><button type="button" className="btn sm" onClick={done}>Mark as done</button></span></div>
+    <Grid rows={rows} fields={spec?.fields} cols={["name", { key: "side" }, { key: "shares", write: shares }, "price", "money", { key: "gain", tone: true, write: (v) => (isNum(v) ? gained(v) : "") }, { key: "tax", write: (v) => (isNum(v) ? dollars(v) : "") }, ...(rows.some((r) => Number(r.of_volume) >= 0.001) ? [{ key: "of_volume", write: (v: unknown, r: Row) => (r.big ? <span className="pf-verdict" data-bad>{pct(v, 1)}</span> : isNum(v) && v >= 0.001 ? pct(v, 1) : "") }] : [])]} />
     {d.unknown > 1 || d.big.length ? <Say>{`${d.unknown > 1 ? `${dollars(d.unknown)} is sold without a cost on record, so its tax is not in the estimate.` : ""}${d.big.length ? ` ${d.big.join(", ")} would be a large part of a day's trading.` : ""}`}</Say> : null}
   </> : <Say>{`Nothing to trade. The portfolio is ${pct(d.off_before, 1)} off its targets.`}</Say> : null}</Card>;
 }
@@ -55,7 +50,7 @@ export function WorthIt({ rows, result }: ViewProps) {
   </> : null}</Card>;
 }
 
-export const LotsSold = ({ rows, result, spec }: ViewProps) => <Card result={result} card="lots_sold">{() => rows.length ? <Grid rows={rows} fields={spec?.fields} cols={["name", "bought", { key: "shares", write: amount }, "cost", "price", { key: "gain", tone: true, write: (v) => (isNum(v) ? gained(v) : "–") }, "term"]} /> : <Say>These orders sell nothing.</Say>}</Card>;
+export const LotsSold = ({ rows, result, spec }: ViewProps) => <Card result={result} card="lots_sold">{() => rows.length ? <Grid rows={rows} fields={spec?.fields} cols={["name", "bought", { key: "shares", write: shares }, "cost", "price", { key: "gain", tone: true, write: (v) => (isNum(v) ? gained(v) : "–") }, "term"]} /> : <Say>These orders sell nothing.</Say>}</Card>;
 export function HarvestView({ rows, result, spec }: ViewProps) {
   const d = found<{ loss: number; saves: number }>(result, "harvest");
   return <Card result={result} card="harvest">{() => rows.length ? <>

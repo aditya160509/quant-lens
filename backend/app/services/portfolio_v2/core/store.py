@@ -72,6 +72,14 @@ class Guard(_Model):
     band: float = Field(0.05, gt=0, le=1)  # how far a weight may be from its target
 
 
+class Paper(_Model):
+    """A portfolio followed from a day on with the weights and strategy versions it had when it was started."""
+
+    since: date
+    started: date
+    weights: dict[str, float] = Field(max_length=500)
+
+
 class Portfolio(_Model):
     name: str = Field(min_length=1, max_length=80)
     value: float = Field(100_000, gt=0, le=1e13)  # what a portfolio kept by weights is worth
@@ -81,6 +89,7 @@ class Portfolio(_Model):
     holdings: list[Holding] = Field(default_factory=list, max_length=500)
     trades: list[Trade] = Field(default_factory=list, max_length=20_000)
     limits: Guard = Field(default_factory=Guard)
+    paper: Paper | None = None
 
     @field_validator("name")
     @classmethod
@@ -131,8 +140,8 @@ def get(pid: str) -> dict[str, Any]:
     return _row(r)
 
 
-def create(doc: Portfolio) -> dict[str, Any]:
-    pid, now = uuid.uuid4().hex[:12], time.time()
+def create(doc: Portfolio, pid: str = "") -> dict[str, Any]:
+    pid, now = pid or uuid.uuid4().hex[:12], time.time()
     with db() as con:
         con.execute("INSERT INTO portfolios VALUES (?,?,?,?,?,NULL)", (pid, doc.name, doc.model_dump_json(), now, now))
     return get(pid)

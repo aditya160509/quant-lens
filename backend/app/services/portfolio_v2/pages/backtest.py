@@ -169,6 +169,29 @@ def verdict(c: Ctx, o: dict) -> Answer:
     return a
 
 
+@card("backtest", "without", {"bt_without": out("Without each holding", "pfWithout", name=("Left out", TEXT, "group"), weight=("Weight", PCT, "was"), **_S, sharpe_change=("Sharpe, change", RATIO, "value"), fall_change=("Worst fall, change", PCT, "value"))})
+def without(c: Ctx, o: dict) -> Answer:
+    """The same backtest with one holding gone and its money shared among the rest."""
+    a, t = Answer(), test(c)
+    if t.walk is not None:
+        raise ValueError("Choose fixed weights to see the mix without each holding")
+    held = np.flatnonzero(np.abs(t.w) > 1e-9)
+    if len(held) < 2:
+        raise ValueError("Needs two holdings")
+    base = compare.summary(main(c).returns, t.cash)
+    for j in held[np.argsort(-np.abs(t.w[held]))][:60]:
+        left = t.targets.copy()
+        left[:, j] = 0
+        size = left.sum(axis=1, keepdims=True)
+        left = np.where(np.abs(size) > 1e-9, left * t.targets.sum(axis=1, keepdims=True) / np.where(np.abs(size) > 1e-9, size, 1), 0)
+        s = compare.summary(simulate(t.r, left, t.dates, t.rules, which=t.which, cash=t.cash).returns, t.cash)
+        a.tables.setdefault("bt_without", []).append({"name": t.book.names[j], "weight": float(t.w[j]), **{k: s[k] for k in _S}, "sharpe_change": s["sharpe"] - base["sharpe"], "fall_change": s["fall"] - base["fall"]})
+    a.tables["bt_without"].sort(key=lambda r: r["sharpe_change"])
+    worst = a.tables["bt_without"][0]
+    a.detail = {"most": worst["name"], "sharpe": base["sharpe"], "left": worst["sharpe"], "better": sum(1 for r in a.tables["bt_without"] if r["sharpe_change"] > 0.005)}
+    return a
+
+
 def _hash(c: Ctx) -> str:
     return hashlib.sha256(json.dumps(["backtest", {k: v for k, v in c.p.items() if k != "portfolio_id"}, c.book.refs, [round(float(x), 4) for x in test(c).w]], sort_keys=True, default=str).encode()).hexdigest()[:20]
 

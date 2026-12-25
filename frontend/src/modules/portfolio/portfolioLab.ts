@@ -27,7 +27,7 @@ const page = (id: string, ...more: string[]): Page => ({ id, label: CATALOG[`pf$
 const PAGES: Page[] = [page("performance"), page("risk"), page("stress"), page("construct"), { ...page("backtest", "pfplan"), label: "Backtest and plan" }, page("rebalance")];
 
 const V = group(() => import("./views/Overview") as Promise<Record<string, unknown>>), P = group(() => import("./views/Performance") as Promise<Record<string, unknown>>), R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>), S = group(() => import("./views/Stress") as Promise<Record<string, unknown>>);
-const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>);
+const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>);
 registerViews({
   pfValue: V.ValueLine, pfActions: V.Actions, pfHoldings: V.Holdings, pfAllocation: V.Allocation, pfChanges: V.ChangesView, pfGuard: V.GuardView,
   pfEarned: P.EarnedView, pfGrowth: P.GrowthView, pfPeriods: P.PeriodsView, pfYears: P.YearsView, pfMonths: P.MonthsView, pfAdded: P.AddedView, pfSources: P.SourcesView, pfByGroup: P.ByGroupView, pfSkill: P.SkillView, pfUntouched: P.UntouchedView, pfFalls: P.FallsView, pfUnder: P.UnderView, pfRolling: P.RollingView, pfLots: P.LotsView,
@@ -36,17 +36,19 @@ registerViews({
   pfWeights: C.WeightsView, pfMethodWeights: C.MethodWeights, pfBinding: C.BindingView, pfFrontier: C.FrontierView, pfMethods: C.MethodsView, pfMethodLines: C.MethodLines, pfWeightsTime: C.WeightsTime, pfJumps: C.JumpsView, pfEstimates: C.EstimatesView, pfBestMix: C.BestMix, pfMixPoints: C.MixPoints, pfAdd: C.AddOne, pfBet: C.BetSize,
   pfBacktest: B.BacktestLine, pfStats: B.StatsView, pfVerdict: B.VerdictView, pfRules: B.RulesView, pfTiming: B.TimingView, pfStartEnd: B.StartEnd, pfCosts: B.CostsView, pfTax: B.TaxView, pfMoney: B.MoneyView, pfSwitches: B.SwitchesView, pfSwitchLines: B.SwitchLines,
   pfPlan: L.PlanView, pfPlanOut: L.PlanOut, pfSpending: L.SpendingView, pfSpendRates: L.SpendRates, pfSaving: L.SavingView, pfPlanGuards: L.PlanGuards,
+  pfNames: T.NamesView, pfNamesTable: T.NamesTable, pfNameLimits: T.NameLimits, pfTogether: T.TogetherView, pfCapacity: T.CapacityView, pfWithout: T.WithoutView, pfPaper: T.PaperView, pfPaperBy: T.PaperBy, pfStrategyOrders: T.StrategyOrders,
   pfOrders: O.OrdersView, pfDrift: O.DriftView, pfWorthIt: O.WorthIt, pfLotsSold: O.LotsSold, pfHarvest: O.HarvestView,
-}, ["pfValue", "pfAllocation", "pfEarned", "pfGrowth", "pfMonths", "pfUnder", "pfRolling", "pfUntouched", "pfVolatility", "pfVolLine", "pfLossLine", "pfFallChance", "pfTree", "pfTail", "pfTailHoldings", "pfCrisisPath", "pfJump", "pfFrontier", "pfMethodLines", "pfWeightsTime", "pfJumps", "pfMixPoints", "pfBet", "pfBacktest", "pfVerdict", "pfTiming", "pfCosts", "pfMoney", "pfSwitchLines", "pfPlan", "pfPlanOut", "pfSpendRates"]);
-registerAlternates({ pfShares: [{ label: "Every figure", view: "pfSharesTable" }], pfCorrelation: [{ label: "Tree", view: "pfTree" }] });
-registerLive(["pfWhatIf", "pfScenario", "pfOrders", "pfWeights", "pfActions", "pfHoldings"]);
+}, ["pfValue", "pfAllocation", "pfEarned", "pfGrowth", "pfMonths", "pfUnder", "pfRolling", "pfUntouched", "pfVolatility", "pfVolLine", "pfLossLine", "pfFallChance", "pfTree", "pfTail", "pfTailHoldings", "pfCrisisPath", "pfJump", "pfFrontier", "pfMethodLines", "pfWeightsTime", "pfJumps", "pfMixPoints", "pfBet", "pfBacktest", "pfVerdict", "pfTiming", "pfCosts", "pfMoney", "pfSwitchLines", "pfPlan", "pfPlanOut", "pfSpendRates", "pfPaper"]);
+registerAlternates({ pfNames: [{ label: "Every name", view: "pfNamesTable" }], pfShares: [{ label: "Every figure", view: "pfSharesTable" }], pfCorrelation: [{ label: "Tree", view: "pfTree" }] });
+registerLive(["pfPaper", "pfNameLimits", "pfWhatIf", "pfScenario", "pfOrders", "pfWeights", "pfActions", "pfHoldings"]);
 
 /** One output in its place. `card` is the question that answers it. It stays on the page when there are no rows, to say why. */
 const put = (key: string, card: string, span: number, more: Partial<Item> = {}): Item => ({ keys: [key], span, opts: { card }, always: true, ...more });
 /** A further picture of an answer that already has a card; the settings stay on the first. */
 const also = (key: string, card: string, span: number, more: Partial<Item> = {}) => put(key, card, span, { ...more, opts: { card, second: true } });
-const ready = (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.orders;
-const traded = (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.lots;
+/** Shown only when the card had an answer: a page without trades has no lots, one without strategies no names inside. */
+const has = (card: string) => (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.[card];
+const traded = has("lots"), ready = has("orders");
 export const OVERVIEW: Item[] = [put("value_line", "value", 8), put("actions", "actions", 4), put("guard", "guard", 4), put("holdings", "holdings", 12), put("changes", "changes", 5), put("allocation", "allocation", 7)];
 const LAYOUTS: Record<string, FeatureLayout> = {
   pfoverview: { sections: [{ id: "all", label: "Overview", items: OVERVIEW }] },
@@ -61,6 +63,7 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "loss", label: "What you can lose", items: [put("loss_methods", "loss", 7), also("loss_line", "loss", 5), put("volatility_methods", "volatility", 7), also("volatility_line", "volatility", 5), put("fall_chance", "fall_chance", 12)] },
     { id: "together", label: "What moves together", items: [put("correlation", "correlation", 7), also("tail_holdings", "tail_correlation", 5), put("tail_correlation", "tail_correlation", 5), put("one_bet", "one_bet", 7)] },
     { id: "selling", label: "Selling", items: [put("selling", "selling", 12)] },
+    { id: "strategies", label: "Strategies", items: [put("names", "names", 7, { when: has("names") }), put("name_limits", "name_limits", 5, { when: has("together") }), put("together", "together", 12, { when: has("together") }), put("capacity", "capacity", 12, { when: has("capacity") })] },
   ], drop: ["whatif_weights"] },
   pfstress: { sections: [
     { id: "past", label: "Past crises", items: [put("crises", "crises", 6), put("crisis_path", "crisis_path", 6), put("crisis_holdings", "crises", 12), put("worst", "worst", 12)] },
@@ -74,7 +77,7 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "size", label: "Size", items: [put("bet", "bet", 12)] },
   ], drop: ["frontier_points"] },
   pfbacktest: { sections: [
-    { id: "result", label: "Result", items: [put("bt_growth", "result", 8), put("bt_verdict", "verdict", 4), put("bt_stats", "result", 12, { view: "pfStats" }), put("bt_start_end", "start_end", 12)] },
+    { id: "result", label: "Result", items: [put("bt_growth", "result", 8), put("bt_verdict", "verdict", 4), put("bt_stats", "result", 12, { view: "pfStats" }), put("bt_start_end", "start_end", 12), put("bt_without", "without", 12)] },
     { id: "rules", label: "Rebalancing", items: [put("bt_rules", "rules", 12), put("bt_timing", "timing", 6), put("bt_costs", "costs", 6), put("bt_weights", "weights_time", 12)] },
     { id: "money", label: "Money and tax", items: [put("bt_money", "money", 12), put("bt_tax", "after_tax", 12)] },
     { id: "switch", label: "Switching", items: [put("bt_switches", "switches", 12), also("bt_switch_lines", "switches", 12)] },
@@ -87,6 +90,7 @@ const LAYOUTS: Record<string, FeatureLayout> = {
   pfrebalance: { sections: [
     { id: "orders", label: "Orders", items: [put("orders", "orders", 12), put("drift", "drift", 7, { when: ready }), put("worth_it", "worth_it", 5, { when: ready })] },
     { id: "tax", label: "Lots and tax", items: [put("lots_sold", "lots_sold", 12, { when: ready }), put("harvest", "harvest", 12, { when: ready })] },
+    { id: "paper", label: "Paper", items: [put("paper", "paper", 12), put("paper_by", "paper", 12, { when: (r) => Boolean((r.tables.paper_by as unknown[] | undefined)?.length) }), put("strategy_orders", "strategy_orders", 12, { when: has("strategy_orders") })] },
   ] },
 };
 

@@ -19,7 +19,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
 export type Holding = { ref: string; shares?: number | null; amount?: number | null; weight?: number | null; cost?: number | null; target?: number | null; group: string; account: string; start?: string | null; off?: boolean; vol?: number | null };
 export type Trade = { id: string; date: string; kind: string; ref: string; shares: number; price: number; amount: number; fee: number; split: number; account: string };
 export type Guard = { holding?: number | null; group?: number | null; vol?: number | null; loss?: number | null; fall?: number | null; beta?: number | null; band: number };
-export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard };
+export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard; paper?: unknown };
 export type Saved = Doc & { id: string; updated: number; created: number; names?: Record<string, string>; benchmark_name?: string };
 export type Card = { id: string; name: string; updated: number; holdings: number; trades: number; value: number | null; day: number | null; as_of?: string; error: string | null };
 export type Template = { name: string; holdings: Holding[] };
@@ -71,6 +71,7 @@ export function useDo() {
         {orders ? <button type="button" className="btn sm primary" onClick={() => { toast.dismiss(t.id); orders(); }}>See orders</button> : null}<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void save(id, was, undefined, "Undone"); }}>Undo</button></span>, { duration: 8000 });
     },
     done: (id: string, body: { orders: { ref: string; shares: number; price: number }[]; cost: number; money: number }) => wrap(call<Saved>("POST", `/portfolios/${id}/done`, body), "Holdings updated"),
+    paper: (id: string, since: string | null, stop = false) => wrap(call<Saved>(stop ? "DELETE" : "POST", `/portfolios/${id}/paper`, stop ? undefined : { since }), stop ? "Stopped" : "Started on paper"),
     series: (name: string, dates: string[], returns: number[]) => wrap(call<{ id: string }>("POST", "/series", { name, dates, returns }), "Series saved"),
     keepScenario: (body: { name: string; shocks: Record<string, number>; follow: boolean; level: number }) => wrap(call("PUT", "/scenarios", body), "Scenario kept"),
     forgetScenario: (name: string) => wrap(call("DELETE", `/scenarios/${encodeURIComponent(name)}`), "Scenario removed"),

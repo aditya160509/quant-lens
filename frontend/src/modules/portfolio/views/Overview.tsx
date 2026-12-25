@@ -59,13 +59,13 @@ export function Allocation({ rows, result }: ViewProps) {
 
 type Changes = { money: number; move: number; benchmark: number; benchmark_name: string; days: number; edits: string[]; from: string; visit: string | null };
 export function ChangesView({ rows, result }: ViewProps) {
-  const [o, set] = useOptions("changes", result), d = found<Changes>(result, "changes"), most = Math.max(...rows.map((r) => Math.abs(Number(r.money))), 1e-9);
+  const [o, set] = useOptions("changes", result), d = found<Changes>(result, "changes");
   return <Card result={result} card="changes">{() => d ? <>
     <Pick label="Since" value={String(o.since)} options={[["day", "Day"], ["week", "Week"], ["month", "Month"], ["visit", "Last visit"]]} onChange={(since) => set({ since })} />
     {d.days ? <Leads items={[[gained(d.money), `Since ${day(d.from)}`, tone(d.money)], [signed(d.move, 1), `${d.benchmark_name} ${signed(d.benchmark, 1)}`]]} />
       : <Say>{d.visit ? `No trading day since your last visit on ${day(d.visit)}.` : "This is your first visit, so there is nothing to compare with yet."}</Say>}
     {d.edits.length ? <Say>{`You changed ${d.edits.join(", ")}.`}</Say> : null}
-    {d.days ? <ul className="pf-moves">{rows.slice(0, 8).map((r) => <li key={String(r.name)}><span>{String(r.name)}</span><i aria-hidden="true" data-tone={tone(r.money)} style={{ width: `${(Math.abs(Number(r.money)) / most) * 100}%` }} /><span className="num" data-tone={tone(r.money)}>{gained(r.money)}</span></li>)}</ul> : null}
+    {d.days ? <Pairs tones b="Money" format={gained} rows={rows.slice(0, 8).map((r) => ({ label: String(r.name), b: r.money as number }))} /> : null}
   </> : null}</Card>;
 }
 

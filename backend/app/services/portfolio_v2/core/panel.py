@@ -63,16 +63,28 @@ def _bars(refs: list[str]) -> dict[str, pd.DataFrame]:
         return {r: _CACHE[(r, version)] for r in refs if (r, version) in _CACHE}
 
 
-def _strategy(ref: str) -> pd.Series:
-    """A saved strategy's own equity as a price, with the settings of its last run."""
+def strategy_run(ref: str):
+    """A saved strategy traded with the settings of its last backtest: what it was given, the engine's result and its rules."""
     from app.services.studio_v3.core import backtest
     from app.services.studio_v3.core import store as studio
     from app.services.studio_v3.core.spec import Settings, Strategy
 
     sid, _, version = ref[2:].partition("@")
     s = studio.get(sid, int(version) if version else None)
-    settings = Settings(**_last_settings(sid, studio))
-    return _simulated(sid, s["version"], Strategy(**s["spec"]), settings, backtest, data_loader.source_version())
+    spec, settings = Strategy(**s["spec"]), Settings(**_last_settings(sid, studio))
+    key = (sid, s["version"], spec.hash(), settings.hash(), data_loader.source_version())
+    if key not in _RUNS:
+        prep = backtest.prepare(settings, include_holdout=True)
+        _RUNS[key] = prep, backtest.simulate(spec, prep, settings), spec
+        while len(_RUNS) > 16:
+            _RUNS.popitem(last=False)
+    return _RUNS[key]
+
+
+def _strategy(ref: str) -> pd.Series:
+    """A strategy's own equity as a price."""
+    prep, run, _ = strategy_run(ref)
+    return pd.Series(run.equity / run.equity[0] * 100, index=prep.panel.dates)
 
 
 def _last_settings(sid: str, studio) -> dict:
@@ -84,18 +96,7 @@ def _last_settings(sid: str, studio) -> dict:
     return {}
 
 
-_STRATEGIES: OrderedDict[tuple, pd.Series] = OrderedDict()
-
-
-def _simulated(sid, version, spec, settings, backtest, data) -> pd.Series:
-    key = (sid, version, spec.hash(), settings.hash(), data)
-    if key not in _STRATEGIES:
-        prep = backtest.prepare(settings, include_holdout=True)
-        run = backtest.simulate(spec, prep, settings)
-        _STRATEGIES[key] = pd.Series(run.equity / run.equity[0] * 100, index=prep.panel.dates)
-        while len(_STRATEGIES) > 64:
-            _STRATEGIES.popitem(last=False)
-    return _STRATEGIES[key]
+_RUNS: OrderedDict[tuple, tuple] = OrderedDict()
 
 
 def prices(refs: list[str], inside: tuple[str, ...] = ()) -> pd.DataFrame:
@@ -265,7 +266,7 @@ def build(doc: store.Portfolio, pid: str = "", updated: float = 0.0) -> Book:
     r = p[refs].pct_change(fill_method=None).to_numpy()
     for h in live:
         if h.start or h.vol:
-            r[:, at[h.ref]] = _sleeve(r[:, at[h.ref]], p.index, h)
+            r[:, at[h.ref]] *= sleeve_size(r[:, at[h.ref]], p.index, h)
     bench = p[doc.benchmark].pct_change(fill_method=None).to_numpy()
     return Book(pid, doc, refs, _unique([label(x) for x in refs]), group, w, value, p[refs], r[1:], p.index[1:], np.nan_to_num(bench[1:]), cash_returns(p.index)[1:], updated)
 
@@ -279,15 +280,15 @@ def _unique(names: list[str]) -> list[str]:
     return out
 
 
-def _sleeve(r: np.ndarray, days: pd.DatetimeIndex, h: store.Holding) -> np.ndarray:
-    """A strategy with its own start day and volatility target. The size on a day uses only the days before it."""
-    out = r.copy()
+def sleeve_size(r: np.ndarray, days: pd.DatetimeIndex, h: store.Holding) -> np.ndarray:
+    """How much of a holding counts on each day, with its own start day and volatility target. A day uses only the days before it."""
+    size = np.ones(len(r))
     if h.vol:
         past = pd.Series(r).rolling(63, min_periods=42).std().shift(1).to_numpy() * np.sqrt(252)
-        out = out * np.where(np.isfinite(past) & (past > 0), np.minimum(h.vol / np.maximum(past, 1e-9), 2.0), 1.0)
+        size = np.where(np.isfinite(past) & (past > 0), np.minimum(h.vol / np.maximum(past, 1e-9), 2.0), 1.0)
     if h.start:
-        out[(days < pd.Timestamp(h.start)) & np.isfinite(out)] = 0.0
-    return out
+        size = np.where(days < pd.Timestamp(h.start), 0.0, size)
+    return size
 
 
 def dollars_traded(refs: list[str], days: int = 60) -> np.ndarray:
