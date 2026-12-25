@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Home | 10 | 10 | 0 | 0 |
 | Build | 216 | 0 | 2 | 23 |
 | Chart | 79 | 2 | 4 | 19 |
-| Backtest | 95 | 1 | 0 | 3 |
+| Backtest | 95 | 1 | 29 | 4 |
 | Optimise | 149 | 1 | 0 | 7 |
 | Validate | 80 | 0 | 0 | 2 |
 | Portfolio | 27 | 0 | 0 | 1 |
@@ -32,7 +32,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 738 | 67 | 62 | 109 |
+| **Total** | 738 | 67 | 91 | 110 |
 
 ## Next
 
@@ -40,7 +40,7 @@ Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in 
 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
 2. Live: order sheet (L-47), health (L-48), live against test (L-10), sealed record (L-50).
-3. The Build items marked "What people pay for" (B-164, B-165).
+3. Backtest, third pass: the ones marked Top first (K-98 to K-127). Then the Build items marked "What people pay for" (B-164, B-165).
 4. Library screens, Home.
 5. Every page: phone, keyboard, themes. Then LEAN checks for fills, costs and statistics.
 
@@ -630,6 +630,60 @@ Read for this: TradingView's strategy report, QuantConnect, AmiBroker, RealTest,
 - [x] K-94 A trade list or a line of returns from another tool, read as a run (Quant Analyzer)
 - [x] K-95 Every card on the same engine as Validate: named columns, its own settings kept, any chart, own outputs, Python
 - [x] K-97 A backtest in half the time: start dates, cost steps and survivors run side by side
+
+### Backtest, third pass (research of 2026-12-25)
+
+Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalytics, SEI Novus, Arcana and SkillMetrics (what funds pay for), Bloomberg BQuant, FactSet Alpha Testing, RealTest, AmiBroker, Build Alpha, QuantAnalyzer, QuantConnect, Portfolio123, Composer, Trade Ideas, FinzData, TextToQuant, Etalon and FactorBench, the request boards of Portfolio123 and Wealth-Lab, allocator checklists (SBAI, Qlumina) and papers of 2026. Sources and prices are in [COMPETITORS.md](../research/COMPETITORS.md), sixth pass. Items already here were left out. **Top** marks the ten worth most.
+
+#### Which decisions made the money
+
+- [ ] K-98 **Top** Skill by decision: what choosing the names, the entry day, the size, adding, trimming and the exit day each added in money, against a neutral choice for each, with how often it was right and the chance it is luck (Essentia, Inalytics; sold to funds by quote)
+- [ ] K-99 **Top** After the exit: what each trade did 5, 10, 20 and 60 days after it was sold, by exit reason and against the market, so an exit that sells too early or too late shows (Essentia exit timing)
+- [ ] K-100 The life of an edge: gain over the benchmark through the life of a trade, its peak and its fade, and the account if every trade had ended at the peak found on earlier years only (Essentia found the average position lost 4 points from its peak)
+- [ ] K-101 Do the big bets earn more: trades by size at entry in five groups, and the same trades at equal weight (Novus)
+- [ ] K-102 **Top** What is lost on the way: every signal's average gain, then only those that found room, then with our exits, then after costs, as steps down (Rearview Capture)
+- [ ] K-103 Same entries and exits with the side drawn at random, for strategies that go long and short: what the choice of side adds (Anirudh 2026)
+- [ ] K-104 Two values at entry at once, as a map of average trade and count (the double sort asked for on Portfolio123)
+
+#### One run is one draw
+
+- [ ] K-105 **Top** Every run made 200 times more with equal ranks taken in another order, fills moved inside the day, one entry in ten a day late and costs from half to double. The range shows behind the equity line and beside CAGR, worst fall and Sharpe, on its own (Rearview)
+- [ ] K-106 Leave a trade out: the run made again without it, where the two part, and which later trades changed because of it (Rearview Forks)
+- [ ] K-107 **Top** Why it did not buy X: every candidate on a day with its rank and what became of it: bought, no room, no cash, already held, too thin, dropped by a filter (Rearview)
+
+#### Is the change real
+
+- [ ] K-108 **Top** A verdict on each change: a run set as the baseline, and every later run of the strategy says in words whether the difference holds, is inside the noise or is probably luck (Rearview)
+- [ ] K-109 **Top** Before the run: the Sharpe the next try needs to count, given every try already made on this data, beside the Run button (Rearview; Optimise has this for sweeps only)
+- [ ] K-110 What each kind of rule has done for you: the Sharpe a stop, a trend filter or a ranking added every time it went in or came out, over all your strategies (Rearview Research memory)
+- [ ] K-111 Every version you tried, run on the days since you tried it, and how often the one you kept beat the ones you dropped. Works on the sealed days now; on new days once the daily update runs (DR-3)
+- [ ] K-112 Trade a region, not a point: a good area of a sweep run as one strategy, up to 64 settings with equal money and orders netted (Rearview Blends)
+- [ ] K-113 One condition tested before there is a strategy: what followed every day it held against the same names on other days, with a band, the hit rate and every event; counted as a try (Rearview Claims)
+
+#### Can the prices be trusted
+
+- [ ] K-114 **Top** Profit that rests on doubtful prices: trades whose entry, exit or stop touched a suspect print are listed, and the run is made again without them (Validate checks the data, not the money that came from it; Gatto 2026 measures the problem)
+- [ ] K-115 A warning when a rule compares a price with a fixed amount, such as `close > 5`: adjusted prices are not what traded that day, so the rule sees the future (RealTest keeps as-traded prices for this)
+- [ ] K-116 After a data update: every kept run made again, with which results moved, by how much and through which trades. Needed for the move to the full market file
+- [ ] K-117 Price gain and dividends apart, with dividends paid as cash **Blocked.** the price file has no dividends (DR-1)
+
+#### Against real life
+
+- [ ] K-118 **Top** Your broker's fills beside the backtest of the same days: missed trades, late ones, extra ones and price paid, each in money (asked for on the AmiBroker, Portfolio123, Wealth-Lab and QuantConnect boards; Rearview, RealTest). Works from a file. Joined with L-22
+- [ ] K-119 **Top** Before and after a date: every statistic on both sides of the day you froze the rule or changed it, with the chance the difference is noise (Portfolio123 request, 1,378 views)
+- [ ] K-120 Your limits through the run: how close gross, one name, one sector and the fall came to each, and every breach with its date and cause (allocator reports)
+- [ ] K-121 Room by year: the money the strategy could have carried in each year, not one number for all (QuantConnect capacity chart)
+- [ ] K-122 Costs of being short that depend on the name: dearer borrow for small, thin or jumpy names, and names that could not be borrowed at all, by a rule you set. An estimate, since daily files hold no borrow rates
+
+#### Read and hand over
+
+- [ ] K-123 One clock: equity, fall, money invested, market state and a bar for each trade by name on one timeline; a stretch dragged on it is measured everywhere (Rearview, Zipfolio)
+- [ ] K-124 Notes and marks on the equity line: your own text on a day, version changes and money in or out (Composer; asked for at Wealth-Lab)
+- [ ] K-125 Simulated, paper and live days never drawn as one line: a visible seam in every chart and report (Qlumina, SBAI)
+- [ ] K-126 The investor's questionnaire filled in from the run: the SBAI backtest questions answered with our numbers, and blanks where only you can answer
+- [ ] K-127 Files ready for quantstats and pyfolio: returns, fills and positions (Rearview)
+
+Read and left out: AI that picks strategies for you, intraday events (Trade Ideas), copy trading, options, live broker links, and limits on the number of runs, which is what most of the new AI tools charge for.
 
 ### Export and customise
 

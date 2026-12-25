@@ -766,3 +766,37 @@ Prices in US dollars, read on 2026-12-24 with TinyFish and Exa. **O** = the vend
 - **The new paid features of 2026** are the challenge simulator, health scores and MCP.
 - **Live is where the monthly money is.** Without brokers, the parts worth having are the order sheet, health and a record others can trust.
 - **Not worth copying:** marketplaces, AI robots, copy trading, options bots, tick replay, limits on use.
+
+## Sixth pass (2026-12-25): backtesting, deeper
+
+Read with TinyFish and Exa. **O** = the vendor's own page, **T** = found through a search result or a third party. "Quote" = no public price.
+
+| Product | Price | What it has that others do not | Read |
+|---|---|---|---|
+| [Rearview](https://rearview.page/docs/results/) | $349 once, $249 at launch, $149 a year for updates | 200 copies of each run, tries counted across scripts, the Sharpe the next try needs, forks, capture, blends, ideas followed forward, a day's candidates, checked against a second engine and LEAN | O |
+| [Essentia](https://www.essentia-analytics.com/product/behavioral-alpha-benchmark/) | Quote | Skill in seven decisions: picking, entry, sizing, scaling in, adjusting, scaling out, exit | O |
+| [Inalytics](https://www.inalytics.com/decsis) | Quote | Performance split into what to own and how much | O |
+| [SEI Novus](https://www.seic.com/institutional-investors/overview/unbundled-ocio-solutions-institutional-investment-offices/portfolio-analytics-institutional-investors/hedge-fund-analytics-institutional-investors) | Quote | Timing of entries and exits, sizing against equal weight, what-if on exposure | O |
+| [Arcana](https://www.arcana.io/platform/performance-attribution) | Quote | Sizing against selection, alpha decay | O |
+| [Bloomberg Equity Signal Lab](https://assets.bbhub.io/professional/sites/41/BQuant-Enterprise-Equity-Signal-Lab-Jan-24-2.pdf) | Quote | Signal library, risk model, trade cost model | O, 2024 |
+| [FactSet Alpha Testing](https://www.factset.com/solutions/quantitative-research) | Quote | Factor payoff, decay and turnover by market state | O, 2023 |
+| [Trade Ideas](https://www.trade-ideas.com/ai-backtesting/) | $254 a month, $2,136 a year | Live alerts replayed over 64 days of minutes, with a grade | O |
+| [FinzData](https://finzdata.com/backtest-pro) | $19.95 a month, $199 a year | Dead companies since 2000 and a deflated Sharpe on every run, used from an AI chat | O |
+| [TextToQuant](https://www.texttoquant.com/pricing) | $47, $99, $499 a month | Overfitting verdict only from $99 | O |
+| [Etalon](https://etalonlabs.io/lab) | $19, $49, $99 a month | Dead companies kept, funded-account rules | O |
+| [FactorBench](https://factorbench.com/blog/factorbench-launch) | $29, $49, $99 a month | Years of history are the tiers | O, 2025 |
+
+### What this says
+
+- **Rearview is the closest rival yet.** It shares our aim, to say when a result is luck, and is ahead of us in ten places, now K-102, K-105 to K-113.
+- **Funds pay for skill by decision.** No retail backtester found shows it.
+- **Real fills beside the backtest** is asked for on four separate boards.
+- **Dead companies are now $20 a month elsewhere.** Our own data gap (DR-1) matters more than any feature here.
+
+### Papers
+
+- Anirudh, "How Much of a Backtested Strategy's Profit Is Signal?", [SSRN 7719778](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7719778), November 2026. Abstract read: with the side drawn at random the same entries and exits kept 7,077 of 18,774 points.
+- Gatto, "Prices That Never Existed", [SSRN 7541182](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7541182), September 2026. Title and search summary only; the site blocked us.
+- Chan and Lopes, "Look-Ahead Bias Has No Deflator", [SSRN 7654039](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7654039), 2026. Title and search summary only.
+
+Not read: the price pages of Essentia, Inalytics, Novus and Arcana (none are public), Wealth-Lab's Power Pack page (it did not load) and Reddit threads beyond their search summaries.
