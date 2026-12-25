@@ -90,4 +90,4 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Least-risk weights, 8 holdings, least and most limits (cvxpy to a compiled kernel) | 7.0 ms | 0.006 ms | Within 1e-8, `test_portfolio_v2_math.py` |
 | The same with group, borrowing or turnover limits (cvxpy to Clarabel called directly) | 7.0 ms | 0.38 ms | Same goal as cvxpy to 1e-5, for four sets of limits |
 | Construct page with a group limit, every method on 14 unseen years | 15.4 s | 2.3 s | From the line above |
-| Every page after the second pass, 110 cards, 11 holdings, 16 years | not there | 0.05 s (Rebalance) to 3.0 s (Backtest) | Backtest: rules for switching 0.8 s, random portfolios 0.6 s, luck 0.5 s |
+| Every page after the second pass, 115 cards, 11 holdings, 16 years | not there | 0.05 s (Rebalance) to 3.0 s (Backtest) | Backtest: rules for switching 0.8 s, random portfolios 0.6 s, luck 0.5 s |
