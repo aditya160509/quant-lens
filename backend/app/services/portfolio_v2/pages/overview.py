@@ -178,7 +178,7 @@ def todo(c: Ctx, o: dict) -> list[dict[str, Any]]:
     for x in guards(c):
         if not x["ok"]:
             say = f"{x['now']:.1%} against {x['set']:.0%}" if x["unit"] == PCT else f"{x['now']:,.2f} against {x['set']:,.2f}"
-            add(0, f"{x['name']} is past your limit", f"{x['who'] + ', ' if x['who'] else ''}{say}", None, "risk" if x["limit"] in ("vol", "loss", "beta") else "rebalance")
+            add(0, f"{x['name']} is {'over' if x['now'] > x['set'] else 'under'} your limit", f"{x['who'] + ', ' if x['who'] else ''}{say}", None, "risk" if x["limit"] in ("vol", "loss", "beta") else "rebalance")
     target, band = b.targets, b.doc.limits.band
     if target is not None:
         off = w - target
