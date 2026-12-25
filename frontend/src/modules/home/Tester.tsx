@@ -1,26 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, X } from "@/kit/icons";
+import { ArrowUp, BarChart3, Check, ChevronDown, Code2, Maximize2, Sparkles, X } from "@/kit/icons";
 import answers from "./answers.json";
 
-export const CHECKS = ["More than luck", "Better than random picks", "Not a copy", "Left after costs", "Good in both halves", "More than five shares"];
-const TYPE = 32, EACH = 170;
+const CHECKS = ["More than luck", "Better than random picks", "Not a copy", "Left after costs", "Good in both halves", "More than five shares"], SENT = 900, EACH = 430, TYPE = 62;
 
-/** The Test page in small: an idea is typed, meets six checks, and gets its answer. */
+/** An idea is typed, sent, and meets the six checks of the Test page, on the labs' own numbers. */
 export function Tester({ go }: { go: boolean }) {
-  const [at, setAt] = useState(0), [ms, setMs] = useState(0), idea = answers.ideas[at]!, typed = idea.said.length * TYPE, end = typed + 400 + CHECKS.length * EACH + 250, [verdict, detail] = idea.sentence.split(": ");
+  const [at, setAt] = useState(0), [ms, setMs] = useState(0), idea = answers.ideas[at]!, typed = idea.said.length * TYPE, sent = typed + SENT, end = sent + CHECKS.length * EACH + 300, [verdict, detail] = idea.sentence.split(": ");
   useEffect(() => {
     if (!go) return;
-    const began = matchMedia("(prefers-reduced-motion: reduce)").matches ? -1e6 : performance.now(), tick = setInterval(() => { const t = performance.now() - began; setMs(t); if (t > end) clearInterval(tick); }, 33);
+    const began = matchMedia("(prefers-reduced-motion: reduce)").matches ? -1e6 : performance.now() + 700, tick = setInterval(() => { const t = Math.max(0, performance.now() - began); setMs(t); if (t > end) clearInterval(tick); }, 33);
     return () => clearInterval(tick);
   }, [go, at, end]);
+  const next = () => { setMs(0); setAt((at + 1) % answers.ideas.length); };
   return (
-    <div className="hm-tester">
-      <div className="ask"><span>{idea.said.slice(0, Math.floor(ms / TYPE))}</span>{ms < typed ? <i /> : null}</div>
-      <ul>{CHECKS.map((c, i) => { const r = idea.checks[i]!, on = ms > typed + 400 + i * EACH; return <li key={c} data-on={on || undefined} data-ok={r.passed || undefined}><em>{on ? r.passed ? <Check size={13} aria-label="Passed" /> : <X size={13} aria-label="Failed" /> : null}</em>{c}<span>{i === 2 ? r.value.split(" ")[0] + " alike" : r.value.split(" without")[0]}</span></li>; })}</ul>
-      <div className="said" data-on={ms > end || undefined} aria-live="polite">{ms > end ? <><b>{verdict}</b><span>{detail?.split(",")[0]}</span></> : null}</div>
-      <div className="more" role="group" aria-label="Ideas">{answers.ideas.map((x, i) => <button key={x.said} type="button" aria-pressed={i === at} onClick={() => { setMs(0); setAt(i); }}>{x.said}</button>)}</div>
+    <div className="hm-tester" data-sent={ms > sent || undefined}>
+      <div className="tabs"><span data-on><Sparkles size={15} />Idea</span><span><Code2 size={15} />Formula</span><span className="end"><Maximize2 size={14} /><X size={14} /></span></div>
+      <div className="paper">
+        <p>{idea.said.slice(0, Math.floor(ms / TYPE))}{ms < sent ? <i /> : null}</p>
+        <ul>{CHECKS.map((c, i) => { const r = idea.checks[i]!, on = ms > sent + (i + 1) * EACH, now = !on && ms > sent + i * EACH; return <li key={c} data-on={on || undefined} data-now={now || undefined} data-ok={r.passed || undefined}><em>{on ? r.passed ? <Check size={11} aria-label="Passed" /> : <X size={11} aria-label="Failed" /> : null}</em>{c}</li>; })}</ul>
+        <div className="said" aria-live="polite">{ms > end ? <><b>{verdict}.</b> <span>{detail?.split(",")[0]}</span></> : null}</div>
+        <div className="foot"><span><BarChart3 size={14} />US shares<ChevronDown size={12} /></span><span>Monthly<ChevronDown size={12} /></span><button type="button" onClick={next} data-ready={(ms > typed && ms < sent) || ms > end || undefined} aria-label="Test another idea"><ArrowUp size={15} /></button></div>
+      </div>
     </div>
   );
 }
