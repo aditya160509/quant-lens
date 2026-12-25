@@ -15,6 +15,7 @@ from app.services.shared import metrics as M
 from .aims import Aim
 from .construction import Limits, weights
 from .covariance import covariance, expected
+from .methods import Extra
 from .simulate import Rules, Run, calendar, period_length, simulate
 
 
@@ -31,6 +32,7 @@ class Recipe:
     linkage: str = "ward"
     blend: float = 0.0
     aim: Aim | None = None
+    extra: Extra | None = None
 
 
 @dataclass
@@ -43,10 +45,10 @@ class Walk:
     failed: int = 0
 
 
-def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float = 0.0, cov: np.ndarray | None = None, own: np.ndarray | None = None, bench: np.ndarray | None = None) -> np.ndarray:
+def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float = 0.0, cov: np.ndarray | None = None, own: np.ndarray | None = None, bench: np.ndarray | None = None, extra: Extra | None = None) -> np.ndarray:
     """Weights from complete returns, the last day being today."""
     cov = covariance(x, recipe.estimator, recipe.half_life) if cov is None else cov
-    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own, aim=recipe.aim, bench=bench, idle=cash)
+    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own, aim=recipe.aim, bench=bench, idle=cash, extra=extra or recipe.extra)
 
 
 def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None, own=None, bench: np.ndarray | None = None) -> dict[str, Walk]:
@@ -71,7 +73,7 @@ def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limit
                 continue
             use = limits.pick(full, held[m] if k and limits.turnover is not None else None)
             try:
-                got = choose(m, x, use) if choose else one(x, m, use, recipe, idle, cov, own(x, np.flatnonzero(full), t, held[m][full]) if m == "own" else None, None if bench is None else bench[a : t + 1])
+                got = choose(m, x, use) if choose else one(x, m, use, recipe, idle, cov, own(x, np.flatnonzero(full), t, held[m][full]) if m == "own" else None, None if bench is None else bench[a : t + 1], recipe.extra and recipe.extra.at(slice(a, t + 1), full))
             except ValueError:
                 if m == "own":  # its writer needs to see what went wrong
                     raise

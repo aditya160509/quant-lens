@@ -324,3 +324,6 @@ h1.pf-name:hover { background: none; }
 .pf-columns i { min-height: 1px; }
 .pf-ends { display: flex; justify-content: space-between; padding-top: 6px; font-size: 12px; color: var(--text-3); }
 .pf-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-setname { padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.pf-setname:hover, .pf-setname[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.pf-own { display: inline-flex; align-items: center; gap: 6px; }

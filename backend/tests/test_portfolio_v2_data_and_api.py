@@ -475,6 +475,34 @@ def test_the_past_in_more_ways(client):  # PF-205, PF-206, PF-212, PF-251 to PF-
     assert marks == [{"date": "2018-03-01", "label": "Bought AAA"}, {"date": "2019-03-01", "label": "Bought BBB"}]
 
 
+def test_construct_says_why_how_far_and_what_holds_up(client):  # PF-226 to PF-241
+    held = [{"ref": "AAA", "shares": 10, "cost": 20, "group": "Shares"}, {"ref": "BBB", "shares": 5, "cost": 60, "group": "Shares"}, {"ref": "AGG", "shares": 20, "group": "Bonds", "cost": 60}, {"ref": "SPY", "shares": 3, "cost": 100, "group": "Shares"}]
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Why", "benchmark": "SPY", "holdings": held}).json()["id"]
+    ask = lambda card, o=None, **p: client.post(f"{BASE}/ask/{card}", json={"page": "construct", "payload": {"portfolio_id": pid, "window": 500, **p}, "options": o or {}}).json()
+    got = ask("why", method="min_variance", most=50, group_caps="Bonds 0-30")
+    rows = got["tables"]["why"]
+    for r in rows:
+        assert r["wanted"] + r.get("holding", 0) + r.get("group", 0) == pytest.approx(r["then"], abs=1e-9)
+    assert next(r for r in rows if r["ref"] == "AGG")["then"] == pytest.approx(0.3) and got["detail"]["why"]["moved"]["group"] > 0.05
+    far = ask("how_far", {"years": 20, "aversion": 10}, method="min_variance")
+    path = far["tables"]["how_far"]
+    assert path[0]["net"] == 0 and far["detail"]["how_far"]["net"] == max(r["net"] for r in path) and all(a["cost"] <= b["cost"] + 1e-9 for a, b in itertools.pairwise(path))
+    w = ask("worlds")
+    by = {}
+    for r in w["tables"]["worlds"]:
+        by.setdefault(r["mix"], []).append(r["worth"])
+    assert min(by["Holds up in all"]) == pytest.approx(max(min(v) for v in by.values()), abs=1e-6)  # nothing shown does better in its worst set
+    assert ask("worlds", {"sets": "[]"})["detail"] and "not one of the holdings" in ask("worlds", {"sets": '[{"name": "x", "returns": {"ZZZ": 0.1}}]'})["detail"]
+    copy = ask("copy", {"fund": "SPY", "count": 2})
+    assert len(copy["tables"]["copy"]) <= 2 and sum(r["weight"] for r in copy["tables"]["copy"]) == pytest.approx(1) and copy["tables"]["copy_count"][-1]["learned"] <= copy["tables"]["copy_count"][0]["learned"]
+    order = ask("weights", mean="pooled", views_any="AGG > AAA, BBB swings 25, AAA with BBB 0.2", method="max_sharpe")
+    assert "tables" in order and "Could not read" in ask("weights", mean="pooled", views_any="AAA over", method="max_sharpe")["detail"]
+    mix = ask("weights", method="mix", mix="Equal weight 100")["tables"]["weights"]
+    assert all(r["then"] == pytest.approx(0.25) for r in mix) and "no method called" in ask("weights", method="mix", mix="Magic 10")["detail"]
+    whole = client.post(f"{BASE}/look", json={"page": "construct", "cards": ["methods"], "payload": {"portfolio_id": pid, "window": 500, "method": "score", "score": "yearly", "beta": "0.2-1.5"}}).json()
+    assert any(r["key"] == "score" for r in whole["tables"]["methods"])
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]

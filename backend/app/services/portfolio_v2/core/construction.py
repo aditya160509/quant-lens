@@ -4,10 +4,12 @@ Plain least and most limits are solved by a compiled kernel in microseconds; gro
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from numba import njit
+
+from . import methods as more_methods
 
 METHODS = {
     "equal": "Equal weight",
@@ -19,7 +21,11 @@ METHODS = {
     "max_sharpe": "Maximum Sharpe",
     "mean_variance": "Mean-variance",
     "min_es": "Minimum expected shortfall",
+    "nested": "Nested clusters",
+    "herc": "Hierarchical equal risk",
+    "schur": "Schur complementary",
 }
+LOOSE = ("equal", "inverse_vol", "risk_parity", "hrp", "nested", "herc", "schur", "own", "score", "mix")  # answers of their own, brought inside the limits afterwards
 
 
 class Infeasible(ValueError):
@@ -41,6 +47,7 @@ class Limits:
     smallest: float = 0.0  # a holding is nothing or at least this
     step: float = 0.0  # a trade from `current` is nothing or at least this
     apart: list[np.ndarray] = field(default_factory=list)  # of each set of holdings, one at most
+    lines: dict[str, tuple[np.ndarray, float, float]] = field(default_factory=dict)  # name: (how much of it each holding brings, least, most)
 
     def __post_init__(self) -> None:
         self.least, self.most = np.asarray(self.least, float), np.asarray(self.most, float)
@@ -62,7 +69,11 @@ class Limits:
             most = np.maximum(most, self.net / max(len(most), 1))
         least = self.least[which]
         groups = {k: (m[which], min(lo, float(most[m[which]].sum())), hi) for k, (m, lo, hi) in self.groups.items() if m[which].any() and not m[which].all()}
-        return Limits(least, most, self.net, self.gross, groups, None if current is None else current[which], self.turnover if current is not None else None, self.count, self.smallest, self.step, [m[which] for m in self.apart if m[which].sum() > 1])
+        return Limits(least, most, self.net, self.gross, groups, None if current is None else current[which], self.turnover if current is not None else None, self.count, self.smallest, self.step, [m[which] for m in self.apart if m[which].sum() > 1], {k: (m[which], lo, hi) for k, (m, lo, hi) in self.lines.items()})
+
+    def plain(self, least: np.ndarray, most: np.ndarray) -> Limits:
+        """The same with other ends for each holding, and without what is yes or no."""
+        return Limits(least, most, self.net, self.gross, self.groups, self.current, self.turnover, lines=self.lines)
 
     @property
     def whole(self) -> bool:
@@ -71,13 +82,14 @@ class Limits:
 
     @property
     def simple(self) -> bool:
-        return not self.groups and self.turnover is None and (self.gross is None or (self.least >= 0).all())
+        return not self.groups and not self.lines and self.turnover is None and (self.gross is None or (self.least >= 0).all())
 
     def broken(self, w: np.ndarray, tol: float = 1e-6) -> bool:
         return bool(
             abs(w.sum() - self.net) > tol or (w < self.least - tol).any() or (w > self.most + tol).any()
             or (self.gross is not None and np.abs(w).sum() > self.gross + tol)
             or any(not lo - tol <= w[m].sum() <= hi + tol for m, lo, hi in self.groups.values())
+            or any(not lo - tol <= w @ m <= hi + tol for m, lo, hi in self.lines.values())
             or (self.turnover is not None and self.current is not None and np.abs(w - self.current).sum() / 2 > self.turnover + tol)
         )
 
@@ -89,6 +101,7 @@ class Limits:
                 out.append(("group_most", name))
             elif lo > 0 and w[m].sum() <= lo + tol:
                 out.append(("group_least", name))
+        out += [("line", name) for name, (m, lo, hi) in self.lines.items() if w @ m >= hi - tol or w @ m <= lo + tol]
         if self.gross is not None and (self.least < 0).any() and np.abs(w).sum() >= self.gross - tol:
             out.append(("gross", ""))
         if self.turnover is not None and self.current is not None and np.abs(w - self.current).sum() / 2 >= self.turnover - tol:
@@ -168,7 +181,7 @@ def _rows(limits: Limits) -> tuple[np.ndarray, np.ndarray]:
 
     add(-eye, -limits.least)
     add(eye, limits.most)
-    for m, lo, hi in limits.groups.values():
+    for m, lo, hi in (*limits.groups.values(), *limits.lines.values()):
         add(m[None] * 1.0, hi)
         add(m[None] * -1.0, -lo)
     for k, (at, top) in enumerate(sizes, 1):
@@ -321,7 +334,7 @@ def practical(solve, limits: Limits, score=None, swaps: int = 400) -> np.ndarray
         if hold is not None:
             least, most = np.where(hold & on, limits.current, least), np.where(hold & on, limits.current, most)
         try:
-            return solve(Limits(least, most, limits.net, limits.gross, limits.groups, limits.current, limits.turnover))
+            return solve(limits.plain(least, most))
         except Infeasible:
             return None
 
@@ -337,7 +350,7 @@ def practical(solve, limits: Limits, score=None, swaps: int = 400) -> np.ndarray
             if (np.abs(w)[small] > 1e-6).any() and limits.smallest * on.sum() <= limits.net:  # large enough or gone: see which is better
                 least = np.where(on, np.maximum(limits.least, limits.smallest), 0.0)
                 try:
-                    kept = solve(Limits(least, np.where(on, limits.most, 0.0), limits.net, limits.gross, limits.groups, limits.current, limits.turnover))
+                    kept = solve(limits.plain(least, np.where(on, limits.most, 0.0)))
                 except Infeasible:
                     kept = None
                 fewer = on.copy()
@@ -352,7 +365,7 @@ def practical(solve, limits: Limits, score=None, swaps: int = 400) -> np.ndarray
     def ok(on: np.ndarray) -> bool:
         return on.sum() <= count and all(on[m].sum() <= 1 for m in limits.apart) and not (must & ~on).any()
 
-    first = among(limits.most > 0) if limits.count or limits.apart or limits.smallest else solve(Limits(limits.least, limits.most, limits.net, limits.gross, limits.groups, limits.current, limits.turnover))
+    first = among(limits.most > 0) if limits.count or limits.apart or limits.smallest else solve(limits.plain(limits.least, limits.most))
     if first is None:
         raise Infeasible("No mix meets every limit at once")
     on = (np.abs(first) > 1e-6) | must
@@ -450,20 +463,25 @@ def weights(
     aim=None,
     bench: np.ndarray | None = None,
     idle: float = 0.0,
+    extra: more_methods.Extra | None = None,
 ) -> np.ndarray:
     """Weights of one method; `own` holds those of the reader's own. `mu` is the expected daily return above cash. `blend` moves the answer that far towards equal weight (Tu and Zhou 2011)."""
     n = len(cov)
+    if extra is not None and (extra.beta or (extra.side is not None and extra.side.shape[1] > 1)) and method != "equal":
+        limits, extra = replace(limits, lines=limits.lines | extra.lines(x)), replace(extra, beta=None, side=extra.side[:, :1])
+    if extra is not None and extra.risk_most and method != "equal":
+        return _calmed(lambda few: weights(method, x, cov, mu, few, aversion=aversion, confidence=confidence, linkage=linkage, budget=budget, blend=blend, own=own, aim=aim, bench=bench, idle=idle, extra=replace(extra, risk_most=())), cov, limits, extra.risk_most)
     if limits.whole and method != "equal":  # equal weight is what the others are compared with, so it always holds every name
 
         def solve(few: Limits) -> np.ndarray:
             on = few.most - few.least > 0
             on |= np.abs(few.least) > 0
-            if method in ("inverse_vol", "risk_parity", "hrp", "own") and not on.all():  # these give every name something, so they are asked about fewer
+            if method in LOOSE and method != "score" and not on.all():  # these give every name something, so they are asked about fewer
                 w = np.zeros(n)
-                sub = Limits(few.least[on], few.most[on], few.net, few.gross, {k: (m[on], lo, hi) for k, (m, lo, hi) in few.groups.items() if m[on].any()}, None if few.current is None else few.current[on], few.turnover)
-                w[on] = weights(method, x[:, on], cov[np.ix_(on, on)], mu[on], sub, aversion=aversion, confidence=confidence, linkage=linkage, budget=None if budget is None else budget[on], blend=blend, own=None if own is None else own[on], aim=aim, bench=bench, idle=idle)
+                sub = Limits(few.least[on], few.most[on], few.net, few.gross, {k: (m[on], lo, hi) for k, (m, lo, hi) in few.groups.items() if m[on].any()}, None if few.current is None else few.current[on], few.turnover, lines={k: (m[on], lo, hi) for k, (m, lo, hi) in few.lines.items()})
+                w[on] = weights(method, x[:, on], cov[np.ix_(on, on)], mu[on], sub, aversion=aversion, confidence=confidence, linkage=linkage, budget=None if budget is None else budget[on], blend=blend, own=None if own is None else own[on], aim=aim, bench=bench, idle=idle, extra=extra)
                 return w
-            return weights(method, x, cov, mu, few, aversion=aversion, confidence=confidence, linkage=linkage, budget=budget, blend=blend, own=own, aim=aim, bench=bench, idle=idle)
+            return weights(method, x, cov, mu, few, aversion=aversion, confidence=confidence, linkage=linkage, budget=budget, blend=blend, own=own, aim=aim, bench=bench, idle=idle, extra=extra)
 
         return practical(solve, limits, None if blend else _score_of(method, cov, mu, aversion))
     if method == "equal":
@@ -485,6 +503,16 @@ def weights(
         w = quad(cov * aversion, mu, limits)
     elif method == "min_es":
         w = min_es(x, limits, confidence)
+    elif method == "nested":
+        w = more_methods.nested(cov, linkage)
+    elif method == "herc":
+        w = more_methods.equal_contribution(cov, linkage)
+    elif method == "schur":
+        w = more_methods.schur(cov, extra.gamma if extra else 0.5, linkage)
+    elif method == "score":
+        w = more_methods.scored(x, extra, bench)
+    elif method == "mix":
+        w = sum(share * weights(m, x, cov, mu, limits, aversion=aversion, confidence=confidence, linkage=linkage, budget=budget, own=own, aim=aim, bench=bench, idle=idle, extra=extra) for m, share in extra.parts) / max(limits.net, 1e-12)
     elif method == "aim":
         from .aims import solve as reach
 
@@ -496,7 +524,7 @@ def weights(
         w = w / w.sum()
     else:
         raise ValueError(f"Method is one of {', '.join(METHODS)}")
-    if method in ("equal", "inverse_vol", "risk_parity", "hrp", "own"):
+    if method in LOOSE:
         w = w * limits.net
         if limits.broken(w):
             w = quad(cov, cov @ w, limits, w)
@@ -504,6 +532,35 @@ def weights(
         w = (1 - blend) * w + blend * limits.net / n
         if limits.broken(w):
             w = quad(cov, cov @ w, limits, w)
+    return w
+
+
+def _calmed(solve, cov: np.ndarray, limits: Limits, tops: tuple[tuple[np.ndarray, float], ...]) -> np.ndarray:
+    """Weights whose parts carry no more of the risk than they may. That is not a straight line in the weights, so the money each part may be is lowered until it holds."""
+    share = lambda w, m: float((w * (cov @ w))[m].sum() / max(w @ cov @ w, 1e-300))
+    groups, w = dict(limits.groups), solve(limits)
+    for _ in range(3):  # one part can push another over
+        over = [(k, m, top) for k, (m, top) in enumerate(tops) if share(w, m) > top + 1e-6]
+        if not over:
+            return w
+        for k, m, top in over:
+            low, high, best = 0.0, float(w[m].sum()), None
+            for _ in range(18):
+                mid = (low + high) / 2
+                try:
+                    tried = solve(replace(limits, groups=groups | {f"risk {k}": (m, -9.0, mid)}))
+                except Infeasible:
+                    low = mid
+                    continue
+                if share(tried, m) > top:
+                    high = mid
+                else:
+                    low, best = mid, tried
+            if best is None:
+                raise Infeasible(f"No mix within the other limits keeps those holdings to {top:.0%} of the risk")
+            groups[f"risk {k}"], w = (m, -9.0, low), best
+    if any(share(w, m) > top + 1e-3 for m, top in tops):
+        raise Infeasible("The limits on the risk of the groups cannot all hold")
     return w
 
 

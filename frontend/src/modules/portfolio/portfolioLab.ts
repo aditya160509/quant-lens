@@ -29,7 +29,7 @@ const page = (id: string, ...more: string[]): Page => ({ id, label: CATALOG[`pf$
 const PAGES: Page[] = [page("performance"), page("risk"), page("stress"), page("construct"), { ...page("backtest", "pfplan"), label: "Backtest and plan" }, page("try"), page("rebalance")];
 
 const V = group(() => import("./views/Overview") as Promise<Record<string, unknown>>), P = group(() => import("./views/Performance") as Promise<Record<string, unknown>>), R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>), S = group(() => import("./views/Stress") as Promise<Record<string, unknown>>);
-const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>), X = group(() => import("./views/Choices") as Promise<Record<string, unknown>>), M = group(() => import("./views/Moves") as Promise<Record<string, unknown>>), K = group(() => import("./views/Causes") as Promise<Record<string, unknown>>), I = group(() => import("./views/Ideas") as Promise<Record<string, unknown>>), Q = group(() => import("./views/History") as Promise<Record<string, unknown>>), Y = group(() => import("./views/Try") as Promise<Record<string, unknown>>);
+const C = group(() => import("./views/Construct") as Promise<Record<string, unknown>>), B = group(() => import("./views/Backtest") as Promise<Record<string, unknown>>), L = group(() => import("./views/Plan") as Promise<Record<string, unknown>>), O = group(() => import("./views/Rebalance") as Promise<Record<string, unknown>>), T = group(() => import("./views/Strategies") as Promise<Record<string, unknown>>), X = group(() => import("./views/Choices") as Promise<Record<string, unknown>>), M = group(() => import("./views/Moves") as Promise<Record<string, unknown>>), K = group(() => import("./views/Causes") as Promise<Record<string, unknown>>), I = group(() => import("./views/Ideas") as Promise<Record<string, unknown>>), D = group(() => import("./views/Decide") as Promise<Record<string, unknown>>), Q = group(() => import("./views/History") as Promise<Record<string, unknown>>), Y = group(() => import("./views/Try") as Promise<Record<string, unknown>>);
 registerViews({
   pfValue: V.ValueLine, pfActions: V.Actions, pfHoldings: V.Holdings, pfAllocation: V.Allocation, pfChanges: V.ChangesView, pfGuard: V.GuardView,
   pfEarned: P.EarnedView, pfGrowth: P.GrowthView, pfPeriods: P.PeriodsView, pfYears: P.YearsView, pfMonths: P.MonthsView, pfAdded: P.AddedView, pfSources: P.SourcesView, pfByGroup: P.ByGroupView, pfSkill: P.SkillView, pfFactors: P.FactorsView, pfUntouched: P.UntouchedView, pfFalls: P.FallsView, pfUnder: P.UnderView, pfRolling: P.RollingView, pfLots: P.LotsView,
@@ -39,6 +39,7 @@ registerViews({
   pfBacktest: B.BacktestLine, pfStats: B.StatsView, pfVerdict: B.VerdictView, pfRules: B.RulesView, pfTiming: B.TimingView, pfStartEnd: B.StartEnd, pfCosts: B.CostsView, pfTax: B.TaxView, pfMoney: B.MoneyView, pfSwitches: B.SwitchesView, pfSwitchLines: B.SwitchLines,
   pfPlan: L.PlanView, pfPlanOut: L.PlanOut, pfSpending: L.SpendingView, pfSpendRates: L.SpendRates, pfSaving: L.SavingView, pfPlanGuards: L.PlanGuards,
   pfNames: T.NamesView, pfNamesTable: T.NamesTable, pfNameLimits: T.NameLimits, pfTogether: T.TogetherView, pfCapacity: T.CapacityView, pfWithout: T.WithoutView, pfPaper: T.PaperView, pfPaperBy: T.PaperBy, pfStrategyOrders: T.StrategyOrders,
+  pfWhy: D.WhyView, pfHowFar: D.HowFar, pfWorlds: D.WorldsView, pfWorldWeights: D.WorldWeights, pfCopy: D.CopyView, pfCopyCount: D.CopyCount, pfCopyLine: D.CopyLine, pfSlide: D.Slide,
   pfQuilt: Q.QuiltView, pfBeside: Q.BesideView, pfWaiting: Q.WaitingView, pfThrough: Q.ThroughView, pfThroughShares: Q.ThroughShares, pfLeadLine: Q.LeadLine, pfLeadPhases: Q.LeadPhases, pfLeadHoldings: Q.LeadHoldings, pfScales: Q.ScalesView, pfIncome: Q.IncomeView, pfIncomeBy: Q.IncomeBy,
   pfSpendWays: L.SpendWays, pfSpendLines: L.SpendLines,
   pfWhatIf: Y.WhatIf, pfWhatIfWeights: Y.WhatIfWeights, pfWhatIfLines: Y.WhatIfLines,
@@ -48,7 +49,7 @@ registerViews({
   pfOwnRules: M.OwnRules, pfSwitchList: M.SwitchList, pfBorrow: M.BorrowView, pfBorrowLevels: M.BorrowLevels, pfCut: M.CutView, pfCutWays: M.CutWays,
   pfResultRisks: X.ResultRisks, pfNear: X.NearView, pfRandom: X.RandomView,
   pfOrders: O.OrdersView, pfDrift: O.DriftView, pfWorthIt: O.WorthIt, pfLotsSold: O.LotsSold, pfHarvest: O.HarvestView,
-}, ["pfThrough", "pfLeadLine", "pfThroughShares", "pfWhatIfLines", "pfSizes", "pfValue", "pfAllocation", "pfEarned", "pfGrowth", "pfMonths", "pfUnder", "pfRolling", "pfUntouched", "pfVolatility", "pfVolLine", "pfLossLine", "pfFallChance", "pfTree", "pfTail", "pfTailHoldings", "pfCrisisPath", "pfJump", "pfFrontier", "pfMethodLines", "pfWeightsTime", "pfJumps", "pfMixPoints", "pfBet", "pfBacktest", "pfVerdict", "pfTiming", "pfCosts", "pfMoney", "pfSwitchLines", "pfPlan", "pfPlanOut", "pfSpendRates", "pfPaper"]);
+}, ["pfHowFar", "pfCopyLine", "pfCopyCount", "pfThrough", "pfLeadLine", "pfThroughShares", "pfWhatIfLines", "pfSizes", "pfValue", "pfAllocation", "pfEarned", "pfGrowth", "pfMonths", "pfUnder", "pfRolling", "pfUntouched", "pfVolatility", "pfVolLine", "pfLossLine", "pfFallChance", "pfTree", "pfTail", "pfTailHoldings", "pfCrisisPath", "pfJump", "pfFrontier", "pfMethodLines", "pfWeightsTime", "pfJumps", "pfMixPoints", "pfBet", "pfBacktest", "pfVerdict", "pfTiming", "pfCosts", "pfMoney", "pfSwitchLines", "pfPlan", "pfPlanOut", "pfSpendRates", "pfPaper"]);
 registerAlternates({ pfNames: [{ label: "Every name", view: "pfNamesTable" }], pfShares: [{ label: "Every figure", view: "pfSharesTable" }], pfCorrelation: [{ label: "Tree", view: "pfTree" }] });
 registerLive(["pfPaper", "pfNameLimits", "pfWhatIf", "pfScenario", "pfOrders", "pfWeights", "pfActions", "pfHoldings"]);
 
@@ -85,10 +86,12 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "hedge", label: "Hedges", items: [put("hedge", "hedge", 12)] },
   ] },
   pfconstruct: { sections: [
-    { id: "weights", label: "Weights", items: [put("weights", "weights", 6), put("frontier", "frontier", 6), put("method_weights", "weights", 12), put("binding", "binding", 12, { always: false }), put("near", "near", 12), put("result_risks", "result_risks", 12)] },
+    { id: "weights", label: "Weights", items: [put("weights", "weights", 6), put("frontier", "frontier", 6), put("method_weights", "weights", 12), also("frontier_mixes", "frontier", 12), put("why", "why", 12, { when: (r) => Object.values((r.meta as { detail?: { why?: { moved?: Record<string, number> } } }).detail?.why?.moved ?? {}).some((v) => v > 5e-4) }), put("binding", "binding", 12, { always: false }), put("how_far", "how_far", 12), put("near", "near", 12), put("result_risks", "result_risks", 12)] },
     { id: "unseen", label: "On unseen years", items: [put("methods", "methods", 12), also("method_lines", "methods", 8), put("jumps", "over_time", 4), put("weights_time", "over_time", 6), put("estimates", "estimates", 6)] },
     { id: "views", label: "Your views", items: [put("ideas", "ideas", 12)] },
     { id: "choose", label: "Choose from more", items: [put("best_mix", "best_mix", 12), also("mix_points", "best_mix", 5), put("add", "add", 7)] },
+    { id: "worlds", label: "Several futures", items: [put("worlds", "worlds", 7), also("world_weights", "worlds", 5)] },
+    { id: "copy", label: "Copy a fund", items: [put("copy", "copy", 6), also("copy_count", "copy", 6), also("copy_line", "copy", 12)] },
     { id: "size", label: "Size", items: [put("bet", "bet", 12)] },
   ], drop: ["frontier_points", "near_mixes"] },
   pfbacktest: { sections: [

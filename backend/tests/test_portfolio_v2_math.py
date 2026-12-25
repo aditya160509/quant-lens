@@ -17,6 +17,7 @@ from app.services.portfolio_v2.core import (
     figures,
     inside,
     ledger,
+    methods,
     moves,
     orders,
     plan,
@@ -860,3 +861,51 @@ def test_a_record_with_something_taken_off_and_the_turns_of_a_market():  # PF-20
     assert np.prod(1 + got.returns) == pytest.approx(value[-1] / 100 / 1.02**3) and got.profit.sum() == pytest.approx(got.value[-1] - got.flows.sum())
     line = np.array([1, 1.2, 1.1, 1.0, 0.9, 1.0, 1.3])
     assert phases(line, 0.2) == [(0, 1, True), (1, 4, False), (4, 6, True)]
+
+
+def _blocks() -> tuple[np.ndarray, np.ndarray]:
+    r = np.random.default_rng(3)
+    x = (r.normal(0, 0.01, (1500, 3)) @ np.repeat(np.eye(3), 3, axis=0).T + r.normal(0, 0.006, (1500, 9))) * np.linspace(0.6, 1.6, 9)
+    return x, np.cov(x.T)
+
+
+def test_tree_methods_against_what_they_become():  # PF-234
+    x, cov = _blocks()
+    assert sorted(sorted(int(j) for j in g) for g in methods.clusters(cov)) == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
+    calm = np.linalg.solve(cov, np.ones(9))
+    assert methods.schur(cov, 1.0) == pytest.approx(calm / calm.sum(), abs=1e-12)  # told everything, it is the calmest mix
+    mu, L, risk_ = np.zeros(9), Limits.free(9), lambda w: w @ cov @ w
+    least = risk_(construction.weights("min_variance", x, cov, mu, L))
+    for m in ("nested", "herc", "schur"):
+        w = construction.weights(m, x, cov, mu, L)
+        assert w.sum() == pytest.approx(1) and w.min() >= -1e-9 and least <= risk_(w) * (1 + 1e-9) and risk_(w) < risk_(np.full(9, 1 / 9))
+    w = methods.equal_contribution(np.diag([1.0, 4.0, 1.0, 4.0]))
+    assert w[0] / w[1] == pytest.approx(2, rel=0.01)  # with nothing in common, by inverse volatility
+
+
+def test_limits_on_what_moves_the_mix():  # PF-226, PF-227, PF-235, PF-240
+    x, cov = _blocks()
+    mu, L, g = np.zeros(9), Limits.free(9), np.arange(9) < 3
+    share = lambda w: (w * (cov @ w))[g].sum() / (w @ cov @ w)
+    before, after = construction.weights("inverse_vol", x, cov, mu, L), construction.weights("inverse_vol", x, cov, mu, L, extra=methods.Extra(risk_most=((g, 0.15),)))
+    assert share(before) > 0.3 and share(after) == pytest.approx(0.15, abs=1e-3)
+    side = np.column_stack([x.mean(axis=1), x[:, 8]])
+    beta = lambda w, s: np.cov(x @ w, s)[0, 1] / s.var(ddof=1)
+    got = construction.weights("min_variance", x, cov, mu, L, extra=methods.Extra(beta=(1.1, 1.3), side=side[:, :1]))
+    assert beta(got, side[:, 0]) == pytest.approx(1.1, abs=1e-5)
+    assert abs(beta(construction.weights("equal", x, cov, mu, L), side[:, 1])) > 0.2 and abs(beta(construction.weights("inverse_vol", x, cov, mu, L, extra=methods.Extra(side=side, band=0.05)), side[:, 1])) <= 0.0501
+    mix = construction.weights("mix", x, cov, mu, L, extra=methods.Extra(parts=(("equal", 0.25), ("min_variance", 0.75))))
+    assert mix == pytest.approx(0.25 / 9 + 0.75 * construction.weights("min_variance", x, cov, mu, L))
+    best = construction.weights("score", x, cov, mu, L, extra=methods.Extra(score="volatility", more=False, keep=1 / 3))
+    assert sorted(np.flatnonzero(best > 0)) == sorted(np.argsort(x.std(axis=0))[:3]) and best.max() == pytest.approx(1 / 3)
+
+
+def test_views_of_any_kind_hold_on_the_reweighted_days():  # PF-232
+    x, _ = _blocks()
+    V = methods.View
+    p = methods.pooled([V(x[:, 0], 0.001), V(x[:, 1] - x[:, 2], 0.0, True), V(x[:, 3] ** 2, 1.3 * (x[:, 3] ** 2).mean())], len(x))
+    assert p.sum() == pytest.approx(1) and p.min() >= 0 and p @ x[:, 0] == pytest.approx(0.001, abs=1e-7) and p @ (x[:, 1] - x[:, 2]) >= -1e-7
+    assert p @ x[:, 3] ** 2 == pytest.approx(1.3 * (x[:, 3] ** 2).mean(), rel=1e-4) and 0.5 < methods.days_in_use(p) < 1
+    assert methods.pooled([V(x[:, 0], x[:, 0].mean())], len(x)) == pytest.approx(np.full(len(x), 1 / len(x)), rel=1e-6)  # nothing new to say
+    with pytest.raises(ValueError, match="No weighting"):
+        methods.pooled([V(x[:, 0], 1.0)], len(x))

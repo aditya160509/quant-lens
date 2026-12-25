@@ -10,6 +10,7 @@ from . import (
     backtest,
     causes,
     construct,
+    decide,
     history,
     ideas,
     moves,
@@ -114,4 +115,4 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
     })
 
 
-__all__ = ["CARDS", "INPUTS", "PAGES", "Ctx", "answer", "causes", "history", "ideas", "manifest", "moves", "page_of", "run", "strategies"]
+__all__ = ["CARDS", "INPUTS", "PAGES", "Ctx", "answer", "causes", "decide", "history", "ideas", "manifest", "moves", "page_of", "run", "strategies"]

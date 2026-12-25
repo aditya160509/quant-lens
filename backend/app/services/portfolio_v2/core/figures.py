@@ -159,6 +159,9 @@ def _within(w: np.ndarray, limits: Limits) -> np.ndarray:
     for m, lo, hi in limits.groups.values():
         part = w[:, m].sum(axis=1)
         ok &= (part >= lo - 1e-9) & (part <= hi + 1e-9)
+    for m, lo, hi in limits.lines.values():
+        part = w @ m
+        ok &= (part >= lo - 1e-9) & (part <= hi + 1e-9)
     return ok
 
 

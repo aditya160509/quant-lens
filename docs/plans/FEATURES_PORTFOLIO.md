@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 48 | 2 | 50 | 7 |
+| Second pass | 60 | 3 | 37 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 170 | 6 | 50 | 21 |
+| **Total** | 182 | 7 | 37 | 21 |
 
 ## Next
 
@@ -277,22 +277,22 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-223 **Top** Limits on the result: earn at least, swing at most, fall at most, stay this close to a benchmark, and the best mix that meets them all (ArthaPilot v2.14; MantaRisk Risk Target; asked for on r/LETFs)
 - [x] PF-224 **Top** Limits as in life: number of holdings, smallest holding, smallest trade, this or that but not both, whole shares (Axioma, Barra Optimizer)
 - [x] PF-225 **Top** Limits that may bend: when nothing fits, the limits that clash and by how much; bend them all as little as possible, those on the result first or those on holdings first (Axioma constraint hierarchy, Barra soft bounds)
-- [ ] PF-226 Why this weight: each holding's weight split between the aim and every limit that moved it (Axioma constraint attribution. PF-83 shows only what a limit costs)
-- [ ] PF-227 Limits on risk itself: market beta between two values, a group's share of the risk, no exposure to a chosen driver (Venn, Axioma, Riskfolio-Lib)
-- [ ] PF-228 Built against a benchmark: least distance from it, most return for that distance, limits on over and underweights (Bloomberg PORT, Barra)
-- [ ] PF-229 Long and short: neutral in money or in beta, each side with its own limits and borrowing cost (Barra, Axioma. Shorts and the longs plus shorts limit exist)
-- [ ] PF-230 Trading costs and tax inside the choice, so a small gain is not bought with a large sale (Axioma, cvxportfolio)
+- [x] PF-226 Why this weight: each holding's weight split between the aim and every limit that moved it (Axioma constraint attribution. PF-83 shows only what a limit costs)
+- [x] PF-227 Limits on risk itself: market beta between two values, a group's share of the risk, no exposure to a chosen driver (Venn, Axioma, Riskfolio-Lib)
+- [x] PF-228 Built against a benchmark: least distance from it, most return for that distance, limits on over and underweights (Bloomberg PORT, Barra)
+- [ ] PF-229 Long and short: neutral in money or in beta, each side with its own limits and borrowing cost (Barra, Axioma. Shorts and the longs plus shorts limit exist) **Partly** Left: the cost of borrowing shares, each side's own limits come from the total and the cash
+- [x] PF-230 Trading costs and tax inside the choice, so a small gain is not bought with a large sale (Axioma, cvxportfolio)
 - [ ] PF-231 Several steps ahead: the path of trades when a view fades and trading costs money (cvxportfolio, free. Try after the item above; keep only if it wins on unseen years)
-- [ ] PF-232 Views of any kind: on return, swings, correlation or order (A above B), with your trust in each (skfolio and fortitudo.tech, entropy pooling. PF-84 takes views on return)
-- [ ] PF-233 Your own assumptions saved as sets, as ranges and not points, and a mix that holds up across all of them (Venn forecasts; testfolio Monte Carlo optimiser)
-- [ ] PF-234 Three more methods: nested clusters, hierarchical equal risk, Schur (PortfoliosLab Max, $75 a month for two of them. No evidence that they beat equal weight; the unseen years test says so on the page)
-- [ ] PF-235 A blend of methods with your own shares, tested as one method (skfolio stacking)
-- [ ] PF-236 Slide along the frontier and watch the weights, risk and past move (testfolio Interactive Frontier; EuroFolio transition map)
+- [x] PF-232 Views of any kind: on return, swings, correlation or order (A above B), with your trust in each (skfolio and fortitudo.tech, entropy pooling. PF-84 takes views on return)
+- [x] PF-233 Your own assumptions saved as sets, as ranges and not points, and a mix that holds up across all of them (Venn forecasts; testfolio Monte Carlo optimiser)
+- [x] PF-234 Three more methods: nested clusters, hierarchical equal risk, Schur (PortfoliosLab Max, $75 a month for two of them. No evidence that they beat equal weight; the unseen years test says so on the page)
+- [x] PF-235 A blend of methods with your own shares, tested as one method (skfolio stacking)
+- [x] PF-236 Slide along the frontier and watch the weights, risk and past move (testfolio Interactive Frontier; EuroFolio transition map)
 - [x] PF-237 **Top** Nearly as good: a hundred quite different mixes within a hair of the best, to choose from by taste (testfolio Allocation Explorer shows nearby weights; no tool read shows this)
-- [ ] PF-238 Copy the behaviour of a fund, an index or a portfolio with a few names of your choice, with the distance on unseen days (portfolio-lab.net index replication; testfolio Match Factors, Pro)
+- [x] PF-238 Copy the behaviour of a fund, an index or a portfolio with a few names of your choice, with the distance on unseen days (portfolio-lab.net index replication; testfolio Match Factors, Pro)
 - [ ] PF-239 Your own index: a list, a rule for the weights, tilts, names and groups left out, a cap, a day to refresh (Frec 0.09% a year from $5,000; Vise; Parametric. By market value needs the owner's full files)
-- [ ] PF-240 Weights from a score of your own: rank, cut, cap, neutral by group (Portfolio123; Studio strategies already give scores)
-- [ ] PF-241 A fixed core and a part run by a method (Portfolio Visualizer Core-Satellite)
+- [x] PF-240 Weights from a score of your own: rank, cut, cap, neutral by group (Portfolio123; Studio strategies already give scores)
+- [x] PF-241 A fixed core and a part run by a method (Portfolio Visualizer Core-Satellite)
 
 ### Backtest
 
