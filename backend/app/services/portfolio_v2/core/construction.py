@@ -1,591 +1,355 @@
-"""Constrained portfolio construction with explicit solver diagnostics."""
+"""Weights. Every method in the app is solved here, and everything rests on one problem: minimise w'Qw/2 - c'w within the limits.
+
+Plain least and most limits are solved by a compiled kernel in microseconds; group, borrowing, short and turnover limits go to cvxpy. A method with its own closed form (equal weight, inverse volatility, equal risk, hierarchical) that breaks a limit is replaced by the allowed mix that tracks it most closely."""
 
 from __future__ import annotations
-import math
+
+from dataclasses import dataclass, field
+
 import numpy as np
-import pandas as pd
-import cvxpy as cp
-from scipy.optimize import minimize
-from scipy.cluster.hierarchy import linkage
-from scipy.spatial.distance import squareform
-from .common import fast_pinv
-from .context import parse_weights
-from .covariance import covariance_matrix, expected_returns
-from .data_loader import annualization_factor
-from .performance import cached_correlation_frame
+from numba import njit
 
-OBJECTIVES = (
-    "markowitz",
-    "global_min_variance",
-    "max_sharpe",
-    "inverse_vol",
-    "risk_parity",
-    "max_diversification",
-    "hrp",
-    "growth_optimal",
-    "black_litterman",
-    "cvar_min",
-)
+METHODS = {
+    "equal": "Equal weight",
+    "inverse_vol": "Inverse volatility",
+    "min_variance": "Minimum variance",
+    "risk_parity": "Equal risk",
+    "hrp": "Hierarchical risk parity",
+    "max_diversification": "Maximum diversification",
+    "max_sharpe": "Maximum Sharpe",
+    "mean_variance": "Mean-variance",
+    "min_es": "Minimum expected shortfall",
+}
 
 
-class OptimizationError(ValueError):
-    pass
+class Infeasible(ValueError):
+    """No mix meets the limits."""
 
 
-def _portfolio_constraints(cols, payload, ctx_weights=None):
-    structure = payload.get("position_structure", "long_only")
-    if structure not in {"long_only", "130_30", "market_neutral", "unconstrained"}:
-        raise ValueError("Unknown position_structure")
-    net = 0.0 if structure == "market_neutral" else 1.0
-    default_low = 0.0 if structure == "long_only" else -1.0
+@dataclass
+class Limits:
+    """Limits on a mix. `net` is the share invested; the rest is cash."""
 
-    def bound(raw, default):
-        if isinstance(raw, dict):
-            if set(raw) - set(cols):
-                raise ValueError("Bounds contain unknown symbols")
-            return np.array([float(raw.get(c, default)) for c in cols])
-        return np.full(len(cols), default if raw is None else float(raw))
+    least: np.ndarray
+    most: np.ndarray
+    net: float = 1.0
+    gross: float | None = None  # longs plus shorts, as a share of the money
+    groups: dict[str, tuple[np.ndarray, float, float]] = field(default_factory=dict)  # name: (which holdings, least, most)
+    current: np.ndarray | None = None
+    turnover: float | None = None  # one way
 
-    lo = bound(payload.get("min_weights"), default_low)
-    hi = bound(payload.get("max_weights", payload.get("max_weight")), 1.0)
-    if not np.isfinite(lo).all() or not np.isfinite(hi).all() or (lo > hi).any():
-        raise ValueError("Invalid weight bounds")
-    gross = float(
-        payload.get(
-            "leverage_cap",
-            1.0 if structure == "long_only" else 1.6 if structure == "130_30" else 2.0,
+    def __post_init__(self) -> None:
+        self.least, self.most = np.asarray(self.least, float), np.asarray(self.most, float)
+        if (self.least > self.most + 1e-12).any():
+            raise Infeasible("A least weight is above its most")
+        if self.least.sum() > self.net + 1e-9:
+            raise Infeasible(f"The least weights add up to {self.least.sum():.0%}, more than the {self.net:.0%} invested")
+        if self.most.sum() < self.net - 1e-9:
+            raise Infeasible(f"The most weights add up to {self.most.sum():.0%}, less than the {self.net:.0%} invested")
+
+    @classmethod
+    def free(cls, n: int, most: float = 1.0) -> Limits:
+        return cls(np.zeros(n), np.full(n, max(most, 1 / n)))
+
+    def pick(self, which: np.ndarray, current: np.ndarray | None = None) -> Limits:
+        """The same limits for some of the holdings. Where too few are left to be fully invested, the most each may be is raised to an equal share."""
+        most = self.most[which]
+        if most.sum() < self.net:
+            most = np.maximum(most, self.net / max(len(most), 1))
+        least = self.least[which]
+        groups = {k: (m[which], min(lo, float(most[m[which]].sum())), hi) for k, (m, lo, hi) in self.groups.items() if m[which].any() and not m[which].all()}
+        return Limits(least, most, self.net, self.gross, groups, None if current is None else current[which], self.turnover if current is not None else None)
+
+    @property
+    def simple(self) -> bool:
+        return not self.groups and self.turnover is None and (self.gross is None or (self.least >= 0).all())
+
+    def broken(self, w: np.ndarray, tol: float = 1e-6) -> bool:
+        return bool(
+            abs(w.sum() - self.net) > tol or (w < self.least - tol).any() or (w > self.most + tol).any()
+            or (self.gross is not None and np.abs(w).sum() > self.gross + tol)
+            or any(not lo - tol <= w[m].sum() <= hi + tol for m, lo, hi in self.groups.values())
+            or (self.turnover is not None and self.current is not None and np.abs(w - self.current).sum() / 2 > self.turnover + tol)
         )
-    )
-    checks = [
-        {"type": "eq", "fun": lambda w: w.sum() - net, "name": "net_budget"},
-        {"type": "ineq", "fun": lambda w: gross - np.abs(w).sum(), "name": "gross_cap"},
-    ]
-    if structure == "130_30":
-        shorts = payload.get("short_symbols")
-        if not shorts or set(shorts) - set(cols):
-            raise ValueError("130_30 requires an explicit short_symbols subset")
-        mask = np.array([c in shorts for c in cols])
-        lo[~mask] = np.maximum(lo[~mask], 0)
-        hi[mask] = np.minimum(hi[mask], 0)
-        checks.append(
-            {"type": "eq", "fun": lambda w: w[mask].sum() + 0.3, "name": "short_budget"}
-        )
-    sectors = payload.get("sector_map", {})
-    for sector, cap in payload.get("sector_max_weights", {}).items():
-        mask = np.array([sectors.get(c) == sector for c in cols])
-        if not mask.any():
-            raise ValueError(
-                f"No observed sector classification for constraint: {sector}"
-            )
-        checks.append(
-            {
-                "type": "ineq",
-                "fun": lambda w, m=mask, cap=float(cap): cap - np.abs(w[m]).sum(),
-                "name": "sector:" + sector,
-            }
-        )
-    current = (
-        parse_weights({"weights": ctx_weights}, cols)
-        if ctx_weights is not None
-        else None
-    )
-    turnover = payload.get("max_turnover")
-    if turnover is not None:
-        if current is None:
-            raise ValueError("max_turnover requires current weights")
-        checks.append(
-            {
-                "type": "ineq",
-                "fun": lambda w: (
-                    float(turnover) - np.abs(w - current.to_numpy()).sum() / 2
-                ),
-                "name": "one_way_turnover",
-            }
-        )
-    return (
-        list(zip(lo, hi)),
-        checks,
-        {
-            "position_structure": structure,
-            "net_budget": net,
-            "gross_cap": gross,
-            "sector_caps": payload.get("sector_max_weights", {}),
-            "max_turnover": turnover,
-        },
-    )
+
+    def binding(self, w: np.ndarray, tol: float = 1e-5) -> list[tuple[str, int | str]]:
+        out: list[tuple[str, int | str]] = [("least", i) for i in range(len(w)) if w[i] <= self.least[i] + tol and self.least[i] > 0]
+        out += [("most", i) for i in range(len(w)) if w[i] >= self.most[i] - tol and self.most[i] < self.net]
+        for name, (m, lo, hi) in self.groups.items():
+            if w[m].sum() >= hi - tol:
+                out.append(("group_most", name))
+            elif lo > 0 and w[m].sum() <= lo + tol:
+                out.append(("group_least", name))
+        if self.gross is not None and (self.least < 0).any() and np.abs(w).sum() >= self.gross - tol:
+            out.append(("gross", ""))
+        if self.turnover is not None and self.current is not None and np.abs(w - self.current).sum() / 2 >= self.turnover - tol:
+            out.append(("turnover", ""))
+        return out
 
 
-def constraint_report(weights, bounds, constraints):
-    w = np.asarray(weights)
-    rows = []
-    for c in constraints:
-        slack = float(c["fun"](w))
-        valid = abs(slack) <= 1e-5 if c["type"] == "eq" else slack >= -1e-5
-        rows.append(
-            {
-                "constraint": c.get("name", "constraint"),
-                "slack": slack,
-                "status": "violated"
-                if not valid
-                else "binding"
-                if abs(slack) <= 1e-5
-                else "satisfied",
-            }
-        )
-    for i, (lo, hi) in enumerate(bounds):
-        for label, slack in (("lower", w[i] - lo), ("upper", hi - w[i])):
-            rows.append(
-                {
-                    "constraint": f"weight_{i}_{label}",
-                    "slack": float(slack),
-                    "status": "violated"
-                    if slack < -1e-5
-                    else "binding"
-                    if slack <= 1e-5
-                    else "satisfied",
-                }
-            )
-    return rows
+@njit(cache=True, nogil=True)
+def _box_quad(q, c, lo, hi, net, w, tol, max_steps):
+    """Two-coordinate descent: move money from the name that gains least to the one that gains most, by the exact best amount, until no pair helps. The gap between the two is the proof that the answer is the best one."""
+    n = len(w)
+    # start inside the box with the right total
+    for i in range(n):
+        w[i] = min(max(w[i], lo[i]), hi[i])
+    gap = net - w.sum()
+    for i in range(n):
+        if gap > 0:
+            step = min(gap, hi[i] - w[i])
+        else:
+            step = max(gap, lo[i] - w[i])
+        w[i] += step
+        gap -= step
+    g = q @ w - c
+    for step_count in range(max_steps):
+        up, down, best_up, best_down = -1, -1, np.inf, -np.inf
+        for i in range(n):
+            if w[i] < hi[i] and g[i] < best_up:
+                best_up, up = g[i], i
+            if w[i] > lo[i] and g[i] > best_down:
+                best_down, down = g[i], i
+        if up < 0 or down < 0 or best_down - best_up <= tol:
+            break
+        # among the names that can give, take the one with the largest gain in the goal
+        best_gain = 0.0
+        for j in range(n):
+            if w[j] > lo[j] and g[j] > best_up:
+                diff = g[j] - best_up
+                curve = max(q[up, up] + q[j, j] - 2 * q[up, j], 1e-18)
+                gain = diff * diff / curve
+                if gain > best_gain:
+                    best_gain, down = gain, j
+        curve = max(q[up, up] + q[down, down] - 2 * q[up, down], 1e-18)
+        move = min((g[down] - best_up) / curve, hi[up] - w[up], w[down] - lo[down])
+        if hi[up] - w[up] <= move:
+            w[up] = hi[up]
+        else:
+            w[up] += move
+        if w[down] - lo[down] <= move:
+            w[down] = lo[down]
+        else:
+            w[down] -= move
+        for i in range(n):
+            g[i] += move * (q[i, up] - q[i, down])
+    return w
 
 
-def _validated(result, bounds, constraints, name):
-    if (
-        not result.success
-        or not np.isfinite(result.x).all()
-        or any(
-            r["status"] == "violated"
-            for r in constraint_report(result.x, bounds, constraints)
-        )
-    ):
-        raise OptimizationError(
-            f"{name}: {result.message}; feasible weights were not produced"
-        )
-    return result.x
+def quad(q: np.ndarray, c: np.ndarray, limits: Limits, start: np.ndarray | None = None) -> np.ndarray:
+    """The weights that minimise w'Qw/2 - c'w within the limits."""
+    n = len(q)
+    if limits.simple:
+        scale = 1 / max(np.trace(q) / n, 1e-300)
+        w = np.full(n, limits.net / n) if start is None else start.astype(float).copy()
+        return _box_quad(np.ascontiguousarray(q * scale), c * scale, limits.least, limits.most, limits.net, w, 1e-10, 200_000)
+    return _general(q, c, limits)
 
 
-def _convex_constraints(w, cols, payload, scale=1):
-    bounds, checks, meta = _portfolio_constraints(
-        cols, payload, payload.get("current_weights", payload.get("weights"))
-    )
-    lo, hi = np.array(bounds).T
-    constraints = [
-        w >= lo * scale,
-        w <= hi * scale,
-        cp.sum(w) == meta["net_budget"] * scale,
-        cp.norm1(w) <= meta["gross_cap"] * scale,
-    ]
-    if meta["position_structure"] == "130_30":
-        mask = [i for i, c in enumerate(cols) if c in payload["short_symbols"]]
-        constraints.append(cp.sum(w[mask]) == -0.3 * scale)
-    for sector, cap in meta["sector_caps"].items():
-        ids = [i for i, c in enumerate(cols) if payload["sector_map"].get(c) == sector]
-        constraints.append(cp.norm1(w[ids]) <= float(cap) * scale)
-    if meta["max_turnover"] is not None:
-        current = parse_weights(
-            {"weights": payload.get("current_weights", payload.get("weights"))}, cols
-        ).to_numpy()
-        constraints.append(
-            cp.norm1(w - current * scale) <= 2 * float(meta["max_turnover"]) * scale
-        )
-    return constraints, bounds, checks
+def _constraints(w, limits: Limits):
+    import cvxpy as cp
+
+    out = [cp.sum(w) == limits.net, w >= limits.least, w <= limits.most]
+    if limits.gross is not None:
+        out.append(cp.norm1(w) <= limits.gross)
+    for m, lo, hi in limits.groups.values():
+        out += [cp.sum(w[np.flatnonzero(m)]) >= lo, cp.sum(w[np.flatnonzero(m)]) <= hi]
+    if limits.turnover is not None and limits.current is not None:
+        out.append(cp.norm1(w - limits.current) <= 2 * limits.turnover)
+    return out
 
 
-def solve_portfolio(
-    returns, payload=None, objective="global_min_variance", target=None
-):
-    payload = payload or {}
-    if objective not in OBJECTIVES:
-        raise ValueError("Unknown objective: " + str(objective))
-    r = returns.dropna()
-    if len(r) < 2 or r.shape[1] < 1:
-        raise ValueError("Complete observed returns required")
-    cols = list(r.columns)
-    ann = annualization_factor(payload.get("frequency", "daily"))
-    cov, _ = covariance_matrix(r, payload.get("covariance_estimator", "ledoit_wolf"))
-    sigma = cov.to_numpy() * ann
-    mu = expected_returns(
-        r, payload.get("expected_return_estimator", "shrinkage"), ann
-    ).to_numpy()
-    w = cp.Variable(len(cols))
-    constraints, bounds, checks = _convex_constraints(w, cols, payload)
-    if target is not None:
-        constraints.append(mu @ w == target)
-        checks = checks + [
-            {"type": "eq", "fun": lambda x: x @ mu - target, "name": "target_return"}
-        ]
-    if objective == "black_litterman":
-        prior = parse_weights(
-            {
-                "weights": payload.get(
-                    "market_weights", {c: 1 / len(cols) for c in cols}
-                )
-            },
-            cols,
-        )
-        if not np.isclose(prior.sum(), 1):
-            raise ValueError("Black-Litterman market_weights must sum to one")
-        bl = black_litterman(
-            cov * ann,
-            prior,
-            payload.get("views"),
-            tau=float(payload.get("bl_tau", 0.05)),
-            risk_aversion=float(payload.get("risk_aversion", 2.5)),
-        )
-        mu = bl["posterior_mu"].to_numpy()
-        sigma = bl["posterior_cov"].to_numpy()
-    if objective in {"markowitz", "growth_optimal", "black_litterman"}:
-        penalty = (
-            1 / float(payload.get("kelly_fraction", 1))
-            if objective == "growth_optimal"
-            else float(payload.get("risk_aversion", 2.5))
-        )
-        goal = cp.Minimize(penalty / 2 * cp.quad_form(w, cp.psd_wrap(sigma)) - mu @ w)
-    elif objective == "cvar_min":
-        alpha = float(payload.get("var_confidence", 0.95))
-        eta = cp.Variable()
-        u = cp.Variable(len(r), nonneg=True)
-        constraints.append(u >= -r.to_numpy() @ w - eta)
-        goal = cp.Minimize(eta + cp.sum(u) / ((1 - alpha) * len(r)))
-    else:
-        goal = cp.Minimize(cp.quad_form(w, cp.psd_wrap(sigma)))
-    problem = cp.Problem(goal, constraints)
+def _solve(problem, w) -> np.ndarray:
+    import cvxpy as cp
+
     problem.solve(solver="CLARABEL")
-    if problem.status != cp.OPTIMAL or w.value is None:
-        raise OptimizationError(f"{objective}: cvxpy status {problem.status}")
-    seed = w.value
-    if (
-        objective == "risk_parity"
-        and payload.get("position_structure", "long_only") == "long_only"
-    ):
-        budgets = np.array(
-            [float(payload.get("risk_shares", {}).get(c, 1 / len(cols))) for c in cols]
-        )
-        if (budgets <= 0).any() or not np.isclose(budgets.sum(), 1):
-            raise ValueError(
-                "Convex risk budgeting requires positive normalized risk_shares"
-            )
-        risk_weights = cp.Variable(len(cols), pos=True)
-        risk_problem = cp.Problem(
-            cp.Minimize(
-                0.5 * cp.quad_form(risk_weights, cp.psd_wrap(sigma))
-                - budgets @ cp.log(risk_weights)
-            )
-        )
-        risk_problem.solve(solver="CLARABEL", tol_gap_abs=1e-10, tol_feas=1e-10)
-        if risk_problem.status != cp.OPTIMAL:
-            raise OptimizationError(
-                "Risk-budget log-barrier solve failed: " + risk_problem.status
-            )
-        candidate = risk_weights.value / risk_weights.value.sum()
-        if not any(
-            row["status"] == "violated"
-            for row in constraint_report(candidate, bounds, checks)
-        ):
-            seed = candidate
-    tangency_solved = False
-    if objective == "max_sharpe":
-        excess = mu - float(payload.get("risk_free_rate", 0))
-        best_return = cp.Problem(cp.Maximize(excess @ w), constraints)
-        best_return.solve(solver="CLARABEL")
-        if best_return.status != cp.OPTIMAL:
-            raise OptimizationError(
-                "Sharpe feasible-return solve failed: " + best_return.status
-            )
-        if best_return.value > 1e-9:
-            y = cp.Variable(len(cols))
-            scale = cp.Variable(nonneg=True)
-            transformed, _, _ = _convex_constraints(y, cols, payload, scale)
-            problem = cp.Problem(
-                cp.Minimize(cp.quad_form(y, cp.psd_wrap(sigma))),
-                transformed + [excess @ y == 1, scale >= 1e-9],
-            )
-            problem.solve(solver="CLARABEL", tol_gap_abs=1e-10, tol_feas=1e-10)
-            if problem.status != cp.OPTIMAL or scale.value <= 0:
-                raise OptimizationError(
-                    "Sharpe tangency solve failed: " + problem.status
-                )
-            seed = y.value / scale.value
-            tangency_solved = True
-    if (
-        objective in {"max_sharpe", "risk_parity", "max_diversification"}
-        and not tangency_solved
-    ):
-        vols = np.sqrt(np.diag(sigma))
-
-        def fun(x):
-            variance = max(float(x @ sigma @ x), 1e-18)
-            if objective == "max_sharpe":
-                return -float(
-                    x @ mu - x.sum() * float(payload.get("risk_free_rate", 0))
-                ) / math.sqrt(variance)
-            if objective == "max_diversification":
-                return -float(np.abs(x) @ vols) / math.sqrt(variance)
-            shares = x * (sigma @ x) / variance
-            budgets = np.array(
-                [
-                    float(payload.get("risk_shares", {}).get(c, 1 / len(cols)))
-                    for c in cols
-                ]
-            )
-            if (budgets < 0).any() or not np.isclose(budgets.sum(), 1):
-                raise ValueError("risk_shares must be nonnegative and sum to one")
-            return float(np.square(shares - budgets).sum())
-
-        result = minimize(
-            fun,
-            seed,
-            method="SLSQP",
-            bounds=bounds,
-            constraints=[
-                {k: v for k, v in c.items() if k in {"type", "fun"}}
-                for c in checks
-                if not (
-                    c["name"] == "gross_cap"
-                    and payload.get("position_structure", "long_only") == "long_only"
-                    and float(payload.get("leverage_cap", 1)) >= 1
-                )
-            ],
-            options={"maxiter": 1000, "ftol": 1e-11},
-        )
-        seed = _validated(result, bounds, checks, objective)
-    elif objective in {"inverse_vol", "hrp"}:
-        vols = np.sqrt(np.diag(sigma))
-        seed = 1 / vols
-        seed /= seed.sum()
-        if objective == "hrp":
-            seed = _hrp_weights(cached_correlation_frame(r), vols, cols, sigma)
-        if any(
-            row["status"] == "violated"
-            for row in constraint_report(seed, bounds, checks)
-        ):
-            raise OptimizationError(
-                f"{objective}: unconstrained allocation violates requested constraints; no projected substitute published"
-            )
-    if any(
-        row["status"] == "violated" for row in constraint_report(seed, bounds, checks)
-    ):
-        raise OptimizationError(f"{objective}: solver residual violates constraints")
-    return pd.Series(seed, index=cols), {
-        "success": True,
-        "solver": "CLARABEL tangency"
-        if tangency_solved
-        else "SLSQP"
-        if objective in {"max_sharpe", "risk_parity", "max_diversification"}
-        else "CLARABEL"
-        if objective not in {"hrp", "inverse_vol"}
-        else "analytic",
-        "constraints": constraint_report(seed, bounds, checks),
-    }
+    if problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or w.value is None:
+        raise Infeasible("No mix meets every limit at once")
+    return np.asarray(w.value, float)
 
 
-def optimize_portfolios(returns, payload=None):
-    payload = payload or {}
-    requested = payload.get("objective", "max_sharpe")
-    if requested not in OBJECTIVES:
-        raise ValueError("Unknown objective: " + str(requested))
-    weights = {}
-    diagnostics = []
-    for name in OBJECTIVES:
-        try:
-            weights[name], detail = solve_portfolio(returns, payload, name)
-            diagnostics.append({"objective": name, **detail})
-        except OptimizationError as exc:
-            diagnostics.append(
-                {"objective": name, "success": False, "message": str(exc)}
-            )
-    if requested not in weights:
-        raise OptimizationError(
-            next(d["message"] for d in diagnostics if d["objective"] == requested)
-        )
-    cov, cov_meta = covariance_matrix(
-        returns, payload.get("covariance_estimator", "ledoit_wolf")
-    )
-    ann = annualization_factor(payload.get("frequency", "daily"))
-    mu = expected_returns(
-        returns, payload.get("expected_return_estimator", "shrinkage"), ann
-    )
-    frontier = []
-    trace = []
-    if "global_min_variance" in weights:
-        start = float(weights["global_min_variance"] @ mu)
-        # Solve maximal feasible return under exactly the same constraints.
-        w = cp.Variable(len(mu))
-        cs, _, _ = _convex_constraints(w, list(mu.index), payload)
-        problem = cp.Problem(cp.Maximize(mu.to_numpy() @ w), cs)
-        problem.solve(solver="CLARABEL")
-        if problem.status == cp.OPTIMAL:
-            for target in np.linspace(
-                start, float(problem.value), int(payload.get("frontier_points", 100))
-            ):
-                try:
-                    point, _ = solve_portfolio(
-                        returns, payload, "global_min_variance", float(target)
-                    )
-                    vol = math.sqrt(max(float(point @ (cov * ann) @ point), 0))
-                    frontier.append(
-                        {
-                            "target_return": float(target),
-                            "return": float(point @ mu),
-                            "vol": vol,
-                            "success": True,
-                        }
-                    )
-                except OptimizationError as exc:
-                    frontier.append(
-                        {
-                            "target_return": float(target),
-                            "success": False,
-                            "message": str(exc),
-                        }
-                    )
-        for risk in np.geomspace(0.01, 1000, int(payload.get("frontier_points", 100))):
-            try:
-                point, _ = solve_portfolio(
-                    returns, {**payload, "risk_aversion": float(risk)}, "markowitz"
-                )
-                trace.append(
-                    {
-                        "lambda": float(risk),
-                        "return": float(point @ mu),
-                        "vol": math.sqrt(max(float(point @ (cov * ann) @ point), 0)),
-                        "success": True,
-                    }
-                )
-            except OptimizationError as exc:
-                trace.append(
-                    {"lambda": float(risk), "success": False, "message": str(exc)}
-                )
-    return {
-        "weights": weights,
-        "weight_table": [
-            {"portfolio": name, "ticker": c, "weight": float(v), "success": True}
-            for name, w in weights.items()
-            for c, v in w.items()
-        ],
-        "frontier": frontier,
-        "markowitz_trace": trace,
-        "covariance": cov,
-        "mu": mu,
-        "diagnostics": diagnostics,
-        "meta": cov_meta,
-    }
+def _general(q, c, limits: Limits) -> np.ndarray:
+    import cvxpy as cp
+
+    scale = 1 / max(np.trace(q) / len(q), 1e-300)
+    w = cp.Variable(len(q))
+    root = np.linalg.cholesky(q * scale)
+    return _solve(cp.Problem(cp.Minimize(cp.sum_squares(root.T @ w) / 2 - (c * scale) @ w), _constraints(w, limits)), w)
 
 
-def _hrp_weights(
-    corr: pd.DataFrame, vols: np.ndarray, cols: list[str], cov: np.ndarray | None = None
+def _ratio(q: np.ndarray, reward: np.ndarray, limits: Limits) -> np.ndarray:
+    """The mix with the most reward per unit of risk. Each step solves one quadratic problem and can only raise the ratio."""
+    best = quad(q, reward, limits)
+    if best @ reward <= 0:  # take the most reward the limits allow before giving up
+        best = quad(q * 1e-6, reward, limits, best)
+    if best @ reward <= 0:
+        return quad(q, np.zeros(len(q)), limits)
+    last = 0.0
+    for _ in range(100):
+        risk = best @ q @ best
+        ratio = best @ reward / np.sqrt(risk)
+        if ratio <= last * (1 + 1e-12):
+            break
+        last = ratio
+        best = quad(q * (best @ reward / risk), reward, limits, best)
+    return best
+
+
+@njit(cache=True, nogil=True)
+def _risk_budget(q, budget, tol, sweeps):
+    """Cyclical coordinate descent on the convex form of risk budgeting (Griveau-Billion, Richard and Roncalli 2013)."""
+    n = len(budget)
+    x = 1 / np.sqrt(np.diag(q))
+    qx = q @ x
+    for _ in range(sweeps):
+        for i in range(n):
+            rest = qx[i] - q[i, i] * x[i]
+            new = (-rest + np.sqrt(rest * rest + 4 * q[i, i] * budget[i])) / (2 * q[i, i])
+            qx += q[:, i] * (new - x[i])
+            x[i] = new
+        if np.max(np.abs(x * qx - budget)) < tol:
+            break
+    return x / x.sum()
+
+
+def risk_parity(cov: np.ndarray, budget: np.ndarray | None = None) -> np.ndarray:
+    """Long weights whose shares of the risk equal the budget."""
+    n = len(cov)
+    budget = np.full(n, 1 / n) if budget is None else np.asarray(budget, float) / np.sum(budget)
+    if (budget < 0).any():
+        raise ValueError("Risk shares cannot be below zero")
+    w, on = np.zeros(n), budget > 0
+    w[on] = _risk_budget(np.ascontiguousarray(cov[np.ix_(on, on)] / np.mean(np.diag(cov))), budget[on], 1e-12, 10_000)
+    return w
+
+
+def tree(corr: np.ndarray, linkage: str = "ward") -> tuple[np.ndarray, list[int]]:
+    from scipy.cluster.hierarchy import leaves_list
+    from scipy.cluster.hierarchy import linkage as link
+    from scipy.spatial.distance import squareform
+
+    distance = np.sqrt(np.clip((1 - corr) / 2, 0, 1))
+    np.fill_diagonal(distance, 0)
+    if linkage not in ("ward", "single", "average", "complete"):
+        raise ValueError("Linkage is ward, single, average or complete")
+    z = link(squareform(distance, checks=False), linkage, optimal_ordering=True)
+    return z, [int(i) for i in leaves_list(z)]
+
+
+def hrp(cov: np.ndarray, linkage: str = "ward") -> np.ndarray:
+    """Hierarchical risk parity (Lopez de Prado 2016): order the names by their tree, then split the money by inverse variance down the halves."""
+    n = len(cov)
+    if n == 1:
+        return np.ones(1)
+    sd = np.sqrt(np.diag(cov))
+    order = tree(cov / np.outer(sd, sd), linkage)[1] if n > 2 else list(range(n))
+    w, stack = np.ones(n), [order]
+
+    def variance(names):
+        sub = cov[np.ix_(names, names)]
+        iv = 1 / np.diag(sub)
+        iv /= iv.sum()
+        return iv @ sub @ iv
+
+    while stack:
+        names = stack.pop()
+        if len(names) < 2:
+            continue
+        a, b = names[: len(names) // 2], names[len(names) // 2 :]
+        va, vb = variance(a), variance(b)
+        w[a] *= vb / (va + vb)
+        w[b] *= va / (va + vb)
+        stack += [a, b]
+    return w
+
+
+def min_es(x: np.ndarray, limits: Limits, confidence: float = 0.95) -> np.ndarray:
+    """The smallest average loss on the worst days (Rockafellar and Uryasev 2000), solved through its dual, which has one row for each name in place of one for each day."""
+    from scipy.optimize import linprog
+    from scipy.sparse import csc_matrix
+
+    t, n = x.shape
+    if limits.simple:
+        # max net*v - sum(most*up) + sum(least*down)  with  day weights p in [0, 1/((1-a)t)] that sum to 1
+        cost = np.r_[np.zeros(t), -limits.net, limits.most, -limits.least]
+        rows = np.block([[x.T, np.ones((n, 1)), -np.eye(n), np.eye(n)], [np.ones((1, t)), np.zeros((1, 2 * n + 1))]])
+        # names: v + sum_t p_t x_ti - up_i + down_i = 0
+        bounds = [(0, 1 / ((1 - confidence) * t))] * t + [(None, None)] + [(0, None)] * (2 * n)
+        got = linprog(cost, A_eq=csc_matrix(rows), b_eq=np.r_[np.zeros(n), 1], bounds=bounds, method="highs")
+        if got.status == 0:
+            w = -got.eqlin.marginals[:n]
+            if not limits.broken(w, 1e-5):
+                return w
+    import cvxpy as cp
+
+    w, level = cp.Variable(n), cp.Variable()
+    loss = level + cp.sum(cp.pos(-x @ w - level)) / ((1 - confidence) * t)
+    return _solve(cp.Problem(cp.Minimize(loss * 100), _constraints(w, limits)), w)
+
+
+def weights(
+    method: str,
+    x: np.ndarray,
+    cov: np.ndarray,
+    mu: np.ndarray,
+    limits: Limits,
+    *,
+    aversion: float = 5.0,
+    confidence: float = 0.95,
+    linkage: str = "ward",
+    budget: np.ndarray | None = None,
+    blend: float = 0.0,
 ) -> np.ndarray:
-    """Lopez de Prado hierarchical risk parity with recursive bisection."""
-    if len(cols) <= 2:
-        w = 1 / np.maximum(vols**2, 1e-12)
-        return w / w.sum()
-    corr_arr = corr.reindex(index=cols, columns=cols).fillna(0.0).to_numpy(dtype=float)
-    corr_arr = np.clip((corr_arr + corr_arr.T) / 2, -1, 1)
-    np.fill_diagonal(corr_arr, 1.0)
-    link = linkage(
-        squareform(np.sqrt(np.maximum((1.0 - corr_arr) / 2.0, 0.0)), checks=False),
-        method="single",
-    )
-    order: list[int] = []
-
-    def leaves(node: int):
-        if node < len(cols):
-            order.append(node)
-            return
-        left, right = link[node - len(cols), :2].astype(int)
-        leaves(left)
-        leaves(right)
-
-    leaves(2 * len(cols) - 2)
-    cov_arr = cov if cov is not None else np.outer(vols, vols) * corr_arr
-    w = np.ones(len(cols), dtype=float)
-    clusters = [order]
-    while clusters:
-        next_clusters = []
-        for cluster in clusters:
-            if len(cluster) <= 1:
-                continue
-            split = len(cluster) // 2
-            left, right = cluster[:split], cluster[split:]
-
-            def cluster_var(index):
-                sub = cov_arr[np.ix_(index, index)]
-                iv = 1.0 / np.maximum(np.diag(sub), 1e-12)
-                iv /= iv.sum()
-                return float(iv @ sub @ iv)
-
-            lv, rv = cluster_var(left), cluster_var(right)
-            alpha = 1.0 - lv / max(lv + rv, 1e-12)
-            w[left] *= alpha
-            w[right] *= 1.0 - alpha
-            next_clusters.extend([left, right])
-        clusters = next_clusters
-    return w / max(w.sum(), 1e-12)
-
-
-def black_litterman(cov, market_weights, views=None, tau=0.05, risk_aversion=2.5):
-    cols = list(cov.columns)
-    sigma = cov.to_numpy()
-    w = market_weights.reindex(cols).to_numpy()
-    if not np.isfinite(w).all() or not np.isclose(w.sum(), 1) or tau <= 0:
-        raise ValueError("Valid normalized prior weights and positive tau required")
-    pi = risk_aversion * sigma @ w
-    if not views:
-        return {
-            "posterior_mu": pd.Series(pi, index=cols),
-            "posterior_cov": cov,
-            "view_count": 0,
-        }
-    if "P" in views:
-        P = np.array(views["P"], dtype=float)
-        Q = np.array(views["Q"], dtype=float)
-        omega = (
-            np.array(views["Omega"], dtype=float)
-            if "Omega" in views
-            else np.diag(np.diag(P @ (tau * sigma) @ P.T))
-        )
+    """Weights of one method. `mu` is the expected daily return above cash. `blend` moves the answer that far towards equal weight (Tu and Zhou 2011)."""
+    n = len(cov)
+    if method == "equal":
+        w = np.full(n, 1 / n)
+    elif method == "inverse_vol":
+        w = 1 / np.sqrt(np.diag(cov))
+        w /= w.sum()
+    elif method == "risk_parity":
+        w = risk_parity(cov, budget)
+    elif method == "hrp":
+        w = hrp(cov, linkage)
+    elif method == "min_variance":
+        w = quad(cov, np.zeros(n), limits)
+    elif method == "max_diversification":
+        w = _ratio(cov, np.sqrt(np.diag(cov)), limits)
+    elif method == "max_sharpe":
+        w = _ratio(cov, mu, limits)
+    elif method == "mean_variance":
+        w = quad(cov * aversion, mu, limits)
+    elif method == "min_es":
+        w = min_es(x, limits, confidence)
     else:
-        if set(views) - set(cols):
-            raise ValueError("Views contain unknown assets")
-        P = np.eye(len(cols))[[cols.index(c) for c in views]]
-        Q = np.array(list(views.values()), dtype=float)
-        omega = np.diag(np.diag(P @ (tau * sigma) @ P.T))
-    if (
-        P.ndim != 2
-        or P.shape[1] != len(cols)
-        or Q.shape != (P.shape[0],)
-        or omega.shape != (len(Q), len(Q))
-        or len(Q) > 10
-        or not all(np.isfinite(x).all() for x in (P, Q, omega))
-        or np.linalg.eigvalsh(omega).min() <= 0
-    ):
-        raise ValueError("Invalid Black-Litterman P/Q/Omega views")
-    prior = tau * sigma
-    middle = fast_pinv(fast_pinv(prior) + P.T @ fast_pinv(omega) @ P)
-    post = middle @ (fast_pinv(prior) @ pi + P.T @ fast_pinv(omega) @ Q)
-    return {
-        "posterior_mu": pd.Series(post, index=cols),
-        "posterior_cov": pd.DataFrame(sigma + middle, index=cols, columns=cols),
-        "view_count": len(Q),
-    }
+        raise ValueError(f"Method is one of {', '.join(METHODS)}")
+    if method in ("equal", "inverse_vol", "risk_parity", "hrp"):
+        w = w * limits.net
+        if limits.broken(w):
+            w = quad(cov, cov @ w, limits, w)
+    if blend:
+        w = (1 - blend) * w + blend * limits.net / n
+        if limits.broken(w):
+            w = quad(cov, cov @ w, limits, w)
+    return w
 
 
-def cvar_minimize(returns, alpha=0.95, target_return=None):
-    return solve_portfolio(
-        returns, {"var_confidence": alpha}, "cvar_min", target_return
-    )[0]
-
-
-def min_cvar_target(returns, target):
-    return cvar_minimize(returns, target_return=target)
-
-
-def black_litterman_weights(returns, market_weights, views=None):
-    return solve_portfolio(
-        returns,
-        {"market_weights": market_weights.to_dict(), "views": views},
-        "black_litterman",
-    )[0]
-
-
-def weight_stability_index(weight_history):
-    return float(weight_history.std().mean()) if not weight_history.empty else None
+def frontier(cov: np.ndarray, mu: np.ndarray, limits: Limits, points: int = 40) -> np.ndarray:
+    """Best mixes from the least risk to the most return, one row each, spread evenly in risk."""
+    first = quad(cov, np.zeros(len(cov)), limits)
+    last = quad(cov * 1e-7 * max(np.abs(mu).max(), 1e-12) / np.trace(cov) * len(cov), mu, limits, first)
+    low, high = np.sqrt(first @ cov @ first), np.sqrt(last @ cov @ last)
+    grid = np.geomspace(1e-4, 1e5, 160) * max(np.abs(mu).max(), 1e-12) / (np.trace(cov) / len(cov))
+    path, w = [first], first
+    if limits.simple:
+        for g in grid[::-1]:
+            w = quad(cov * g, mu, limits, w)
+            path.append(w)
+    else:
+        path += [quad(cov * g, mu, limits) for g in grid[::-1][::6]]
+    path.append(last)
+    mixes = np.array(path)
+    risk = np.maximum.accumulate(np.sqrt(np.einsum("ij,jk,ik->i", mixes, cov, mixes)))
+    keep = np.r_[True, np.diff(risk) > 1e-12]
+    want = np.linspace(low, high, points)
+    return np.column_stack([np.interp(want, risk[keep], mixes[keep, j]) for j in range(mixes.shape[1])])

@@ -1,183 +1,275 @@
-"""Strict tickers, typed contracts, sandbox uploads, exports and durable job transport."""
+"""Saved portfolios, import and the pages, on made-up prices."""
 
-import sys
+from __future__ import annotations
+
+import io
 import time
+import zipfile
+
+import numpy as np
 import pandas as pd
+import polars as pl
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from app.services.portfolio_v2.registry import prepare_payload, feature_manifest
-from app.services.portfolio_v2.core.data_loader import (
-    parse_symbols,
-    UnknownSymbolsError,
-    returns_matrix,
-)
-from test_portfolio_v2_features import observed_data as _observed_data
 
-observed_data = _observed_data
+from app.services.portfolio_v2 import pages, service
+from app.services.portfolio_v2.core import data_loader, importer, panel, store
+
+NAMES = ("SPY", "AGG", "TLT", "GLD", "IWM", "EFA", "HYG", "IEF", "BIL", "AAA", "BBB", "YOUNG", "BRK-B")
+BASE = "/api/labs/portfolio/v2"
+
+
+@pytest.fixture(scope="module")
+def prices(tmp_path_factory):
+    """Six years of days. Shares follow the market, bonds lean against it, YOUNG starts two years late, BIL pays 2%."""
+    rng = np.random.default_rng(8)
+    days = pd.bdate_range("2018-01-02", periods=1560)
+    market = rng.standard_t(5, 1560) * 0.008 + 0.0004
+    rows = []
+    for i, n in enumerate(NAMES):
+        beta = {"SPY": 1.0, "AGG": -0.05, "TLT": -0.3, "IEF": -0.15, "GLD": 0.05, "BIL": 0.0}.get(n, 0.9 + 0.05 * i)
+        r = np.full(1560, 0.02 / 252) if n == "BIL" else beta * market + rng.normal(0.0001, 0.0001 if n == "SPY" else 0.006, 1560)
+        close = 50 * (i + 1) * np.cumprod(1 + r)
+        cut = 520 if n == "YOUNG" else 0
+        rows.append(pd.DataFrame({"Ticker": n, "Date": days[cut:], "Open": close[cut:], "High": close[cut:], "Low": close[cut:], "Close": close[cut:], "Volume": 1e6}))
+    path = tmp_path_factory.mktemp("prices") / "market.parquet"
+    pl.from_pandas(pd.concat(rows, ignore_index=True)).write_parquet(path)
+    return path
 
 
 @pytest.fixture
-def client(observed_data, tmp_path, monkeypatch):
+def client(prices, tmp_path, monkeypatch):
     from app.api import portfolio_v2 as api
     from app.services.studio.jobs import JobStore
-    from app.services.portfolio_v2.core import uploads
 
+    monkeypatch.setattr(data_loader, "PRICES", (prices,))
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "portfolios.sqlite")
     monkeypatch.setattr(api, "JOBS", JobStore(tmp_path / "jobs.json"))
     monkeypatch.setattr(api, "RESULTS", tmp_path / "results")
-    monkeypatch.setattr(uploads, "ROOT", tmp_path / "uploads")
     app = FastAPI()
     app.include_router(api.router, prefix="/api")
     with TestClient(app) as c:
         yield c
 
 
-def test_unknown_and_fake_index_universes_rejected(observed_data):
-    with pytest.raises(UnknownSymbolsError, match="UNKNOWN"):
-        parse_symbols({"tickers": ["SPY", "UNKNOWN"]})
-    with pytest.raises(ValueError, match="Named index"):
-        parse_symbols({"universe": "sp500"})
+def _make(client, **more):
+    doc = {"name": "Mine", "cash": 1000, "benchmark": "SPY", "holdings": [
+        {"ref": "AAA", "shares": 10, "cost": 300, "target": 0.3, "group": "Shares"}, {"ref": "BBB", "shares": 8, "target": 0.2, "group": "Shares"},
+        {"ref": "YOUNG", "shares": 5, "target": 0.1, "group": "Shares"}, {"ref": "AGG", "shares": 40, "target": 0.4, "group": "Bonds"}]} | more
+    r = client.post(f"{BASE}/portfolios", json=doc)
+    assert r.status_code == 200, r.text
+    return r.json()
 
 
-def test_missing_prices_remain_missing(observed_data, monkeypatch):
-    from app.services.portfolio_v2.core import data_loader as data
-
-    _, raw = observed_data
-    date = raw.Date.sort_values().unique()[100]
-    sparse = raw.loc[~(raw.Ticker.eq("SPY") & raw.Date.eq(date))]
-    monkeypatch.setattr(
-        data,
-        "_selected_ohlcv",
-        lambda symbols, frequency, version: sparse.loc[
-            sparse.Ticker.isin(symbols)
-        ].copy(),
-    )
-    result = returns_matrix(["SPY", "QQQ"], 420)
-    assert pd.isna(result.loc[date, "SPY"])
-    assert result.SPY.isna().sum() >= 2
-
-
-def test_complete_manifest_and_alias_conflicts():
-    contracts = feature_manifest()
-    assert len(contracts) == 13
-    assert [c["spec_id"] for c in contracts[-3:]] == [12, 13, 15]
-    for c in contracts:
-        assert all(
-            {"key", "label", "type", "group", "default", "help", "options"} <= set(d)
-            for d in c["inputs"]
-        )
-        assert all(
-            {"key", "source", "render_hint", "primary"} <= set(d) for d in c["outputs"]
-        )
-    with pytest.raises(ValueError, match="Conflicting"):
-        prepare_payload("07", {"aum": 1, "portfolio_nav": 2})
-    with pytest.raises(ValueError, match="Unknown objective"):
-        prepare_payload("01", {"objective": "min_variance"})
-    with pytest.raises(ValueError, match="Unsupported"):
-        prepare_payload("01", {"imaginary_control": 2})
+def test_save_edit_conflict_trash_and_copy(client):
+    p = _make(client)
+    assert client.get(f"{BASE}/portfolios").json()["portfolios"][0]["value"] > 0
+    doc = client.get(f"{BASE}/portfolios/{p['id']}").json()
+    doc["holdings"][0]["shares"] = 12
+    saved = client.put(f"{BASE}/portfolios/{p['id']}?seen={p['updated']}", json=doc).json()
+    assert saved["holdings"][0]["shares"] == 12
+    assert client.put(f"{BASE}/portfolios/{p['id']}?seen={p['updated']}", json=doc).status_code == 409  # someone else saved meanwhile
+    twin = client.post(f"{BASE}/portfolios/{p['id']}/copy", json={"name": "Twin"}).json()
+    assert twin["holdings"] == saved["holdings"]
+    client.delete(f"{BASE}/portfolios/{p['id']}")
+    assert [x["name"] for x in client.get(f"{BASE}/portfolios").json()["portfolios"]] == ["Twin"]
+    client.post(f"{BASE}/portfolios/{p['id']}/restore")
+    assert len(client.get(f"{BASE}/portfolios").json()["portfolios"]) == 2
+    assert client.get(f"{BASE}/portfolios/nope").status_code == 404
+    bad = client.post(f"{BASE}/portfolios", json={"name": "x", "holdings": [{"ref": "NOPE", "shares": 1}]})
+    assert bad.status_code == 422
+    assert "NOPE" in bad.json()["detail"]
 
 
-def test_api_errors_and_symbol_search(client):
-    prefix = "/api/labs/portfolio/v2"
-    assert client.get(prefix + "/features").status_code == 200
-    assert client.get(prefix + "/symbols?q=SP").json()["symbols"] == [{"symbol": "SPY"}]
-    assert client.post(prefix + "/feature/99/run", json={}).status_code == 404
-    assert (
-        client.post(
-            prefix + "/feature/07/run", json={"payload": {"tickers": ["UNKNOWN"]}}
-        ).status_code
-        == 422
-    )
-    assert (
-        client.post(
-            prefix + "/feature/07/run", json={"payload": {}, "other": 1}
-        ).status_code
-        == 422
-    )
-    assert (
-        client.post(
-            prefix + "/feature/07/run", json={"participation_rate": 0}
-        ).status_code
-        == 422
-    )
-
-
-def test_upload_sandbox_and_validation(client):
-    prefix = "/api/labs/portfolio/v2"
-    valid = b"date,a,b\n2020-01-01,0.01,-0.01\n2020-01-02,0.02,0.01\n"
-    result = client.post(
-        prefix + "/uploads?kind=strategy_returns",
-        files={"file": ("../../escape.csv", valid, "text/csv")},
-    )
-    assert result.status_code == 200
-    from app.services.portfolio_v2.core.uploads import upload_path
-
-    assert upload_path(result.json()["upload_id"]).is_file()
-    with pytest.raises(ValueError):
-        upload_path("../../escape")
-    assert (
-        client.post(
-            prefix + "/uploads?kind=strategy_returns",
-            files={"file": ("bad.csv", b"date,a\n2020-01-01,NaN\n", "text/csv")},
-        ).status_code
-        == 422
-    )
-    assert (
-        client.post(
-            prefix + "/uploads?kind=strategy_returns",
-            files={"file": ("big.csv", b"a" * (2 * 1024 * 1024 + 1), "text/csv")},
-        ).status_code
-        == 413
-    )
-
-
-def test_export_and_background_job(client):
-    prefix = "/api/labs/portfolio/v2"
-    body = {"payload": {"tickers": ["SPY", "QQQ", "IWM"], "aum": 1000000}}
-    exported = client.post(prefix + "/export/07", json=body)
-    assert exported.status_code == 200
-    assert "liquidity_table" in exported.json()["csv_tables"]
-    assert "liquidity_table" in exported.json()["latex_tables"]
-    queued = client.post(prefix + "/feature/07/jobs", json=body)
-    assert queued.status_code == 200
-    jid = queued.json()["job_id"]
-    for _ in range(100):
-        result = client.get(prefix + "/jobs/" + jid).json()
-        if result["status"] in {"completed", "failed"}:
+@pytest.mark.parametrize("page", [p for p in pages.PAGES if p != "overview"])
+def test_every_page_answers_every_card(client, page):
+    pid = _make(client)["id"]
+    job = client.post(f"{BASE}/feature/pf{page}/jobs", json={"payload": {"portfolio_id": pid, **({"window": 252} if page in ("construct", "risk") else {})}}).json()
+    for _ in range(200):
+        got = client.get(f"{BASE}/jobs/{job['job_id']}").json()
+        if got["status"] in ("completed", "failed"):
             break
-        time.sleep(0.02)
-    assert result["status"] == "completed", result
-    assert result["result"]["feature_id"] == "feature_07"
-    assert client.get(prefix + "/jobs/missing").status_code == 404
-    assert client.post(prefix + "/jobs/missing/cancel").status_code == 404
+        time.sleep(0.1)
+    assert got["status"] == "completed", got["error"]
+    result = got["result"]
+    needs_trades = {"sources", "untouched", "lots"}
+    assert set(result["meta"]["refused"]) <= needs_trades, result["meta"]["refused"]
+    assert result["meta"]["headline"]
+    spec = next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == f"pf{page}")
+    for o in spec["outputs"]:
+        rows = result["tables"].get(o["key"])
+        if rows:
+            assert set(o["fields"]) - {"beside"} <= set(rows[0]), f"{o['key']} lacks {set(o['fields']) - set(rows[0])}"
 
 
-def test_registry_import_is_lazy():
-    import subprocess
-
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import sys; import app.services.portfolio_v2.registry; assert not any(k.startswith('app.services.portfolio_v2.features.feature_') for k in sys.modules)",
-        ],
-        check=True,
-    )
-
-
-def test_nested_nonfinite_controls_rejected():
-    with pytest.raises(ValueError, match="nonfinite"):
-        prepare_payload("11", {"temporary_impact_coefficient": {"SPY": float("nan")}})
+def test_overview_says_what_to_do_and_what_changed(client):
+    p = _make(client, limits={"holding": 0.2, "vol": 0.01})
+    got = client.get(f"{BASE}/portfolios/{p['id']}/overview").json()
+    say = [a["what"] for a in got["tables"]["actions"]]
+    assert "Volatility is over your limit" in say
+    assert any("outside" in s for s in say)
+    held = [r for r in got["tables"]["holdings"]]
+    assert sum(r["weight"] for r in held) == pytest.approx(1)
+    assert sum(r["value"] for r in held) == pytest.approx(next(s["value"] for s in got["summary_cards"] if s["key"] == "value"))
+    assert sum(r["risk"] for r in held) == pytest.approx(1)
+    assert any("YOUNG has prices from" in n for n in got["meta"]["research_caveats"])
 
 
-def test_daily_liquidity_contract_rejects_monthly_impact_units():
-    with pytest.raises(ValueError, match="frequency"):
-        prepare_payload("11", {"frequency": "monthly"})
+def test_a_card_answers_again_with_its_own_settings(client):
+    pid = _make(client)["id"]
+    ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})
+    a, b = (ask("loss", "risk", confidence=c).json()["detail"]["loss"] for c in (0.95, 0.99))
+    assert a["confidence"] == 0.95
+    assert b["confidence"] == 0.99
+    was = ask("whatif", "risk").json()
+    assert all(r["now"] == pytest.approx(r["then"]) for r in was["tables"]["whatif"] if r["now"] is not None)
+    calm = ask("whatif", "risk", weights='{"AAA": 0, "AGG": 0.6}').json()
+    vol = next(r for r in calm["tables"]["whatif"] if r["key"] == "volatility")
+    assert vol["then"] < vol["now"]
+    assert ask("whatif", "risk", weights='{"NOPE": 0.1}').status_code == 422
+    assert ask("nothing", "risk").status_code == 404
+    assert ask("loss", "stress").status_code == 404
 
 
-def test_required_primary_source_never_replaced(monkeypatch, tmp_path):
-    from app.services.portfolio_v2.core import data_loader as data
+def test_targets_and_orders_marked_as_done(client):
+    p = _make(client)
+    pid = p["id"]
+    got = client.post(f"{BASE}/ask/orders", json={"page": "rebalance", "payload": {"portfolio_id": pid}}).json()
+    rows, d = got["tables"]["orders"], got["detail"]["orders"]
+    assert d["off_after"] < 0.02 < d["off_before"]
+    body = {"orders": [{"ref": r["ref"], "shares": r["shares"] * (1 if r["side"] == "Buy" else -1), "price": r["price"]} for r in rows], "cost": d["cost"]}
+    after = client.post(f"{BASE}/portfolios/{pid}/done", json=body).json()
+    assert after["cash"] == pytest.approx(d["cash"], abs=0.01)
+    again = client.post(f"{BASE}/ask/orders", json={"page": "rebalance", "payload": {"portfolio_id": pid}}).json()
+    assert again["detail"]["orders"]["off_before"] == pytest.approx(d["off_after"], abs=1e-3)
+    set_ = client.post(f"{BASE}/portfolios/{pid}/targets", json={"targets": {"SPY": 0.5, "AGG": 0.5}}).json()
+    assert {h["ref"]: h["target"] for h in set_["holdings"]}["SPY"] == 0.5
+    assert {h["ref"]: h["target"] for h in set_["holdings"]}["AAA"] == 0
 
-    monkeypatch.setattr(data, "MARKET_UNIVERSE", tmp_path / "absent.parquet")
-    with pytest.raises(ValueError, match="Required observed market source"):
-        data._symbol_counts((("missing_source_test", 1, 1),), "daily", True)
+
+def test_import_trades_twice_adds_nothing_and_edits_join_the_record(client):
+    close = panel.prices(["AAA"])["AAA"]
+    text = f"Date,Action,Symbol,Quantity,Price\n2019-03-04,Buy,AAA,10,{close['2019-03-04']:.4f}\n2020-03-04,Buy,AAA,5,{close['2020-03-04']:.4f}\n2021-03-04,Sell,AAA,3,{close['2021-03-04']:.4f}\n"
+    seen = client.post(f"{BASE}/import/text", json={"text": text}).json()
+    assert (seen["kind"], len(seen["rows"]), seen["splits"]) == ("trades", 3, [])
+    assert seen["holdings"][0]["shares"] == pytest.approx(12)
+    p = client.post(f"{BASE}/portfolios", json={"name": "Traded", "trades": seen["rows"]}).json()
+    assert p["holdings"][0]["shares"] == pytest.approx(12)
+    twice = client.post(f"{BASE}/portfolios/{p['id']}/trades", json={"trades": seen["rows"]}).json()
+    assert (twice["added"], twice["known"]) == (0, 3)
+    doc = twice["portfolio"]
+    doc["holdings"][0]["shares"] = 20
+    doc = client.put(f"{BASE}/portfolios/{p['id']}", json=doc).json()
+    assert len(doc["trades"]) == 4
+    result = pages.run("performance", {"portfolio_id": p["id"]})
+    assert set(result["meta"]["refused"]) == {"by_group"}  # no targets yet
+    d = result["meta"]["detail"]["earned"]
+    assert d["gain"] == pytest.approx(sum(r["money"] for r in result["tables"]["added"]), rel=1e-6)
+    assert sum(r["added"] for r in result["tables"]["added"]) == pytest.approx(d["total"], rel=1e-9)
+    assert sum(r["money"] for r in result["tables"]["sources"]) == pytest.approx(d["gain"], rel=1e-6)
+
+
+def test_attribution_adds_up_and_a_group_on_one_side_has_no_pick(client):
+    """PF-181: BBB's group is not in the plan and GLD's is only in the plan; neither may show a selection effect."""
+    plan = _make(client, name="Plan", cash=0, holdings=[{"ref": "AAA", "weight": 0.6, "group": "Shares"}, {"ref": "GLD", "weight": 0.4, "group": "Gold"}])
+    p = _make(client, cash=0, holdings=[{"ref": "AAA", "shares": 10, "group": "Shares"}, {"ref": "BBB", "shares": 10, "group": "Other"}])
+    got = client.post(f"{BASE}/ask/by_group", json={"page": "performance", "payload": {"portfolio_id": p["id"]}, "options": {"against": plan["id"]}}).json()
+    rows, d = {r["group"]: r for r in got["tables"]["by_group"]}, got["detail"]["by_group"]
+    assert sum(r["total"] for r in rows.values()) == pytest.approx(d["portfolio"] - d["plan"], abs=1e-9)
+    for g in ("Other", "Gold"):
+        assert rows[g]["selection"] == pytest.approx(0, abs=1e-12)
+        assert rows[g]["interaction"] == pytest.approx(0, abs=1e-12)
+        assert abs(rows[g]["allocation"]) > 1e-4
+
+
+def test_a_portfolio_and_a_series_inside_another(client):
+    inner = _make(client, name="Inner")
+    days = panel.prices(["SPY"]).index[-400:]
+    s = client.post(f"{BASE}/series", json={"name": "Fund", "dates": [str(d.date()) for d in days], "returns": [0.001] * 400}).json()
+    outer = client.post(f"{BASE}/portfolios", json={"name": "Outer", "holdings": [{"ref": f"p:{inner['id']}", "amount": 5000}, {"ref": f"x:{s['id']}", "amount": 3000}, {"ref": "SPY", "amount": 2000}]}).json()
+    b = panel.book(outer["id"])
+    assert b.names == ["Inner", "Fund", "SPY"]
+    np.testing.assert_allclose(b.weights, [0.5, 0.3, 0.2], atol=1e-9)
+    assert b.value == pytest.approx(10_000)
+    loop = client.get(f"{BASE}/portfolios/{inner['id']}").json()
+    loop["holdings"].append({"ref": f"p:{outer['id']}", "shares": 1})
+    client.put(f"{BASE}/portfolios/{inner['id']}", json=loop)
+    r = client.get(f"{BASE}/portfolios/{outer['id']}/overview")
+    assert r.status_code == 422
+    assert "holds itself" in r.json()["detail"]
+
+
+def test_symbols_put_the_exact_and_the_leading_match_first(client):
+    assert [s["symbol"] for s in client.get(f"{BASE}/symbols?q=A").json()["symbols"]][:2] == ["AAA", "AGG"]
+    assert client.get(f"{BASE}/symbols?q=brk.b").json()["symbols"][0]["symbol"] == "BRK_B"
+
+
+KNOWN = {"AAPL", "SPY", "AGG", "BRK_B", "KO"}
+
+
+@pytest.mark.parametrize(("text", "reading", "rows"), [
+    ("AAPL 10\nSPY 20", "shares", {"AAPL": 10, "SPY": 20}),
+    ("SPY 60\nAGG 40", "weight", {"SPY": 0.6, "AGG": 0.4}),
+    ("SPY\t60%\nAGG\t30%\nCash\t10%", "weight", {"SPY": 0.6, "AGG": 0.3}),
+    ("Ticker;Value\nSPY;1.500,50\nAGG;$2,000", "value", {"SPY": 1500.5, "AGG": 2000}),
+    ('"Positions for account"\n"Symbol","Qty (Quantity)","Cost Basis"\n"BRK/B","5","$2,000.00"\n"Account Total","--","$1"', "shares", {"BRK_B": 5}),
+])
+def test_holdings_are_read_however_they_are_written(text, reading, rows):
+    got = importer.read(text, KNOWN)
+    assert got["reading"] == reading
+    assert {r["ref"]: r[reading] for r in got["rows"]} == pytest.approx(rows)
+    assert not got["problems"]
+
+
+def test_what_was_not_understood_is_said():
+    got = importer.read("Ticker,Shares\nSPY,10\nZZZZ,5\nKO,\nCash,250", KNOWN)
+    assert [p["line"] for p in got["problems"]] == [3, 4]
+    assert got["cash"] == 250
+    trades = importer.read("Date,Action,Symbol,Quantity,Price\n31/01/2020,Bought,KO,10,50\n01/02/2020,Sold,KO,4,55\n03/02/2020,Merger,KO,4,55", KNOWN)
+    assert [(t["date"], t["kind"], t["shares"]) for t in trades["rows"]] == [("2020-01-31", "buy", 10), ("2020-02-01", "sell", 4)]
+    assert "merger" in trades["problems"][0]["why"].lower()
+
+
+def test_excel_is_read_without_a_library():
+    sheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><v>12.5</v></c></row></sheetData></worksheet>'
+    words = '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Symbol</t></si><si><t>Shares</t></si><si><r><t>K</t></r><r><t>O</t></r></si></sst>'
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, "w") as z:
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+        z.writestr("xl/sharedStrings.xml", words)
+    assert importer.read(raw.getvalue(), KNOWN)["rows"][0] | {} == {"ref": "KO", "shares": 12.5, "cost": None, "target": None, "group": "", "account": ""}
+
+
+def test_split_hint():
+    assert importer.split_hint(316.96, 77.3, 6.9) == 4
+    assert importer.split_hint(42, 30, 11) == 1  # dividends of eleven years
+    assert importer.split_hint(100, 101, 1) == 1
+
+
+def test_a_file_of_this_portfolio_can_be_read_back(client):
+    p = _make(client)
+    text = client.get(f"{BASE}/portfolios/{p['id']}/file").text
+    got = importer.read(text, panel.known())
+    assert {r["ref"]: round(r["shares"], 6) for r in got["rows"]} == {"AAA": 10, "BBB": 8, "YOUNG": 5, "AGG": 40}
+    assert {r["ref"]: r["target"] for r in got["rows"]} == pytest.approx({"AAA": 0.3, "BBB": 0.2, "YOUNG": 0.1, "AGG": 0.4})
+    assert got["cash"] == pytest.approx(1000, abs=0.01)
+
+
+def test_scenarios_are_kept_by_name(client):
+    pid = _make(client)["id"]
+    client.put(f"{BASE}/scenarios", json={"name": "Bonds crash", "shocks": {"AGG": -0.2}, "follow": False})
+    rows = client.post(f"{BASE}/ask/scenarios", json={"page": "stress", "payload": {"portfolio_id": pid}}).json()["tables"]["scenarios"]
+    mine = next(r for r in rows if r["mine"])
+    b = panel.book(pid)
+    assert mine["result"] == pytest.approx(-0.2 * b.weights[b.refs.index("AGG")])
+    assert client.delete(f"{BASE}/scenarios/Bonds crash").json()["scenarios"] == []
+
+
+def test_templates_need_every_fund(client):
+    assert {t["name"] for t in client.get(f"{BASE}/templates").json()["templates"]} >= {"60/40", "Permanent"}
+    assert "Equal sectors" not in {t["name"] for t in client.get(f"{BASE}/templates").json()["templates"]}
+
+
+def test_names_are_plain_in_a_file(client):
+    assert service._plain("=1+1") == "'=1+1"

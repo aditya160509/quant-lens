@@ -1,0 +1,296 @@
+"""One table of daily returns for whatever a portfolio holds: shares and funds, Studio strategies, other portfolios and the reader's own series.
+
+Prices are adjusted for splits and dividends, so a return here is the total return. A strategy, a portfolio or a series gets a price of its own that starts at 100."""
+
+from __future__ import annotations
+
+import json
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from datetime import date
+
+import numpy as np
+import pandas as pd
+
+from . import data_loader, store
+from .simulate import Rules, simulate
+
+MARKET = ("SPY", "VTI", "QQQ")
+CASH = ("BIL", "SHV", "SGOV")
+SEARCHED = 2000
+_CACHE: OrderedDict[tuple, pd.DataFrame] = OrderedDict()
+_LOCK = threading.Lock()
+
+
+def kind(ref: str) -> str:
+    return {"s:": "strategy", "p:": "portfolio", "x:": "series"}.get(ref[:2], "asset")
+
+
+def known() -> set[str]:
+    return set(data_loader.available_symbols())
+
+
+def label(ref: str) -> str:
+    """The name a reader sees."""
+    what = kind(ref)
+    try:
+        if what == "strategy":
+            from app.services.studio_v3.core import store as studio
+
+            return studio.get(ref[2:].split("@")[0])["name"]
+        if what == "portfolio":
+            return store.get(ref[2:])["name"]
+        if what == "series":
+            return store.series(ref[2:])["name"]
+    except (KeyError, ValueError):
+        return f"Missing {what}"
+    return ref.replace("_", "-")
+
+
+def _bars(refs: list[str]) -> dict[str, pd.DataFrame]:
+    """Close and dollars traded of each ticker, read once."""
+    version = data_loader.source_version()
+    with _LOCK:
+        missing = [r for r in refs if (r, version) not in _CACHE]
+        if missing:
+            raw = data_loader.bars(tuple(sorted(missing)), version)
+            for ref, g in raw.groupby("Ticker", observed=True, sort=False):
+                g = g[np.isfinite(g.Close) & (g.Close > 0)].set_index("Date")
+                _CACHE[(str(ref), version)] = pd.DataFrame({"close": g.Close.astype(float), "traded": (g.Close * g.Volume).astype(float)})
+            while len(_CACHE) > SEARCHED:
+                _CACHE.popitem(last=False)
+        return {r: _CACHE[(r, version)] for r in refs if (r, version) in _CACHE}
+
+
+def _strategy(ref: str) -> pd.Series:
+    """A saved strategy's own equity as a price, with the settings of its last run."""
+    from app.services.studio_v3.core import backtest
+    from app.services.studio_v3.core import store as studio
+    from app.services.studio_v3.core.spec import Settings, Strategy
+
+    sid, _, version = ref[2:].partition("@")
+    s = studio.get(sid, int(version) if version else None)
+    settings = Settings(**_last_settings(sid, studio))
+    return _simulated(sid, s["version"], Strategy(**s["spec"]), settings, backtest, data_loader.source_version())
+
+
+def _last_settings(sid: str, studio) -> dict:
+    """The settings of the strategy's newest backtest, from its result file; empty means Studio's defaults."""
+    for run in studio.runs_of(sid, "st01", 1):
+        path = data_loader.BACKEND_DATA / "studio_v3" / "results" / f"{run['job_id']}.json"
+        if path.is_file():
+            return json.loads(path.read_text()).get("meta", {}).get("settings") or {}
+    return {}
+
+
+_STRATEGIES: OrderedDict[tuple, pd.Series] = OrderedDict()
+
+
+def _simulated(sid, version, spec, settings, backtest, data) -> pd.Series:
+    key = (sid, version, spec.hash(), settings.hash(), data)
+    if key not in _STRATEGIES:
+        prep = backtest.prepare(settings, include_holdout=True)
+        run = backtest.simulate(spec, prep, settings)
+        _STRATEGIES[key] = pd.Series(run.equity / run.equity[0] * 100, index=prep.panel.dates)
+        while len(_STRATEGIES) > 64:
+            _STRATEGIES.popitem(last=False)
+    return _STRATEGIES[key]
+
+
+def prices(refs: list[str], inside: tuple[str, ...] = ()) -> pd.DataFrame:
+    """Total-return prices, one column for each ref, on the days the market traded. Empty before a holding began."""
+    refs = list(dict.fromkeys(refs))
+    assets = [r for r in refs if kind(r) == "asset"]
+    market = next((m for m in MARKET if m in known()), None)
+    bars = _bars(sorted({*assets, *([market] if market else [])}))
+    lost = [r for r in assets if r not in bars]
+    if lost:
+        raise ValueError(f"No prices for {', '.join(label(r) for r in lost)}")
+    out: dict[str, pd.Series] = {r: bars[r].close for r in assets}
+    for r in refs:
+        what = kind(r)
+        if what == "strategy":
+            out[r] = _strategy(r)
+        elif what == "series":
+            s = store.series(r[2:])
+            growth = np.cumprod(1 + np.asarray(s["returns"], float)) * 100
+            out[r] = pd.Series(growth, index=pd.DatetimeIndex(s["dates"]))
+        elif what == "portfolio":
+            if r in inside:
+                raise ValueError(f"{label(r)} holds itself")
+            out[r] = _nested(r, (*inside, r))
+    days = bars[market].index if market else pd.DatetimeIndex(sorted(set().union(*(s.index for s in out.values()))))
+    frame = pd.DataFrame({r: _on(s, days) for r, s in out.items()}, index=days)
+    return frame[refs]
+
+
+def _on(s: pd.Series, days: pd.DatetimeIndex) -> np.ndarray:
+    """A series on the market's days: the last value known, from its first day. A name that stopped trading keeps its last price."""
+    s = s[~s.index.duplicated(keep="last")].sort_index()
+    at = s.index.searchsorted(days, side="right") - 1
+    return np.where(at >= 0, s.to_numpy(float)[np.maximum(at, 0)], np.nan)
+
+
+def _nested(ref: str, inside: tuple[str, ...]) -> pd.Series:
+    """Another saved portfolio as one holding: its mix today, held through time and put back every quarter."""
+    doc = store.Portfolio(**store.get(ref[2:]))
+    members = [h for h in doc.holdings if not h.off]
+    if not members:
+        raise ValueError(f"{doc.name} is empty")
+    p = prices([h.ref for h in members], inside)
+    w = weights_of(doc, p)[0]
+    r = p.pct_change(fill_method=None)
+    live = r[[h.ref for h in members]].notna().all(axis=1).to_numpy()
+    first = int(np.argmax(live)) if live.any() else 0
+    r = r.iloc[first:][[h.ref for h in members]]
+    run = simulate(r.to_numpy(), w, r.index, Rules(cost=0), cash=cash_returns(r.index))
+    return pd.Series(run.value[1:] * 100, index=r.index)
+
+
+def cash_returns(days: pd.DatetimeIndex) -> np.ndarray:
+    """What cash earned each day: a fund of short treasury bills where there is one, else nothing."""
+    ref = next((c for c in CASH if c in known()), None)
+    if ref is None:
+        return np.zeros(len(days))
+    p = pd.Series(_on(_bars([ref])[ref].close, days))
+    return p.pct_change(fill_method=None).fillna(0).to_numpy()
+
+
+def weights_of(doc: store.Portfolio, p: pd.DataFrame) -> tuple[np.ndarray, float]:
+    """Each live holding's share of the portfolio, and what the portfolio is worth. The rest is cash."""
+    live = [h for h in doc.holdings if not h.off]
+    if doc.by_weight:
+        return np.array([h.weight or 0.0 for h in live]), doc.value
+    last = p.ffill().iloc[-1]
+    money = np.array([(h.shares or 0.0) * float(last[h.ref]) for h in live])
+    total = money.sum() + doc.cash
+    if live and total <= 0:
+        raise ValueError("The portfolio is worth nothing: check the shares and the cash")
+    return (money / total if live else money), float(total)
+
+
+@dataclass
+class Book:
+    """A saved portfolio ready for the engines. Columns follow `refs`; a ticker held in two accounts is one column."""
+
+    id: str
+    doc: store.Portfolio
+    refs: list[str]
+    names: list[str]
+    groups: list[str]
+    weights: np.ndarray  # of today's value; the rest is cash
+    value: float
+    prices: pd.DataFrame  # total-return prices, NaN before a holding began
+    returns: np.ndarray  # days by holdings, NaN before a holding began
+    dates: pd.DatetimeIndex
+    benchmark: np.ndarray
+    cash: np.ndarray  # daily return of cash
+    updated: float = 0.0
+    missing: list[str] = field(default_factory=list)
+
+    @property
+    def cash_weight(self) -> float:
+        return float(1 - self.weights.sum())
+
+    @property
+    def targets(self) -> np.ndarray | None:
+        """The share each holding should have, or None when no target was set."""
+        by: dict[str, float] = {}
+        for h in self.doc.holdings:
+            if not h.off and h.target is not None:
+                by[h.ref] = by.get(h.ref, 0.0) + h.target
+        return np.array([by.get(r, 0.0) for r in self.refs]) if by else None
+
+    def window(self, days: int) -> slice:
+        return slice(max(len(self.dates) - days, 0), len(self.dates))
+
+    def complete(self, rows: slice = slice(None), noise: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """Returns without gaps, and what is estimated. Days before a holding began are its beta times the market; `noise` adds days drawn from the rest of its own moves, so that its risk is not understated."""
+        r = self.returns[rows].copy()
+        gap = ~np.isfinite(r)
+        if not gap.any():
+            return r, gap
+        market = market_returns(self.dates)
+        rng = np.random.default_rng(7)
+        for j in np.flatnonzero(gap.any(axis=0)):
+            own = self.returns[:, j]
+            ok = np.isfinite(own) & np.isfinite(market)
+            beta, rest = 1.0, np.zeros(1)
+            if ok.sum() > 60:
+                m = market[ok] - market[ok].mean()
+                beta = float(m @ own[ok] / (m @ m))
+                beta = 0.75 * beta + 0.25 if ok.sum() < 252 else beta  # a short record is pulled towards 1
+                rest = own[ok] - own[ok].mean() - beta * m
+            fill = beta * np.nan_to_num(market[rows][gap[:, j]])
+            r[gap[:, j], j] = fill + (rng.choice(rest, len(fill)) if noise else 0)
+        return r, gap
+
+
+def market_returns(days: pd.DatetimeIndex) -> np.ndarray:
+    ref = next((m for m in MARKET if m in known()), None)
+    if ref is None:
+        return np.zeros(len(days))
+    return pd.Series(_on(_bars([ref])[ref].close, days)).pct_change(fill_method=None).to_numpy()
+
+
+_BOOKS: OrderedDict[tuple, Book] = OrderedDict()
+
+
+def book(pid: str) -> Book:
+    saved = store.get(pid)
+    nested = any(h["ref"][:2] in ("p:", "s:") for h in saved["holdings"]) or saved["benchmark"][:2] in ("p:", "s:")
+    key = (pid, saved["updated"], data_loader.source_version(), date.today() if nested else None)
+    if key not in _BOOKS or nested:
+        _BOOKS[key] = build(store.Portfolio(**saved), pid, saved["updated"])
+        while len(_BOOKS) > 32:
+            _BOOKS.popitem(last=False)
+    return _BOOKS[key]
+
+
+def build(doc: store.Portfolio, pid: str = "", updated: float = 0.0) -> Book:
+    live = [h for h in doc.holdings if not h.off]
+    if not live:
+        raise ValueError("Add a holding first")
+    refs = list(dict.fromkeys(h.ref for h in live))
+    p = prices([*refs, doc.benchmark], (f"p:{pid}",) if pid else ())
+    each, value = weights_of(doc, p)
+    sector = data_loader.sectors()
+    w = np.zeros(len(refs))
+    at = {r: i for i, r in enumerate(refs)}
+    group = [""] * len(refs)
+    for h, x in zip(live, each):
+        w[at[h.ref]] += x
+        group[at[h.ref]] = group[at[h.ref]] or h.group or sector.get(h.ref, "")
+    r = p[refs].pct_change(fill_method=None).to_numpy()
+    for h in live:
+        if h.start or h.vol:
+            r[:, at[h.ref]] = _sleeve(r[:, at[h.ref]], p.index, h)
+    bench = p[doc.benchmark].pct_change(fill_method=None).to_numpy()
+    return Book(pid, doc, refs, _unique([label(x) for x in refs]), group, w, value, p[refs], r[1:], p.index[1:], np.nan_to_num(bench[1:]), cash_returns(p.index)[1:], updated)
+
+
+def _unique(names: list[str]) -> list[str]:
+    seen: dict[str, int] = {}
+    out = []
+    for n in names:
+        seen[n] = seen.get(n, 0) + 1
+        out.append(n if seen[n] == 1 else f"{n} ({seen[n]})")
+    return out
+
+
+def _sleeve(r: np.ndarray, days: pd.DatetimeIndex, h: store.Holding) -> np.ndarray:
+    """A strategy with its own start day and volatility target. The size on a day uses only the days before it."""
+    out = r.copy()
+    if h.vol:
+        past = pd.Series(r).rolling(63, min_periods=42).std().shift(1).to_numpy() * np.sqrt(252)
+        out = out * np.where(np.isfinite(past) & (past > 0), np.minimum(h.vol / np.maximum(past, 1e-9), 2.0), 1.0)
+    if h.start:
+        out[(days < pd.Timestamp(h.start)) & np.isfinite(out)] = 0.0
+    return out
+
+
+def dollars_traded(refs: list[str], days: int = 60) -> np.ndarray:
+    """Median dollars traded a day over the last `days`, NaN for what is not a ticker."""
+    bars = _bars([r for r in refs if kind(r) == "asset"])
+    return np.array([float(bars[r].traded.tail(days).median()) if r in bars else np.nan for r in refs])

@@ -1,336 +1,511 @@
-"""Independent golden numbers for Portfolio V2 estimators and constraint enforcement."""
+"""Portfolio engines against something independent: a closed form, a case worked by hand, a plain loop, or a trusted library."""
+
+from __future__ import annotations
+
+from datetime import date
 
 import numpy as np
 import pandas as pd
 import pytest
-from scipy.stats import norm
-from app.services.portfolio_v2.core.context import parse_weights
-from app.services.portfolio_v2.core.construction import (
-    solve_portfolio,
-    OptimizationError,
+
+from app.services.portfolio_v2.core import (
+    compare,
+    construction,
+    evidence,
+    ledger,
+    orders,
+    plan,
+    risk,
+    stress,
+)
+from app.services.portfolio_v2.core.construction import Limits
+from app.services.portfolio_v2.core.covariance import (
     black_litterman,
-    optimize_portfolios,
+    covariance,
+    expected,
+    implied,
 )
-from app.services.portfolio_v2.core.allocation import kelly_sizing
-from app.services.portfolio_v2.core.stats import (
-    performance_metrics,
-    probabilistic_sharpe,
-    min_track_record_length,
-    pbo_cscv,
-)
-from app.services.portfolio_v2.core.attribution import brinson_fachler, linked_effects
-from app.services.portfolio_v2.core.stress import minimum_mahalanobis_reverse_stress
-from app.services.portfolio_v2.core.execution import optimal_schedule
-from app.services.portfolio_v2.core.systemic import (
-    portfolio_overlap_index,
-    debtrank_propagate,
-)
-from app.services.portfolio_v2.features.feature_08 import risk_entropy
-from app.services.portfolio_v2.core.performance import (
-    dataframe_fingerprint,
-    fast_network_edges_from_corr,
-)
+from app.services.portfolio_v2.core.simulate import Rules, calendar, simulate
+from app.services.portfolio_v2.core.store import Trade
 
 
-def sample():
-    return pd.DataFrame(
-        np.random.default_rng(41).normal(
-            [0.0004, 0.0003, 0.0002], [0.01, 0.02, 0.03], (300, 3)
-        ),
-        columns=["A", "B", "C"],
-        index=pd.bdate_range("2020-01-01", periods=300),
+@pytest.fixture(scope="module")
+def x():
+    rng = np.random.default_rng(3)
+    root = np.tril(rng.uniform(-0.2, 0.6, (8, 8)), -1) + np.diag(rng.uniform(0.6, 1.4, 8))
+    return rng.standard_normal((900, 8)) @ root.T * 0.01 + rng.uniform(0, 0.0008, 8)
+
+
+@pytest.fixture(scope="module")
+def dates():
+    return pd.bdate_range("2015-01-02", periods=900)
+
+
+# --- weights ----------------------------------------------------------------
+
+
+def test_minimum_variance_and_tangency_match_their_closed_forms():
+    cov = np.array([[0.04, 0.006, 0.002], [0.006, 0.09, 0.01], [0.002, 0.01, 0.16]])
+    mu = np.array([0.05, 0.08, 0.1])
+    free = Limits.free(3)
+    w = np.linalg.solve(cov, np.ones(3))
+    np.testing.assert_allclose(construction.weights("min_variance", np.zeros((2, 3)), cov, mu, free), w / w.sum(), atol=1e-9)
+    w = np.linalg.solve(cov, mu)
+    np.testing.assert_allclose(construction.weights("max_sharpe", np.zeros((2, 3)), cov, mu, free), w / w.sum(), atol=1e-7)
+
+
+@pytest.mark.parametrize("most", [1.0, 0.2])
+@pytest.mark.parametrize("method", ["min_variance", "max_sharpe", "max_diversification", "mean_variance", "min_es", "risk_parity"])
+def test_fast_weights_equal_the_general_solver(x, method, most):
+    cov = covariance(x)
+    mu = expected(x, cov)
+    fast = Limits.free(8, most)
+    everything = Limits(fast.least, fast.most, groups={"any": (np.arange(8) < 2, 0.0, 1.0)})  # a group limit that never binds goes to cvxpy
+    a, b = (construction.weights(method, x, cov, mu, limit) for limit in (fast, everything))
+    assert not fast.broken(a)
+    np.testing.assert_allclose(a, b, atol=2e-4)
+
+
+def test_methods_match_skfolio(x):
+    from skfolio import RiskMeasure
+    from skfolio.cluster import HierarchicalClustering, LinkageMethod
+    from skfolio.distance import PearsonDistance
+    from skfolio.optimization import (
+        HierarchicalRiskParity,
+        MaximumDiversification,
+        MeanRisk,
+        ObjectiveFunction,
+        RiskBudgeting,
     )
 
+    cov, free = covariance(x, "sample"), Limits.free(8)
+    mu = x.mean(axis=0)
 
-def test_signed_weights_preserved():
-    w = parse_weights({"weights": {"A": 1.3, "B": -0.3}}, ["A", "B"])
-    assert list(w) == [1.3, -0.3]
-    assert list(parse_weights({"weights": {"A": 0.5, "B": -0.5}}, ["A", "B"])) == [
-        0.5,
-        -0.5,
-    ]
+    def mine(method, **k):
+        return construction.weights(method, x, cov, mu, free, **k)
 
-
-@pytest.mark.parametrize("raw", [{"D": 1}, {"A": float("nan")}, "A:1,A:2", []])
-def test_invalid_weights_rejected(raw):
-    with pytest.raises(ValueError):
-        parse_weights({"weights": raw}, ["A", "B"])
-
-
-def test_gmv_closed_form():
-    r = sample()
-    cov = r.cov().to_numpy()
-    inv = np.linalg.inv(cov)
-    expected = inv @ np.ones(3)
-    expected /= expected.sum()
-    w, _ = solve_portfolio(r, {"covariance_estimator": "sample"}, "global_min_variance")
-    assert w.to_numpy() == pytest.approx(expected, abs=2e-5)
+    tight = {"solver_params": {"tol_gap_abs": 1e-12, "tol_gap_rel": 1e-12, "tol_feas": 1e-12}}
+    np.testing.assert_allclose(mine("min_variance"), MeanRisk(**tight).fit(x).weights_, atol=1e-3)
+    np.testing.assert_allclose(mine("max_sharpe"), MeanRisk(objective_function=ObjectiveFunction.MAXIMIZE_RATIO, **tight).fit(x).weights_, atol=1e-3)
+    np.testing.assert_allclose(mine("max_diversification"), MaximumDiversification(**tight).fit(x).weights_, atol=1e-3)
+    np.testing.assert_allclose(mine("risk_parity"), RiskBudgeting(risk_measure=RiskMeasure.VARIANCE).fit(x).weights_, atol=1e-3)
+    es = MeanRisk(risk_measure=RiskMeasure.CVAR).fit(x).weights_
+    assert risk.tail(x @ mine("min_es"), 0.95)[1] <= risk.tail(x @ es, 0.95)[1] + 1e-6
+    for name, link in (("ward", LinkageMethod.WARD), ("single", LinkageMethod.SINGLE)):
+        theirs = HierarchicalRiskParity(risk_measure=RiskMeasure.VARIANCE, distance_estimator=PearsonDistance(), hierarchical_clustering_estimator=HierarchicalClustering(linkage_method=link)).fit(x).weights_
+        np.testing.assert_allclose(mine("hrp", linkage=name), theirs, atol=1e-6)
 
 
-def test_risk_parity_equal_contributions():
-    r = sample()
-    w, _ = solve_portfolio(r, {"covariance_estimator": "sample"}, "risk_parity")
-    contribution = w * (r.cov() @ w)
-    assert (contribution / contribution.sum()).to_numpy() == pytest.approx(
-        np.full(3, 1 / 3), abs=2e-5
-    )
+def test_equal_risk_and_own_risk_shares(x):
+    cov = covariance(x)
+    np.testing.assert_allclose(risk.shares(cov, construction.risk_parity(cov)), np.full(8, 1 / 8), atol=1e-8)
+    budget = np.array([0.4, 0.2, 0.1, 0.1, 0.1, 0.05, 0.05, 0.0])
+    np.testing.assert_allclose(risk.shares(cov, construction.risk_parity(cov, budget)), budget, atol=1e-8)
 
 
-def test_optimizer_failure_never_equal_weights():
-    with pytest.raises(OptimizationError, match="infeasible"):
-        solve_portfolio(sample(), {"max_weights": 0.2})
+def test_long_only_answer_is_not_the_unconstrained_one_with_negatives_cut(x):
+    """PF-180: what Studio's portfolio did. The cut weights have more variance than the true long-only best."""
+    cov = covariance(x, "sample")
+    raw = np.linalg.solve(cov, np.ones(8))
+    assert (raw < 0).any()
+    cut = np.clip(raw, 0, None) / np.clip(raw, 0, None).sum()
+    best = construction.weights("min_variance", x, cov, x.mean(axis=0), Limits.free(8))
+    assert best @ cov @ best < cut @ cov @ cut * 0.9999
 
 
-def test_frontier_targets_feasible():
-    result = optimize_portfolios(
-        sample(), {"covariance_estimator": "sample", "frontier_points": 4}
-    )
-    mu = result["mu"]
-    gmv = float(result["weights"]["global_min_variance"] @ mu)
-    assert all(p["target_return"] >= gmv - 1e-10 for p in result["frontier"])
-    assert all(p["success"] for p in result["frontier"])
-    assert all(
-        p["return"] == pytest.approx(p["target_return"], abs=1e-5)
-        for p in result["frontier"]
-    )
+def test_every_limit_holds_and_an_impossible_set_says_so(x):
+    cov = covariance(x)
+    mu = expected(x, cov)
+    current = np.full(8, 1 / 8)
+    limit = Limits(np.full(8, 0.02), np.full(8, 0.3), 0.95, groups={"a": (np.arange(8) < 4, 0.2, 0.45)}, current=current, turnover=0.3)
+    for m in construction.METHODS:
+        w = construction.weights(m, x, cov, mu, limit)
+        assert not limit.broken(w, 1e-5), m
+    short = Limits(np.full(8, -0.2), np.full(8, 0.5), 1.0, gross=1.4)
+    w = construction.weights("min_variance", x, cov, mu, short)
+    assert not short.broken(w, 1e-5)
+    assert w.min() < 0
+    with pytest.raises(construction.Infeasible):
+        Limits(np.zeros(8), np.full(8, 0.1))
+    with pytest.raises(construction.Infeasible):
+        construction.weights("min_variance", x, cov, mu, Limits(np.zeros(8), np.full(8, 0.3), groups={"a": (np.arange(8) < 6, 0.0, 0.1)}))
 
 
-def test_sector_and_turnover_constraints_bind():
-    r = sample()
-    w, d = solve_portfolio(
-        r,
-        {
-            "sector_map": {"A": "tech", "B": "other", "C": "other"},
-            "sector_max_weights": {"tech": 0.1},
-            "current_weights": {"A": 0.1, "B": 0.45, "C": 0.45},
-            "max_turnover": 0.1,
-        },
-        "global_min_variance",
-    )
-    assert w.A <= 0.10001
-    assert (w - pd.Series({"A": 0.1, "B": 0.45, "C": 0.45})).abs().sum() / 2 <= 0.10001
-    assert not any(row["status"] == "violated" for row in d["constraints"])
+def test_frontier_is_the_least_risk_for_its_return(x):
+    import cvxpy as cp
+
+    cov = covariance(x)
+    mu = expected(x, cov)
+    path = construction.frontier(cov, mu, Limits.free(8, 0.5), 9)
+    for w in path[1:-1:2]:
+        v = cp.Variable(8)
+        best = cp.Problem(cp.Minimize(cp.quad_form(v, cp.psd_wrap(cov * 1e4))), [cp.sum(v) == 1, v >= 0, v <= 0.5, mu @ v * 1e4 >= mu @ w * 1e4]).solve(solver="CLARABEL")
+        assert w @ cov @ w * 1e4 <= best * 1.002
 
 
-def test_130_30_structure():
-    w, _ = solve_portfolio(
-        sample(),
-        {"position_structure": "130_30", "short_symbols": ["C"], "leverage_cap": 1.6},
-        "global_min_variance",
-    )
-    assert w.sum() == pytest.approx(1)
-    assert w[w > 0].sum() == pytest.approx(1.3)
-    assert w[w < 0].sum() == pytest.approx(-0.3)
+def test_blend_moves_part_of_the_way_to_equal_weight(x):
+    cov = covariance(x)
+    a = construction.weights("min_variance", x, cov, x.mean(axis=0), Limits.free(8))
+    b = construction.weights("min_variance", x, cov, x.mean(axis=0), Limits.free(8), blend=0.25)
+    np.testing.assert_allclose(b, 0.75 * a + 0.25 / 8, atol=1e-12)
 
 
-def test_bl_one_view_closed_form():
-    cov = pd.DataFrame([[0.04]], index=["A"], columns=["A"])
-    result = black_litterman(
-        cov, pd.Series({"A": 1}), {"A": 0.2}, tau=0.05, risk_aversion=2.5
-    )
-    assert result["posterior_mu"].A == pytest.approx(0.15)
-    assert result["posterior_cov"].iloc[0, 0] == pytest.approx(0.041)
+# --- estimates --------------------------------------------------------------
 
 
-def test_kelly_fraction_before_cap():
-    mu = pd.Series({"A": 0.2})
-    cov = pd.DataFrame([[0.04]], index=["A"], columns=["A"])
-    rows = kelly_sizing(mu, cov, fraction=0.5, leverage_cap=1)["table"]
-    assert rows[0]["kelly_weight"] == pytest.approx(5, rel=1e-6)
-    assert rows[0]["constrained_weight"] == pytest.approx(1)
+def test_gerber_and_weighted_covariance_match_skfolio_and_pandas(x):
+    from skfolio.moments import GerberCovariance
+
+    np.testing.assert_allclose(covariance(x, "gerber"), GerberCovariance(nearest=False).fit(x).covariance_, rtol=2e-3)
+    got = covariance(x, "ewma", 30)
+    w = 0.5 ** (np.arange(899, -1, -1) / 30)
+    np.testing.assert_allclose(got, np.cov(x, rowvar=False, aweights=w, bias=True), rtol=1e-9)
 
 
-def test_simple_return_metrics_and_initial_drawdown():
-    r = pd.Series([-0.1, 0.1])
-    m = performance_metrics(r, 2)
-    assert m["cagr"] == pytest.approx(-0.01)
-    assert m["max_drawdown"] == pytest.approx(-0.1)
-    assert m["sortino"] == pytest.approx(0)
+def test_shrunk_mean_is_jorions(x):
+    cov = covariance(x)
+    mean, inv, one = x.mean(axis=0), np.linalg.inv(cov), np.ones(8)
+    base = one @ inv @ mean / (one @ inv @ one)
+    gap = mean - base
+    phi = 10 / (10 + 900 * gap @ inv @ gap)
+    np.testing.assert_allclose(expected(x, cov), (1 - phi) * mean + phi * base, rtol=1e-9)
 
 
-def test_psr_period_units_and_track_record():
-    sr = 0.1
-    T = 100
-    assert probabilistic_sharpe(sr, T) == pytest.approx(
-        norm.cdf(sr * np.sqrt(T - 1) / np.sqrt(1 + sr**2 / 2))
-    )
-    assert min_track_record_length(sr) == pytest.approx(
-        1 + (1 + 0.5 * sr**2) * (norm.ppf(0.95) / sr) ** 2
-    )
+def test_views_mix_with_what_the_weights_imply(x):
+    cov = covariance(x)
+    w = np.full(8, 1 / 8)
+    prior = implied(cov, w)
+    np.testing.assert_allclose(construction.weights("max_sharpe", x, cov, prior, Limits.free(8)), w, atol=1e-6)
+    pick = np.eye(8)[[0]]
+    sure = black_litterman(cov, prior, pick, np.array([0.001]), np.array([1.0]))
+    assert sure[0] == pytest.approx(0.001, rel=1e-6)
+    np.testing.assert_allclose(black_litterman(cov, prior, pick, np.array([0.001]), np.array([0.0])), prior, rtol=1e-4)
+    tau, omega = 0.05, pick @ (0.05 * cov) @ pick.T  # half sure: omega equals the prior's own spread
+    textbook = np.linalg.solve(np.linalg.inv(tau * cov) + pick.T @ np.linalg.inv(omega) @ pick, np.linalg.solve(tau * cov, prior) + pick.T @ np.linalg.inv(omega) @ np.array([0.001]))
+    np.testing.assert_allclose(black_litterman(cov, prior, pick, np.array([0.001]), np.array([0.5])), textbook, rtol=1e-6)
 
 
-def test_brinson_identity_and_linking():
-    r = sample().iloc[:15]
-    wp = pd.Series({"A": 0.6, "B": 0.3, "C": 0.1})
-    wb = pd.Series(1 / 3, index=r.columns)
-    groups = {"A": "x", "B": "x", "C": "y"}
-    rows = brinson_fachler(r, wp, wb, groups)
-    assert sum(
-        row[k] for row in rows for k in ["allocation", "selection", "interaction"]
-    ) == pytest.approx(float((r @ wp - r @ wb).mean()))
-    effects = pd.DataFrame(
-        {
-            "asset_a": r.A * (wp.A - wb.A),
-            "asset_b": r.B * (wp.B - wb.B),
-            "asset_c": r.C * (wp.C - wb.C),
-        }
-    )
-    for method in ["carino", "menchero", "grap"]:
-        linked = linked_effects(effects, r @ wp, r @ wb, method)
-        assert linked.sum().sum() == pytest.approx(
-            (1 + r @ wp).prod() - (1 + r @ wb).prod()
-        )
+# --- simulation -------------------------------------------------------------
 
 
-def test_reverse_stress_hits_exact_target():
-    r = sample()
-    w = pd.Series(1 / 3, index=r.columns)
-    result = minimum_mahalanobis_reverse_stress(r, w, 0.15)
-    assert result["portfolio_loss"] == pytest.approx(-0.15)
+def test_simulation_equals_a_plain_loop(x, dates):
+    w, cost = np.array([0.5, 0.3, 0.2]), 0.001
+    got = simulate(x[:, :3], w, dates, Rules(every="month", cost=cost))
+    fills = np.r_[False, calendar(dates, "month")[:-1]]
+    h, seen = w / (1 + cost), []
+    for t in range(900):
+        h = h * (1 + x[t, :3])
+        if fills[t]:
+            after = h.sum()
+            for _ in range(60):
+                after = h.sum() - cost * np.abs(w * after - h).sum()
+            h = w * after
+        seen.append(h.sum())
+    np.testing.assert_allclose(got.value[1:], seen, rtol=1e-12)
+    np.testing.assert_allclose(got.value[1:] - got.value[:-1], got.profit.sum(axis=1) - got.cost, atol=1e-12)
 
 
-def test_ac_conserves_trades_and_risk_frontier():
-    low = optimal_schedule([100], np.array([[0.01]]), [0.001], 5, 0)
-    high = optimal_schedule([100], np.array([[0.01]]), [0.001], 5, 0.1)
-    assert low[0].sum() == pytest.approx(100)
-    assert high[0].sum() == pytest.approx(100)
-    assert low[0][:, 0] == pytest.approx(np.full(5, 20), abs=1e-4)
-    assert high[3] < low[3]
-    assert high[2] > low[2]
+def test_bands_trade_only_when_broken_and_to_the_edge_or_target():
+    days = pd.bdate_range("2020-01-01", periods=4)
+    r = np.array([[0.5, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]])
+    full = simulate(r, [0.5, 0.5], days, Rules(every="never", band=0.05, cost=0))
+    assert full.fills.tolist() == [False, True, False, False]
+    np.testing.assert_allclose(full.weights[:2], [[0.6, 0.4], [0.5, 0.5]])
+    edge = simulate(r, [0.5, 0.5], days, Rules(every="never", band=0.05, to_edge=True, cost=0))
+    np.testing.assert_allclose(edge.weights[1], [0.55, 0.45])
+    calm = simulate(r, [0.5, 0.5], days, Rules(every="never", band=0.11, cost=0))
+    assert not calm.fills.any()
 
 
-def test_overlap_and_directional_debtrank():
-    overlap = portfolio_overlap_index(
-        {"p": pd.Series({"A": 0.6, "B": 0.4}), "q": pd.Series({"A": 0.2, "B": 0.8})}
-    )
-    assert overlap.loc["p", "q"] == pytest.approx(0.6)
-    exposure = pd.DataFrame([[0, 0], [0.5, 0]], index=["a", "b"], columns=["a", "b"])
-    assert debtrank_propagate(exposure, pd.Series({"a": 0.4})).b == pytest.approx(0.2)
+def test_borrowing_shorts_fees_and_cash_are_charged():
+    days = pd.bdate_range("2020-01-01", periods=252)
+    flat = np.zeros((252, 1))
+    borrowed = simulate(flat, [1.5], days, Rules(every="never", cost=0, borrow=0.02), cash=np.full(252, 0.03 / 252))
+    assert borrowed.value[-1] == pytest.approx(1 - 0.5 * ((1 + 0.05 / 252) ** 252 - 1), rel=1e-9)
+    short = simulate(flat, [-0.5], days, Rules(every="never", cost=0, short_fee=0.01))
+    assert short.value[-1] == pytest.approx(1 - 0.5 * 0.01, rel=1e-9)
+    fee = simulate(flat, [1.0], days, Rules(every="day", cost=0, fee=0.01))
+    assert fee.value[-1] == pytest.approx((1 - 0.01 / 252) ** 252, rel=1e-6)
 
 
-def test_risk_entropy_distinct_from_eigenvalue_ratio():
-    r = sample()
-    w = pd.Series([1, 0, 0], index=r.columns)
-    value, reason = risk_entropy(r, w)
-    assert value == pytest.approx(1)
-    assert reason is None
+def test_tax_by_hand():
+    """Half in A, half in B. A doubles in the first year; at the year's end the mix is put back, so a quarter of the start is sold at a gain of half its value."""
+    days = pd.DatetimeIndex(["2020-06-01", "2020-06-02", "2020-12-30", "2020-12-31", "2021-01-04"])
+    r = np.array([[1.0, 0.0], [0, 0], [0, 0], [0, 0], [0, 0]])
+    got = simulate(r, [0.5, 0.5], days, Rules(every="day", cost=0, lag=1, tax_short=0.3, tax_long=0.1), start=1000)
+    # worth 1500 after day one; 250 of A is sold on day two, half of it gain, held under a year
+    assert got.tax[3] == pytest.approx(125 * 0.3)
+    # the 37.5 comes from selling A, a quarter over its target; half of that is gain too, taxed at the next year's end
+    assert got.tax.sum() == pytest.approx(37.5 + 18.75 * 0.5 * 0.3)
+    late = simulate(r, [0.5, 0.5], pd.DatetimeIndex(["2020-06-01", "2021-06-02", "2021-06-03", "2021-12-31", "2022-01-04"]), Rules(every="day", cost=0, tax_short=0.3, tax_long=0.1), start=1000)
+    # held over a year this time (the lag moves the sale to June 2021)
+    assert late.tax[3] == pytest.approx(125 * 0.1)
 
 
-def test_cache_fingerprint_checks_middle_and_all_columns():
-    r = sample()
-    changed = r.copy()
-    changed.iloc[151, 1] *= 2
-    assert dataframe_fingerprint(r) != dataframe_fingerprint(changed)
+def test_money_in_buys_what_is_short_and_returns_ignore_it():
+    days = pd.bdate_range("2020-01-01", periods=2)
+    got = simulate(np.array([[0.2, 0.0], [0.0, 0.0]]), [0.5, 0.5], days, Rules(every="never", cost=0), flows=np.array([10.0, 0.0]), start=100)
+    np.testing.assert_allclose(got.weights[0], [0.5, 0.5])  # 60 and 50, the ten go to the second
+    assert got.returns[0] == pytest.approx(0.1)
+    out = simulate(np.zeros((2, 2)), [0.5, 0.5], days, Rules(every="never", cost=0), flows=np.array([-10.0, 0.0]), start=100)
+    assert out.value[-1] == pytest.approx(90)
 
 
-def test_network_threshold_does_not_invent_edges():
-    corr = pd.DataFrame(np.eye(3), index=list("ABC"), columns=list("ABC"))
-    assert fast_network_edges_from_corr(corr, 0.5) == []
+def test_weights_use_only_the_days_before_them(x, dates):
+    """Cut the data after any day: the weights chosen up to it, and the value up to it, do not move."""
+    recipe = compare.Recipe(window=252)
+    methods = list(construction.METHODS)
+    whole = compare.walk(x, dates, methods, Limits.free(8), recipe, "month")
+    changed = x.copy()
+    changed[600:] = np.random.default_rng(1).normal(0, 0.05, changed[600:].shape)
+    other = compare.walk(changed, dates, methods, Limits.free(8), recipe, "month")
+    for m in methods:
+        known = [i for i, t in enumerate(whole[m].days) if t < 600]
+        assert len(known) > 10
+        np.testing.assert_allclose(whole[m].targets[known], other[m].targets[known], atol=1e-12)
+        a, b = (compare.run(data, dates, w[m], Rules(every="month")).value for data, w in ((x, whole), (changed, other)))
+        np.testing.assert_allclose(a[:601], b[:601], rtol=1e-12)
+        assert np.abs(a[601:] - b[601:]).max() > 1e-3
 
 
-def test_cscv_enumerates_all_even_half_splits():
-    result = pbo_cscv(sample(), 8)
-    assert result["combination_count"] == 70
-    assert result["total_combinations"] == 70
-    assert not result["sampled"]
-    assert all(0 < r["test_percentile"] < 1 for r in result["distribution"])
-    with pytest.raises(ValueError):
-        pbo_cscv(sample(), 7)
+# --- better, or luck --------------------------------------------------------
 
 
-def test_hrp_two_asset_closed_form():
-    from app.services.portfolio_v2.core.construction import _hrp_weights
+def test_luck_test_matches_arch(x):
+    from arch.bootstrap import SPA
 
-    corr = pd.DataFrame(np.eye(2), index=list("AB"), columns=list("AB"))
-    assert _hrp_weights(corr, np.array([0.1, 0.2]), list("AB")) == pytest.approx(
-        [0.8, 0.2]
-    )
-
-
-def test_cvar_optimizer_against_independent_highs_lp():
-    from scipy.optimize import linprog
-
-    r = sample()
-    n, k = r.shape
-    alpha = 0.95
-    # Independent Rockafellar-Uryasev epigraph formulation.
-    c = np.r_[np.zeros(k), 1, np.full(n, 1 / ((1 - alpha) * n))]
-    matrix = np.c_[-r.to_numpy(), -np.ones(n), -np.eye(n)]
-    result = linprog(
-        c,
-        A_ub=matrix,
-        b_ub=np.zeros(n),
-        A_eq=[np.r_[np.ones(k), np.zeros(n + 1)]],
-        b_eq=[1],
-        bounds=[(0, 1)] * k + [(None, None)] + [(0, None)] * n,
-        method="highs",
-    )
-    assert result.success
-    weights, _ = solve_portfolio(r, {"var_confidence": alpha}, "cvar_min")
-    loss = -(r @ weights).to_numpy()
-    eta = np.quantile(loss, alpha)
-    measured = eta + np.maximum(loss - eta, 0).mean() / (1 - alpha)
-    assert measured == pytest.approx(result.fun, abs=1e-7)
+    excess = x[:, 1:] - x[:, :1]
+    mine, _ = evidence.best_by_luck(excess, 4000, 10)
+    theirs = SPA(-x[:, 0], -x[:, 1:], block_size=10, reps=4000, bootstrap="stationary", studentize=True, seed=1)
+    theirs.compute()
+    assert mine == pytest.approx(float(theirs.pvalues["consistent"]), abs=0.05)
 
 
-def test_max_sharpe_closed_form_positive_tangency():
-    r = sample()
-    r = r - r.mean() + np.array([0.001, 0.0015, 0.002])
-    # All-positive unconstrained tangency vector matches the long-only optimum.
-    tangency = np.linalg.solve(r.cov().to_numpy(), r.mean().to_numpy())
-    assert (tangency > 0).all()
-    tangency /= tangency.sum()
-    weights, _ = solve_portfolio(
-        r,
-        {"covariance_estimator": "sample", "expected_return_estimator": "sample"},
-        "max_sharpe",
-    )
-    assert weights.to_numpy() == pytest.approx(tangency, abs=2e-5)
+def test_luck_test_is_wrong_about_as_often_as_it_says():
+    """300 made-up markets in which nine methods are no better than the benchmark: at the 10% level the best one may be called better in about 10%."""
+    rng = np.random.default_rng(5)
+    called = [evidence.best_by_luck(rng.normal(0, 0.01, (1000, 9)), 300, 5, seed=i)[0] < 0.1 for i in range(300)]
+    assert np.mean(called) < 0.14
+    edge = [evidence.best_by_luck(rng.normal(0, 0.01, (1000, 9)) + np.r_[0.0012, np.zeros(8)], 300, 5, seed=i)[0] < 0.1 for i in range(60)]
+    assert np.mean(edge) > 0.7
 
 
-def test_bhb_and_fachler_allocation_differ_but_both_reconcile():
-    r = pd.DataFrame({"A": [0.03], "B": [0.01]})
-    w = pd.Series({"A": 0.7, "B": 0.3})
-    b = pd.Series({"A": 0.5, "B": 0.5})
-    groups = {"A": "one", "B": "two"}
-    bhb = brinson_fachler(r, w, b, groups, method="bhb")
-    fachler = brinson_fachler(r, w, b, groups)
-    assert bhb[0]["allocation"] != fachler[0]["allocation"]
-    for rows in [bhb, fachler]:
-        assert sum(
-            x[c] for x in rows for c in ["allocation", "selection", "interaction"]
-        ) == pytest.approx(0.004)
+def test_best_mix_finds_what_a_full_search_finds_and_scores_the_rest_apart(x):
+    from itertools import combinations
+
+    got = compare.best_mix(x, 3, 0.6, keep=5)
+    first, rest = x[:540], x[540:]
+    ranked = sorted(combinations(range(8), 3), key=lambda c: -np.mean(first[:, c].mean(1)) / np.std(first[:, c].mean(1), ddof=1))
+    assert [tuple(p) for p in got.picks] == ranked[:5]
+    assert got.tried == 56
+    after = rest[:, ranked[0]].mean(1)
+    assert got.after[0] == pytest.approx(after.mean() / after.std(ddof=1) * np.sqrt(252), rel=1e-9)
+    limited = compare.best_mix(x, 3, 0.6, most_corr=0.3, keep=5)
+    corr = np.corrcoef(first, rowvar=False)
+    assert all(corr[a, b] <= 0.3 for p in limited.picks for a, b in combinations(p, 2))
 
 
-@pytest.mark.parametrize("urgency", ["orderly", "distressed", "crisis"])
-def test_liquidation_schedule_conserves_notional_and_capacity(urgency):
-    from app.services.portfolio_v2.core.liquidity import liquidation_schedule
-
-    rows = liquidation_schedule(
-        [{"ticker": "A", "position_dollars": 450, "adv_dollars": 1000}], 0.2, urgency
-    )
-    assert sum(x["trade_dollars"] for x in rows) == pytest.approx(450)
-    assert all(x["trade_dollars"] <= 200 for x in rows)
-    assert rows[-1]["remaining_dollars"] == pytest.approx(0)
+# --- risk -------------------------------------------------------------------
 
 
-def test_cache_result_isolation():
-    from app.services.portfolio_v2.core.performance import cached_result
+def test_loss_limits_and_their_scores():
+    rng = np.random.default_rng(11)
+    r = rng.normal(0, 0.01, 6500)
+    z = 1.6448536
+    level, short = risk.loss_now(r, "normal", 0.95, 5000)
+    assert level == pytest.approx(z * 0.01, rel=0.03)
+    assert short == pytest.approx(0.01 * 2.0627, rel=0.03)
+    assert risk.tail(r, 0.95)[0] == pytest.approx(z * 0.01, rel=0.04)
+    got = risk.loss_record(r, "normal", 0.95, 500)
+    assert got.breaks == pytest.approx(300, abs=45)
+    # Kupiec's ratio worked out by hand for 20 breaks in 250 days at 99%
+    lr = -2 * (np.log(0.01) * 20 + np.log(0.99) * 230 - np.log(20 / 250) * 20 - np.log(230 / 250) * 230)
+    assert lr == pytest.approx(-2 * (risk._loglik(0.01, 20, 250) - risk._loglik(0.08, 20, 250)))
 
-    value = cached_result("isolation", "test", lambda: {"values": [1, 2]})
-    value["values"][0] = 99
-    assert cached_result("isolation", "test", lambda: None) == {"values": [1, 2]}
+
+def test_verdict_on_a_loss_limit_is_wrong_about_as_often_as_it_should_be():
+    """120 made-up series with known, steady risk: three tests at 5% each may call a right limit wrong in roughly one of seven; a limit on jumpy data must be caught."""
+    rng = np.random.default_rng(2)
+    calm = [risk.loss_record(rng.normal(0, 0.01, 2500), "past", 0.95, 500).verdict != "Holds" for _ in range(120)]
+    assert np.mean(calm) < 0.22
+    wild = []
+    for _ in range(40):
+        vol = np.repeat(rng.choice([0.004, 0.02], 50), 50)
+        wild.append(risk.loss_record(rng.normal(0, 1, 2500) * vol, "normal", 0.95, 500).verdict != "Holds")
+    assert np.mean(wild) > 0.8
 
 
-def test_publication_mean_shift_on_matured_ic():
-    from app.services.portfolio_v2.core.decay import publication_mean_shift
+def test_garch_matches_arch(x):
+    from arch import arch_model
 
-    r = sample()
-    scores = r.shift(-1).copy()
-    publication = r.index[150]
-    scores.loc[publication:] *= -1
-    rows = publication_mean_shift(r, scores, publication)
-    assert rows[0]["status"] == "ok"
-    assert rows[0]["mean_shift"] == pytest.approx(-2)
-    assert rows[0]["pre_observations"] == 150
-    assert rows[0]["post_observations"] == 149
+    rng = np.random.default_rng(4)
+    r, v = np.empty(3000), 1e-4
+    for t in range(3000):
+        r[t] = rng.standard_normal() * np.sqrt(v)
+        v = 4e-6 + 0.08 * r[t] ** 2 + 0.88 * v
+    fit = arch_model(r[-1512:] * 100, mean="Zero", vol="GARCH", p=1, q=1).fit(disp="off")
+    theirs = np.sqrt(fit.forecast(horizon=21).variance.iloc[-1].mean()) / 100 * np.sqrt(252)
+    assert risk.forecast(r, "garch", 21) == pytest.approx(theirs, rel=0.03)
+
+
+def test_risk_shares_drivers_and_bets(x):
+    cov = covariance(x, "sample")
+    w = np.array([0.5, 0.3, 0.4, -0.2, 0, 0, 0, 0])
+    assert risk.shares(cov, w).sum() == pytest.approx(1)
+    step = 1e-6
+    moved = [(np.sqrt((w + step * e) @ cov @ (w + step * e)) - np.sqrt(w @ cov @ w)) / step * w[i] for i, e in enumerate(np.eye(8))]
+    np.testing.assert_allclose(risk.shares(cov, w), np.array(moved) / np.sqrt(w @ cov @ w), atol=1e-4)
+    assert risk.bets(np.eye(4), np.full(4, 0.25)) == {"money": 4.0, "risk": 4.0, "independent": pytest.approx(4.0)}
+    y = 0.8 * x[:, 0] - 0.3 * x[:, 1] + np.random.default_rng(1).normal(0, 0.002, 900)
+    rows, explained = risk.drivers(y, {"a": x[:, 0], "b": x[:, 1]})
+    assert rows[0]["beta"] == pytest.approx(0.8, abs=0.03)
+    assert sum(q["share"] for q in rows) == pytest.approx(explained)
+
+
+# --- stress -----------------------------------------------------------------
+
+
+def test_shocks(x):
+    cov = covariance(x, "sample")
+    beta = np.cov(x[:, 3], x[:, 0])[0, 1] / x[:, 0].var(ddof=1)
+    assert stress.shock(cov, {0: -0.2})[3] == pytest.approx(-0.2 * beta, rel=1e-6)
+    assert stress.shock(cov, {0: -0.2}, follow=False)[3] == 0
+    w = np.full(8, 1 / 8)
+    moves, sigmas = stress.likeliest(cov, w, 0.1, 21)
+    assert moves @ w == pytest.approx(-0.1)
+    assert sigmas == pytest.approx(np.sqrt(moves @ np.linalg.solve(cov * 21, moves)))
+    for level in (0.9, 0.0):
+        c = risk.correlation(stress.jump(cov, level))
+        assert (c.sum() - 8) / 56 == pytest.approx(level, abs=1e-9)
+        assert np.linalg.eigvalsh(c).min() > -1e-12
+
+
+def test_a_crisis_is_buy_and_hold_and_says_what_is_estimated(x, dates):
+    gap = np.zeros_like(x, bool)
+    gap[:, 1] = True
+    got = stress.crisis(x, gap, dates, np.array([0.5, 0.25, *[0.0] * 6]), np.zeros(900), str(dates[99].date()), str(dates[119].date()))
+    grown = np.prod(1 + x[100:120], axis=0) - 1
+    assert got["end"] == pytest.approx(0.5 * grown[0] + 0.25 * grown[1])
+    assert got["estimated"] == pytest.approx(1 / 3)
+    assert stress.crisis(x, gap, dates, np.full(8, 1 / 8), np.zeros(900), "2008-01-01", "2008-06-01") is None
+
+
+# --- trades -----------------------------------------------------------------
+
+
+def _prices(rows):
+    return pd.DataFrame(rows, index=pd.bdate_range("2020-01-01", periods=len(next(iter(rows.values()))))).astype(float)
+
+
+def test_trades_by_hand():
+    """Ten at 100, up to 110, five sold at 110 with a fee of 2, up to 121. Money in 1000, out 548, 605 left."""
+    p = _prices({"A": [100, 100, 110, 121]})
+    got = ledger.replay([Trade(date=date(2020, 1, 2), kind="buy", ref="A", shares=10, price=100), Trade(date=date(2020, 1, 3), kind="sell", ref="A", shares=5, price=110, fee=2)], p)
+    assert got.value[-1] == pytest.approx(605)
+    np.testing.assert_allclose(got.flows, [0, 1000, -548, 0])
+    assert got.profit.sum() - got.fees.sum() == pytest.approx(605 - 1000 + 548)
+    np.testing.assert_allclose(got.returns, [0, 0, 0.098, 0.1])
+    assert (got.closed_lots[0].price - got.closed_lots[0].cost) * 5 == pytest.approx(48)
+    assert got.open_lots[0].shares == 5
+
+
+def test_dividends_come_from_adjusted_prices():
+    """Paid 105 when the adjusted price is 100: five were paid out since, and the total return is the adjusted one."""
+    p = _prices({"A": [100.0, 102, 104, 106]})
+    got = ledger.replay([Trade(date=date(2020, 1, 1), kind="buy", ref="A", shares=1, price=105)], p)
+    assert got.value[-1] == pytest.approx(106)
+    assert np.prod(1 + got.returns) == pytest.approx(1.06)
+    assert 5 < got.dividends.sum() < 5.3  # 6% on 105 is 6.3, of which 1 is price
+    assert got.value[-1] - got.flows.sum() == pytest.approx(got.profit.sum())
+
+
+def test_recorded_cash_dividends_and_deposits():
+    p = _prices({"A": [100, 100, 100, 100]})
+    trades = [Trade(date=date(2020, 1, 1), kind="deposit", amount=1500), Trade(date=date(2020, 1, 1), kind="buy", ref="A", shares=10, price=100), Trade(date=date(2020, 1, 3), kind="dividend", ref="A", amount=20), Trade(date=date(2020, 1, 6), kind="withdraw", amount=100)]
+    got = ledger.replay(trades, p)
+    np.testing.assert_allclose(got.value, [1500, 1500, 1520, 1420])
+    np.testing.assert_allclose(got.flows, [1500, 0, 0, -100])
+    assert got.dividends.sum() == 20
+
+
+def test_money_weighted_return_and_the_same_money_elsewhere():
+    days = np.array([0, 365, 730])
+    # 100 now and 100 in a year at 10% are 231 in two years
+    assert ledger.money_weighted(np.array([100.0, 100.0, 0.0]), 231.0, days) == pytest.approx(0.1, abs=2e-4)
+    np.testing.assert_allclose(ledger.same_flows(np.array([100.0, 100.0, 0.0]), np.array([0.0, 0.1, 0.1])), [100, 210, 231])
+
+
+# --- plan and orders --------------------------------------------------------
+
+
+def test_plan_equals_the_annuity_formula_without_risk():
+    flat = np.full(50, 0.005)
+    p = plan.Plan(start=100_000, years=20, take_out=0, inflation=0)
+    most = plan.most_out(p, flat, flat, [0.05])[0]
+    due = 100_000 / ((1 - 1.005**-240) / 0.005 * 1.005)
+    assert most == pytest.approx(due, rel=1e-4)
+    assert plan.run(plan.replace(p, take_out=due * 1.01), flat, flat, 50).fails == 1
+    grow = plan.Plan(start=0, years=10, pay_years=10, inflation=0)
+    want = 50_000 / ((1.005**120 - 1) / 0.005 * 1.005)
+    assert plan.pay_for(grow, flat, flat, 50_000, [0.8])[0] == pytest.approx(want, rel=1e-4)
+    rough = np.random.default_rng(1).normal(0.004, 0.04, 600)
+    for risk_, most in zip((0.05, 0.3), plan.most_out(p, rough, flat, [0.05, 0.3])):  # the month by month run agrees
+        assert plan.run(plan.replace(p, take_out=most), rough, flat).fails == pytest.approx(risk_, abs=0.002)
+    assert np.expm1(np.log1p(plan.adjust(np.random.default_rng(0).normal(0, 0.05, 600), 0.06, 0.1)).mean() * 12) == pytest.approx(0.06, abs=1e-6)
+
+
+def test_guardrails_run_out_less_often():
+    m = np.random.default_rng(0).normal(0.004, 0.045, 600)
+    p = plan.Plan(start=100_000, years=30, take_out=500, inflation=0)
+    assert plan.run(plan.replace(p, guard=0.2), m, m).fails < plan.run(p, m, m).fails * 0.6
+
+
+def test_orders_reach_the_target_in_whole_shares_without_overspending():
+    price = np.array([103.0, 47.0, 311.0])
+    got = orders.plan(np.array([50.0, 10, 5]), price, 1000, np.array([0.5, 0.3, 0.2]), cost=0.001)
+    assert np.allclose(got.shares, np.round(got.shares))
+    assert 0 <= got.cash < 311
+    assert np.abs(got.after - [0.5, 0.3, 0.2]).max() < 0.025
+    only = orders.plan(np.array([50.0, 10, 5]), price, 0, np.array([0.5, 0.3, 0.2]), money=2000, how="cash")
+    assert (only.shares >= 0).all()
+    assert only.shares[1] > 0
+    assert only.shares[0] == 0
+    calm = orders.plan(np.array([50.0, 50]), np.array([10.0, 10]), 0, np.array([0.52, 0.48]), how="band", band=0.05)
+    assert not calm.shares.any()
+    edge = orders.plan(np.array([70.0, 30]), np.array([10.0, 10]), 0, np.array([0.5, 0.5]), how="edge", band=0.05, whole=False, cost=0)
+    np.testing.assert_allclose(edge.after, [0.55, 0.45])
+    out = orders.plan(np.array([50.0, 50]), np.array([10.0, 10]), 0, np.array([0.6, 0.4]), money=-100, how="cash", whole=False, cost=0)
+    np.testing.assert_allclose(out.shares, [0, -10])
+
+
+def test_orders_never_overspend_or_oversell():
+    """800 made-up portfolios: cash never below zero, no more sold than held, and each weight within one share of its target."""
+    rng = np.random.default_rng(0)
+    for _ in range(800):
+        n = rng.integers(2, 8)
+        price, shares, cash = np.round(rng.uniform(5, 900, n), 2), rng.integers(0, 40, n).astype(float), rng.uniform(0, 3000)
+        target, money = rng.dirichlet(np.ones(n)) * rng.choice([1, 0.95]), rng.choice([0, 2000, -500])
+        total = (shares * price).sum() + cash + money
+        if total < 1000:
+            continue
+        got = orders.plan(shares, price, cash, target, money=money, how=str(rng.choice(list(orders.HOW))))
+        assert got.cash > -1e-6
+        assert (shares + got.shares > -1e-9).all()
+        exact = orders.plan(shares, price, cash, target, money=money)
+        assert np.abs(exact.after - target).max() < price.max() / total * 1.01
+
+
+def test_lots_and_tax_by_hand():
+    today = date(2024, 6, 1)
+    lots = [orders.Sale("A", "", 10, 100, 40, date(2020, 1, 1)), orders.Sale("A", "", 10, 100, 95, date(2024, 3, 1)), orders.Sale("A", "", 10, 100, 120, date(2024, 5, 20))]
+    first = orders.sell_lots(lots, {"A": 10}, today, "fifo", 0.3, 0.15)
+    assert (first.long, first.due) == (600, 90)
+    high = orders.sell_lots(lots, {"A": 15}, today, "highest", 0.3, 0.15)
+    assert high.short == -200 + 25
+    assert high.due == 0
+    least = orders.sell_lots(lots, {"A": 30}, today, "least_tax", 0.3, 0.15)
+    assert least.due == pytest.approx((600 - 150) * 0.15)
+    found = orders.losses(lots, {"A": [date(2024, 5, 20), date(2024, 3, 1)]}, set(), today)
+    assert len(found) == 1
+    assert found[0]["recent"] is None
+    assert orders.losses(lots, {"A": [date(2024, 5, 25)]}, {"A"}, today)[0]["planned"]

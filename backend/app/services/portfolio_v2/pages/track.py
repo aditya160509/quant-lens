@@ -1,0 +1,126 @@
+"""What a portfolio was worth each day. With trades it is their record; without, it is today's holdings as if they had always been held, and the pages say which."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from ..core import ledger, panel
+from ..core.simulate import Rules, simulate
+from .base import Ctx
+
+PERIODS = (("1m", "1 month"), ("3m", "3 months"), ("6m", "6 months"), ("ytd", "This year"), ("1y", "1 year"), ("3y", "3 years"), ("5y", "5 years"), ("10y", "10 years"), ("all", "All"))
+
+
+@dataclass
+class Track:
+    dates: pd.DatetimeIndex
+    value: np.ndarray
+    returns: np.ndarray
+    flows: np.ndarray
+    base: np.ndarray  # the money a day's return is measured on
+    profit: np.ndarray  # days by refs, money
+    held: np.ndarray  # days by refs, money
+    refs: list[str]
+    names: list[str]
+    groups: list[str]
+    benchmark: np.ndarray
+    cash: np.ndarray
+    replay: ledger.Replay | None = None
+
+    @property
+    def own(self) -> bool:
+        return self.replay is not None
+
+    def since(self, first: int) -> Track:
+        """The record from day `first` on. It opens with the day before, on which what was there counts as money put in."""
+        if first <= 0 and self.own:
+            return self
+        s = slice(max(first - 1, 0), None)
+        returns, flows, profit = self.returns[s].copy(), self.flows[s].copy(), self.profit[s].copy()
+        returns[0], flows[0], profit[0] = 0.0, self.value[s][0], 0.0
+        return Track(self.dates[s], self.value[s], returns, flows, self.base[s], profit, self.held[s], self.refs, self.names, self.groups, self.benchmark[s], self.cash[s], self.replay)
+
+    @property
+    def against(self) -> np.ndarray:
+        """The benchmark's returns over the same days."""
+        r = self.benchmark.copy()
+        r[0] = 0.0
+        return r
+
+
+def first_day(dates: pd.DatetimeIndex, period: str) -> int:
+    """The first day whose return counts in a period that ends on the last day."""
+    end = dates[-1]
+    if period == "all":
+        return 0
+    if period == "ytd":
+        start = pd.Timestamp(end.year - 1, 12, 31)
+    else:
+        n, unit = int(period[:-1]), period[-1]
+        start = end - pd.DateOffset(months=n if unit == "m" else 12 * n)
+    return int(dates.searchsorted(start, side="right"))
+
+
+def track(c: Ctx) -> Track:
+    if "_track" not in c.__dict__:
+        c.__dict__["_track"] = _recorded(c) if c.book.doc.trades else _as_held(c)
+    return c.__dict__["_track"]
+
+
+def _group_of(c: Ctx, refs: list[str]) -> list[str]:
+    by = {h.ref: h.group for h in c.book.doc.holdings}
+    return [by.get(r, "") for r in refs]
+
+
+def _recorded(c: Ctx) -> Track:
+    refs = list(dict.fromkeys(t.ref for t in c.book.doc.trades if t.ref))
+    p = panel.prices(refs or c.book.refs)
+    got = ledger.replay(c.book.doc.trades, p)
+    at = c.book.dates.get_indexer(got.dates)
+    bench, cash = (np.where(at >= 0, x[np.maximum(at, 0)], 0.0) for x in (c.book.benchmark, c.book.cash))
+    return Track(got.dates, got.value, got.returns, got.flows, got.base, got.profit, got.holdings, got.refs, [panel.label(r) for r in got.refs], _group_of(c, got.refs), bench, cash, got)
+
+
+def _as_held(c: Ctx) -> Track:
+    b = c.book
+    r, _ = b.complete(slice(c.start, None))
+    dates, cash, bench = b.dates[c.start :], b.cash[c.start :], b.benchmark[c.start :]
+    if b.doc.by_weight:
+        run = simulate(r, b.weights, dates, Rules(cost=0), cash=cash)
+        scale = b.value / run.value[-1]
+        value, held, profit, returns = run.value[1:] * scale, run.weights * run.value[1:, None] * scale, run.profit * scale, run.returns
+        base = run.value[:-1] * scale
+    else:
+        back = np.cumprod(1 + r[::-1], axis=0)[::-1]
+        now = b.weights * b.value
+        held = now / np.vstack([back[1:], np.ones(len(b.refs))])
+        before = now / back
+        idle = b.cash_weight * b.value
+        profit = held - before
+        value, base = held.sum(axis=1) + idle, before.sum(axis=1) + idle
+        returns = profit.sum(axis=1) / base
+    return Track(dates, value, returns, np.zeros(len(dates)), base, profit, held, b.refs, b.names, b.groups, bench, cash)
+
+
+def added(t: Track) -> np.ndarray:
+    """What each holding added to the return of the whole stretch. With what cash and fees did, the parts add up to it exactly."""
+    before = np.r_[1.0, np.cumprod(1 + t.returns)[:-1]]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        part = np.where(t.base[:, None] > 1e-9, t.profit / t.base[:, None], 0.0)
+    return part * before[:, None]
+
+
+def yearly(r: np.ndarray, dates: pd.DatetimeIndex) -> float | None:
+    """Return a year, or None for less than a year, where it would only be a blown-up guess."""
+    total = float(np.prod(1 + r))
+    years = (dates[-1] - dates[0]).days / 365.25
+    return total ** (1 / years) - 1 if years >= 0.97 and total > 0 else None
+
+
+def own_rate(t: Track) -> float | None:
+    """The yearly return on the reader's own deposits, for the days in `t`."""
+    days = (t.dates - t.dates[0]).days.to_numpy().astype(float)
+    return ledger.money_weighted(t.flows, float(t.value[-1]), days) if len(days) > 30 else None

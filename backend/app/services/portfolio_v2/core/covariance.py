@@ -1,231 +1,99 @@
-"""Portfolio V2 covariance engine."""
+"""How the holdings move together, and what they are expected to return. Every estimate is per day and uses only the rows it is given."""
 
 from __future__ import annotations
-from typing import Any
-from functools import lru_cache
+
 import numpy as np
-import pandas as pd
-from sklearn.covariance import LedoitWolf, OAS
-from .performance import (
-    cached_correlation_frame,
-    cached_covariance_frame,
-    nearest_psd,
-)
+from sklearn.covariance import OAS, LedoitWolf
+
+ESTIMATORS = {
+    "ledoit_wolf": "Shrunk (Ledoit-Wolf)",
+    "oas": "Shrunk (OAS)",
+    "sample": "Sample",
+    "ewma": "Recent days weigh more",
+    "constant_correlation": "One correlation for all",
+    "gerber": "Gerber (ignores small moves)",
+}
+MEANS = {"shrunk": "Past average, shrunk", "sample": "Past average", "implied": "Implied by the weights held", "views": "Implied, mixed with your views", "own": "Your own"}
 
 
-@lru_cache(maxsize=128)
-def _ewma_weights(lam: float, n: int) -> np.ndarray:
-    i = np.arange(n - 1, -1, -1, dtype=np.float64)
-    w = (1.0 - lam) * np.power(lam, i)
-    w /= w.sum()
-    return w
+def decay_weights(n: int, half_life: float) -> np.ndarray:
+    w = 0.5 ** (np.arange(n - 1, -1, -1) / half_life)
+    return w / w.sum()
 
 
-def covariance_matrix(
-    returns: pd.DataFrame, method: str = "ledoit_wolf"
-) -> tuple[pd.DataFrame, dict[str, Any]]:
-    method = str(method or "ledoit_wolf").lower().replace("-", "_")
-    if returns.empty:
-        return pd.DataFrame(), {"estimator": method}
-
-    def build() -> tuple[pd.DataFrame, dict[str, Any]]:
-        complete = returns.dropna()
-        if len(complete) < 2:
-            raise ValueError("Covariance requires complete observations")
-        x = complete.to_numpy(dtype=np.float64, copy=False)
-        meta: dict[str, Any] = {"estimator": method}
-        if method in {"dcc_garch", "dcc"}:
-            out = dcc_garch_cov(returns)
-            return out["covariance"], {
-                "estimator": "dcc_garch",
-                "note": "Two-stage Gaussian GARCH(1,1) and constrained Gaussian DCC MLE; historical fitted path is retrospective",
-            }
-        if method in {"factor_structured", "ff5", "structured"}:
-            return factor_structured_cov(returns), {"estimator": "factor_structured"}
-        if method in {"gerber", "gerber_statistic"}:
-            return gerber_statistic_cov(returns), {"estimator": "gerber"}
-        if method in {"ledoit_wolf", "lw"}:
-            x_centered = x - x.mean(axis=0)
-            est = LedoitWolf(assume_centered=True).fit(x_centered)
-            meta["shrinkage"] = float(est.shrinkage_)
-            cov = est.covariance_
-        elif method == "eigenvalue_shrinkage":
-            # Rotation-equivariant eigenvalue regularisation.  It retains the
-            # sample eigenvectors while shrinking noisy small eigenvalues toward
-            # their bulk median, unlike the scalar Ledoit-Wolf estimator.
-            sample = np.cov(x, rowvar=False)
-            vals, vecs = np.linalg.eigh((sample + sample.T) * 0.5)
-            bulk = float(np.median(np.maximum(vals, 1e-12)))
-            aspect = x.shape[1] / max(x.shape[0], 1)
-            strength = min(0.85, max(0.10, aspect))
-            shrunk = (1.0 - strength) * np.maximum(vals, 1e-12) + strength * bulk
-            cov = (vecs * shrunk) @ vecs.T
-            meta.update(
-                {
-                    "shrinkage": strength,
-                    "eigenvalue_floor": bulk,
-                    "methodology": "rotation_equivariant_eigenvalue_shrinkage",
-                }
-            )
-        elif method == "oas":
-            est = OAS().fit(x)
-            meta["shrinkage"] = float(est.shrinkage_)
-            cov = est.covariance_
-        elif method in {"constant_correlation", "cc"}:
-            vols = complete.std()
-            corr = cached_correlation_frame(complete)
-            avg = (
-                float((corr.to_numpy()[np.triu_indices(len(corr), 1)]).mean())
-                if len(corr) > 1
-                else 0.0
-            )
-            cov = np.outer(vols, vols) * avg
-            np.fill_diagonal(cov, vols.to_numpy() ** 2)
-            meta["average_correlation"] = avg
-        elif method == "ewma":
-            lam = 0.94
-            w = _ewma_weights(lam, len(x))
-            xc = x - np.average(x, axis=0, weights=w)
-            # einsum: cov[j,k] = sum_i w[i] * xc[i,j] * xc[i,k]
-            cov = np.einsum("i,ij,ik->jk", w, xc, xc)
-            meta["lambda"] = lam
-        elif method == "sample":
-            cov = np.atleast_2d(np.cov(x, rowvar=False))
-        else:
-            raise ValueError("Unknown or unavailable covariance estimator: " + method)
-        raw_cov = (cov + cov.T) / 2
-        cov = nearest_psd(raw_cov)
-        meta["psd_projection_frobenius"] = float(np.linalg.norm(cov - raw_cov))
-        return pd.DataFrame(cov, index=returns.columns, columns=returns.columns), meta
-
-    return cached_covariance_frame(returns, method, build)
+def covariance(x: np.ndarray, method: str = "ledoit_wolf", half_life: float = 63) -> np.ndarray:
+    """Daily covariance of complete returns (days by names). Always symmetric and positive definite, so every solver can use it."""
+    if method not in ESTIMATORS:
+        raise ValueError(f"Covariance is one of {', '.join(ESTIMATORS)}")
+    if len(x) < 2 or not np.isfinite(x).all():
+        raise ValueError("Covariance needs two or more complete days")
+    if method == "ledoit_wolf":
+        cov = LedoitWolf().fit(x).covariance_
+    elif method == "oas":
+        cov = OAS().fit(x).covariance_
+    elif method == "ewma":
+        w = decay_weights(len(x), half_life)
+        d = x - w @ x
+        cov = (d * w[:, None]).T @ d
+    else:
+        cov = np.atleast_2d(np.cov(x, rowvar=False))
+        if method == "constant_correlation" and len(cov) > 1:
+            sd = np.sqrt(np.diag(cov))
+            corr = cov / np.outer(sd, sd)
+            mean = (corr.sum() - len(corr)) / (len(corr) * (len(corr) - 1))
+            cov = np.outer(sd, sd) * mean + np.diag(sd**2 * (1 - mean))
+        elif method == "gerber":
+            cov = _gerber(x, np.sqrt(np.diag(cov)))
+    return positive_definite(cov)
 
 
-def expected_returns(
-    returns: pd.DataFrame, method: str = "shrinkage", ann: float = 252.0
-) -> pd.Series:
-    if method not in {"sample", "mean", "shrinkage"}:
-        raise ValueError("Unknown expected return estimator: " + method)
-    if not np.isfinite(returns.to_numpy()).all():
-        raise ValueError("Expected returns require complete finite observations")
-    mu = returns.mean() * ann
-    if method in {"sample", "mean"}:
-        return mu
-    grand = float(mu.mean()) if len(mu) else 0.0
-    n = max(len(returns), 1)
-    shrink = min(0.75, max(0.15, 20.0 / n))
-    return (1 - shrink) * mu + shrink * grand
+def _gerber(x: np.ndarray, sd: np.ndarray, threshold: float = 0.5) -> np.ndarray:
+    """Gerber, Markowitz, Ernst, Miao, Javid and Sargen (2022): counts days on which both moved by half a standard deviation or more."""
+    up, down = (x >= threshold * sd).astype(float), (x <= -threshold * sd).astype(float)
+    flat = 1 - up - down
+    both = len(x) - flat.T @ flat
+    corr = np.where(both > 0, (up.T @ up + down.T @ down - up.T @ down - down.T @ up) / np.where(both > 0, both, 1), 0)
+    np.fill_diagonal(corr, 1)
+    return corr * np.outer(sd, sd)
 
 
-def dcc_garch_cov(returns, alpha=0.03, beta=0.94):
-    from arch import arch_model
-    from scipy.optimize import minimize
-
-    r = returns.dropna()
-    if len(r) < 100:
-        raise ValueError("DCC-GARCH requires at least 100 complete returns")
-    zs = []
-    vs = []
-    for c in r:
-        fit = arch_model(
-            r[c] * 100, mean="Constant", vol="GARCH", p=1, q=1, rescale=False
-        ).fit(disp="off", show_warning=False)
-        if fit.convergence_flag:
-            raise ValueError(f"GARCH fit failed for {c}")
-        zs.append(np.asarray(fit.std_resid))
-        vs.append(np.asarray(fit.conditional_volatility) / 100)
-    z = np.column_stack(zs)
-    vol = np.column_stack(vs)
-    qbar = np.cov(z, rowvar=False)
-
-    def evaluate(parameters, keep=False):
-        a, b = parameters
-        q = qbar.copy()
-        total = 0
-        history = []
-        for t in range(len(z)):
-            if t:
-                q = (1 - a - b) * qbar + a * np.outer(z[t - 1], z[t - 1]) + b * q
-            diagonal = np.sqrt(np.diag(q))
-            corr = q / np.outer(diagonal, diagonal)
-            sign, det = np.linalg.slogdet(corr)
-            if sign <= 0:
-                return np.inf
-            total += det + z[t] @ np.linalg.solve(corr, z[t])
-            if keep:
-                history.append(
-                    {
-                        "date": r.index[t],
-                        "avg_correlation": float(
-                            corr[np.triu_indices(len(corr), 1)].mean()
-                        )
-                        if len(corr) > 1
-                        else 1.0,
-                    }
-                )
-        return (corr * np.outer(vol[-1], vol[-1]), history) if keep else total
-
-    fit = minimize(
-        evaluate,
-        [alpha, beta],
-        bounds=[(1e-6, 0.999), (1e-6, 0.999)],
-        constraints={"type": "ineq", "fun": lambda p: 0.999 - p.sum()},
-        method="SLSQP",
-    )
-    if not fit.success:
-        raise ValueError("DCC MLE failed: " + fit.message)
-    cov, history = evaluate(fit.x, True)
-    return {
-        "covariance": pd.DataFrame(cov, index=r.columns, columns=r.columns),
-        "average_correlation_series": history,
-        "alpha": float(fit.x[0]),
-        "beta": float(fit.x[1]),
-    }
+def positive_definite(cov: np.ndarray, floor: float = 1e-8) -> np.ndarray:
+    """Lift eigenvalues below `floor` times the average variance; the diagonal is kept."""
+    cov = (cov + cov.T) / 2
+    values, vectors = np.linalg.eigh(cov)
+    low = max(floor * np.trace(cov) / len(cov), 1e-14)
+    if values[0] >= low:
+        return cov
+    fixed = (vectors * np.maximum(values, low)) @ vectors.T
+    scale = np.sqrt(np.maximum(np.diag(cov), low) / np.diag(fixed))
+    return fixed * np.outer(scale, scale)
 
 
-def gerber_statistic_cov(returns, threshold=0.5):
-    r = returns.dropna()
-    sigma = r.std().to_numpy()
-    if len(r) < 2 or (sigma <= 0).any():
-        raise ValueError(
-            "Gerber covariance requires nonconstant complete observed returns"
-        )
-    values = r.to_numpy()
-    positive = (values > threshold * sigma).astype(float)
-    negative = (values < -threshold * sigma).astype(float)
-    neutral = 1 - positive - negative
-    numerator = (
-        positive.T @ positive
-        + negative.T @ negative
-        - positive.T @ negative
-        - negative.T @ positive
-    )
-    denominator = len(r) - neutral.T @ neutral
-    if (denominator <= 0).any():
-        raise ValueError("No Gerber threshold events for a pair")
-    correlation = numerator / denominator
-    return pd.DataFrame(
-        correlation * np.outer(sigma, sigma), index=r.columns, columns=r.columns
-    )
+def expected(x: np.ndarray, cov: np.ndarray, method: str = "shrunk") -> np.ndarray:
+    """Expected daily return of each name. `shrunk` pulls the averages towards that of the minimum-variance mix (Jorion 1986)."""
+    mean = x.mean(axis=0)
+    if method == "sample" or len(mean) < 3:
+        return mean
+    if method != "shrunk":
+        raise ValueError("Expected returns come from past averages, shrunk or not")
+    t, n = x.shape
+    inv = np.linalg.solve(cov, np.column_stack([np.ones(n), mean]))
+    target = inv[:, 0] @ mean / inv[:, 0].sum()
+    gap = mean - target
+    distance = gap @ (inv[:, 1] - inv[:, 0] * target)
+    shrink = (n + 2) / ((n + 2) + t * distance)
+    return (1 - shrink) * mean + shrink * target
 
 
-def factor_structured_cov(returns, factors=None):
-    from .data_loader import load_factor_returns
+def implied(cov: np.ndarray, weights: np.ndarray, sharpe: float = 0.4) -> np.ndarray:
+    """The daily returns above cash that make `weights` the best mix, scaled so that the mix has the given yearly Sharpe ratio."""
+    sigma = np.sqrt(weights @ cov @ weights)
+    return cov @ weights * (sharpe / np.sqrt(252)) / sigma
 
-    if factors is None:
-        factors = load_factor_returns().set_index("date")[
-            ["mkt_rf", "smb", "hml", "rmw", "cma"]
-        ]
-    joined = returns.join(factors, how="inner").dropna()
-    if len(joined) < max(30, len(factors.columns) + 2):
-        raise ValueError("Insufficient observed FF5 overlap")
-    f = joined[factors.columns]
-    r = joined[returns.columns]
-    X = np.c_[np.ones(len(f)), f.to_numpy()]
-    if np.linalg.matrix_rank(X) < X.shape[1]:
-        raise ValueError("Factor design is rank-deficient")
-    betas = np.linalg.lstsq(X, r.to_numpy(), rcond=None)[0]
-    resid = r.to_numpy() - X @ betas
-    b = betas[1:].T
-    structured = b @ f.cov().to_numpy() @ b.T + np.diag(resid.var(axis=0, ddof=1))
-    return pd.DataFrame(structured, index=r.columns, columns=r.columns)
+
+def black_litterman(cov: np.ndarray, prior: np.ndarray, pick: np.ndarray, views: np.ndarray, confidence: np.ndarray, tau: float = 0.05) -> np.ndarray:
+    """Returns after mixing the prior with views. A confidence of 1 makes a view hold exactly and 0 ignores it (Idzorek's omega)."""
+    c = np.clip(confidence, 1e-6, 1 - 1e-9)
+    spread = pick @ (tau * cov) @ pick.T
+    omega = np.diag((1 - c) / c * np.diag(spread))
+    return prior + tau * cov @ pick.T @ np.linalg.solve(spread + omega, views - pick @ prior)

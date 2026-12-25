@@ -1,189 +1,292 @@
-"""Portfolio V2 discovery, strict observed-data runs and durable local jobs."""
+"""Portfolio: saved portfolios, the pages about them, and one question at a time for a card or an agent.
+
+`GET /features` lists every page with its settings, its outputs, what each column means and the settings of each card. A page runs as a job; `POST /ask/{card}` answers one card with other settings."""
 
 from __future__ import annotations
 
-import asyncio
 import json
-import pandas as pd
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+import re
+from concurrent.futures import TimeoutError as Waited
+from typing import Any
 
-from app.services.portfolio_v2.registry import feature_manifest as all_contracts
-from app.services.portfolio_v2.core.data_loader import (
-    BACKEND_DATA,
-    file_version,
-    source_version,
-    available_symbols,
-)
-from app.services.portfolio_v2.core.uploads import MAX_BYTES, save_upload, upload_path
-from app.services.portfolio_v2.registry import (
-    get_portfolio_v2_feature,
-    run_feature,
-    prepare_payload,
-)
+from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field, ValidationError
+
+from app.services.portfolio_v2 import pages, service
+from app.services.portfolio_v2.core import importer, panel, store
+from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
+from app.services.portfolio_v2.pages.overview import remember
 from app.services.studio.jobs import JobStore
+from app.services.studio_v3.core.backtest import Refusal
 
 router = APIRouter(prefix="/labs/portfolio/v2", tags=["portfolio-v2"])
 JOBS = JobStore(path=BACKEND_DATA / "portfolio_v2/jobs.json")
 RESULTS = BACKEND_DATA / "portfolio_v2/results"
+QUICK = 2.5  # seconds a page is waited for, so that its first look is the answer
 
 
-def payload_from(request):
-    # Preserve the existing flat request API, but reject ambiguous mixed envelopes.
-    if not isinstance(request, dict):
-        raise ValueError("Request must be an object")
-    if "payload" in request:
-        if set(request) != {"payload"} or not isinstance(request["payload"], dict):
-            raise ValueError("Expected exactly {payload: {...}}")
-        return request["payload"]
-    return request
+async def _do(fn, *args, **k) -> Any:
+    """Run off the event loop, with what the reader can mend as 422 and what is not there as 404."""
+    try:
+        return await run_in_threadpool(fn, *args, **k)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]) if e.args else "Not found") from e
+    except store.Changed as e:
+        raise HTTPException(409, str(e)) from e
+    except ValidationError as e:
+        first = e.errors()[0]
+        raise HTTPException(422, f"{'.'.join(map(str, first['loc']))}: {first['msg']}") from e
+    except (ValueError, Refusal) as e:
+        raise HTTPException(422, str(e)) from e
 
 
-def sources(payload):
-    versions = list(source_version())
-    identifier = payload.get("upload_id")
-    if identifier is not None:
-        versions.append(file_version(upload_path(identifier)))
-    return json.loads(json.dumps(versions))
-
-
-def prepare(feature_id, request):
-    fid = get_portfolio_v2_feature(feature_id)
-    payload = prepare_payload(fid, payload_from(request))
-    return fid, payload
+# --- pages ------------------------------------------------------------------
 
 
 @router.get("/features")
-def list_features():
-    return {"status": "ok", "features": all_contracts()}
+def features() -> dict[str, Any]:
+    return {"status": "ok", "features": pages.manifest()}
 
 
 @router.get("/symbols")
-def symbols(q: str = Query("", max_length=80), limit: int = Query(25, ge=1, le=100)):
-    matches = [
-        symbol for symbol in available_symbols() if q.strip().upper() in symbol.upper()
-    ]
-    return {
-        "status": "ok",
-        "symbols": [{"symbol": symbol} for symbol in matches[:limit]],
-    }
+def symbols(q: str = Query("", max_length=80), limit: int = Query(25, ge=1, le=100)) -> dict[str, Any]:
+    return {"status": "ok", "symbols": service.search(q, limit)}
 
 
-@router.post("/feature/{feature_id}/run")
-async def execute_feature(feature_id: str, request: dict):
-    try:
-        fid = get_portfolio_v2_feature(feature_id)
-    except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    try:
-        return await asyncio.to_thread(run_feature, fid, payload_from(request))
-    except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(422, str(exc)) from exc
+def _execute(job_id: str, page: str, payload: dict[str, Any]) -> dict[str, str]:
+    def progress(name: str, percent: float) -> None:
+        if (JOBS.get(job_id) or {}).get("status") == "cancelled":
+            raise ValueError("Cancelled")
+        JOBS.update(job_id, progress={"percent": percent, "message": name})
 
-
-@router.post("/uploads")
-async def upload(kind: str = Query(...), file: UploadFile = File(...)):
-    raw = await file.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise HTTPException(413, "Uploads are limited to 2 MB")
-    try:
-        return save_upload(raw, kind)
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(422, str(exc)) from exc
-
-
-@router.post("/export/{feature_id}")
-async def export(feature_id: str, request: dict):
-    result = await execute_feature(feature_id, request)
-    return {
-        "status": result["status"],
-        "formats": ["json", "csv_tables", "latex_tables"],
-        "latex_tables": {
-            key: pd.DataFrame(rows).to_latex(index=False, escape=True)
-            for key, rows in result.get("tables", {}).items()
-            if isinstance(rows, list)
-        },
-        "json": result,
-        "csv_tables": {
-            key: pd.DataFrame(rows).to_csv(index=False)
-            for key, rows in result.get("tables", {}).items()
-            if isinstance(rows, list)
-        },
-    }
-
-
-def _execute(job_id, fid, payload):
-    expected = JOBS.get(job_id)["params"]["source_versions"]
-    if sources(payload) != expected:
-        raise ValueError(
-            "Data changed after enqueueing; rerun against a consistent source version"
-        )
-    # Publish no fabricated percentage for long, indivisible estimator fits.
-    JOBS.update(
-        job_id, progress={"percent": None, "message": f"Estimating feature {fid}"}
-    )
-    result = run_feature(fid, payload)
-    if sources(payload) != expected:
-        raise ValueError("Data changed during estimation; result was not published")
-    if result.get("status") == "error":
-        raise ValueError(result.get("meta", {}).get("error", "Feature failed"))
-    if JOBS.get(job_id)["status"] == "cancelled":
-        return {}
+    result = pages.run(page, payload, progress)
+    result["meta"]["run"]["id"] = job_id
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"{job_id}.json"
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(result, allow_nan=False))
-    temp.replace(path)
+    draft = path.with_suffix(".tmp")
+    draft.write_text(json.dumps(result, allow_nan=False))
+    draft.replace(path)
     return {"result_file": path.name}
 
 
 @router.post("/feature/{feature_id}/jobs")
-def create_job(feature_id: str, request: dict):
-    try:
-        fid = get_portfolio_v2_feature(feature_id)
-    except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    try:
-        fid, payload = prepare(fid, request)
-        versions = sources(payload)
-    except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(422, str(exc)) from exc
-    job = JOBS.create(
-        job_type=f"portfolio_v2_{fid}",
-        params={
-            "feature_id": fid,
-            "payload": payload,
-            "source_versions": versions,
-        },
-    )
-    JOBS.submit(job["job_id"], _execute, job["job_id"], fid, payload)
-    return {"job_id": job["job_id"], "status": job["status"], "feature_id": fid}
+async def create_job(feature_id: str, request: dict[str, Any]) -> dict[str, Any]:
+    payload = request.get("payload", request)
+    if not isinstance(payload, dict) or len(json.dumps(payload)) > 100_000:
+        raise HTTPException(422, "The settings are not an object, or are too long")
+
+    def start() -> dict[str, Any]:
+        page = pages.page_of(feature_id)
+        store.get(str(payload.get("portfolio_id") or ""))
+        job = JOBS.create(job_type=feature_id, params={"feature_id": feature_id, "payload": payload})
+        done = JOBS.submit(job["job_id"], _execute, job["job_id"], page, payload)
+        try:
+            done.result(QUICK)
+        except Waited:
+            pass
+        return JOBS.get(job["job_id"]) or job
+
+    job = await _do(start)
+    return {"job_id": job["job_id"], "status": job["status"], "feature_id": feature_id}
 
 
 @router.get("/jobs/{job_id}")
-def status(job_id: str):
-    job = JOBS.get(job_id)
-    if not job:
+def job_status(job_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", job_id) or not (job := JOBS.get(job_id)):
         raise HTTPException(404, "Unknown job")
-    out = {
-        key: job[key]
-        for key in ["job_id", "status", "progress", "error", "created_at", "updated_at"]
-    }
+    out = {key: job[key] for key in ("job_id", "status", "progress", "error", "created_at", "updated_at")}
     if job["status"] == "completed":
-        out["result"] = json.loads((RESULTS / job["result"]["result_file"]).read_text())
+        path = RESULTS / job["result"]["result_file"]
+        if not path.is_file():
+            raise HTTPException(404, "This run is no longer kept")
+        out["result"] = json.loads(path.read_text())
     return out
 
 
 @router.post("/jobs/{job_id}/cancel")
-def cancel(job_id: str):
-    job = JOBS.cancel(job_id)
-    if not job:
+def cancel(job_id: str) -> dict[str, Any]:
+    if not (job := JOBS.cancel(job_id)):
         raise HTTPException(404, "Unknown job")
-    return {
-        "job_id": job_id,
-        "status": job["status"],
-        "note": "Cancellation suppresses publication; an active estimator finishes in the background",
-    }
+    return {"job_id": job_id, "status": job["status"]}
+
+
+class Ask(BaseModel):
+    page: str = Field(max_length=40)
+    payload: dict[str, Any] = {}
+    options: dict[str, Any] = {}
+
+
+@router.post("/ask/{card}")
+async def ask(card: str, request: Ask) -> dict[str, Any]:
+    """One card of a page, with the page's settings in `payload` and its own in `options`."""
+    if card not in pages.CARDS or pages.CARDS[card].page != request.page:
+        raise HTTPException(404, f"There is no card called {card} on {request.page}")
+    return await _do(lambda: pages.answer(pages.Ctx(request.page, request.payload), card, request.options))
+
+
+# --- saved portfolios -------------------------------------------------------
+
+
+@router.get("/portfolios")
+async def listing(trashed: bool = False) -> dict[str, Any]:
+    return {"portfolios": await _do(service.cards, trashed)}
+
+
+@router.post("/portfolios")
+async def create(doc: store.Portfolio) -> dict[str, Any]:
+    return await _do(service.create, doc)
+
+
+@router.get("/portfolios/{pid}")
+async def get(pid: str) -> dict[str, Any]:
+    def named() -> dict[str, Any]:
+        p = store.get(pid)
+        return p | {"names": {h["ref"]: panel.label(h["ref"]) for h in p["holdings"]}, "benchmark_name": panel.label(p["benchmark"])}
+
+    return await _do(named)
+
+
+@router.put("/portfolios/{pid}")
+async def save(pid: str, doc: store.Portfolio, seen: float | None = None) -> dict[str, Any]:
+    return await _do(service.save, pid, doc, seen)
+
+
+@router.delete("/portfolios/{pid}")
+async def trash(pid: str) -> dict[str, str]:
+    await _do(store.trash, pid)
+    return {"id": pid}
+
+
+@router.post("/portfolios/{pid}/restore")
+async def restore(pid: str) -> dict[str, str]:
+    await _do(store.trash, pid, True)
+    return {"id": pid}
+
+
+class Name(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/portfolios/{pid}/copy")
+async def copy(pid: str, to: Name) -> dict[str, Any]:
+    return await _do(lambda: store.create(store.Portfolio(**(store.get(pid) | {"name": to.name}))))
+
+
+@router.get("/portfolios/{pid}/overview")
+async def overview(pid: str) -> dict[str, Any]:
+    def look() -> dict[str, Any]:
+        out = pages.run("overview", {"portfolio_id": pid})
+        remember(pages.Ctx("overview", {"portfolio_id": pid}))
+        return out
+
+    return await _do(look)
+
+
+@router.get("/portfolios/{pid}/file", response_class=PlainTextResponse)
+async def file(pid: str) -> PlainTextResponse:
+    text, name = await _do(service.exported, pid), re.sub(r"[^A-Za-z0-9 _-]+", "", (await _do(store.get, pid))["name"]).strip() or "portfolio"
+    return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+
+
+class Trades(BaseModel):
+    trades: list[store.Trade] = Field(max_length=20_000)
+
+
+@router.post("/portfolios/{pid}/trades")
+async def add_trades(pid: str, body: Trades) -> dict[str, Any]:
+    return await _do(service.add_trades, pid, body.trades)
+
+
+class Targets(BaseModel):
+    targets: dict[str, float] = Field(max_length=500)
+    cash: float | None = None
+
+
+@router.post("/portfolios/{pid}/targets")
+async def targets(pid: str, body: Targets) -> dict[str, Any]:
+    return await _do(service.set_targets, pid, body.targets, body.cash)
+
+
+class Order(BaseModel):
+    ref: str = Field(max_length=80)
+    shares: float = Field(allow_inf_nan=False)  # below zero is sold
+    price: float = Field(gt=0, allow_inf_nan=False)
+
+
+class Done(BaseModel):
+    orders: list[Order] = Field(max_length=500)
+    cost: float = Field(0, ge=0, allow_inf_nan=False)
+    money: float = Field(0, allow_inf_nan=False)
+
+
+@router.post("/portfolios/{pid}/done")
+async def done(pid: str, body: Done) -> dict[str, Any]:
+    return await _do(service.mark_done, pid, [o.model_dump() for o in body.orders], body.cost, body.money)
+
+
+# --- import, series, scenarios ----------------------------------------------
+
+
+class Pasted(BaseModel):
+    text: str = Field(max_length=importer.MAX_BYTES)
+    reading: str | None = Field(None, pattern="^(shares|value|weight)$")
+
+
+@router.post("/import/text")
+async def import_text(body: Pasted) -> dict[str, Any]:
+    return await _do(service.preview, body.text, body.reading)
+
+
+@router.post("/import/file")
+async def import_file(upload: UploadFile, reading: str | None = Query(None, pattern="^(shares|value|weight)$")) -> dict[str, Any]:
+    raw = await upload.read(importer.MAX_BYTES + 1)
+    if len(raw) > importer.MAX_BYTES:
+        raise HTTPException(413, "Files go up to 5 MB")
+    return await _do(service.preview, raw, reading)
+
+
+@router.get("/templates")
+def templates() -> dict[str, Any]:
+    return {"templates": store.templates(panel.known())}
+
+
+class Series(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    dates: list[str] = Field(min_length=20, max_length=30_000)
+    returns: list[float] = Field(min_length=20, max_length=30_000)
+
+
+@router.get("/series")
+async def series() -> dict[str, Any]:
+    return {"series": await _do(store.all_series)}
+
+
+@router.post("/series")
+async def add_series(body: Series) -> dict[str, Any]:
+    if len(body.dates) != len(body.returns):
+        raise HTTPException(422, "Every date needs a return")
+    return await _do(store.add_series, body.name, body.dates, body.returns)
+
+
+class Scenario(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    shocks: dict[str, float] = Field(min_length=1, max_length=100)
+    follow: bool = True
+    level: float = Field(0, ge=0, lt=1)
+
+
+@router.put("/scenarios")
+async def keep_scenario(body: Scenario) -> dict[str, Any]:
+    def keep() -> dict[str, Any]:
+        kept = [k for k in store.kv("scenarios") or [] if k["name"] != body.name]
+        store.kv("scenarios", [*kept[-49:], body.model_dump()])
+        return {"scenarios": store.kv("scenarios")}
+
+    return await _do(keep)
+
+
+@router.delete("/scenarios/{name}")
+async def forget_scenario(name: str) -> dict[str, Any]:
+    return await _do(lambda: {"scenarios": store.kv("scenarios", [k for k in store.kv("scenarios") or [] if k["name"] != name])})

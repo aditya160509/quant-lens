@@ -1,11 +1,17 @@
-# Portfolio V2 backend
+# Portfolio backend
 
-Portfolio V2 serves 13 feature contracts at `/api/labs/portfolio/v2/features` and runs them through a strict, lazy registry. The existing router is mounted by `backend/main.py`.
+Saved portfolios and the eight pages about them, served at `/api/labs/portfolio/v2` (`app/api/portfolio_v2.py`). What is built and what is not is in [FEATURES_PORTFOLIO.md](../../../../docs/plans/FEATURES_PORTFOLIO.md). [docs/portfolio features.md](docs/portfolio%20features.md) is the first specification, kept as history.
 
-Read [DONE.md](DONE.md) for the rebuild, estimator definitions, verification commands, and data limitations. It supersedes the original scaffold checklist. The original [feature specification](docs/portfolio%20features.md) remains design history; unsupported outputs are explicitly removed or disclosed in the current manifest.
+| Where | What |
+|---|---|
+| `core/store.py` | Saved portfolios, return series and the count of mixes tried, in `data/portfolio_v2/portfolios.sqlite` |
+| `core/panel.py` | One table of daily returns for shares, Studio strategies, nested portfolios and own series |
+| `core/importer.py`, `core/ledger.py` | Files into holdings or trades; trades into daily value, returns and lots |
+| `core/covariance.py`, `core/construction.py` | Estimates and weights. The only solvers in the app for a portfolio |
+| `core/simulate.py`, `core/compare.py` | A mix run through time with rules, costs, tax and flows; mixes on unseen years |
+| `core/evidence.py` | Better, or luck |
+| `core/risk.py`, `core/stress.py`, `core/plan.py`, `core/orders.py` | One page's engine each |
+| `pages/` | The pages. A card is one question with its own settings: `@card(page, key, outputs, options)` |
+| `service.py` | Edits to a saved portfolio |
 
-Routes include synchronous runs, background jobs with status/cancellation, symbol search, validated CSV uploads, and JSON/CSV/LaTeX export. No runtime feature downloads data, generates demonstration returns, substitutes unknown tickers, or converts missing prices into zero returns.
-
-Implementation features 01–10 match specification features 1–10. Implementation 11/12/13 correspond to specification 12/13/15; both identifiers are served in the manifest.
-
-Frontend rebuilding remains reserved for Claude. This backend pass does not change frontend files or legacy Portfolio services.
+To add a card, write one function in the page's file and place its outputs in `frontend/src/modules/portfolio/portfolioLab.ts`. `GET /features` then lists it with its settings and columns, and `POST /ask/{card}` answers it. Every number is tested against something independent in `tests/test_portfolio_v2_math.py`.

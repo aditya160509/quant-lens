@@ -1,0 +1,268 @@
+"""What the page does to a saved portfolio: shares from money, holdings from trades, targets, and orders marked as done."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+from datetime import date
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from .core import importer, ledger, panel, store
+from .core.store import Holding, Portfolio, Trade
+
+
+def _prices(refs: list[str]) -> pd.Series:
+    return panel.prices(refs).ffill().iloc[-1]
+
+
+def settled(doc: Portfolio) -> Portfolio:
+    """Money amounts become shares at the last price, so that they move with it."""
+    waiting = [h for h in doc.holdings if h.amount is not None]
+    for h in doc.holdings:
+        if panel.kind(h.ref) == "asset":
+            h.ref = panel.data_loader.normalize_symbol(h.ref)
+    missing = [panel.label(h.ref) for h in doc.holdings if panel.kind(h.ref) == "asset" and h.ref not in panel.known()]
+    if missing:
+        raise ValueError(f"No prices for {', '.join(missing[:5])}")
+    if waiting:
+        last = _prices([h.ref for h in waiting])
+        for h in waiting:
+            h.shares, h.amount = h.amount / float(last[h.ref]), None
+    if doc.by_weight:
+        for h in doc.holdings:
+            if h.weight is None:
+                raise ValueError(f"Give {panel.label(h.ref)} a weight, or give every holding shares")
+            h.shares = None
+    else:
+        for h in doc.holdings:
+            h.shares = h.shares or 0.0
+    return doc
+
+
+def create(doc: Portfolio) -> dict[str, Any]:
+    doc = settled(doc)
+    if doc.trades:
+        doc = from_trades(doc)
+    return store.create(doc)
+
+
+def save(pid: str, doc: Portfolio, seen: float | None = None) -> dict[str, Any]:
+    """Save edits. Where the portfolio has trades, a changed number of shares is written down as a trade at the last price, so the record and the holdings agree."""
+    doc = settled(doc)
+    if doc.trades and not doc.by_weight:
+        for ref, account, apart in _apart(doc):
+            last, day = float(_prices([ref])[ref]), _today()
+            kind = "buy" if apart > 0 else "sell"
+            doc.trades.append(Trade(id=_id("edit", len(doc.trades), ref, apart, day), date=day, kind=kind, ref=ref, shares=abs(apart), price=last, amount=abs(apart) * last, account=account))
+    return store.save(pid, doc, seen)
+
+
+def _today() -> date:
+    return panel.prices([next(m for m in panel.MARKET if m in panel.known())]).index[-1].date() if any(m in panel.known() for m in panel.MARKET) else date.today()
+
+
+def _id(*parts: Any) -> str:
+    return hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest()[:16]
+
+
+def _held(trades: list[Trade]) -> tuple[dict[tuple[str, str], tuple[float, float]], ledger.Replay | None]:
+    """Shares and average cost by ref and account, from the trades."""
+    refs = list(dict.fromkeys(t.ref for t in trades if t.ref))
+    if not refs:
+        return {}, None
+    got = ledger.replay(trades, panel.prices(refs))
+    out: dict[tuple[str, str], tuple[float, float]] = {}
+    for x in got.open_lots:
+        n, paid = out.get((x.ref, x.account), (0.0, 0.0))
+        out[(x.ref, x.account)] = (n + x.shares, paid + x.shares * x.cost)
+    return {k: (n, paid / n) for k, (n, paid) in out.items() if n > 1e-9}, got
+
+
+def _apart(doc: Portfolio) -> list[tuple[str, str, float]]:
+    held, _ = _held(doc.trades)
+    want: dict[tuple[str, str], float] = {}
+    for h in doc.holdings:
+        want[(h.ref, h.account)] = want.get((h.ref, h.account), 0.0) + (h.shares or 0.0)
+    return [(ref, account, d) for ref, account in {**want, **held} if abs(d := want.get((ref, account), 0.0) - held.get((ref, account), (0.0, 0.0))[0]) > 1e-6]
+
+
+def from_trades(doc: Portfolio) -> Portfolio:
+    """The holdings the trades leave, keeping the targets and groups already set."""
+    held, got = _held(doc.trades)
+    if got is None:
+        return doc
+    old = {(h.ref, h.account): h for h in doc.holdings} | {(h.ref, ""): h for h in doc.holdings}
+    kept = [h for h in doc.holdings if panel.kind(h.ref) != "asset"]
+    rows = []
+    for (ref, account), (n, cost) in held.items():
+        was = old.get((ref, account)) or old.get((ref, ""))
+        rows.append(Holding(ref=ref, shares=n, cost=cost, account=account, group=was.group if was else "", target=was.target if was else None))
+    doc.holdings = [*rows, *(h for h in kept if (h.ref, h.account) not in held)]
+    if got.own_cash:
+        doc.cash = float(got.cash[-1])
+    return doc
+
+
+def add_trades(pid: str, trades: list[Trade]) -> dict[str, Any]:
+    """Add trades that are not there yet. Importing the same file twice adds nothing."""
+    saved = store.get(pid)
+    doc = Portfolio(**saved)
+    if doc.by_weight:
+        raise ValueError("This portfolio is kept by weights. Import the trades as a new one.")
+    have = {t.id for t in doc.trades}
+    new = [t for t in trades if t.id not in have]
+    doc.trades = sorted([*doc.trades, *new], key=lambda t: t.date)
+    if new:
+        doc = from_trades(doc)
+        saved = store.save(pid, doc)
+    return {"portfolio": saved, "added": len(new), "known": len(trades) - len(new)}
+
+
+def with_splits(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each trade with the split its price points to: shares today for each share then."""
+    refs = list(dict.fromkeys(r["ref"] for r in rows if r["ref"]))
+    if not refs:
+        return []
+    p = panel.prices(refs).ffill()
+    out = []
+    for r in rows:
+        if r["kind"] not in ("buy", "sell", "open") or not r["price"]:
+            continue
+        k = int(np.clip(p.index.searchsorted(pd.Timestamp(r["date"])), 0, len(p) - 1))
+        adj = float(p[r["ref"]].iloc[k])
+        years = (p.index[-1] - p.index[k]).days / 365.25
+        r["split"] = importer.split_hint(r["price"], adj, years) if np.isfinite(adj) else 1.0
+        if abs(r["split"] - 1) > 1e-9:
+            out.append(r)
+    return [{"ref": k, "name": panel.label(k), "split": s, "trades": sum(1 for r in out if r["ref"] == k and r["split"] == s)} for k, s in dict.fromkeys((r["ref"], r["split"]) for r in out)]
+
+
+def preview(data: bytes | str, reading: str | None = None) -> dict[str, Any]:
+    """What a file or pasted text would become, before anything is saved."""
+    got = importer.read(data, panel.known(), reading)
+    if got["kind"] == "trades":
+        got["splits"] = with_splits(got["rows"])
+        doc = from_trades(Portfolio(name="Import", trades=[Trade(**r) for r in got["rows"]])) if got["rows"] else None
+        got["holdings"] = [h.model_dump(mode="json") | {"name": panel.label(h.ref)} for h in doc.holdings] if doc else []
+        got["cash"] = doc.cash if doc else 0
+        got["from"], got["to"] = (got["rows"][0]["date"], got["rows"][-1]["date"]) if got["rows"] else (None, None)
+    elif got["kind"] == "holdings":
+        refs = [r["ref"] for r in got["rows"]]
+        last = _prices(refs) if refs else {}
+        for r in got["rows"]:
+            r["name"], r["price"] = panel.label(r["ref"]), float(last[r["ref"]])
+            if got["reading"] == "value":
+                r["shares"] = r.pop("value") / r["price"]
+            r["value"] = r["shares"] * r["price"] if r.get("shares") is not None else None
+    return got
+
+
+def set_targets(pid: str, targets: dict[str, float], cash: float | None = None) -> dict[str, Any]:
+    """Weights become the targets of the holdings. A new ref joins with no shares; what is left out aims at 0."""
+    doc = Portfolio(**store.get(pid))
+    if any(not np.isfinite(v) or abs(v) > 10 for v in targets.values()):
+        raise ValueError("Targets are shares of the portfolio")
+    at = {h.ref: h for h in doc.holdings}
+    for h in doc.holdings:
+        h.target = 0.0
+    for ref, v in targets.items():
+        if abs(v) < 5e-7 and ref not in at:
+            continue
+        if ref in at:
+            at[ref].target = round(float(v), 6)
+        else:
+            doc.holdings.append(Holding(ref=ref, shares=None if doc.by_weight else 0.0, weight=0.0 if doc.by_weight else None, target=round(float(v), 6)))
+    doc.cash_target = cash if cash is not None else round(1 - sum(targets.values()), 6)
+    return store.save(pid, doc)
+
+
+def mark_done(pid: str, orders: list[dict[str, Any]], cost: float = 0.0, money: float = 0.0) -> dict[str, Any]:
+    """The orders as filled: holdings and cash follow, and with a record of trades they join it."""
+    doc = Portfolio(**store.get(pid))
+    day = _today()
+    if doc.by_weight:
+        for h in doc.holdings:
+            h.weight = h.target if h.target is not None else h.weight
+        doc.value = max(doc.value + money - cost, 1.0)
+        return store.save(pid, doc)
+    gross = sum(abs(o["shares"] * o["price"]) for o in orders) or 1.0
+    if doc.trades:
+        if money:
+            doc.trades.append(Trade(id=_id("money", len(doc.trades), day, money), date=day, kind="deposit" if money > 0 else "withdraw", amount=abs(money)))
+        for o in orders:
+            n, price = float(o["shares"]), float(o["price"])
+            doc.trades.append(Trade(id=_id("done", len(doc.trades), o["ref"], n, price, day), date=day, kind="buy" if n > 0 else "sell", ref=o["ref"], shares=abs(n), price=price, amount=abs(n * price), fee=cost * abs(n * price) / gross))
+        return store.save(pid, from_trades(doc))
+    for o in orders:
+        n, price = float(o["shares"]), float(o["price"])
+        mine = [h for h in doc.holdings if h.ref == o["ref"]]
+        if n > 0:
+            h = mine[0] if mine else Holding(ref=o["ref"], shares=0.0)
+            if not mine:
+                doc.holdings.append(h)
+            have = h.shares or 0.0
+            if h.cost is not None or have == 0:
+                h.cost = (have * (h.cost or 0.0) + n * price) / (have + n)
+            h.shares = have + n
+        else:
+            left = -n
+            for h in mine:
+                take = min(left, h.shares or 0.0)
+                h.shares = (h.shares or 0.0) - take
+                left -= take
+        doc.cash -= n * price
+    doc.cash += money - cost
+    doc.holdings = [h for h in doc.holdings if (h.shares or 0) > 1e-9 or (h.target or 0) != 0]
+    return store.save(pid, doc)
+
+
+def cards(trashed: bool = False) -> list[dict[str, Any]]:
+    """Every saved portfolio with what it is worth. One that cannot be priced says why."""
+    out = []
+    for p in store.listing(trashed):
+        row: dict[str, Any] = {"id": p["id"], "name": p["name"], "updated": p["updated"], "holdings": len(p["holdings"]), "trades": len(p["trades"]), "value": None, "day": None, "error": None}
+        if p["holdings"] and not trashed:
+            try:
+                b = panel.book(p["id"])
+                row |= {"value": b.value, "day": float(np.nan_to_num(b.returns[-1]) @ b.weights + b.cash[-1] * b.cash_weight), "as_of": str(b.dates[-1].date())}
+            except (ValueError, KeyError) as e:
+                row["error"] = str(e)
+        out.append(row)
+    return out
+
+
+def exported(pid: str) -> str:
+    """The holdings as CSV that this page, and most others, can read back."""
+    doc = Portfolio(**store.get(pid))
+    b = panel.book(pid)
+    last = b.prices.ffill().iloc[-1]
+    text = io.StringIO()
+    w = csv.writer(text)
+    w.writerow(["Ticker", "Shares", "Price", "Value", "Weight %", "Cost per share", "Target %", "Group", "Account"])
+    for h in doc.holdings:
+        if h.off:
+            continue
+        price = float(last[h.ref])
+        n = h.shares if h.shares is not None else (h.weight or 0) * doc.value / price
+        w.writerow([_plain(panel.label(h.ref) if panel.kind(h.ref) == "asset" else h.ref), f"{n:.6f}".rstrip("0").rstrip("."), f"{price:.4f}", f"{n * price:.2f}", f"{n * price / b.value * 100:.4f}", "" if h.cost is None else f"{h.cost:.4f}", "" if h.target is None else f"{h.target * 100:.4f}", _plain(h.group), _plain(h.account)])
+    w.writerow(["Cash", "", "", f"{b.cash_weight * b.value:.2f}", f"{b.cash_weight * 100:.4f}", "", "", "", ""])
+    return text.getvalue()
+
+
+def _plain(text: str) -> str:
+    """A cell a spreadsheet will not run as a formula."""
+    return f"'{text}" if text[:1] in ("=", "+", "-", "@") else text
+
+
+def search(q: str, limit: int = 25) -> list[dict[str, Any]]:
+    """Tickers for what was typed: the exact one, then those that begin with it, then those that hold it. Names with more history come first."""
+    key = panel.data_loader.normalize_symbol(q)
+    every = panel.data_loader.available_symbols()
+    rank = {s: i for i, s in enumerate(every)}
+    found = [s for s in every if key in s] if key else list(every)
+    found.sort(key=lambda s: (s != key, not s.startswith(key), len(s) if key else 0, rank[s]))
+    return [{"symbol": s, "name": panel.label(s)} for s in found[:limit]]
