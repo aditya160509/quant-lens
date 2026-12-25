@@ -1,6 +1,6 @@
 """Weights. Every method in the app is solved here, and everything rests on one problem: minimise w'Qw/2 - c'w within the limits.
 
-Plain least and most limits are solved by a compiled kernel in microseconds; group, borrowing, short and turnover limits go to Clarabel, in under a millisecond. A method with its own closed form (equal weight, inverse volatility, equal risk, hierarchical) that breaks a limit is replaced by the allowed mix that tracks it most closely."""
+Plain least and most limits are solved by a compiled kernel in microseconds; group, borrowing, short and turnover limits go to Clarabel, in under a millisecond. A method with its own answer (equal weight, inverse volatility, equal risk, hierarchical, the reader's own) that breaks a limit is replaced by the allowed mix that tracks it most closely."""
 
 from __future__ import annotations
 
@@ -304,8 +304,9 @@ def weights(
     linkage: str = "ward",
     budget: np.ndarray | None = None,
     blend: float = 0.0,
+    own: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Weights of one method. `mu` is the expected daily return above cash. `blend` moves the answer that far towards equal weight (Tu and Zhou 2011)."""
+    """Weights of one method; `own` holds those of the reader's own. `mu` is the expected daily return above cash. `blend` moves the answer that far towards equal weight (Tu and Zhou 2011)."""
     n = len(cov)
     if method == "equal":
         w = np.full(n, 1 / n)
@@ -326,9 +327,14 @@ def weights(
         w = quad(cov * aversion, mu, limits)
     elif method == "min_es":
         w = min_es(x, limits, confidence)
+    elif method == "own" and own is not None:
+        w = np.asarray(own, float)
+        if not np.isfinite(w).all() or w.sum() <= 1e-9:
+            raise ValueError("Your method's weights do not add up to more than zero")
+        w = w / w.sum()
     else:
         raise ValueError(f"Method is one of {', '.join(METHODS)}")
-    if method in ("equal", "inverse_vol", "risk_parity", "hrp"):
+    if method in ("equal", "inverse_vol", "risk_parity", "hrp", "own"):
         w = w * limits.net
         if limits.broken(w):
             w = quad(cov, cov @ w, limits, w)

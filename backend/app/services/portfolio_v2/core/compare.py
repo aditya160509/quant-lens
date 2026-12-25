@@ -41,14 +41,14 @@ class Walk:
     failed: int = 0
 
 
-def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float = 0.0, cov: np.ndarray | None = None) -> np.ndarray:
+def one(x: np.ndarray, method: str, limits: Limits, recipe: Recipe, cash: float = 0.0, cov: np.ndarray | None = None, own: np.ndarray | None = None) -> np.ndarray:
     """Weights from complete returns, the last day being today."""
     cov = covariance(x, recipe.estimator, recipe.half_life) if cov is None else cov
-    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend)
+    return weights(method, x, cov, expected(x, cov, recipe.mean) - cash, limits, aversion=recipe.aversion, confidence=recipe.confidence, linkage=recipe.linkage, blend=recipe.blend, own=own)
 
 
-def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None) -> dict[str, Walk]:
-    """Choose weights again at the end of each period, from the `window` days before. A holding joins once it has a full window. `choose(method, x, limits)` replaces the built-in methods."""
+def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limits: Limits, recipe: Recipe, every: str = "quarter", cash: np.ndarray | None = None, first: int | None = None, choose=None, own=None) -> dict[str, Walk]:
+    """Choose weights again at the end of each period, from the `window` days before. A holding joins once it has a full window. `choose(method, x, limits)` replaces the built-in methods; `own(x, which, day, held)` answers for the method called own."""
     days, n = returns.shape
     first = recipe.window - 1 if first is None else first
     at = [first, *(t for t in np.flatnonzero(calendar(dates, every)) if t > first)] if first < days else []
@@ -69,8 +69,10 @@ def walk(returns: np.ndarray, dates: pd.DatetimeIndex, methods: list[str], limit
                 continue
             use = limits.pick(full, held[m] if k and limits.turnover is not None else None)
             try:
-                got = choose(m, x, use) if choose else one(x, m, use, recipe, idle, cov)
+                got = choose(m, x, use) if choose else one(x, m, use, recipe, idle, cov, own(x, np.flatnonzero(full), t, held[m][full]) if m == "own" else None)
             except ValueError:
+                if m == "own":  # its writer needs to see what went wrong
+                    raise
                 w.failed += 1
                 got = held[m][full] if held[m].any() else np.full(full.sum(), limits.net / full.sum())
             w.targets[k, full] = got

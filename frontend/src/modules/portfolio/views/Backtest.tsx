@@ -87,7 +87,7 @@ export function MoneyView({ rows, result }: ViewProps) {
 
 export const SwitchesView = ({ rows, result, spec }: ViewProps) => <Card result={result} card="switches">{() => <Grid rows={rows} fields={spec?.fields} on={(r) => r.rule === "The plain mix"} cols={[{ key: "rule", wide: true }, ...FIGURES, { key: "cost", write: (v) => pct(v, 2) }, { key: "apart", tone: true, write: (v) => pts(v) }, { key: "luck", write: (v) => (isNum(v) ? odds(v) : "") }, { key: "verdict", write: (v) => (v ? <span className="pf-verdict">{String(v)}</span> : "") }]} />}</Card>;
 export function SwitchLines({ rows, result }: ViewProps) {
-  const names = [...new Set(rows.map((r) => String(r.rule)))], by = new Map<string, Row>(), colors = ["var(--text-3)", "var(--s1)", "var(--s2)", "var(--s3)"];
+  const names = [...new Set(rows.map((r) => String(r.rule)))], by = new Map<string, Row>(), colors = ["var(--text-3)", "var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
   rows.forEach((r) => { const x = by.get(String(r.date)) ?? { date: r.date }; x[String(r.rule)] = r.value; by.set(String(r.date), x); });
-  return <Card result={result} card="switches">{() => <TimeSeries data={[...by.values()]} height={260} log legend format={(v) => `${v.toFixed(2)}×`} series={names.map((k, i) => ({ key: k, label: k, color: colors[i % 4] }))} />}</Card>;
+  return <Card result={result} card="switches">{() => <TimeSeries data={[...by.values()]} height={260} log legend format={(v) => `${v.toFixed(2)}×`} series={names.map((k, i) => ({ key: k, label: k, color: colors[i % 5] }))} />}</Card>;
 }

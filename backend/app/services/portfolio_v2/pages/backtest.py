@@ -331,7 +331,7 @@ def weights_time(c: Ctx, o: dict) -> Answer:
 
 
 @card("backtest", "switches", {"bt_switches": out("Rules that switch", "pfSwitches", rule=("Rule", TEXT, "group"), **_R, apart=("Against the plain mix, at the same risk", PCT, "value"), low=("Low", PCT, "low"), high=("High", PCT, "high"), luck=("Chance it is luck", PCT, "value"), verdict=("Verdict", TEXT, "group")), "bt_switch_lines": out("Rules that switch, growth", "pfSwitchLines", date=("Date", DATE, "x"), rule=("Rule", TEXT, "group"), value=("Growth", RATIO, "value"))},
-      (Opt("top", "Hold the strongest", 3, 1, 20, 1), Opt("look", "Strength over", 126, 21, 504, 21, unit="days"), Opt("average", "Market above its average of", 200, 20, 400, 10, unit="days"), Opt("fall", "Cut after a fall of", 0.1, 0.02, 0.5, 0.01, kind="share"), Opt("cut", "Cut to", 0.5, 0, 1, 0.05, kind="share")))
+      (Opt("top", "Hold the strongest", 3, 1, 20, 1), Opt("look", "Strength over", 126, 21, 504, 21, unit="days"), Opt("average", "Market above its average of", 200, 20, 400, 10, unit="days"), Opt("fall", "Cut after a fall of", 0.1, 0.02, 0.5, 0.01, kind="share"), Opt("cut", "Cut to", 0.5, 0, 1, 0.05, kind="share"), Opt("rough", "Below the average, weigh by", "min_variance", kind="choice", choices=tuple((k, v) for k, v in METHODS.items() if k not in ("max_sharpe", "mean_variance"))), Opt("learn", "It learns from", 252, 60, 1260, 21, unit="days")))
 def switches(c: Ctx, o: dict) -> Answer:
     """Every signal is known at a close and traded at the next one, with the same costs as the plain mix."""
     a, t = Answer(), test(c)
@@ -364,6 +364,11 @@ def switches(c: Ctx, o: dict) -> Answer:
     every = pd.Series(np.cumprod(1 + np.nan_to_num(panel.market_returns(b.dates))), index=b.dates)
     above = (every >= every.rolling(int(o["average"]), min_periods=int(o["average"])).mean()).where(every.rolling(int(o["average"])).mean().notna(), True).reindex(t.dates).to_numpy(bool)
     plans.append((f"Out below the market's {int(o['average'])}-day average", np.array([np.zeros(k), w]), above.astype(int)))
+
+    # another way to weigh while the market is below its average
+    if int(o["learn"]) < n - 60:
+        again = compare.walk(t.r, t.dates, [o["rough"]], Limits.free(k), compare.Recipe(window=int(o["learn"])), "month", t.cash)[o["rough"]]
+        plans.append((f"{METHODS[o['rough']]} below the market's {int(o['average'])}-day average", np.vstack([w, again.targets * w.sum()]), np.where(above, 0, again.which + 1)))
 
     # less after a fall, back at a new high of the plain mix
     v = np.cumprod(1 + plain.returns)

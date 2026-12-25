@@ -150,6 +150,32 @@ def test_the_whole_period_is_one_number_on_every_card(client):
     assert np.prod([1 + r["portfolio"] for r in got["tables"]["years"]]) == pytest.approx(1 + every["portfolio"], rel=1e-9)
 
 
+def test_an_own_method_in_python_is_tried_like_the_others(client):
+    pid = _make(client)["id"]
+    ask = lambda code, card="methods": client.post(f"{BASE}/ask/{card}", json={"page": "construct", "payload": {"portfolio_id": pid, "window": 252, "method": "own", "code": code}})
+    rows = {r["key"]: r for r in ask("def weights(returns, held):\n    assert returns.shape[0] == 252\n    return [1 / len(held)] * len(held)").json()["tables"]["methods"]}
+    assert rows["own"]["yearly"] == pytest.approx(rows["equal"]["yearly"], rel=1e-9)
+    then = {r["ref"]: r["then"] for r in ask("def weights(returns, held):\n    return {'SPY': 1, 'AAA': 3, 'AGG': 4}", "weights").json()["tables"]["weights"]}
+    assert then == pytest.approx({"AAA": 3 / 7, "BBB": 0, "YOUNG": 0, "AGG": 4 / 7})  # SPY is not held, and the rest is made to add up
+    wrong = ask("def weights(returns, held):\n    x = 1\n    return returns.nope", "weights")
+    assert (wrong.status_code, "line 3" in wrong.json()["detail"]) == (422, True)
+    assert "not allowed" in ask("import os\ndef weights(returns, held):\n    return held", "weights").json()["detail"]
+
+
+def test_switch_rules_do_not_know_what_comes_next(client):
+    pid = _make(client)["id"]
+
+    def grown(**more):
+        got = client.post(f"{BASE}/ask/switches", json={"page": "backtest", "payload": {"portfolio_id": pid, "early": "spread", **more}}).json()["tables"]
+        return {(r["rule"], r["date"]): r["value"] for r in got["bt_switch_lines"]}
+
+    whole, cut = grown(), grown(end="2022-06-30")
+    both = set(whole) & set(cut)
+    assert len({rule for rule, _ in both}) == 5
+    assert len(both) > 200
+    assert max(abs(whole[k] / cut[k] - 1) for k in both) < 1e-9
+
+
 def test_a_card_answers_again_with_its_own_settings(client):
     pid = _make(client)["id"]
     ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})

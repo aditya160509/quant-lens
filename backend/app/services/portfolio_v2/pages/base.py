@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
@@ -47,6 +47,14 @@ class Card:
     run: Callable[[Ctx, dict[str, Any]], Answer]
 
 
+def written(given: Any) -> str:
+    """Typed text as it is. Too long is refused, where cutting it short would change what it says."""
+    text = str(given)
+    if len(text) > 20_000:
+        raise ValueError("That text is too long")
+    return text
+
+
 @dataclass(frozen=True)
 class Input:
     """A setting of the whole page, shown in its settings panel."""
@@ -78,6 +86,8 @@ class Input:
             return self.opt.read(self.opt.default, {}) if self.opt.kind in ("number", "share") and self.opt.default is not None else self.opt.default
         if self.opt.kind == "share":
             return self.opt.read(float(given) / 100, {})
+        if self.opt.kind == "text":
+            return written(given)
         return self.opt.read(given, {})
 
 
@@ -233,19 +243,11 @@ def clean(value: Any) -> Any:
     return value
 
 
-@dataclass
-class Page:
-    key: str
-    name: str
-    question: str
-    headline: Callable[[Ctx, dict[str, Any]], str] | None = None
-    cards: list[str] = field(default_factory=list)
-
-
 def answer(c: Ctx, key: str, given: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One card's answer, as the page wants it. A question that cannot be answered gives its reason in place of rows."""
     k, began = CARDS[key], time.perf_counter()
-    o = {x.key: x.read((given or {}).get(x.key), {}) for x in k.opts}
+    given = given or {}
+    o = {x.key: written(given[x.key]) if x.kind == "text" and given.get(x.key) else x.read(given.get(x.key), {}) for x in k.opts}
     a = k.run(c, o)
     return clean({"tables": a.tables, "charts": a.charts, "detail": {key: a.detail}, "options": o, "took": round(time.perf_counter() - began, 3)})
 

@@ -45,3 +45,14 @@ export function BesideSelect({ value, onChange }: { value: unknown; onChange: (v
   const { id, cards } = useChosen();
   return <select className="input" aria-label="Beside portfolio" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}><option value="">None</option>{cards.filter((c) => c.id !== id && c.holdings).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>;
 }
+
+/** The reader's own weighting method. Tab indents, as in an editor. */
+export function CodeField({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+  return <textarea className="input pf-code" rows={12} spellCheck={false} aria-label="Your method" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => {
+    if (e.key !== "Tab" || e.shiftKey) return;
+    e.preventDefault();
+    const t = e.currentTarget, at = t.selectionStart;
+    t.setRangeText("    ", at, t.selectionEnd, "end");
+    onChange(t.value);
+  }} />;
+}

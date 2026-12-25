@@ -10,7 +10,7 @@ import { SETTINGS, usePortfolioCard } from "./card";
 import { ContextBar } from "./ContextBar";
 import { Home } from "./home/Home";
 import { PortfolioNav } from "./PortfolioNav";
-import { BesideSelect } from "./Picker";
+import { BesideSelect, CodeField } from "./Picker";
 
 /** Every page is a feature with a `pf` id. The API lists its settings, its cards and what each column means; this file says where the cards go. */
 const CATALOG: Record<string, FeatureMeta> = {
@@ -112,7 +112,7 @@ export const PORTFOLIO_LAB: LabConfig = {
   navExtra: PortfolioNav,
   fullWidth: ["home"],
   inspectorClosed: Object.keys(CATALOG),
-  widgets: { against: BesideSelect },
+  widgets: { against: BesideSelect, code: CodeField },
   overview: { home: Home, intro: "", stages: [] },
   runLabel: () => "Run",
   useCard: usePortfolioCard,

@@ -1,6 +1,7 @@
 """A strategy's own search objective (O-22): `objective.py` with `def objective(result) -> float`, larger is better.
 
 Parent: `Scorer` keeps one sandboxed child alive for a whole sweep and asks it for one number per setting.
+Portfolio asks the same child for weights (`Weigher`).
 Child: `python -I objective.py`, project files on the first stdin line, then one JSON run per line in and one JSON answer per line out.
 """
 
@@ -14,12 +15,14 @@ import subprocess
 import sys
 import threading
 import traceback
+import weakref
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Self
 
 THIS = Path(__file__)
 SCRIPT = "objective.py"
+ASKED = {"objective": "result", "ask": "history, ranges, left", "weights": "returns, held"}
 
 
 class ObjectiveError(ValueError):
@@ -45,6 +48,18 @@ class Searcher:
         return self._child._ask({"history": history, "ranges": ranges, "left": left}) or []
 
 
+class Weigher:
+    """A reader's own way to weigh holdings: `def weights(returns, held)`, answering one weight for each column of `returns`. The child ends with this object."""
+
+    def __init__(self, code: str):
+        self._child = Scorer({"method.py": code}, [], script="method.py", entry="weights")
+        self._child.__enter__()
+        weakref.finalize(self, self._child.__exit__)
+
+    def __call__(self, returns: list[list[float]], names: list[str], days: list[str], held: list[float]) -> list[float]:
+        return self._child._ask({"returns": returns, "names": names, "days": days, "held": held})
+
+
 class Scorer:
     """`with Scorer(files, days) as score: score(equity, trades, metrics, params)`. Safe to call from several threads."""
 
@@ -54,7 +69,7 @@ class Scorer:
         sources = {n: s for n, s in files.items() if n.endswith(".py")}
         self._script = script
         if not sources.get(script, "").strip():
-            raise ObjectiveError(f"the strategy has no such file; add one with def {entry}({'result' if entry == 'objective' else 'history, ranges, left'})", None, script)
+            raise ObjectiveError(f"the strategy has no such file; add one with def {entry}({ASKED[entry]})", None, script)
         found = pycode.check(sources[script], {}, modules={n[:-3] for n in sources}, entry=False)
         if found:
             raise ObjectiveError(found[0]["message"], found[0]["line"], script)
@@ -126,6 +141,8 @@ def _main() -> None:
             if job["entry"] == "ask":
                 value = [] if value is None else [{str(k): float(v) for k, v in dict(q).items()} for q in value]
                 reply = {"value": value}
+            elif job["entry"] == "weights" and value is not None:
+                reply = {"value": [float(v) for v in value]}
             else:
                 reply = {"value": None if value is None or not math.isfinite(float(value)) else float(value)}
         except BaseException as e:  # noqa: BLE001 the objective's own error goes to the parent
@@ -140,13 +157,23 @@ def _main() -> None:
     def start():
         found["run"] = load(job["script"][:-3]).__dict__.get(job["entry"])
         if not callable(found["run"]):
-            raise NameError(f"define def {job['entry']}({'result' if job['entry'] == 'objective' else 'history, ranges, left'})")  # noqa: TRY004 a missing name, not a wrong type
+            raise NameError(f"define def {job['entry']}({ASKED[job['entry']]})")  # noqa: TRY004 a missing name, not a wrong type
+
+    def weighed(run):
+        got = found["run"](pd.DataFrame(run["returns"], columns=run["names"], index=pd.to_datetime(run["days"])), pd.Series(run["held"], index=run["names"]))
+        got = got.reindex(run["names"]).fillna(0) if isinstance(got, pd.Series) else [got.get(n, 0) for n in run["names"]] if isinstance(got, dict) else got
+        if len(got) != len(run["names"]):
+            raise ValueError(f"gave {len(got)} weights for {len(run['names'])} holdings")
+        return got
 
     answer(start)
     for raw in sys.stdin:
         run = json.loads(raw)
         if job["entry"] == "ask":
             answer(lambda run=run: found["run"](run["history"], run["ranges"], run["left"]))
+            continue
+        if job["entry"] == "weights":
+            answer(lambda run=run: weighed(run))
             continue
         equity = pd.Series(np.array(run["equity"]), index=days[: len(run["equity"])], name="equity")
         answer(lambda run=run, equity=equity: found["run"](SimpleNamespace(equity=equity, returns=equity.pct_change().dropna(), trades=pd.DataFrame(run["trades"]), metrics=run["metrics"], params=run["params"])))
