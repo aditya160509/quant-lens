@@ -1,6 +1,6 @@
 # Volatility features
 
-Everything the Volatility lab should do, with the research behind it. One file. Written 2026-12-25 from 40 searches and 23 pages read with TinyFish and Exa, 25 free data sources tried (19 answered), and two tests on our own prices. Nothing here is built yet: the owner asked for the list.
+Everything the Volatility lab should do, with the research behind it. One file. Written 2026-12-25 from 44 searches and about 25 pages read with TinyFish and Exa, some two dozen free data sources tried (seven refused or did not answer), and two tests on our own prices. Nothing here is built yet: the owner asked for the list.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
 - This is the only Volatility tracker. The November checklist and its review were removed the same day.
@@ -12,7 +12,7 @@ Everything the Volatility lab should do, with the research behind it. One file. 
 
 1. **The number nearly every site shows is the worst one we tested.** "Volatility over the last 21 days, from closing prices" misses next month's by 0.455 on the usual score. A simple model on daily high, low, open and close misses by 0.267, which is 41% less. Our own test, below.
 2. **Simple models win.** Under a strict test on 61 shares and twelve crypto pairs, nothing beat log-HAR once every try was counted: not nine foundation models, not nets, not trees ([Hoang and Pham 2026](https://doi.org/10.1016/j.finr.2026.100199)). A second test on 50 assets agrees, with one tiny model ahead by a hair ([Brini 2026](https://arxiv.org/html/2607.05291v2)). Others do find trees ahead ([Christensen and others](https://arxiv.org/pdf/2601.13014)), so the scoreboard stays open to all.
-3. **The best model changes with the horizon and the year.** A Federal Reserve paper has regime-switching HAR best at days and long-memory models best at a month ([Kilic 2026](https://doi.org/10.17016/feds.2025.061r1)); another has GARCH best in 2022 and trees after ([Khan 2026](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6663418)). So we show the set that cannot be told apart, never one winner.
+3. **The best model changes with the horizon and the year.** A Federal Reserve paper has regime-switching HAR best at days and long-memory models best at a month ([Kilic 2026](https://doi.org/10.17016/feds.2025.061r1)); another finds the winner changes with the period and an equal mix is safest ([Khan 2026](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6663418)). So we show the set that cannot be told apart, never one winner.
 4. **One share alone is not enough.** Adding the market's volatility helps every published test we read and ours.
 5. **Forecast ranges break exactly when needed.** Our 90% range for the month ahead held 93% of the time overall and 53% on the worst one day in a hundred. A thesis on four funds found the same. We print both numbers.
 6. **The premium for selling insurance shrank.** S&P 500 option strategies had no significant alpha after 2012 ([Dew-Becker and Giglio 2026](https://dew-becker.org/documents/option_decline.pdf)). In our data the VIX stood 4.6 points above what followed up to 2011 and 3.1 points since.
@@ -107,7 +107,7 @@ Eight pages. States of the market (regimes) are cards on Overview, Name and Size
 
 ## Data
 
-One downloader per source, a copy of each day kept, the day of the download printed with every number that uses it. All tried on 2026-12-25 unless marked.
+One downloader per source, a copy of each day kept, the day of the download printed with every number that uses it. Tried on 2026-12-25 unless marked.
 
 - [ ] VL-1 **Top** `[cboe]` The VIX family, daily: VIX from 1990, 9 days from 2011, 3 months from 2009, 6 months from 2008, 1 year from 2007, volatility of the VIX from 2006, SKEW from 1990
 - [ ] VL-2 **Top** `[cboe]` Other markets from Cboe: Nasdaq, Russell, gold, oil, emerging markets, long bonds, Apple
@@ -119,7 +119,7 @@ One downloader per source, a copy of each day kept, the day of the download prin
 - [ ] VL-8 `[chains]` Bitcoin and Ether: the whole chain live from Deribit, and its volatility index by day from 2021
 - [ ] VL-9 `[chains]` Upload: any chain or implied volatility history in CSV or Excel, columns recognised, problems listed row by row. The way in for US chains
 - [ ] VL-10 `[filings]` Earnings days and the minute they came out, from 8-K filings with item 2.02, for every US name we hold. Before or after the bell is read from the time
-- [ ] VL-11 `[free]` Dates of Fed decisions, inflation, jobs and growth releases, past and coming, with the time of day
+- [ ] VL-11 `[free]` Dates of Fed decisions, inflation, jobs and growth releases, past and coming, with the time of day. Factors already reads release dates; the time of day was not tried
 - [ ] VL-12 `[free]` Uncertainty in the news: daily US policy uncertainty from 1985, geopolitical risk by day
 - [ ] VL-13 `[hourly]` Bars of 5 minutes (60 days) and 1 hour (two years) from Yahoo, and the hourly file on the owner's disk from 2023
 - [ ] VL-14 `[free]` VOLARE, a free library of volatility from tick data for shares, currencies and futures (2009 or 2015 onwards), to check ours against. The site answers; the files were not fetched yet
@@ -349,7 +349,7 @@ Each line is a test in the suite.
 - [ ] VL-185 CME's volatility indices (CVOL) for bonds, currencies, metals, energy and crops **Later.** Free to look at; whether a program may read the files is not checked
 - [ ] VL-186 Same-day options **Later.** Needs live chains
 - [ ] VL-187 China: 70 option markets on futures and the big index funds **Later.** Local tools cover them; free files not looked for yet
-- [ ] VL-188 Dealer gamma maps, walls, flip levels, vanna and charm flows **Dropped.** They rest on a guess of who is long; the owner's rule is that no number is invented. A vendor now sells trades marked by who made them, which would change this
+- [ ] VL-188 Dealer gamma maps, walls, flip levels, vanna and charm flows **Dropped.** They rest on a guess of who is long; the owner's rule is that no number is invented.
 - [ ] VL-189 Unusual options trades, dark pools, sweeps **Dropped.** Paid data and another product
 - [ ] VL-190 Strategy builder and options orders **Dropped.** Decided: no options trading, no brokers
 - [ ] VL-191 A trade signal or a buy or sell label from volatility **Dropped.** The evidence above does not carry one
@@ -387,7 +387,7 @@ $$ \ln\frac{V_T}{V_0} \approx L \ln\frac{S_T}{S_0} - \frac{L^2 - L}{2}\int_0^T \
 | Product | Price | What the money buys for volatility | Read |
 |---|---|---|---|
 | Bloomberg | Terminal | Volatility across indices, shares, commodities and currencies ranked dear or cheap; surface, skew, curve; implied correlation; pricing with scenarios | O [functions](https://bloomberg.com/professional/insights/trading/navigating-derivatives-market-sentiment-with-volatility-and-correlation-analysis) |
-| Cboe LiveVol | Core $105, Pro $420 ($350 yearly) | Live surface and skew, statistics, earnings analysis, history from 2011 | O [pages](https://livevol.com/analytics-platforms), T [price](https://stockmarketstack.com/tools/livevol) |
+| Cboe LiveVol | Core $105, Pro $420 ($350 yearly) | Live surface and skew, statistics, earnings analysis, history from 2011 | O [pages](https://livevol.com/analytics-platforms), O price on the same page, yearly T [price](https://stockmarketstack.com/tools/livevol) |
 | volAI | $750, professionals differ | Surfaces and flow for desks, questions in plain English, risk of a whole book | O [site](https://vol-ai.com) |
 | SpotGamma | Alpha $299; desks from $1,999 | Dealer levels, live hedging flow, a dashboard of curve, skew and relative value for 3,500 names | O [platform](https://spotgamma.com/platform), T [price](https://alltradingtools.com/tools/spotgamma) |
 | FlashAlpha | Free; $79, $299, $1,499 | Exposure data; fitted surfaces with arbitrage checks; forecasts (EWMA, HAR, GARCH), dispersion and variance swaps only in the top plan | O [pricing](https://flashalpha.com/pricing) |
