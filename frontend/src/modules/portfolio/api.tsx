@@ -71,7 +71,11 @@ export function useDo() {
       setActive(next);
       toast((t) => <span className="pf-toast">{name} deleted<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void wrap(call("POST", `/portfolios/${id}/restore`)).then(() => setActive(id)); }}>Undo</button></span>, { duration: 8000 });
     },
-    trades: (id: string, trades: Trade[]) => wrap(call<{ added: number; known: number }>("POST", `/portfolios/${id}/trades`, { trades })),
+    trades: async (id: string, trades: Trade[]) => {
+      const got = await wrap(call<{ added: number; known: number }>("POST", `/portfolios/${id}/trades`, { trades })), n = (k: number) => `${k} trade${k === 1 ? "" : "s"}`;
+      if (got) toast.success(!got.added ? "Nothing new. These trades were there already." : `${n(got.added)} added${got.known ? `. ${n(got.known)} ${got.known === 1 ? "was" : "were"} there already` : ""}`);
+      return got;
+    },
     targets: async (id: string, targets: Record<string, number>, cash: number | undefined, orders?: () => void) => {
       const was = await wrap(call<Saved>("GET", `/portfolios/${id}`));
       if (was && await wrap(call<Saved>("POST", `/portfolios/${id}/targets`, { targets, cash }))) toast((t) => <span className="pf-toast">Saved as targets

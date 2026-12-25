@@ -197,3 +197,19 @@
   .pf-grid tbody th[data-long] { min-width: 132px; padding-block: 5px; white-space: normal; }
   .pf-dialog .input, .pf-name { font-size: 16px; }
 }
+
+.pf-print { display: none; }
+/* A printed page is the screen made smaller, so charts keep the size they were drawn at. It says whose it is. */
+@media print {
+  .results-scroll:has(.pf-ctx) { width: calc(var(--pf-wide, 1150) * 1px) !important; zoom: calc(880 / var(--pf-wide, 1150)); }
+  html.print-one .results-scroll:has(.pf-ctx) { zoom: min(calc(703 / var(--pf-wide, 1150)), calc(960 / var(--pf-tall, 960))); }
+  html.print-one .results-scroll:has(.pf-ctx) .out-grid > [style*="span 4"] { grid-column: span 4 !important; }
+  html.print-one .results-scroll:has(.pf-ctx) .out-grid > [style*="span 5"] { grid-column: span 5 !important; }
+  html.print-one .results-scroll:has(.pf-ctx) .out-grid > [style*="span 6"] { grid-column: span 6 !important; }
+  html.print-one .results-scroll:has(.pf-ctx) .out-grid > [style*="span 7"] { grid-column: span 7 !important; }
+  html.print-one .results-scroll:has(.pf-ctx) .out-grid > [style*="span 8"] { grid-column: span 8 !important; }
+  .fv-ctx:has(.pf-ctx) { display: block !important; }
+  .pf-ctx > * { display: none; }
+  .pf-ctx > .pf-print { display: block; }
+  .pf-pick, .pf-top select, .pf-take { display: none; }
+}

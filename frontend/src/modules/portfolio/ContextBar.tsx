@@ -8,7 +8,7 @@ import { useLayout } from "@/workspace/layout";
 import { usePanel } from "./api";
 import { metaOf } from "./card";
 import { PortfolioSelect, useChosen } from "./Picker";
-import { day } from "./views/parts";
+import { day, dollars } from "./views/parts";
 
 const BUSY = new Set(["submitting", "queued", "running", "loading"]), STALE = 12 * 3600;
 
@@ -29,9 +29,14 @@ export function ContextBar({ feature, run }: { feature: FeatureSpec; run: Featur
     const t = setTimeout(() => { TRIED.set(feature.id, key); run.run(); }, 0);
     return () => clearTimeout(t);
   }, [card, cards, feature.id, loading, m, run, set]);
+  useEffect(() => {
+    const fit = () => { const at = document.querySelector<HTMLElement>(".results-scroll"), root = document.documentElement.style; if (at) { root.setProperty("--pf-wide", String(at.clientWidth)); root.setProperty("--pf-tall", String(at.scrollHeight)); } };
+    window.addEventListener("beforeprint", fit);
+    return () => window.removeEventListener("beforeprint", fit);
+  }, []);
   if (!card) return loading ? null : <div className="pf-ctx"><button type="button" className="btn primary" onClick={() => open({ kind: "import", into: null })}>Add a portfolio</button></div>;
   return (
-    <div className="pf-ctx"><PortfolioSelect />
+    <div className="pf-ctx"><PortfolioSelect />{m ? <p className="pf-print">{card.name}, {dollars(m.portfolio.value)}. Prices to {day(m.as_of)}.</p> : null}
       <button type="button" className="btn sm ghost" onClick={() => open({ kind: "edit", id: card.id })}><Pencil size={13} />Edit</button>
       {feature.inputs.length ? <button type="button" className="btn sm ghost pf-desk" onClick={() => useLayout.getState().toggle("right")}><SlidersHorizontal size={13} />Settings</button> : null}
       {m ? <span>Prices to {day(m.as_of)}</span> : null}{card.error ? <span className="pf-bad">{card.error}</span> : null}
