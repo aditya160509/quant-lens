@@ -417,6 +417,31 @@ def test_one_filter_for_every_page(client):  # PF-202
     assert client.get(f"{BASE}/portfolios/{pid}").json()["trades"].__len__() == 2
 
 
+def test_import_reads_columns_by_what_they_hold_and_remembers_what_it_was_taught(client):  # PF-282
+    read = lambda text, **how: client.post(f"{BASE}/import/text", json={"text": text, **how}).json()
+    is_ = lambda got: {c["title"]: c["is"] for c in got["columns"] if c["is"]}
+    french = read("Titre;Nombre;Remarque\nAAA;10;x\nSPY;5;y\nAGG;2;z")
+    assert french["kind"] == "holdings" and is_(french) == {"Titre": "ref", "Nombre": "shares"} and [r["shares"] for r in french["rows"]] == [10, 5, 2]
+    half = read("Ticker,Wert\nAAA,$1000\nSPY,$500")
+    assert half["reading"] == "value" and is_(half)["Wert"] == "value"
+    deals = read("Tag,Was,Papier,Menge,Kurs\n2020-01-03,Buy,AAA,3,50\n2020-02-03,Sell,AAA,1,60")
+    assert deals["kind"] == "trades" and is_(deals) == {"Tag": "date", "Was": "kind", "Papier": "ref", "Menge": "shares", "Kurs": "price"} and len(deals["rows"]) == 2
+    odd = "Thing,Lots,Other\nMy big fund,7,3\nAAA,2,9"
+    lost = read(odd)
+    assert [p["text"] for p in lost["problems"] if p.get("unknown")] == ["My big fund"] and lost["known"] is False
+    how = {"columns": {"ref": 0, "shares": 2}, "names": {"My big fund": "SPY"}, "account": "Broker"}
+    right = read(odd, **how)
+    assert {r["ref"]: (r["shares"], r["account"]) for r in right["rows"]} == {"SPY": (3, "Broker"), "AAA": (9, "Broker")}
+    assert client.post(f"{BASE}/import/teach", json={"shape": right["shape"], **how}).status_code == 200
+    again = read("Thing,Lots,Other\nMy big fund,1,4")  # the next file like it
+    assert again["known"] and again["rows"][0]["ref"] == "SPY" and again["rows"][0]["shares"] == 4 and again["rows"][0]["account"] == "Broker"
+    up = client.post(f"{BASE}/import/file", files={"upload": ("a.csv", odd)}, params={"how": json.dumps({"columns": {"ref": 0, "shares": 1}})}).json()
+    assert [r["shares"] for r in up["rows"]] == [7, 2]
+    none = read("Aa,Bb\nqqqq,zzzz\nrrrr,1")
+    assert none["kind"] == "unknown" and "No column" in none["why"] and len(none["columns"]) == 2
+    assert client.post(f"{BASE}/import/teach", json={"shape": right["shape"], "names": {"X": "NOPE"}}).status_code == 422
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]

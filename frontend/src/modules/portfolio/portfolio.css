@@ -286,3 +286,8 @@ h1.pf-name:hover { background: none; }
 .pf-tick[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); }
 .pf-tick kbd { margin-inline-start: auto; font: inherit; font-size: 11px; color: var(--text-4); }
 .pf-keptrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; margin-bottom: 4px; }
+.pf-dropping { position: fixed; inset: 12px; z-index: 90; display: grid; place-items: center; border: 1.5px dashed var(--accent); border-radius: 16px; background: color-mix(in oklab, var(--bg, #000) 72%, transparent); font-size: 17px; pointer-events: none; }
+.pf-cols { min-width: 0; }
+.pf-cols > .btn { margin-inline-start: -8px; max-width: 100%; }
+.pf-cols[data-ask] .pf-say { margin-bottom: 8px; }
+.pf-cols select { width: 118px; }

@@ -35,7 +35,7 @@ export const useActive = create<{ id: string | null; set: (id: string | null) =>
 export const wholeOf = (id: string) => id.split("@")[0];
 
 /** What is open over the page: the editor, the import, or nothing. */
-export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null } | { kind: "measures" } | null;
+export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null; file?: File } | { kind: "measures" } | null;
 export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()((set) => ({
   panel: null,
   // An account is changed in the portfolio it belongs to.

@@ -301,19 +301,41 @@ async def stop_paper(pid: str) -> dict[str, Any]:
 class Pasted(BaseModel):
     text: str = Field(max_length=importer.MAX_BYTES)
     reading: str | None = Field(None, pattern="^(shares|value|weight)$")
+    columns: dict[str, int] | None = None  # what each column is, by its place from 0
+    names: dict[str, str] | None = None  # tickers for names the file uses
+    account: str | None = Field(None, max_length=60)
 
 
 @router.post("/import/text")
 async def import_text(body: Pasted) -> dict[str, Any]:
-    return await _do(service.preview, body.text, body.reading)
+    """How pasted text would be read. Nothing is saved."""
+    return await _do(service.preview, body.text, body.reading, body.columns, body.names, body.account)
+
+
+class Lesson(BaseModel):
+    shape: str = Field(pattern="^[0-9a-f]{16}$")
+    columns: dict[str, int] | None = None
+    names: dict[str, str] = Field(default_factory=dict, max_length=2000)
+    account: str | None = Field(None, max_length=60)
+
+
+@router.post("/import/teach")
+async def import_teach(body: Lesson) -> dict[str, Any]:
+    """Remember what the columns and names of a file mean, for the next one like it."""
+    return await _do(service.teach, body.shape, body.columns, body.names, body.account)
 
 
 @router.post("/import/file")
-async def import_file(upload: UploadFile, reading: str | None = Query(None, pattern="^(shares|value|weight)$")) -> dict[str, Any]:
+async def import_file(upload: UploadFile, reading: str | None = Query(None, pattern="^(shares|value|weight)$"), how: str = Query("{}", max_length=20_000)) -> dict[str, Any]:
+    """The same for a file. `how` is a JSON object with the columns, names and account of `/import/text`."""
     raw = await upload.read(importer.MAX_BYTES + 1)
     if len(raw) > importer.MAX_BYTES:
         raise HTTPException(413, "Files go up to 5 MB")
-    return await _do(service.preview, raw, reading)
+    try:
+        more = Pasted(text="", **json.loads(how))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(422, "Could not read what the columns are") from e
+    return await _do(service.preview, raw, reading, more.columns, more.names, more.account)
 
 
 @router.get("/templates")

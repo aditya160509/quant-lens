@@ -5,10 +5,12 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import json
 import math
 import re
 import zipfile
 from collections import Counter
+from collections.abc import Callable
 from difflib import get_close_matches
 from xml.etree import ElementTree
 
@@ -148,17 +150,25 @@ def _header(rows: list[list[str]]) -> tuple[int, dict[str, int]]:
     for i, row in enumerate(rows[:25]):
         found: dict[str, int] = {}
         for j, c in enumerate(row):
-            key = _NAMES.get(re.sub(r"\s+", " ", str(c).strip().lower().strip('"*:')))
+            key = _NAMES.get(_clean(c))
             if key and key not in found:
                 found[key] = j
         if len(found) >= 2 or (len(found) == 1 and len(row) <= 2 and i == 0 and number(row[-1]) is None):
             return i, found
+    if len(rows) > 1 and len(rows[0]) > 1 and all(number(c) is None for c in rows[0]) and any(number(c) is not None for c in rows[1]) and len(set(map(_clean, rows[0]))) == len(rows[0]) and sum(number(c) is not None for r in rows[1:6] for c in r) >= len(rows[1:6]):
+        return 0, {}  # names in another language: what each column holds has to say it
     return -1, {}
 
 
-def _symbol(text: str, known: set[str]) -> tuple[str | None, str]:
-    """The ref for a written name, or None with the reason."""
+def _clean(title: str) -> str:
+    return re.sub(r"\s+", " ", str(title).strip().lower().strip('"*:'))
+
+
+def _symbol(text: str, known: set[str], taught: dict[str, str] | None = None) -> tuple[str | None, str]:
+    """The ref for a written name, or None with the reason. `taught` holds names the reader has explained before."""
     own = str(text).strip()
+    if taught and (ref := taught.get(own.upper())) in known:
+        return ref, ""
     if own.split("@")[0] in known:  # a strategy, a portfolio or a series, as this app writes it
         return own, ""
     raw = own.upper().strip("*").strip()
@@ -172,10 +182,80 @@ def _symbol(text: str, known: set[str]) -> tuple[str | None, str]:
     return None, f"No prices for {raw[:24]}" + (f". Did you mean {near[0].replace('_', '-')}?" if near else "")
 
 
-def read(data: bytes | str, known: set[str], reading: str | None = None) -> dict:
-    """How the text was understood: `holdings`, `trades` or `series`, with its rows and the lines left out."""
+def shape_of(titles: list[str], width: int) -> str:
+    """The same for every file with these columns, so what was taught for one holds for the next."""
+    return hashlib.sha256(json.dumps([_clean(t) for t in titles] or width).encode()).hexdigest()[:16]
+
+
+def read(data: bytes | str, known: set[str], reading: str | None = None, taught: Callable[[str], dict] | None = None, columns: dict[str, int] | None = None, names: dict[str, str] | None = None) -> dict:
+    """How the text was understood: `holdings`, `trades` or `series`, with its rows and the lines left out. `kind` is `unknown` when no tickers, dates or sizes were found, with the columns to choose from.
+
+    What a column is comes from `columns`, else from what was `taught` for a file of this shape, else from its name, else from what it holds."""
     rows = cells(data)
     at, cols = _header(rows)
+    body_ = [r for i, r in enumerate(rows) if i > at and any(str(c).strip() for c in r)]
+    width = Counter(len(r) for r in body_).most_common(1)[0][0] if body_ else 0
+    titles = [str(c).strip() for c in rows[at]] if at >= 0 else []
+    shape = shape_of(titles, width)
+    lesson = taught(shape) if taught else {}
+    names = {k.upper(): v for k, v in {**lesson.get("names", {}), **(names or {})}.items()}
+    if columns is None and lesson.get("columns"):
+        columns = lesson["columns"]
+    if columns is not None:
+        cols = {k: int(j) for k, j in columns.items() if k in COLUMNS and 0 <= int(j) < max(width, 1)}
+    elif at >= 0:
+        cols = _fill(body_, cols, known, names)
+    try:
+        got = _read(rows, at, cols, known, reading, names, columns is None)
+    except ValueError as e:
+        got = {"kind": "unknown", "why": str(e), "rows": [], "cash": 0, "problems": []}
+        if width < 2 and columns is None:
+            raise
+    cols = got.pop("cols", cols)
+    by = {j: k for k, j in cols.items()}
+    got["columns"] = [{"at": j, "title": titles[j] if j < len(titles) else "", "is": by.get(j, ""), "sample": [str(r[j])[:24] for r in body_[:40] if j < len(r) and str(r[j]).strip()][:3]} for j in range(width)]
+    got["shape"], got["known"] = shape, bool(lesson.get("columns"))
+    if lesson.get("account"):
+        got["account"] = lesson["account"]
+    return got
+
+
+def _fill(body: list[list[str]], cols: dict[str, int], known: set[str], names: dict[str, str]) -> dict[str, int]:
+    """Columns whose names say nothing, told by what is in them. Only what is still missing is looked for."""
+    cols, sample = dict(cols), body[:60]
+    width = max(map(len, sample), default=0)
+    free = [j for j in range(width) if j not in cols.values()]
+    col = {j: [str(r[j]).strip() for r in sample if j < len(r) and str(r[j]).strip()] for j in free}
+    share = lambda j, test: sum(map(test, col[j])) / len(col[j]) if len(col[j]) >= max(1, len(sample) // 2) else 0.0
+    is_date = lambda c: bool(re.search(r"\d{4}-\d\d|\d{1,2}[/.]\d{1,2}[/.]\d{2,4}", c))
+    is_ref = lambda c: number(c) is None and (c.upper() in names or c.upper() in _CASH or _symbol(c, known)[0] is not None)
+
+    def take(key: str, test, least: float) -> None:
+        if key in cols or not (left := [j for j in free if j not in cols.values()]):
+            return
+        best = max(left, key=lambda j: share(j, test))
+        if share(best, test) >= least:
+            cols[key] = best
+
+    take("ref", is_ref, 0.5)
+    take("date", is_date, 0.8)
+    if "date" in cols:
+        take("kind", lambda c: number(c) is None and any(re.search(p, c.lower()) for p, _ in _KINDS), 0.8)
+    sized = {"shares", "value", "weight", "amount", "return", "level", "price"} & set(cols)
+    if not sized:
+        plain = [j for j in free if j not in cols.values() and share(j, lambda c: number(c) is not None and not is_date(c)) >= 0.7]
+        for j in plain:
+            text = col[j]
+            key = "weight" if any("%" in c for c in text) else "value" if any(re.search(r"[$€£]", c) for c in text) else "shares"
+            if "date" in cols and "ref" not in cols:
+                key = "return"
+            if "date" in cols and "ref" in cols:
+                key = "price" if "shares" in cols else "shares"
+            cols.setdefault(key, j)
+    return cols
+
+
+def _read(rows: list[list[str]], at: int, cols: dict[str, int], known: set[str], reading: str | None, names: dict[str, str], guess: bool) -> dict:
     body = [(i + 1, r) for i, r in enumerate(rows) if i > at and any(str(c).strip() for c in r)]
     if not body:
         raise ValueError("There is nothing under the column names")
@@ -184,15 +264,15 @@ def read(data: bytes | str, known: set[str], reading: str | None = None) -> dict
         j = cols.get(key)
         return r[j] if j is not None and j < len(r) else None
 
-    if at < 0:
+    if at < 0 and guess:
         cols = _guess(body)
     if "date" in cols and "ref" not in cols and ({"return", "level", "price", "value"} & set(cols)):
-        return _series(body, cell, cols)
+        return _series(body, cell, cols) | {"cols": cols}
     if "date" in cols and ("kind" in cols or "shares" in cols or "amount" in cols):
-        return _trades(body, cell, known)
+        return _trades(body, cell, known, names) | {"cols": cols}
     if "ref" not in cols:
         raise ValueError("No column of tickers was found. Name one Ticker or Symbol.")
-    return _holdings(body, cell, cols, known, reading)
+    return _holdings(body, cell, cols, known, reading, names) | {"cols": cols}
 
 
 def _guess(body) -> dict[str, int]:
@@ -219,7 +299,7 @@ def _guess(body) -> dict[str, int]:
     return cols
 
 
-def _holdings(body, cell, cols, known, reading) -> dict:
+def _holdings(body, cell, cols, known, reading, names=None) -> dict:
     out: dict[tuple[str, str], dict] = {}
     problems, cash, raw = [], 0.0, []
     size = reading if reading in ("shares", "value", "weight") else next((k for k in ("shares", "value", "weight") if k in cols), None)
@@ -238,9 +318,9 @@ def _holdings(body, cell, cols, known, reading) -> dict:
         if n is None:
             problems.append({"line": line, "text": name, "why": f"No {'weight' if source == 'weight' else source} given"})
             continue
-        ref, why = _symbol(name, known)
+        ref, why = _symbol(name, known, names)
         if ref is None:
-            problems.append({"line": line, "text": name, "why": why})
+            problems.append({"line": line, "text": name, "why": why, "unknown": True})
             continue
         cost, total = number(cell(r, "cost")), number(cell(r, "cost_total"))
         shares = number(cell(r, "shares"))
@@ -280,7 +360,7 @@ def _dates(values: list[str]) -> list[str | None]:
     return [None if pd.isna(d := pd.to_datetime(t, errors="coerce", dayfirst=day_first)) else str(d.date()) for t in text]
 
 
-def _trades(body, cell, known) -> dict:
+def _trades(body, cell, known, names=None) -> dict:
     rows, problems, seen = [], [], Counter()
     dates = _dates([cell(r, "date") for _, r in body])
     for (line, r), day in zip(body, dates):
@@ -301,9 +381,9 @@ def _trades(body, cell, known) -> dict:
         if kind in ("buy", "sell", "open", "dividend") and name:
             if name.upper() in _CASH:
                 continue
-            ref_or, why = _symbol(name, known)
+            ref_or, why = _symbol(name, known, names)
             if ref_or is None:
-                problems.append({"line": line, "text": name, "why": why})
+                problems.append({"line": line, "text": name, "why": why, "unknown": True})
                 continue
             ref = ref_or
         shares, amount, fee = abs(shares or 0), abs(amount or 0), abs(fee or 0)

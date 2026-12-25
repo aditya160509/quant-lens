@@ -164,9 +164,32 @@ def with_splits(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"ref": k, "name": panel.label(k), "split": s, "trades": sum(1 for r in out if r["ref"] == k and r["split"] == s)} for k, s in dict.fromkeys((r["ref"], r["split"]) for r in out)]
 
 
-def preview(data: bytes | str, reading: str | None = None) -> dict[str, Any]:
+def _lesson(shape: str) -> dict[str, Any]:
+    """What the reader taught about files with these columns, with every name explained so far."""
+    return {**(store.kv("imports") or {}).get(shape, {}), "names": store.kv("import_names") or {}}
+
+
+def teach(shape: str, columns: dict[str, int] | None, names: dict[str, str], account: str | None) -> dict[str, Any]:
+    """Keep how a file was read, so the next one like it needs no help. Names hold for every file."""
+    known = panel.known()
+    if strange := [v for v in names.values() if v not in known]:
+        raise ValueError(f"No prices for {strange[0]}")
+    all_ = store.kv("imports") or {}
+    old = all_.pop(shape, {})
+    all_[shape] = {"columns": columns if columns is not None else old.get("columns"), "account": account if account is not None else old.get("account", "")}
+    store.kv("imports", dict(list(all_.items())[-200:]))
+    if names:
+        store.kv("import_names", dict(list(((store.kv("import_names") or {}) | {k.upper(): v for k, v in names.items()}).items())[-2000:]))
+    return _lesson(shape)
+
+
+def preview(data: bytes | str, reading: str | None = None, columns: dict[str, int] | None = None, names: dict[str, str] | None = None, account: str | None = None) -> dict[str, Any]:
     """What a file or pasted text would become, before anything is saved."""
-    got = importer.read(data, panel.known() | panel.inner(), reading)
+    got = importer.read(data, panel.known() | panel.inner(), reading, _lesson, columns, names)
+    if whose := account if account is not None else got.get("account", ""):
+        got["account"] = whose
+        for r in got["rows"]:
+            r["account"] = r.get("account") or whose
     if got["kind"] == "trades":
         got["splits"] = with_splits(got["rows"])
         doc = from_trades(Portfolio(name="Import", trades=[Trade(**r) for r in got["rows"]])) if got["rows"] else None

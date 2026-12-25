@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 35 | 2 | 63 | 7 |
+| Second pass | 36 | 2 | 62 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 157 | 6 | 63 | 21 |
+| **Total** | 158 | 6 | 62 | 21 |
 
 ## Next
 
@@ -345,7 +345,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [ ] PF-279 Against yourself, frozen at the start, at the end or today (Capitally. PF-36 has the start)
 - [ ] PF-280 Attribution your way: two levels of groups, the formula and the way periods are joined (FactSet; portfolio-lab.net offers three ways to join)
 - [ ] PF-281 Lead over the benchmark by year, rolling, by market phase and by holding (portfolio-lab.net)
-- [ ] PF-282 **Top** Import anything: drop a file anywhere, columns guessed from their values, taught once and remembered for each account (Capitally v2.60; Ghostfolio issue 6003)
+- [x] PF-282 **Top** Import anything: drop a file anywhere, columns guessed from their values, taught once and remembered for each account (Capitally v2.60; Ghostfolio issue 6003)
 - [ ] PF-283 Lots that keep their cost and date through moves, splits, mergers and spin-offs (Capitally v2.56)
 - [ ] PF-284 One list of what is wrong in the record: gaps, doubles, cash below zero, prices that do not match, each with its fix (Portfolio Performance; Ghostfolio issues)
 - [ ] PF-285 Income received by month and holding, on what you paid, from your own file (Snowball $79.99 to $249.99 a year; Sharesight)
