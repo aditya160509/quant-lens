@@ -1,2 +1,4 @@
+minimumReleaseAgeExclude:
+  - '@luxalgo/vela@0.11.7'
 onlyBuiltDependencies:
   - sharp

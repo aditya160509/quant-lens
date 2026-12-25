@@ -504,6 +504,91 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-140 Volume at price: heatmap that fades with age, bubbles by relative volume, profile at the right edge. Daily volume spread over each bar's range; the buy share is an estimate from where the bar closed
 - [x] EX-141 The chart, compare and grid stop at the hold-out, with or without a preview
 
+## Charts and Build, second pass (`/studio/chart` and `/studio/build`)
+
+Asked for on 2026-12-25: every chart feature people know from TradingView and its rivals, at their quality, with Pine Script; then the same for the IDE. Read for it: TradingView's features, help pages for footprint, TPO and volume profiles, its indicator and drawing lists, its 2025 and 2026 chart updates and version 34 notes, the Pine v6 notes; DegenView, PyneIDE and PyneCore, QuantConnect, MetaEditor, TrendSpider; user complaints. Owner decisions replaced by this section: W-14 (a chart page exists again), CH-35 (Pine runs), EX-41 (intraday charts), EX-125 (time zones), EX-134.
+
+Two facts shaped it. Vela, our chart library, already has a chart workspace, 70 studies and a port for script engines that we did not use. The only finished Pine engine for it is AGPL, which would bind this whole app, so ours is written from the language's public manual.
+
+### Data
+
+- [ ] CX-1 Every interval: 1, 2, 3, 5, 10, 15, 30, 45 minutes, 1 to 4 hours, day, week, month, quarter, year, and any typed one
+- [ ] CX-2 Minutes for any name on request, kept on disk, with hours before and after the session; files the owner already has are read first
+- [ ] CX-3 Regular and extended sessions, shaded
+- [ ] CX-4 Prices as traded or adjusted for splits and dividends
+- [ ] CX-5 Shares, funds, world indices, currencies, commodities, coins, Indian shares, our factors, portfolios and volatility readings in one search, by kind
+- [ ] CX-6 Spreads typed as formulas: `AAPL/MSFT`, `2*GLD-SLV`
+- [ ] CX-7 New bars while the page is open, with their age shown
+
+### Chart types
+
+- [ ] CX-8 Volume footprint: buy and sell, delta, total, ladder; cells or profile; imbalances, stacked imbalances, unfinished auctions, value area, summary under each bar, bar table
+- [ ] CX-9 Time price opportunity: letters or blocks, block size, period, value area, point of control, single prints, initial balance, open and close marks, volume profile beside it, split and merge
+- [ ] CX-10 Session volume profile: total, up and down, delta; value area; developing lines; levels extended until crossed
+- [ ] CX-11 Volume candles, HLC area, high-low, HLC bars
+- [ ] CX-12 Renko, line break, Kagi, point and figure, range bars with their own settings (box by ATR, amount or percent; reversal)
+- [ ] CX-13 The usual ones: bars, candles, hollow, Heikin-Ashi, line, markers, step, area, baseline, columns
+
+### Indicators
+
+- [ ] CX-14 The indicators window: search, favourites, my scripts, technicals, volume and order flow, patterns, fundamentals, our labs, strategies; several added without closing it
+- [ ] CX-15 100 or more technical studies, each with inputs, style, visibility, templates, a legend row and a price tag
+- [ ] CX-16 Volume profiles as studies: visible range, session, periodic, anchored, fixed range
+- [ ] CX-17 Volume delta and cumulative volume delta from smaller bars
+- [ ] CX-18 Candlestick patterns, chart patterns, automatic trend lines, key levels, Fibonacci and pitchfork
+- [ ] CX-19 Technical rating, performance table, seasonality
+- [ ] CX-20 Company figures as studies: revenue, profit, margins, cash flow, debt, valuation, as known on each day
+- [ ] CX-21 Our labs on the chart: volatility forecast with its range, market state, factor lines, results days
+- [ ] CX-22 A study of a study, another symbol or another interval as its source
+
+### Drawing
+
+- [ ] CX-23 Every line, channel, pitchfork, Gann, Fibonacci, shape, arrow, text, pattern, Elliott, cycle, forecast and measure tool, by group, with favourites
+- [ ] CX-24 Styles saved by name, coordinates, visibility by interval, price labels, magnet to prices and studies, stay in drawing mode, lock, hide, copy between charts
+- [ ] CX-25 Object tree with groups, order and visibility; data window
+
+### The page
+
+- [ ] CX-26 1 to 16 charts in any grid, synced by symbol, interval, crosshair, dates, drawings and style
+- [ ] CX-27 Layouts saved by name, opened, copied, renamed, shared by link
+- [ ] CX-28 Settings: symbol, status line, scales, canvas, events, alerts; templates
+- [ ] CX-29 Replay of every chart at once: pick a bar, step, play, speeds, jump to a date or a random one
+- [ ] CX-30 Watchlists: several, sections, colours, columns, sort, sparkline, import and export, keyboard
+- [ ] CX-31 Details of the symbol: price, day and year range, volume, returns, seasonals, rating, company figures, next results
+- [ ] CX-32 Events on the chart: results, dividends, splits, Fed, inflation, jobs
+- [ ] CX-33 Calendar beside the chart
+- [ ] CX-34 Alerts on price, a line drawn, a study or a script, with expiry, message, log; seen in the bell and in the browser
+- [ ] CX-35 Compare on the same or a new scale, spreads, percent, indexed, log, inverted, locked ratio
+- [ ] CX-36 Time zones, clock, countdown, ranges, go to a date
+- [ ] CX-37 Table of the chart's numbers, CSV, picture, copy link
+- [ ] CX-38 Everything from the keyboard and from one search
+- [ ] CX-39 Phone layout
+
+### Pine Script
+
+- [ ] CX-40 Pine v5 and v6 on our own engine: series, history, var and varip, if, for, while, switch, functions, tuples, types, methods, enums, arrays, maps, matrices
+- [ ] CX-41 `ta`, `math`, `str`, `color`, `input`, `request.security`, `timeframe`, `ticker`, `syminfo`, `barstate`, `session`, `time`
+- [ ] CX-42 plot, hline, fill with gradients, plotshape, plotchar, plotarrow, plotbar, plotcandle, bgcolor, barcolor, lines, labels, boxes, polylines, tables
+- [ ] CX-43 Strategies: market, limit, stop, brackets, trailing, OCA, pyramiding, sizes, commission, slippage, close and tick rules
+- [ ] CX-44 Editor: colours, completion, hover help, signatures, problems as typed, format, versions, templates
+- [ ] CX-45 Debugger: breakpoints with conditions, step a line or a bar, variables, watches, jump to a bar
+- [ ] CX-46 Profiler beside the lines; logs with search that jump to the bar
+- [ ] CX-47 Strategy tester: summary, equity, drawdown, buy and hold, by side, trade list on the chart, monthly returns, settings, export
+- [ ] CX-48 A library of ready scripts, all in readable Pine
+- [ ] CX-49 Python indicators on the same chart
+- [ ] CX-50 Run a script over a watchlist and list the names where it is true
+- [ ] CX-51 Checked: against the studies of the library, a second implementation and TradingView's own rules
+- [ ] CX-52 A Pine strategy sent to Backtest and Validate
+
+### Build
+
+- [ ] CX-53 Workflows: steps (check, tests, preview, run, optimise, validate, report, send), gates between them, on save or on a schedule, with history
+- [ ] CX-54 Projects: strategies, scripts, notebooks, layouts and notes together, with a page of their own
+- [ ] CX-55 Pine files in Build beside Python, with the same debugger, runs and versions
+- [ ] CX-56 The chart of this page inside Build, with trades, stops and rule states on it
+- [ ] CX-57 The indicators window in Build: add to the chart only, or to the strategy as code
+- [ ] CX-58 Repository import and export of a project as files a git client can hold
+
 ## Backtest (`/studio/backtest`)
 
 ### Run record
