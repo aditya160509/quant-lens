@@ -5,7 +5,7 @@ import { create } from "zustand";
 
 /** What the parts of the chart page share: the workspace itself, where its side panels live, and what is open. */
 
-export type Window_ = "indicators" | "layouts" | "alert" | "replay" | null;
+export type Window_ = "indicators" | "symbols" | "numbers" | "layouts" | "alert" | "replay" | null;
 export type Script = { id: string; name: string; source: string; saved: string; kept?: string };
 type Desk = {
   ws: VelaWorkspace | null; /** The bodies the workspace gave our side panels. */ bodies: Record<string, HTMLElement>; symbol: string; tf: string; /** Goes up when the active chart changes. */ turn: number;

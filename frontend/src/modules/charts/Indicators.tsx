@@ -5,14 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Code2, Search, Star, X } from "@/kit/icons";
 import { desk, useDesk } from "./desk";
-import { COMPANY, SCRIPTS, STRATEGIES } from "./library";
+import { COMPANY, LABS, SCRIPTS, STRATEGIES } from "./library";
 import { ALSO, GROUPS } from "./natives";
 import { usePref } from "./prefs";
 import { addNative, addScript, mine } from "./scripts";
 
 type Row = { key: string; name: string; group: string; words: string; native?: string; source?: string; kept?: string };
-type Shelf = "stars" | "mine" | "studies" | "patterns" | "strategies" | "company";
-const SHELVES: [Shelf, string][] = [["stars", "Favourites"], ["mine", "My scripts"], ["studies", "Indicators"], ["patterns", "Patterns"], ["strategies", "Strategies"], ["company", "Company"]];
+type Shelf = "stars" | "mine" | "studies" | "patterns" | "strategies" | "company" | "labs";
+const SHELVES: [Shelf, string][] = [["stars", "Favourites"], ["mine", "My scripts"], ["studies", "Indicators"], ["patterns", "Patterns"], ["strategies", "Strategies"], ["company", "Company"], ["labs", "Our labs"]];
 const ORDER = ["Averages", "Bands and stops", "Trend", "Oscillators", "Volatility", "Volume", "Order flow", "Price levels", "Smart money", "Sessions and time", "Statistics"];
 
 /** Everything that can be put on a chart, by shelf or by a few letters. Stays open while things are added. */
@@ -23,9 +23,9 @@ export function Indicators() {
     const row = (x: { name: string; group: string; source: string }): Row => ({ key: `s:${x.name}`, name: x.name, group: x.group, words: `${x.name} ${x.group} ${/"([A-Z][\w %]{1,18})"/.exec(x.source.split("\n")[1] ?? "")?.[1] ?? ""}`.toLowerCase(), source: x.source });
     const lib = (natives.data ?? []).filter((n) => n.supported && !n.type.startsWith("atlas.") && n.type !== "compare").map((n): Row => ({ key: `n:${n.type}`, name: n.title, group: GROUPS[n.type] ?? "Statistics", words: `${n.title} ${n.type} ${ALSO[n.type] ?? ""}`.toLowerCase(), native: n.type }));
     const scripts = SCRIPTS.map(row), by = (r: Row[]) => [...r].sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || a.name.localeCompare(b.name));
-    return { studies: by([...lib, ...scripts.filter((r) => r.group !== "Patterns")]), patterns: scripts.filter((r) => r.group === "Patterns"), strategies: STRATEGIES.map(row), company: COMPANY.map(row), mine: (own.data ?? []).map((k): Row => ({ key: `m:${k.id}`, name: k.name, group: k.doc.type === "strategy" ? "Strategies" : k.doc.type === "library" ? "Libraries" : "Indicators", words: k.name.toLowerCase(), source: k.doc.source, kept: k.id })) };
+    return { studies: by([...lib, ...scripts.filter((r) => r.group !== "Patterns")]), patterns: scripts.filter((r) => r.group === "Patterns"), strategies: STRATEGIES.map(row), company: COMPANY.map(row), labs: LABS.map(row), mine: (own.data ?? []).map((k): Row => ({ key: `m:${k.id}`, name: k.name, group: k.doc.type === "strategy" ? "Strategies" : k.doc.type === "library" ? "Libraries" : "Indicators", words: k.name.toLowerCase(), source: k.doc.source, kept: k.id })) };
   }, [natives.data, own.data]);
-  const every = useMemo(() => [...all.mine, ...all.studies, ...all.patterns, ...all.strategies, ...all.company], [all]);
+  const every = useMemo(() => [...all.mine, ...all.studies, ...all.patterns, ...all.strategies, ...all.company, ...all.labs], [all]);
   const shown = useMemo(() => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); if (w.length) return every.filter((r) => w.every((x) => r.words.includes(x))).sort((a, b) => Number(b.words.startsWith(w[0]!)) - Number(a.words.startsWith(w[0]!))); return shelf === "stars" ? every.filter((r) => stars.includes(r.key)) : all[shelf]; }, [q, shelf, all, every, stars]);
   useEffect(() => { if (open) { setQ(""); setAt(0); requestAnimationFrame(() => input.current?.focus()); } }, [open]); useEffect(() => { setAt(0); list.current?.scrollTo({ top: 0 }); }, [q, shelf]);
   useEffect(() => { list.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" }); }, [at]);

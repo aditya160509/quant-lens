@@ -4,7 +4,7 @@ import { about, forScripts, getBars } from "../api";
 import { parse } from "../bricks";
 import { desk } from "../desk";
 import { answers, fetches } from "../engine";
-import { ours, prices } from "../provider";
+import { ours } from "../provider";
 import { onChart } from "../scripts";
 
 /** Runs of a script away from the chart, on the same bars the chart shows it: to debug it, to time it, to try other settings and other symbols. */
@@ -14,9 +14,9 @@ export const handle = (on?: string) => onChart().find((h) => h.id === on);
 /** The copy of this very script on the chart, if there is one. */
 export const onChartAs = (source: string) => onChart().find((h) => h.source === source)?.id;
 export async function job(source: string, on?: string, at?: { symbol?: string; tf?: string }): Promise<Job> {
-  const cell = desk().ws!.active, symbol = at?.symbol ?? parse(cell.symbol.replace(/^atlas:/, "")).name, tf = at?.tf ?? ours(cell.timeframe), h = handle(on), session = cell.session === "all" ? "extended" : cell.session;
-  const [bars, facts] = await Promise.all([getBars(symbol, tf, { session, adjusted: prices.adjusted, limit: 5000 }), about(symbol)]);
-  return { source, bars, tf, symbol: forScripts(facts), session, forming: true, inputs: (h?.inputValues() ?? {}) as Values, props: h?.props.length ? (h.propValues() as Values) : {}, series: {}, figures: {}, libraries: {} };
+  const cell = desk().ws!.active, symbol = at?.symbol ?? parse(cell.symbol).name, tf = at?.tf ?? ours(cell.timeframe), h = handle(on), session = cell.session === "all" ? "extended" : cell.session;
+  const [bars, facts] = await Promise.all([getBars(symbol, tf, { session, adjusted: !parse(cell.symbol).raw, limit: 5000 }), about(symbol)]);
+  return { source, bars, tf, symbol: forScripts(facts), session, forming: true, inputs: Object.fromEntries(Object.entries(h?.inputValues() ?? {}).filter(([k]) => !k.startsWith("~"))) as Values, props: h?.props.length ? (h.propValues() as Values) : {}, series: {}, figures: {}, libraries: {} };
 }
 /** The answer the chart holds for a script, or a run of its own when it is not on the chart. */
 export const held = (on?: string): Answer | null => (on ? answers.get(on)?.answer ?? null : null);

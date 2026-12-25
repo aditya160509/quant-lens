@@ -7,9 +7,13 @@ export type How = { kind: Kind; by: "atr" | "price" | "percent"; size: number; b
 const SAID: Record<Kind, string> = { renko: "Renko", linebreak: "Line break", kagi: "Kagi", pnf: "Point and figure", range: "Range" };
 /** What the symbol is called when its bars are built from price: "AAPL Renko ATR 14". */
 export const spell = (h: How) => `${SAID[h.kind]}${h.kind === "linebreak" ? ` ${h.back}` : ` ${h.by === "atr" ? `ATR ${h.size}` : h.by === "percent" ? `${h.size}%` : h.size}${h.kind === "pnf" ? ` by ${h.back}` : ""}`}`;
-export function parse(symbol: string): { name: string; how: How | null } {
-  const m = /^(.*?) (renko|line break|kagi|point and figure|range)(?: (atr) (\d+)| ([\d.]+)(%?))?(?: by (\d+))?$/i.exec(symbol); if (!m) return { name: symbol, how: null };
-  const kind = KINDS.find((k) => SAID[k].toLowerCase() === m[2]!.toLowerCase())!, n = Number(m[4] ?? m[5] ?? 14); return { name: m[1]!, how: { kind, by: m[3] || kind === "linebreak" ? "atr" : m[6] ? "percent" : "price", size: n, back: Number(m[7] ?? (kind === "linebreak" ? n : 3)) } };
+const RAW = " as traded";
+/** "AAPL as traded" is Apple without its prices adjusted for splits and dividends. */
+export const compose = (name: string, raw: boolean, how: How | null) => `${name}${raw ? RAW : ""}${how ? ` ${spell(how)}` : ""}`;
+export function parse(symbol: string): { name: string; how: How | null; raw: boolean } {
+  symbol = symbol.replace(/^atlas:/, ""); const whole = (n: string) => ({ name: n.endsWith(RAW) ? n.slice(0, -RAW.length) : n, raw: n.endsWith(RAW) });
+  const m = /^(.*?) (renko|line break|kagi|point and figure|range)(?: (atr) (\d+)| ([\d.]+)(%?))?(?: by (\d+))?$/i.exec(symbol); if (!m) return { ...whole(symbol), how: null };
+  const kind = KINDS.find((k) => SAID[k].toLowerCase() === m[2]!.toLowerCase())!, n = Number(m[4] ?? m[5] ?? 14); return { ...whole(m[1]!), how: { kind, by: m[3] || kind === "linebreak" ? "atr" : m[6] ? "percent" : "price", size: n, back: Number(m[7] ?? (kind === "linebreak" ? n : 3)) } };
 }
 export function boxOf(bars: readonly Bar[], h: How, tick = 0.01): number {
   const last = bars.at(-1)?.close ?? 1; if (h.by === "price") return Math.max(tick, h.size); if (h.by === "percent") return Math.max(tick, (last * h.size) / 100);
