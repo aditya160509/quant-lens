@@ -2,11 +2,13 @@
 
 import { area as d3area, curveMonotoneX, curveStepAfter, line as d3line, scaleLinear, scaleTime } from "d3";
 import { memo, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Camera, MessageSquarePlus, Minus, RectangleHorizontal, RotateCcw, TrendingUp, X } from "@/kit/icons";
+import { Camera, Check, MessageSquarePlus, Minus, Pencil, RectangleHorizontal, RotateCcw, TrendingUp, X } from "@/kit/icons";
+import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { CardCharts, useChartScope } from "./ChartScope";
 import { useNotes } from "./annotations";
 import { useDataWindow } from "./dataWindow";
 import { copyPng } from "./export";
+import { DASHES, type Look } from "./look";
 import {
   AxisTag, AxisY, GridY, Legend, Readout, ReadoutRow, ReadoutTitle, SERIES, Svg, crisp, fmtDate, fmtTick, logScale, nearest, parseDate, robustExtent, useCrosshair, useWidth,
 } from "./core";
@@ -19,6 +21,7 @@ export type Series = {
   color?: string;
   kind?: "line" | "area" | "step" | "bars";
   dash?: boolean;
+  dots?: boolean;
   width?: number;
   /** Faint lines drawn behind the main series, e.g. placebo paths. Excluded from the legend and readout. */
   muted?: boolean;
@@ -63,6 +66,13 @@ export type TimeSeriesProps = {
   pointLabels?: boolean;
 };
 
+/** The lines as the reader wants them; one switched off is left out, unless it is the last. */
+function styled(series: Series[], look?: Look): Series[] {
+  if (!look?.lines) return series;
+  const all = series.map((s) => { const l = s.muted ? undefined : look.lines![s.key]; return l ? { ...s, color: l.color ?? s.color, width: l.width ?? s.width, dash: l.dash ? l.dash === "dash" : s.dash, dots: l.dash === "dot" } : s; }), on = all.filter((s) => s.muted || !look.lines![s.key]?.off);
+  return on.some((s) => !s.muted) ? on : all;
+}
+
 const M = { top: 12, right: 56, bottom: 26, left: 8 };
 const TAG = 19;
 
@@ -97,14 +107,19 @@ const RIBBON_H = 14;
  * a categorical ribbon and notes pinned to dates.
  */
 function TimeSeriesImpl({
-  data, x = "date", series: seriesProp, band, refLines = [], markers: suppliedMarkers = [], regions = [], ribbon, highlight, height = 260,
-  format = fmtTick, yLabel, notesKey, legend = true, robust = false, zeroFill = false, bars, toolbar, directLabels = false, log: logGiven = false, limits, pointLabels = false,
+  data, x = "date", series: seriesProp, band, refLines: givenLines = [], markers: suppliedMarkers = [], regions = [], ribbon, highlight, height = 260,
+  format = fmtTick, yLabel, notesKey, legend = true, robust = false, zeroFill = false, bars, toolbar, directLabels = false, log: logGiven = false, limits: givenLimits, pointLabels = false,
 }: TimeSeriesProps) {
   const uid = useId();
-  const chartScope = useChartScope(), card = useContext(CardCharts), log = card.log ?? logGiven, seen = card.seen;
-  useEffect(() => { seen?.(); }, [seen]);
+  const chartScope = useChartScope(), card = useContext(CardCharts), log = card.log ?? logGiven, look = card.look;
+  const limits: [number | null, number | null] | undefined = look?.lo !== undefined || look?.hi !== undefined ? [look.lo ?? null, look.hi ?? null] : givenLimits;
+  const refLines = useMemo(() => (look?.at === undefined ? givenLines : [...givenLines, { y: look.at, label: format(look.at), color: "var(--text-2)" }]), [givenLines, look?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const markers: NonNullable<TimeSeriesProps["markers"]> = [...new Map([...suppliedMarkers, ...(chartScope?.events ?? [])].map((m) => [`${m.date}|${m.label}`, m])).values()];
-  const series = useMemo<Series[]>(() => (bars ? [...seriesProp, { key: bars.key, label: bars.label ?? bars.key, kind: "bars" as const, color: "var(--text-3)" }] : seriesProp), [seriesProp, bars]);
+  const series = useMemo<Series[]>(() => styled((bars ? [...seriesProp, { key: bars.key, label: bars.label ?? bars.key, kind: "bars" as const, color: "var(--text-3)" }] : seriesProp).map((s, i) => ({ ...s, color: s.color ?? SERIES[i % SERIES.length] })), look), [seriesProp, bars, look]);
+  // The card lists the lines as the chart draws them, so its settings can name each one.
+  const tell = useRef(() => undefined as void), sig = seriesProp.map((s) => `${s.key}|${s.label}`).join(";");
+  tell.current = () => card.seen?.(seriesProp.flatMap((s, i) => (s.muted ? [] : [{ key: s.key, label: s.label, color: s.color ?? SERIES[i % SERIES.length], dash: !!s.dash, width: s.width ?? 1.6 }])), format);
+  useEffect(() => tell.current(), [sig]);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const toggle = (k: string, additive: boolean) => setHidden((h) => { if (!additive) { const names = series.filter((s) => !s.muted).map((s) => s.key); return names.filter((id) => !h.has(id)).length === 1 && !h.has(k) ? new Set() : new Set(names.filter((id) => id !== k)); } const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -119,6 +134,10 @@ function TimeSeriesImpl({
   const [anchor, setAnchor] = useState<{ t: number; y: number } | null>(null);
   const [cursor, setCursor] = useState<{ t: number; y: number } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [draw, setDraw] = useState<MenuAt | null>(null);
+  const drawing = tool ? (anchor ? "Press where it ends" : "Press where it starts") : leveling ? "Press a level" : noting ? "Press a date" : null;
+  const stop = () => { setTool(null); setAnchor(null); setCursor(null); setLeveling(false); setNoting(false); };
+  useEffect(() => { if (!drawing) return; const off = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); stop(); } }; window.addEventListener("keydown", off, true); return () => window.removeEventListener("keydown", off, true); }, [drawing]);
   const [draft, setDraft] = useState<{ t: number; text: string } | null>(null);
   const hoverT = useCrosshair((s) => s.t);
   const setHover = useCrosshair((s) => s.set);
@@ -275,34 +294,22 @@ function TimeSeriesImpl({
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: legendItems || notesKey || zoom || toolbar ? 24 : 0, marginBottom: 4 }}>
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: legendItems || notesKey || zoom || toolbar ? 28 : 0, marginBottom: 4 }}>
         {legendItems ? <Legend isolate items={legendItems} onToggle={toggle} /> : null}
         <span className="ts-tools" style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center" }}>
           {toolbar}
-          {zoom ? <button className="btn sm ghost" onClick={() => setZoom(null)}><RotateCcw size={11} />Reset zoom</button> : null}
-          {notesKey ? (
-            <button className="btn sm ghost" aria-pressed={tool === "trend"} onClick={() => { setTool((v) => (v === "trend" ? null : "trend")); setAnchor(null); setLeveling(false); setNoting(false); }} style={tool === "trend" ? { color: "var(--accent)" } : undefined} title="Trend line: click two points">
-              <TrendingUp size={12} />{tool === "trend" ? (anchor ? "Click end" : "Click start") : "Trend"}
-            </button>
-          ) : null}
-          {notesKey ? (
-            <button className="btn sm ghost" aria-pressed={tool === "rect"} onClick={() => { setTool((v) => (v === "rect" ? null : "rect")); setAnchor(null); setLeveling(false); setNoting(false); }} style={tool === "rect" ? { color: "var(--accent)" } : undefined} title="Rectangle: click two corners">
-              <RectangleHorizontal size={12} />{tool === "rect" ? (anchor ? "Click corner" : "Click start") : "Box"}
-            </button>
-          ) : null}
-          {chartScope ? null : <button className="btn sm ghost" aria-label="Copy chart as image" title="Copy chart as PNG" onClick={async () => { if (svgRef.current && await copyPng(svgRef.current, "chart")) { setCopied(true); setTimeout(() => setCopied(false), 1500); } }}>
-            <Camera size={12} />{copied ? "Copied" : ""}
+          {zoom ? <button className="btn sm ghost" title="Show every date" onClick={() => setZoom(null)}><RotateCcw size={11} />Reset zoom</button> : null}
+          {chartScope ? null : <button className="btn sm icon ghost" aria-label="Copy chart as image" title="Copy as image" onClick={async () => { if (svgRef.current && await copyPng(svgRef.current, "chart")) { setCopied(true); setTimeout(() => setCopied(false), 1500); } }}>
+            {copied ? <Check size={13} /> : <Camera size={13} />}
           </button>}
-          {notesKey ? (
-            <button className="btn sm ghost" aria-pressed={leveling} onClick={() => { setLeveling((v) => !v); setNoting(false); setTool(null); setAnchor(null); }} style={leveling ? { color: "var(--accent)" } : undefined} title="Draw a horizontal level">
-              <Minus size={12} />{leveling ? "Click a level" : "Level"}
-            </button>
-          ) : null}
-          {notesKey ? (
-            <button className="btn sm ghost" aria-pressed={noting} onClick={() => setNoting((n) => !n)} style={noting ? { color: "var(--accent)" } : undefined}>
-              <MessageSquarePlus size={12} />{noting ? "Click a date" : "Note"}
-            </button>
-          ) : null}
+          {notesKey ? drawing ? <button className="btn sm" title="Stop drawing" onClick={stop}><X size={12} />{drawing}</button>
+            : <button className="btn sm icon ghost" aria-haspopup="menu" aria-label="Draw on the chart" title="Draw" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setDraw({ x: r.right - 160, y: r.bottom + 4 }); }}><Pencil size={13} /></button> : null}
+          <PopMenu at={draw} onClose={() => setDraw(null)} width={160}>
+            <MenuItem icon={<TrendingUp size={13} />} onClick={() => setTool("trend")}>Trend line</MenuItem>
+            <MenuItem icon={<Minus size={13} />} onClick={() => setLeveling(true)}>Level</MenuItem>
+            <MenuItem icon={<RectangleHorizontal size={13} />} onClick={() => setTool("rect")}>Box</MenuItem>
+            <MenuItem icon={<MessageSquarePlus size={13} />} onClick={() => setNoting(true)}>Note</MenuItem>
+          </PopMenu>
         </span>
       </div>
       {width > 0 ? (
@@ -383,7 +390,7 @@ function TimeSeriesImpl({
                 {p.zDn ? <path d={p.zDn} fill="var(--down)" fillOpacity={0.16} /> : null}
                 {p.fill ? <path d={p.fill} fill={`url(#${uid}-${p.s.key}-fill)`} /> : null}
                 <path d={p.d} fill="none" stroke={p.color} style={{ strokeWidth: p.s.width ?? (p.s.muted ? 1 : "var(--lw, 1.6)") }} strokeOpacity={p.s.muted ? 0.28 : 1}
-                  strokeDasharray={p.s.dash ? "5 4" : undefined} strokeLinejoin="round" strokeLinecap="round" />
+                  strokeDasharray={p.s.dots ? DASHES.dot : p.s.dash ? DASHES.dash : undefined} strokeLinejoin="round" strokeLinecap="round" />
               </g>
             ))}
             {highlight ? visible.filter((d) => d.r[highlight] === true).map((d) => {

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { parseDate } from "./core";
+import type { Drawn, Look } from "./look";
 
 export type ChartEvent = { date: string; label: string; kind?: string };
 type Scope = { range: [number, number] | null; setRange: (range: [number, number] | null) => void; linked: boolean; setLinked: (linked: boolean) => void; events: ChartEvent[];
@@ -34,5 +35,5 @@ export function usePicked(labels: (string | undefined)[]): { lit: Set<string> | 
 }
 
 /** What one card asks of the charts inside it, and whether it holds a chart over time that can follow. */
-type Card = { log?: boolean; seen?: () => void };
+type Card = { log?: boolean; look?: Look; seen?: (lines: Drawn[], format: (v: number) => string) => void };
 export const CardCharts = createContext<Card>({});

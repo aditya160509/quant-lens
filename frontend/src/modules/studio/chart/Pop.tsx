@@ -22,7 +22,7 @@ export function Pop({ label, icon, text, on, end, up, bare, children, className 
       (m.querySelector<HTMLElement>(panel ? "input:not([type=file]), select, textarea" : "[aria-checked=true], button, input") ?? m).focus({ preventScroll: true });
     }} onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !floating(e.relatedTarget)) e.currentTarget.open = false; }}
       onKeyDown={(e) => {
-        const d = e.currentTarget, from = e.target as HTMLElement; if (!d.open) return;
+        const d = e.currentTarget, from = e.target as HTMLElement; if (!d.open || from.closest("option")) return;
         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); d.open = false; d.querySelector("summary")?.focus(); }
         // In a field the arrows belong to the field.
         if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || from.matches("input:not([type=checkbox], [type=radio]), select, textarea, option")) return;

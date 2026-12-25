@@ -45,7 +45,7 @@ export function CostLab({ rows, result }: ViewProps) {
   return (
     <div className="rs">
       <div className="rs-bar">
-        <label className="rs-field rs-slide">Costs<input type="range" min={0} max={3} step={0.1} value={times} onChange={(e) => setTimes(Number(e.target.value))} /><b className="num">{times.toFixed(1)}×</b></label>
+        <label className="rs-field rs-slide">Costs<input type="range" className="range" style={{ ["--fill" as string]: `${(times / 3) * 100}%` }} min={0} max={3} step={0.1} value={times} onChange={(e) => setTimes(Number(e.target.value))} /><b className="num">{times.toFixed(1)}×</b></label>
         {times !== 1 ? <button type="button" className="btn sm ghost" onClick={() => setTimes(1)}>As run</button> : null}
       </div>
       <dl className="rs-tiles">
@@ -102,7 +102,7 @@ export function ReturnShape({ rows, result }: ViewProps) {
     <div className="rs">
       <Distribution values={daily} xLabel="Daily return" height={240} normal format={(v) => pct(v, 1)} />
       <dl className="rs-tiles">{["var_95", "cvar_95", "var_99", "cvar_99", "var_95_normal", "tail_ratio", "skew", "kurtosis"].map((k) => <Stat key={k} k={k} m={m.metrics} />)}</dl>
-      <div className="rs-two">{([["Best days", d?.best], ["Worst days", d?.worst]] as const).map(([title, list]) => list?.length ? <section key={title}><h4>{title}</h4><DataTable rows={list} opts={{ maxHeight: 220 }} /></section> : null)}</div>
+      <div className="rs-two">{([["Best days", d?.best], ["Worst days", d?.worst]] as const).map(([title, list]) => list?.length ? <section key={title}><h4>{title}</h4><DataTable rows={list} opts={{ maxHeight: 420 }} /></section> : null)}</div>
     </div>
   );
 }

@@ -4,19 +4,21 @@ import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { ArrowDown, ArrowUp, BarChart3, BookOpen, Camera, Check, ChevronDown, Copy, Download, EyeOff, Link2, Loader2, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, RotateCcw, Settings2, SlidersHorizontal, X } from "@/kit/icons";
+import { BarChart3, BookOpen, Check, ChevronDown, Copy, EyeOff, Link2, Loader2, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, RotateCcw, Settings2, SlidersHorizontal, X } from "@/kit/icons";
 import { Exhibit } from "@/kit/Exhibit";
 import { copyPng, download, downloadCsv, downloadJson, downloadTickers, downloadXlsx } from "@/charts/export";
 import { CardCharts, useChartScope } from "@/charts/ChartScope";
+import type { Drawn, Look } from "@/charts/look";
 import { Empty } from "@/kit/DataTable";
 import { useLayout } from "@/workspace/layout";
-import { MenuItem, PopMenu, Tooltip, type MenuAt } from "@/workspace/ui";
+import { MenuItem, MenuRow, PopMenu, Tooltip, type MenuAt } from "@/workspace/ui";
 import { useManifest, useRunRows, useRuns, useScript } from "./api";
 import { FIRST_BOARD, boardOf, cardId, isOwn, usePins } from "./cardPrefs";
 import { ExportCard } from "./ExportCard";
 import { label, out } from "./format";
 import { lab } from "./lab";
 import type { Item } from "./layouts";
+import { LookPanel } from "./LookPanel";
 import { ChartPanel } from "./outputs/ChartPanel";
 import { columnsOf, type Fields } from "./outputs/columns";
 import { Explore, KIND_GROUPS, VIEW_LABEL, defaults, packed, prepare, unpacked, useExplore, viewsFor, type ExploreConfig, type RunRef, type ViewKind } from "./outputs/explore";
@@ -60,7 +62,7 @@ export function OutputCard({ item, feature, result: given, maximized, onToggleMa
   const custom: ExploreConfig | undefined = own?.source === "python" ? (raw.length ? { ...fit(own, raw, undefined), kind: own.kind } : own) : own ?? (typeDefault && first.length && viewsFor(first, spec?.fields).includes(typeDefault.kind) ? defaults(first, typeDefault.kind, spec?.fields) : undefined);
   const others = useRunRows(custom?.runs, source), also = custom?.also, asked = useMemo(() => (also ?? []).map((k) => ({ name: (feature.outputs.find((o) => o.key === k)?.title ?? label(k)).toLowerCase(), rows: out(result, k) })).filter((o) => o.rows.length), [also, feature, result]);
   const made = useMemo(() => (custom ? prepare(raw, custom, asked) : { rows: raw, errors: {} }), [custom, raw, asked]);
-  const [viewMenu, setViewMenu] = useState<MenuAt | null>(null), [menu, setMenu] = useState<MenuAt | null>(null), [editing, setEditing] = useState(mine && !kept), [exporting, setExporting] = useState(false), [timed, setTimed] = useState(false), [about, setAbout] = useState(false);
+  const [viewMenu, setViewMenu] = useState<MenuAt | null>(null), [menu, setMenu] = useState<MenuAt | null>(null), [editing, setEditing] = useState(mine && !kept), [exporting, setExporting] = useState(false), [about, setAbout] = useState(false);
   const history = useRuns((st) => st.runs), manifest = useManifest().data;
   const runs = useMemo<RunRef[]>(() => history.filter((r) => r.status === "completed" && r.jobId !== currentJob && r.featureId in lab().catalog).slice(0, 40).flatMap((r) => {
     const at = `${r.name ?? r.featureName}${r.sweep ? `, ${label(r.sweep.key)} ${r.sweep.value}` : ""}, ${when(r.startedAt)}`;
@@ -70,9 +72,12 @@ export function OutputCard({ item, feature, result: given, maximized, onToggleMa
   }), [history, currentJob, feature.id, manifest, source]);
   const sources = useMemo(() => { const has = outputsOf(result), name = (k: string): [string, string] => [k, feature.outputs.find((o) => o.key === k)?.title ?? label(k)], mine = item.keys.filter((k) => has.includes(k)); return { own: mine.map(name), all: has.filter((k) => !mine.includes(k)).map(name) }; }, [result, feature, item.keys]);
   const pins = usePins((st) => st.pins), togglePin = usePins((st) => st.toggle), zoomed = useChartScope(), boards = [...new Set([FIRST_BOARD, ...pins.map(boardOf)])], on = (board: string) => pins.some((p) => p.featureId === feature.id && p.card === cardId(item) && boardOf(p) === board), [naming, setNaming] = useState<string | null>(null);
-  const logged = lens0(useLens((st) => st.lens[`log:${cfgId}`])), charts = useMemo(() => ({ log: logged, seen: () => setTimed(true) }), [logged]);
+  const logged = lens0(useLens((st) => st.lens[`log:${cfgId}`])), lookText = useLens((st) => st.lens[`look:${cfgId}`]), look = useMemo(() => readLook(lookText), [lookText]);
+  // A card can hold several charts; the settings list the lines of all of them once each.
+  const [drawnBy, setDrawnBy] = useState<{ lines: Drawn[]; format: (v: number) => string } | null>(null), [lookAt, setLookAt] = useState<MenuAt | null>(null), timed = drawnBy !== null, charts = useMemo(() => ({ log: logged, look, seen: (lines: Drawn[], format: (v: number) => string) => setDrawnBy((d) => { const was = d?.lines ?? [], next = [...was.map((l) => lines.find((x) => x.key === l.key) ?? l), ...lines.filter((l) => !was.some((x) => x.key === l.key))]; return JSON.stringify(next) === JSON.stringify(was) && d?.format === format ? d : { lines: next, format }; }) }), [logged, look]);
   const title = (mine ? custom?.name : undefined) ?? item.title ?? spec?.title ?? (mine ? "New output" : label(key)), hint = item.hint ?? spec?.description, finding = custom ? null : lab().takeaway?.(feature.id, key, item.view, result) ?? null, name = `${feature.id}_${source}`, rows = made.rows;
   const svg = () => body.current?.querySelector("svg[role='img'], svg[role='group']") as SVGSVGElement | null;
+  const screens = lab().id === "screener";
   const cols = Object.keys(rows[0] ?? {}), cell = (v: unknown) => (v === null || v === undefined ? "" : String(v));
   const tsv = () => [cols.join("\t"), ...rows.map((r) => cols.map((c) => cell(r[c]).replace(/[\t\n]/g, " ")).join("\t"))].join("\n");
   const markdown = () => [`| ${cols.join(" | ")} |`, `|${cols.map(() => " --- ").join("|")}|`, ...rows.map((r) => `| ${cols.map((c) => cell(r[c]).replace(/\|/g, "\\|")).join(" | ")} |`)].join("\n");
@@ -136,37 +141,27 @@ export function OutputCard({ item, feature, result: given, maximized, onToggleMa
       </PopMenu>
       <PopMenu at={menu} onClose={() => { setMenu(null); setNaming(null); }}>
         <MenuItem icon={maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />} onClick={onToggleMax} hint={maximized ? "Esc" : undefined}>{maximized ? "Restore" : "Expand"}</MenuItem>
-        {kinds.length ? <MenuItem icon={<BarChart3 size={13} />} onClick={() => { if (!custom) choose(kinds[0]); setEditing(true); }}>Chart settings</MenuItem> : null}
-        {timed ? <MenuItem icon={tick(logged === true)} onClick={() => setLens(`log:${cfgId}`, logged === true ? "off" : "on")}>Log scale</MenuItem> : null}
+        {kinds.length ? <MenuItem icon={<BarChart3 size={13} />} onClick={() => { if (!custom) choose(kinds[0]); setEditing(true); }}>{custom ? "Edit this chart" : "Make your own chart"}</MenuItem> : null}
+        {timed && !custom ? <MenuItem icon={<SlidersHorizontal size={13} />} onClick={() => setLookAt(menu)}>Lines and axis</MenuItem> : null}
         {zoomed && timed ? <MenuItem icon={tick(zoomed.linked)} onClick={() => zoomed.setLinked(!zoomed.linked)}>Zoom every chart together</MenuItem> : null}
         {currentJob && currentJob !== "draft" ? <><div className="sep" /><div className="hd">Boards</div>{boards.map((b) => <MenuItem key={b} icon={on(b) ? <Check size={13} /> : <Pin size={13} />} onClick={() => togglePin({ featureId: feature.id, card: cardId(item), jobId: currentJob, board: b, span: item.span })}>{b}</MenuItem>)}
           {naming === null ? <span onClick={(e) => e.stopPropagation()}><MenuItem icon={<Plus size={13} />} onClick={() => setNaming("")}>New board</MenuItem></span> : <form className="lay-form" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (!naming.trim()) return; togglePin({ featureId: feature.id, card: cardId(item), jobId: currentJob, board: naming.trim(), span: item.span }); setNaming(null); setMenu(null); }}><input className="input sm" autoFocus aria-label="Board name" placeholder="Name" value={naming} onChange={(e) => setNaming(e.target.value)} /><button className="btn sm" disabled={!naming.trim()}>Add</button></form>}</> : null}
         <div className="sep" />
-        {rows.length ? <MenuItem icon={<Copy size={13} />} onClick={() => void navigator.clipboard?.writeText(tsv())}>Copy data</MenuItem> : null}
-        {rows.length ? <MenuItem icon={<Copy size={13} />} onClick={() => void navigator.clipboard?.writeText(markdown())}>Copy as Markdown</MenuItem> : null}
-        <MenuItem icon={<Camera size={13} />} onClick={() => { const sv = svg(); if (sv) void copyPng(sv, name).then((ok) => { if (ok) toast.success("Copied"); }); else setExporting(true); }}>Copy as image</MenuItem>
-        <MenuItem icon={<Download size={13} />} onClick={() => setExporting(true)}>Export for print or slides</MenuItem>
-        {custom ? <MenuItem icon={<Link2 size={13} />} onClick={link}>Copy a link to this chart</MenuItem> : null}
-        {exportable ? <MenuItem icon={<Download size={13} />} onClick={() => downloadCsv(rows, name)}>Export CSV</MenuItem> : null}
-        {exportable ? <MenuItem icon={<Download size={13} />} onClick={() => download(`${name}.tsv`, new Blob([tsv()], { type: "text/tab-separated-values" }))}>Export TSV</MenuItem> : null}
-        {exportable && lab().id === "screener" ? <MenuItem icon={<Download size={13} />} onClick={() => downloadJson(rows, name, (result.meta as { limitations?: string[] }).limitations)}>Export JSON</MenuItem> : null}
-        {exportable && lab().id === "screener" ? <MenuItem icon={<Download size={13} />} onClick={() => void downloadXlsx(rows, name, `${lab().base}/export/xlsx`)}>Export Excel</MenuItem> : null}
-        {exportable && lab().id === "screener" && "ticker" in rows[0] ? <MenuItem icon={<Download size={13} />} onClick={() => downloadTickers(rows, name)}>Export tickers</MenuItem> : null}
-        {onSpan ? <><div className="sep" /><div className="hd">Width</div>
-          <div className="menu-seg">{[[4, "⅓"], [6, "½"], [8, "⅔"], [12, "Full"]].map(([sp, t]) => (
-            <button key={sp} type="button" aria-pressed={item.span === sp} onClick={() => { onSpan(sp as number); setMenu(null); }}>{t}</button>
-          ))}</div></> : null}
-        {onMove ? <>
-          <MenuItem icon={<ArrowUp size={13} />} onClick={() => onMove(-1)}>Move earlier</MenuItem>
-          <MenuItem icon={<ArrowDown size={13} />} onClick={() => onMove(1)}>Move later</MenuItem></> : null}
+        <MenuRow label="Copy" items={[rows.length ? ["Data", () => void navigator.clipboard?.writeText(tsv()).then(() => toast.success("Copied"))] : null, rows.length ? ["Markdown", () => void navigator.clipboard?.writeText(markdown()).then(() => toast.success("Copied"))] : null,
+          ["Image", () => { const sv = svg(); if (sv) void copyPng(sv, name).then((ok) => { if (ok) toast.success("Copied"); }); else setExporting(true); }], custom ? ["Link", link] : null]} />
+        <MenuRow label="Export" items={[exportable ? ["CSV", () => downloadCsv(rows, name)] : null, exportable && !screens ? ["TSV", () => download(`${name}.tsv`, new Blob([tsv()], { type: "text/tab-separated-values" }))] : null, ["Print", () => setExporting(true)],
+          exportable && screens ? ["JSON", () => downloadJson(rows, name, (result.meta as { limitations?: string[] }).limitations)] : null, exportable && screens ? ["Excel", () => void downloadXlsx(rows, name, `${lab().base}/export/xlsx`)] : null, exportable && screens && "ticker" in rows[0] ? ["Tickers", () => downloadTickers(rows, name)] : null]} />
+        {onSpan ? <><div className="sep" /><MenuRow label="Width" items={([[4, "⅓"], [6, "½"], [8, "⅔"], [12, "Full"]] as const).map(([sp, w]) => [w, () => onSpan(sp), item.span === sp])} /></> : null}
+        {onMove ? <MenuRow label="Move" items={[["Earlier", () => onMove(-1)], ["Later", () => onMove(1)]]} /> : null}
         {onDuplicate && !mine ? <MenuItem icon={<Copy size={13} />} onClick={onDuplicate}>Duplicate</MenuItem> : null}
         {onHide ? <MenuItem icon={<EyeOff size={13} />} onClick={onHide}>{item.copy ? "Remove copy" : mine ? "Remove" : "Hide"}</MenuItem> : null}
         <div className="sep" />
         <MenuItem icon={<Settings2 size={13} />} onClick={() => useLayout.getState().set("right", true, true)}>Run settings</MenuItem>
         {hint || feature.description ? <MenuItem icon={<BookOpen size={13} />} onClick={() => setAbout(true)}>About this method</MenuItem> : null}
-        {(custom || lens) && !mine ? <MenuItem icon={<RotateCcw size={13} />} onClick={() => designedView(null)}>Reset this card</MenuItem> : null}
-        <MenuItem icon={<RotateCcw size={13} />} onClick={() => { useExplore.setState({ configs: {} }); useLens.setState({ lens: {} }); }}>Reset every card to its designed view</MenuItem>
+        {(custom || lens || lookText || logged !== undefined) && !mine ? <MenuItem icon={<RotateCcw size={13} />} onClick={() => { designedView(null); setLens(`look:${cfgId}`, null); setLens(`log:${cfgId}`, null); }}>Reset this card</MenuItem> : null}
+        <MenuItem icon={<RotateCcw size={13} />} onClick={() => { useExplore.setState({ configs: {} }); useLens.setState({ lens: {} }); }}>Reset every card</MenuItem>
       </PopMenu>
+      <PopMenu at={lookAt} onClose={() => setLookAt(null)} width={300} sticky>{drawnBy ? <LookPanel lines={drawnBy.lines} format={drawnBy.format} look={look} log={logged} onLook={(l) => setLens(`look:${cfgId}`, Object.keys(l).length ? JSON.stringify(l) : null)} onLog={(on) => setLens(`log:${cfgId}`, on ? "on" : "off")} onReset={() => { setLens(`look:${cfgId}`, null); setLens(`log:${cfgId}`, null); }} /> : null}</PopMenu>
       {exporting ? <ExportCard name={name} title={title} onClose={() => setExporting(false)}>{drawn}</ExportCard> : null}
       {about ? <MethodDrawer title={title} hint={hint} feature={feature} result={result} onClose={() => setAbout(false)} /> : null}
       </>}>
@@ -175,6 +170,7 @@ export function OutputCard({ item, feature, result: given, maximized, onToggleMa
   );
 }
 const NO_ROWS: Record<string, unknown>[] = [];
+const readLook = (text?: string): Look | undefined => { try { return text ? (JSON.parse(text) as Look) : undefined; } catch { return undefined; } };
 /** A kept "on" or "off"; anything else leaves the chart as designed. */
 const lens0 = (v: string | undefined) => (v === "on" ? true : v === "off" ? false : undefined);
 const plainCard = ({ result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: undefined; busy?: boolean } => ({ result });

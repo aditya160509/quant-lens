@@ -242,13 +242,16 @@ export function nearest(sorted: number[], v: number): number {
 export const diverging = (s: number, neg = "var(--down)", pos = "var(--up)") =>
   `color-mix(in oklch, ${s >= 0 ? pos : neg} ${Math.round(Math.min(1, Math.abs(s)) * 78)}%, var(--panel-2))`;
 
-export function Legend({ items, onToggle, isolate = false }: { isolate?: boolean; items: { label: string; color: string; value?: ReactNode; dash?: boolean; id?: string; hidden?: boolean }[]; onToggle?: (id: string, additive: boolean) => void }) {
+/** Ink for a figure written on a diverging fill: dark on the strongest cells of a dark page, the usual text colour everywhere else. */
+export const inkOn = (s: number) => (Math.abs(s) > 0.7 ? "var(--ink-strong)" : "var(--text)");
+
+export function Legend({ items, onToggle, isolate = false }: { isolate?: boolean; items: { label: string; color: string; value?: ReactNode; dash?: boolean; /** Drawn as points, not as a line. */ dot?: boolean; id?: string; hidden?: boolean }[]; onToggle?: (id: string, additive: boolean) => void }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 12, color: "var(--text-2)" }}>
       {items.map((it) => {
         const inner = (
           <>
-            {it.hidden ? <EyeOff size={12} aria-hidden /> : <svg width={14} height={8} aria-hidden><line x1={0} x2={14} y1={4} y2={4} stroke={it.color} strokeWidth={2} strokeDasharray={it.dash ? "3 2" : undefined} strokeLinecap="round" /></svg>}
+            {it.hidden ? <EyeOff size={12} aria-hidden /> : it.dot ? <svg width={8} height={8} aria-hidden><circle cx={4} cy={4} r={4} fill={it.color} /></svg> : <svg width={14} height={8} aria-hidden><line x1={0} x2={14} y1={4} y2={4} stroke={it.color} strokeWidth={2} strokeDasharray={it.dash ? "3 2" : undefined} strokeLinecap="round" /></svg>}
             {it.label}
             {it.value !== undefined && !it.hidden ? <span className="num" style={{ color: "var(--text)" }}>{it.value}</span> : null}
           </>

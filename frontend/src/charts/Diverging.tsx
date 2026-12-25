@@ -31,12 +31,15 @@ function DivergingImpl({ rows, all, format = fmtTick, labelWidth = 140, valueWid
   const [hover, setHover] = useState<string | null>(null);
   const list = all ? [all, ...rows] : rows;
   const max = Math.max(1e-9, ...list.flatMap((r) => [Math.abs(r.value), Math.abs(r.neg ?? 0), Math.abs(r.pos ?? 0)]));
+  // With every value on one side, that side takes the whole width.
+  const lowest = Math.min(0, ...list.flatMap((r) => [r.value, r.neg ?? 0])), highest = Math.max(0, ...list.flatMap((r) => [r.value, r.pos ?? 0]));
+  const zero = highest === 0 && lowest < 0 ? 100 : lowest === 0 && highest > 0 ? 0 : 50, whole = zero === 50 ? 50 : 100;
   const h = rowHeight ? `${rowHeight}px` : undefined;
   const hovered = list.find((r) => r.label === hover);
 
   const renderRow = (r: DivergingRow, i = -1) => {
     const seg = (v: number, c: string, from: "left" | "right") => (
-      <div className="dv-bar" style={{ position: "absolute", top: 5, bottom: 5, [from]: "50%", width: `${(Math.abs(v) / max) * 50}%`, background: c, opacity: 0.85, borderRadius: from === "left" ? "2px 0 0 2px" : "0 2px 2px 0" }} />
+      <div className="dv-bar" style={{ position: "absolute", top: 5, bottom: 5, [from]: `${from === "left" ? zero : 100 - zero}%`, width: `${(Math.abs(v) / max) * whole}%`, background: c, opacity: 0.85, borderRadius: from === "left" ? "0 2px 2px 0" : "2px 0 0 2px" }} />
     );
     const split = r.neg !== undefined || r.pos !== undefined;
     return (
@@ -46,7 +49,7 @@ function DivergingImpl({ rows, all, format = fmtTick, labelWidth = 140, valueWid
         onClick={() => onSelect?.(r)} onKeyDown={(e) => { if (e.key === "Enter") onSelect?.(r); }}>
         <span style={{ color: "var(--text-2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 8 }}>{r.label}</span>
         <div style={{ position: "relative", alignSelf: "stretch" }}>
-          <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 1, background: "var(--line)" }} />
+          <div style={{ position: "absolute", left: `${zero}%`, top: 0, bottom: 0, width: 1, background: "var(--line)" }} />
           {split ? <>{seg(r.neg ?? 0, "var(--down)", "right")}{seg(r.pos ?? 0, "var(--up)", "left")}</>
             : seg(r.value, tone(r.value), r.value < 0 ? "right" : "left")}
         </div>

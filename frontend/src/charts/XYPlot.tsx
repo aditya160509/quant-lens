@@ -4,6 +4,7 @@ import { area as d3area, line as d3line, polygonContains, scaleLinear } from "d3
 import { memo, useMemo, useState, type ReactNode } from "react";
 import { usePicked } from "./ChartScope";
 import { downloadCsv } from "./export";
+import { Lasso } from "@/kit/icons";
 import { AxisLabel, AxisX, AxisY, GridX, GridY, Legend, Readout, ReadoutRow, ReadoutTitle, SERIES, Svg, crisp, fmtTick, logScale, robustExtent, useWidth } from "./core";
 
 export type XYPoint = { x: number; y: number; label?: string; group?: string; size?: number; emphasis?: boolean; detail?: [string, string][] };
@@ -139,17 +140,16 @@ function XYPlotImpl({
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      {onSelection || points.length > 60 ? <div className="chart-mode-tabs" role="group" aria-label="Scatter selection">
-        <button aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setLasso([]); }}>Lasso</button>
-        <button onClick={() => choose(shown)}>Select all {shown.length}</button>
-        {selected.length ? <><button onClick={() => choose([])}>Clear selection</button><button onClick={() => downloadCsv(selected.map(({ x, y, label, group }) => ({ x, y, label, group })), "scatter-selection")}>Export {selected.length}</button></> : null}
-        {density ? <span>{shown.length.toLocaleString()} observations, up to {maxBin} in a cell</span> : null}
-      </div> : null}
+      {(groups.length > 1 && !density) || named.length > 1 || (named.length && points.length) || density || onSelection || points.length > 60 ? <div className="xy-top">
       {(groups.length > 1 && !density) || named.length > 1 || (named.length && points.length) ? (
-        <div style={{ marginBottom: 6 }}>
-          <Legend items={[...groups.filter(Boolean).map((g) => ({ label: g, color: colorOf(g) })), ...lines.map((l, i) => ({ label: l.label, color: l.color ?? SERIES[(i + 1) % SERIES.length], dash: l.dash, muted: l.muted })).filter((l) => !l.muted)]} />
-        </div>
+          <Legend items={[...groups.filter(Boolean).map((g) => ({ label: g, color: colorOf(g), dot: true })), ...lines.map((l, i) => ({ label: l.label, color: l.color ?? SERIES[(i + 1) % SERIES.length], dash: l.dash, muted: l.muted })).filter((l) => !l.muted)]} />
       ) : null}
+        {density ? <span className="xy-n">{shown.length.toLocaleString()} observations, up to {maxBin} in a cell</span> : null}
+        {onSelection || points.length > 60 ? <span className="ts-tools" role="group" aria-label="Scatter selection" data-on={selected.length > 0 || undefined}>
+          {selected.length ? <><button type="button" className="btn sm ghost" onClick={() => choose([])}>Clear</button><button type="button" className="btn sm ghost" onClick={() => downloadCsv(selected.map(({ x, y, label, group }) => ({ x, y, label, group })), "scatter-selection")}>Export {selected.length}</button></> : null}
+          <button type="button" className="btn sm ghost" title="Draw round the points to select" aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setLasso([]); }}><Lasso size={13} />Select</button>
+        </span> : null}
+      </div> : null}
       {width > 0 ? (
         <Svg width={width} height={height} label={`${yLabel} against ${xLabel}. ${shown.length} observations${density ? ", hexagonal density" : ""}.`} tabIndex={0}
           onFocus={() => setHover(shown.length ? 0 : null)} onBlur={() => setHover(null)}
@@ -214,7 +214,7 @@ function XYPlotImpl({
         </Readout>
       ) : null}
       {density && hoverBin !== null && bins[hoverBin] ? <Readout x={bins[hoverBin].x} y={bins[hoverBin].y} width={width}><ReadoutRow label="Observations" value={String(bins[hoverBin].count)} /></Readout> : null}
-      {selected.length ? <div role="status" className="chart-direct-values">{selected.length.toLocaleString()} selected · {xLabel} {formatX(Math.min(...selected.map((p) => p.x)))}–{formatX(Math.max(...selected.map((p) => p.x)))} · {yLabel} {formatY(Math.min(...selected.map((p) => p.y)))}–{formatY(Math.max(...selected.map((p) => p.y)))}</div> : null}
+      {selected.length ? <div role="status" className="chart-direct-values"><span>{selected.length.toLocaleString()} selected</span><span>{xLabel} {formatX(Math.min(...selected.map((p) => p.x)))} to {formatX(Math.max(...selected.map((p) => p.x)))}</span><span>{yLabel} {formatY(Math.min(...selected.map((p) => p.y)))} to {formatY(Math.max(...selected.map((p) => p.y)))}</span></div> : null}
       {footer}
     </div>
   );

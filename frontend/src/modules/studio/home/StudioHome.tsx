@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, FileJson, MoreHorizontal, Pencil, Pin, PinOff, Play, Plus, RotateCcw, Search, Trash2 } from "@/kit/icons";
+import { Check, ChevronDown, Copy, FileJson, MoreHorizontal, Pencil, Pin, PinOff, Play, Plus, RotateCcw, Search, Trash2, X } from "@/kit/icons";
 import { CompareDialog } from "./Compare";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -108,7 +108,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
   });
 
   if (home.isError && !home.data) {
-    return <div className="island"><div className="st-skip" role="alert">Strategy list failed: {(home.error as Error).message}<button className="btn sm" style={{ marginTop: 10 }} onClick={() => home.refetch()}>Retry</button></div></div>;
+    return <div className="island"><div className="empty-state" role="alert">The strategies did not load. {(home.error as Error).message}<button className="btn sm" onClick={() => home.refetch()}>Retry</button></div></div>;
   }
   const all = (home.data?.strategies ?? []).filter((s) => !s.trashed && !s.archived);
   const hitIds = term.length > 1 && found.data ? new Set(found.data.strategies.map((x) => x.id)) : null;
@@ -174,7 +174,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
             {(filters.data ?? []).map((f) => (
               <span key={f.name} className="pill sh-saved" aria-pressed={term === f.q && (status ?? "") === f.status}>
                 <button type="button" onClick={() => { setQ(f.q); setStatus(f.status || null); }}>{f.name}</button>
-                <button type="button" aria-label={`Remove filter ${f.name}`} onClick={() => void dropFilter(f.name)}>×</button>
+                <button type="button" className="icon-btn" aria-label={`Remove filter ${f.name}`} title="Remove" onClick={() => void dropFilter(f.name)}><X size={11} /></button>
               </span>
             ))}
             {term || status ? <button type="button" className="btn sm ghost" onClick={saveFilter}>Save filter</button> : null}
@@ -210,12 +210,12 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
                   {s.last_run ? (
                     <>
                       <Spark values={s.last_run.spark} />
-                      <div className="sh-fig"><b className={s.last_run.total_return >= 0 ? "st-up" : "st-down"}>{s.last_run.total_return > 0 ? "+" : ""}{pct(s.last_run.total_return, 0)}</b>
+                      <div className="sh-fig"><b className={s.last_run.total_return >= 0 ? "st-up" : "st-down"}>{s.last_run.total_return > 0 ? "+" : ""}{Math.round(s.last_run.total_return * 100).toLocaleString("en-US")}%</b>
                         <span>Sharpe {s.last_run.sharpe?.toFixed(2) ?? "—"}</span><span title={`Last run ${day(s.last_run.at)}, ${s.trials.raw} tries that count as ${s.trials.effective}`}>{s.last_run.trades} trades</span></div>
                     </>
-                  ) : <div className="st-skip" style={{ minHeight: 76 }}>not run</div>}
+                  ) : <div className="sh-unrun">Not run yet</div>}
                   <div className="sh-chips">
-                    <span className={`chip${s.validation_expired ? " warn" : ""}`}>{s.validation_expired ? "validation expired" : (s.status ?? "Draft")}</span>
+                    <span className={`chip${s.validation_expired ? " warn" : ""}`}>{s.validation_expired ? "Validation expired" : (s.status ?? "Draft")}</span>
                     {s.has_draft ? <span className="chip warn">Unsaved draft</span> : null}
                   </div>
                 </div>
@@ -253,7 +253,8 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
         {home.data?.recent_runs.length ? (
           <section>
             <h2>Recent runs</h2>
-            <DataTable rows={home.data.recent_runs.map((r) => ({ strategy: r.strategy ?? "Unsaved draft", version: r.version, result: r.headline, run: new Date(r.at * 1000).toLocaleString(), changed_since: r.settings_changed ? "yes" : "" }))} opts={{ maxHeight: 260 }} />
+            <DataTable rows={home.data.recent_runs.map((r) => ({ strategy: r.strategy ?? "Unsaved draft", version: r.version, result: r.headline, run: new Date(r.at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), changed_since: r.settings_changed ? "yes" : "", job: r.job_id, page: PAGE_OF[r.feature] }))}
+              opts={{ maxHeight: 260, columns: ["strategy", "version", "result", "run", "changed_since"], rowActions: (r: Record<string, unknown>) => (r.page ? <Link className="btn sm ghost" href={`/studio/${String(r.page)}?run=${String(r.job)}`}>Open</Link> : null) }} />
           </section>
         ) : null}
 
@@ -274,6 +275,9 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
     </div>
   );
 }
+
+/** The page that shows a run of each kind. */
+const PAGE_OF: Record<string, string> = { st01: "backtest", st02: "optimise", st03: "validate", st05: "live" };
 
 type ImportMode = "json" | "signals";
 type ImportResult = { compile?: Compiled; saved: StrategyCard | null; findings?: { severity: string; row: number; message: string }[]; ok?: boolean; rows?: number; symbols?: number };
@@ -310,12 +314,12 @@ function ImportDialog({ ref, onSaved }: { ref: React.RefObject<HTMLDialogElement
       {mode !== "json" ? <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Strategy name" /> : null}
       <textarea className="input" value={text} onChange={(e) => { setText(e.target.value); reset(); }} placeholder={PLACEHOLDER[mode]} aria-label="Source" spellCheck={false} />
       <input type="file" accept={mode === "json" ? "application/json,.json" : "text/csv,.csv"} aria-label="File" onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setText(t); reset(); }); }} />
-      {error ? <div className="sh-find" role="alert"><b className="error">error</b>{error}</div> : null}
+      {error ? <div className="sh-find" role="alert"><b className="error">Error</b>{error}</div> : null}
       {res ? (
         <div style={{ display: "grid", gap: 4, maxHeight: 260, overflow: "auto" }} data-testid="import-findings">
           {mode === "signals" ? <div className="sh-find"><b>{res.rows ?? 0} rows</b><span>{res.symbols ?? 0} symbols</span></div> : null}
           {res.findings?.map((f, i) => <div key={i} className="sh-find"><b className={f.severity}>{f.severity}</b><span>{f.row ? `row ${f.row}: ` : ""}{f.message}</span></div>)}
-          {res.compile ? (res.compile.findings.length ? res.compile.findings.map((f, i) => <div key={`c${i}`} className="sh-find"><b className={f.severity}>{f.severity}</b><span>{f.message}{f.token ? ` (line ${f.line}: ${f.token})` : ""}</span></div>) : <div className="sh-find"><b className="st-up">compiles</b><span style={{ whiteSpace: "pre-line" }}>{res.compile.description}</span></div>) : null}
+          {res.compile ? (res.compile.findings.length ? res.compile.findings.map((f, i) => <div key={`c${i}`} className="sh-find"><b className={f.severity}>{f.severity}</b><span>{f.message}{f.token ? ` (line ${f.line}: ${f.token})` : ""}</span></div>) : <div className="sh-find"><b className="st-up">Compiles</b><span style={{ whiteSpace: "pre-line" }}>{res.compile.description}</span></div>) : null}
         </div>
       ) : null}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>

@@ -46,6 +46,7 @@
   --q1: oklch(0.24 0.05 258); --q2: oklch(0.3 0.08 258); --q3: oklch(0.38 0.11 258); --q4: oklch(0.47 0.14 258); --q5: oklch(0.56 0.16 258);
   --q6: oklch(0.65 0.15 258); --q7: oklch(0.74 0.12 258); --q8: oklch(0.83 0.08 258); --q9: oklch(0.91 0.04 258);
   --mid: oklch(0.3 0 0);
+  --ink-strong: oklch(0.16 0 0);
   /* Market states. */
   --calm: oklch(0.72 0.12 180); --normal: oklch(0.66 0.025 260); --stress: oklch(0.68 0.18 35);
   --band: oklch(0.7 0.15 255 / 0.16);
@@ -156,6 +157,7 @@
   --q1: oklch(0.96 0.02 258); --q2: oklch(0.9 0.05 258); --q3: oklch(0.83 0.08 258); --q4: oklch(0.74 0.12 258); --q5: oklch(0.65 0.15 258);
   --q6: oklch(0.56 0.17 258); --q7: oklch(0.47 0.16 258); --q8: oklch(0.38 0.13 258); --q9: oklch(0.3 0.1 258);
   --mid: oklch(0.95 0 0);
+  --ink-strong: var(--text);
   --calm: oklch(0.58 0.11 180); --normal: oklch(0.6 0.025 260); --stress: oklch(0.6 0.19 35);
   --band: oklch(0.55 0.2 258 / 0.1);
   --shadow: 0 0 0 1px oklch(0 0 0 / 0.08), 0 24px 64px -24px oklch(0 0 0 / 0.3);
@@ -383,8 +385,8 @@ textarea.input { height: auto; padding: 8px 10px; font: 12px/1.55 var(--code); r
 .ws-tokens.is-light { --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.4 2.3 2.3 4.7-5.2'/%3E%3C/svg%3E"); }
 
 /* Selects: one face everywhere. Where the browser lets a page draw the list it is the same menu as every other; elsewhere, and on touch, the system's own list opens. */
-:where(.ws, .ws-tokens) select { appearance: none; border: 0; padding: 0 24px 0 8px; background-image: var(--chevron); background-position: right 7px center; background-size: 12px; background-repeat: no-repeat; text-overflow: ellipsis; cursor: pointer; }
-select.input { padding-right: 26px; }
+:where(.ws, .ws-tokens) select { appearance: none; border: 0; padding: 0 24px 0 8px; background-image: var(--chevron); background-position: right 7px center; background-size: 12px; background-repeat: no-repeat; white-space: nowrap; overflow: clip; overflow-clip-margin: content-box; text-overflow: ellipsis; cursor: pointer; }
+select.input.input { padding-right: 26px; }
 :where(.ws, .ws-tokens) select:disabled { cursor: default; }
 :where(.ws, .ws-tokens) option { background-color: var(--panel); color: var(--text); }
 /* A select that reads as the name it stands for. */
@@ -416,7 +418,9 @@ select.input { padding-right: 26px; }
 .toggle[aria-pressed="true"]::after { background: var(--bg); transform: translateX(13px); }
 .range { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; cursor: pointer; }
 .range::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line-2) var(--fill, 0%)); }
-.range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: white; box-shadow: 0 0 0 1px var(--line-3), 0 1px 3px oklch(0 0 0 / 0.35); }
+.range::-moz-range-track { height: 4px; border-radius: 4px; background: var(--line-2); } .range::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--accent); } .range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: white; box-shadow: 0 0 0 1px var(--line-3); }
+.range:active::-webkit-slider-thumb { transform: scale(1.12); }
+.range::-webkit-slider-thumb { transition: transform 0.12s; -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: white; box-shadow: 0 0 0 1px var(--line-3), 0 1px 3px oklch(0 0 0 / 0.35); }
 .tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; padding: 4px; border-radius: var(--r); background: var(--fill); }
 .tokens:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--text) 35%, transparent); }
 .tokens input { flex: 1; min-width: 80px; height: 22px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 0 4px; }
@@ -586,6 +590,11 @@ select.input { padding-right: 26px; }
   .hero-fig b { font-size: 44px !important; }
   .verdict { gap: 10px !important; margin-top: 10px !important; }
 }
+.menu-row { display: flex; align-items: center; gap: 1px; min-height: 30px; padding-inline: 8px 3px; color: var(--text-2); }
+.menu-row > span { margin-inline-end: auto; padding-inline-end: 8px; }
+.menu-row button { height: 24px; padding: 0 7px; border-radius: 6px; font-size: 12px; color: var(--text-3); transition: color 0.12s, background-color 0.12s; }
+.menu-row button:is(:hover, :focus-visible) { background: var(--fill-2); color: var(--text); }
+.menu-row button[aria-checked="true"] { background: var(--fill-2); color: var(--text); }
 .menu-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px 6px 6px; }
 .menu-seg button { height: 26px; border-radius: 6px; font-size: 12px; color: var(--text-2); }
 .menu-seg button:hover { background: var(--panel-2); color: var(--text); }
@@ -772,6 +781,8 @@ nav.island { container-type: inline-size; }
 .runs-pill:hover { color: var(--text); border-color: var(--line-3, var(--line)); }
 .runs-pill b { font-weight: 550; color: var(--down); }
 
+.fv-first { position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 150px; pointer-events: none; } .fv-first > * { pointer-events: auto; }
+.card-h .fv-soon { color: var(--text-4); font-weight: 500; }
 .fv-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .fv-stamp { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
 .card-note { margin: 0; padding: 0 14px 12px; font-size: 11.5px; color: var(--text-3); }
@@ -837,7 +848,7 @@ nav.island { container-type: inline-size; }
 .runs-pill:hover { transform: translateY(-1px); }
 .ws-mark { filter: drop-shadow(0 1px 2px oklch(0 0 0 / 0.35)); transition: transform 0.2s var(--ease); }
 .ws-brand:hover .ws-mark { transform: rotate(-6deg) scale(1.04); }
-.empty-state, .chart-empty { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 120px; padding: 24px 16px; border-radius: 12px; text-align: center; font-size: 12.5px; color: var(--text-3); background: repeating-linear-gradient(135deg, transparent 0 6px, oklch(1 0 0 / 0.018) 6px 7px); box-shadow: inset 0 0 0 1px var(--line); }
+.empty-state { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 96px; padding: 20px 16px; text-align: center; font-size: 12.5px; color: var(--text-3); }
 .empty-state svg { color: var(--text-4); }
 .custom-chip:is(button) { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); background: var(--fill); transition: color .12s, background-color .12s; }
 .custom-chip:hover, .custom-chip[data-state="open"] { color: var(--text); background: var(--fill-2); }
@@ -888,7 +899,7 @@ nav.island { container-type: inline-size; }
 .rc-names > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .rc-names b { color: var(--text); margin-right: 2px; }
 /* Chart drawing tools are chrome: they show when the pointer or focus is on the chart, or while one is in use. */
-@media (hover: hover) { .ts-tools { opacity: 0; transition: opacity 0.12s ease; } div:hover > div > .ts-tools, .ts-tools:focus-within, .ts-tools:has([aria-pressed="true"]) { opacity: 1; } }
+@media (hover: hover) { .ts-tools { opacity: 0; transition: opacity 0.12s ease; } div:hover > div > .ts-tools, .ts-tools:focus-within, .ts-tools:is([data-on], :has([aria-pressed="true"], .btn:not(.icon, .ghost))) { opacity: 1; } }
 /* Desktop: the top-bar menus replace the module rail. */
 @media (min-width: 761px) { .ws-body { grid-template-columns: minmax(0, 1fr); padding-left: var(--gutter); } .ws-rail { display: none; } }
 

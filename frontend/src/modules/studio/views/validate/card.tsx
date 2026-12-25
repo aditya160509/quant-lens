@@ -8,6 +8,8 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { SlidersHorizontal } from "@/kit/icons";
 import { syncPart } from "@/modules/research/cardSync";
+import { DatePick } from "@/kit/DatePick";
+import { DatedSums } from "./DatedSums";
 import type { Item } from "@/modules/research/layouts";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import { studio } from "../../api";
@@ -108,7 +110,9 @@ function Field({ o, v, names, mark, onChange }: { o: Opt; v: unknown; names: str
   const typed = (done: (s: string) => void, props: object = {}) => <input className="input sm" aria-label={o.label} spellCheck={false} value={draft ?? String(v ?? "")} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) done(draft); setDraft(null); }} onKeyDown={(e) => { if (e.key === "Enter") { if (draft !== null) done(draft); setDraft(null); } }} {...props} />;
   if (o.kind === "switch") return <label className="tr-pick">{label}<input type="checkbox" className="switch" checked={Boolean(v)} onChange={(e) => onChange(e.target.checked)} /></label>;
   if (o.kind === "choice" || o.kind === "param") { const from = o.kind === "param" ? names.map((n) => [n, n] as [string, string]) : o.choices; return from.length > 1 ? <label className="tr-pick">{label}<select className="input sm" value={String(v || from[o.key === "y" ? 1 : 0]?.[0])} onChange={(e) => onChange(e.target.value)}>{from.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label> : null; }
-  if (o.kind === "text") return <label className={o.choices.length ? "tr-pick tr-wide" : "tr-pick"}>{label}{typed(onChange, o.choices.length ? { list: `opt-${o.key}`, className: "input sm num" } : o.key === "date" || o.key === "start" || o.key === "end" ? { type: "date" } : {})}{o.choices.length ? <datalist id={`opt-${o.key}`}>{o.choices.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</datalist> : null}</label>;
+  if (o.kind === "text" && o.key === "own") return <DatedSums label={o.label} value={String(v ?? "")} onChange={onChange} />;
+  if (o.kind === "text" && (o.key === "date" || o.key === "start" || o.key === "end") && !o.choices.length) return <div className="tr-pick">{label}<DatePick sm label={o.label} empty="Any" value={String(v ?? "")} onChange={onChange} /></div>;
+  if (o.kind === "text") return <label className={o.choices.length ? "tr-pick tr-wide" : "tr-pick"}>{label}{typed(onChange, o.choices.length ? { list: `opt-${o.key}`, className: "input sm num" } : {})}{o.choices.length ? <datalist id={`opt-${o.key}`}>{o.choices.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</datalist> : null}</label>;
   const times = o.kind === "share" ? 100 : 1, unit = o.kind === "share" ? "%" : o.unit;
   // A slider for a short scale; a long one, like runs, is typed.
   if ((o.hi - o.lo) / o.step <= 420) return <Dial label={o.label} mark={mark} value={Number(v)} min={o.lo * times} max={o.hi * times} step={o.step * times} times={times} unit={unit} onChange={(n) => onChange(Number(n.toFixed(6)))} />;

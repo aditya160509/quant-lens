@@ -91,6 +91,7 @@ export { Stack as Layers } from "@phosphor-icons/react/dist/csr/Stack";
 export { SquaresFour as LayoutGrid } from "@phosphor-icons/react/dist/csr/SquaresFour";
 export { Layout as LayoutPanelLeft } from "@phosphor-icons/react/dist/csr/Layout";
 export { Layout as LayoutTemplate } from "@phosphor-icons/react/dist/csr/Layout";
+export { Lasso } from "@phosphor-icons/react/dist/csr/Lasso";
 export { LinkSimple as Link2 } from "@phosphor-icons/react/dist/csr/LinkSimple";
 export { ListChecks } from "@phosphor-icons/react/dist/csr/ListChecks";
 export { FunnelSimple as ListFilter } from "@phosphor-icons/react/dist/csr/FunnelSimple";

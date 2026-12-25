@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { diverging, parseDate, Svg, useWidth } from "./core";
+import { diverging, inkOn, parseDate, Svg, useWidth } from "./core";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** Missing months remain explicitly missing; duplicate observations are averaged or summed as requested. */
@@ -35,8 +35,8 @@ export function CalendarHeatmap({ data, title, signed = true, aggregate = "mean"
           <text x={2} y={54 + yi * 40} fontSize={11} fill="var(--text-2)">{rowName(year)}</text>
           {headings.map((month, mi) => { const v = cells.get(`${year}-${mi}`); const x = 50 + mi * cellWidth, y = 30 + yi * 40; return <g key={month}>
             <title>{cellName(year, mi)}: {v === undefined ? "No observation" : format(v)}</title>
-            <rect x={x + 2} y={y} width={cellWidth - 4} height={36} fill={fill(v)} />
-            <text x={x + cellWidth / 2} y={y + 22} textAnchor="middle" fontSize={10.5} fill="var(--text)" stroke="var(--panel)" strokeWidth={3} paintOrder="stroke">{v === undefined ? "–" : format(v)}</text>
+            <rect x={x + 1.5} y={y} width={cellWidth - 3} height={37} rx={5} fill={fill(v)} />
+            <text x={x + cellWidth / 2} y={y + 22} textAnchor="middle" fontSize={10.5} fill={v === undefined ? "var(--text-4)" : signed ? inkOn(v / max) : "var(--text)"}>{v === undefined ? "–" : format(v)}</text>
           </g>; })}
         </g>)}
       </Svg>
@@ -44,6 +44,6 @@ export function CalendarHeatmap({ data, title, signed = true, aggregate = "mean"
         <tbody>{years.map((year) => <tr key={year}><th scope="row">{rowName(year)}</th>{headings.map((m, i) => { const v = cells.get(`${year}-${i}`); return <td key={m} title={`${cellName(year, i)}: ${v === undefined ? "No observation" : format(v)}`} ><span>{v === undefined ? "–" : format(v)}</span></td>; })}</tr>)}</tbody>
       </table>
     </div>
-    <p className="calendar-note">{signed ? "Negative" : "Fewer"}<span className="calendar-ramp" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ background: signed ? diverging((i - 2) / 2) : `color-mix(in oklch, var(--accent) ${i * 16}%, var(--panel))` }} />)}</span>{signed ? "Positive" : "More"}<span>– No observation, {aggregate === "mean" ? byHour ? "Hourly mean" : "Monthly mean" : byHour ? "Hourly total" : "Monthly total"}</span></p>
+    <p className="calendar-note">{signed ? "Negative" : "Fewer"}<span className="calendar-ramp" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ background: signed ? diverging((i - 2) / 2) : `color-mix(in oklch, var(--accent) ${i * 16}%, var(--panel))` }} />)}</span>{signed ? "Positive" : "More"}</p>
   </div>;
 }

@@ -29,7 +29,7 @@
 .st-row i.down, .st-down { color: var(--down); }
 .st-limit { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 5px 8px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
 .st-limit > b { color: var(--text-3); font-weight: 400; } .st-limit b b { font-weight: 550; }
-.st-skip { display: grid; place-items: center; min-height: 120px; padding: 20px; text-align: center; font-size: 12.5px; color: var(--text-3); }
+.st-skip { margin: 0; padding: 4px 0 8px; max-width: 80ch; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
 .st-fig { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .st-fig b { font: 500 28px/1.2 var(--mono); letter-spacing: -0.03em; color: var(--text); font-variant-numeric: tabular-nums; }
 .st-fig span { font-size: 12.5px; color: var(--text-3); }
@@ -102,8 +102,9 @@
 .vt-tile p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
 .vt-tile i { font-style: normal; font-size: 11.5px; color: var(--text-4); }
 .vt-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.vt-table th { text-align: left; font-weight: 500; color: var(--text-3); padding: 4px 6px; }
-.vt-table td { padding: 4px 6px; border-top: 1px solid var(--line); }
+.vt-table th { text-align: left; font-weight: 400; color: var(--text-3); padding: 4px 6px; }
+.vt-table :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; } .vt-table :is(th, td):first-child { padding-left: 0; } .vt-table :is(th, td):last-child { padding-right: 0; }
+.vt-table td { height: 30px; padding: 4px 6px; border-top: 1px solid var(--line); }
 .vt-table input { width: 70px; }
 /* Chart */
 .pl-back { position: fixed; inset: 0; z-index: 80; background: oklch(0 0 0 / .45); display: grid; place-items: start center; padding-top: 14vh; }
@@ -133,7 +134,9 @@
 .sh-status { display: flex; gap: 6px; flex-wrap: wrap; margin-right: auto; }
 .sh-status .pill .num { margin-left: 6px; font-size: 11px; opacity: 0.7; }
 .sh-live { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.sh-live-item { display: inline-flex; gap: 8px; align-items: center; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; color: var(--text-2); }
+.sh-unrun { display: grid; place-items: center; min-height: 78px; font-size: 12.5px; color: var(--text-4); }
+.sh-live-item { display: inline-flex; gap: 10px; align-items: center; height: 34px; padding: 0 12px; border-radius: 8px; background: var(--fill); text-decoration: none; transition: background-color .12s; font-size: 12.5px; color: var(--text-2); }
+.sh-live-item:hover { background: var(--fill-2); } .sh-live-item .chip { background: none; padding: 0; color: var(--text-3); }
 .sh-live-item b { color: var(--text); font-weight: 600; }
 .sh-live-meta { margin-left: auto; font-size: 12px; color: var(--text-3); }
 .sh-trash { display: grid; gap: 4px; }
@@ -418,7 +421,6 @@
 .dbr { padding: 16px 20px; display: grid; gap: 12px; }
 .dbr-hd { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dbr-hd h1 { margin: 0; font-size: 18px; color: var(--text); }
-.dbr-hd input[type="text"], .dbr-hd input:not([type]) { height: 28px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 6px; background: transparent; color: var(--text); }
 .dbr-hd label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
 .dbr-n { margin-left: auto; font-size: 12px; color: var(--text-3); }
 .dbr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -426,7 +428,7 @@
 .dbr-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; color: var(--text); }
 .dbr-tbl th { text-align: left; font-weight: 500; color: var(--text-3); padding: 6px 8px; border-bottom: 1px solid var(--line-2); }
 .dbr-tbl td { white-space: nowrap; padding: 5px 8px; border-bottom: 1px solid var(--line-2); font-variant-numeric: tabular-nums; }
-.dbr-tbl tbody tr { cursor: pointer; }
+.dbr-tbl :is(th, td):nth-child(n+3) { text-align: right; } .dbr-tbl tbody tr { cursor: pointer; transition: background-color .1s; } .dbr-tbl tbody tr:focus-visible { outline-offset: -2px; }
 .dbr-tbl tbody tr:hover, .dbr-tbl tr[aria-selected="true"] { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .dbr-zero { color: var(--text-3); }
 .dbr-flag { font-weight: 600; }
@@ -434,6 +436,7 @@
 .dbr-strip i { flex: 1; background: var(--text); border-radius: 1px; }
 .dbr-strip i.dbr-low { outline: 1px solid var(--text-2); outline-offset: -1px; background: transparent; }
 .dbr-side { border: 1px solid var(--line-2); border-radius: 8px; padding: 12px; max-height: 70vh; overflow: auto; position: sticky; top: 12px; }
+.dbr-side h2 .icon-btn { margin: -4px -6px -4px 0; }
 .dbr-side h2 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 8px; font-size: 14px; color: var(--text); }
 .dbr-side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .dbr-side li { display: grid; grid-template-columns: 70px 1fr; gap: 2px 8px; font-size: 12px; color: var(--text-2); }
@@ -562,12 +565,10 @@
 /* Home, Data and Report: flat pages on one surface, hairlines between rows and nothing boxed twice. */
 .sh { max-width: none; margin: 0; padding: 16px 20px; gap: 18px; }
 .sh-top h1, .rp-hd h1, .dbr-hd h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.012em; }
-.sh-q { box-shadow: none; }
+.sh-q { background: var(--fill); box-shadow: none; transition: background-color .12s; } .sh-q:hover { background: var(--fill-2); } .sh-q:focus-within { background: var(--fill); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--text) 45%, transparent); }
 .sh-attn { gap: 0; }
 .sh-attn > div { padding: 6px 4px; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid var(--line); }
-.sh-attn .btn { box-shadow: none; background: var(--panel-2); }
 .dbr { height: 100%; overflow: auto; align-content: start; }
-.dbr-hd input[type="text"], .dbr-hd input:not([type]) { border: 0; background: var(--panel-2); }
 .dbr-tbl td, .dbr-tbl th { border-color: var(--line); }
 .dbr-side { border: 0; background: var(--panel-2); }
 .rp-list { gap: 0; }
@@ -576,6 +577,9 @@
 .sh-card:hover, .sh-card:focus-visible { box-shadow: none; background: var(--raise); }
 .sh-card .chip { background: none; padding: 0; } .sh-card .chip.warn { background: none; }
 .sh-chips { gap: 12px; }
+/* Tables here lie on the page itself, not on a card. */
+.sh .dt { --panel: var(--island); }
+@media (max-width: 760px) { .sh-top .sh-q { order: 1; flex-basis: 100%; height: 36px; } }
 .sh-name span:first-child { flex: 0 1 auto; } .sh-name .sh-pin { margin-left: auto; }
 .sh-fig b { font: 600 20px/1.2 var(--font); }
 .sh-actions { border-top: 0; padding-top: 0; margin-left: -8px; }

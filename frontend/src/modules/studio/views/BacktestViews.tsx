@@ -28,7 +28,7 @@ import "../studio.css";
 
 /** A card that could not be computed says why; it is never blank. */
 export function Skipped({ reason }: { reason: string }) {
-  return <div className="st-skip" role="status">skipped: {reason}</div>;
+  return <p className="st-skip" role="status">{reason.replace(/^./, (c) => c.toUpperCase()).replace(/([^.!?…])$/, "$1.")}</p>;
 }
 
 const REGIME_COLORS: Record<string, string> = { "trend up, low vol": "var(--up)", "trend up, high vol": "var(--s3)", "trend down, low vol": "var(--warn)", "trend down, high vol": "var(--down)", "warm-up": "var(--line-2)" };

@@ -4,6 +4,7 @@ import * as RT from "@radix-ui/react-tooltip";
 import { motion } from "framer-motion";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { floating } from "@/kit/place";
 
 export type Tone = "up" | "down" | "warn" | "accent" | "neutral";
 
@@ -12,7 +13,8 @@ export function Tooltip({ label, side = "bottom", children }: { label: ReactNode
   return (
     <RT.Provider delayDuration={350} skipDelayDuration={150}>
       <RT.Root>
-        <RT.Trigger asChild>{children}</RT.Trigger>
+        {/* Focus given back by a closing menu is not a question; only a reader tabbing to the control asks. */}
+        <RT.Trigger asChild onFocus={(e) => { if (!e.currentTarget.matches(":focus-visible")) e.preventDefault(); }}>{children}</RT.Trigger>
         <RT.Content className="tip" side={side} sideOffset={6} collisionPadding={8}>{label}</RT.Content>
       </RT.Root>
     </RT.Provider>
@@ -86,7 +88,7 @@ export type MenuAt = { x: number; y: number };
 let lastPress: Element | null = null;
 if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) => { lastPress = e.target as Element; }, true);
 
-/** A small positioned menu (right-click or button anchored). Closes on outside click, Escape and scroll. */
+/** A small positioned menu (right-click or button anchored). Closes on an outside press, Escape, or when the page under it scrolls. */
 export function PopMenu({ at, onClose, children, width = 220, sticky = false }: { at: MenuAt | null; onClose: () => void; children: ReactNode; width?: number; sticky?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [h, setH] = useState(0);
@@ -96,7 +98,7 @@ export function PopMenu({ at, onClose, children, width = 220, sticky = false }: 
     // The button that opened the menu toggles it: its next click only closes, it doesn't reopen.
     const opener = lastPress?.closest("button, [role=button], summary");
     const down = (e: Event) => {
-      if (ref.current?.contains(e.target as Node)) return;
+      if (ref.current?.contains(e.target as Node) || floating(e.target)) return;
       if (opener?.contains(e.target as Node)) {
         const eat = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
         opener.addEventListener("click", eat, { capture: true, once: true });
@@ -104,11 +106,14 @@ export function PopMenu({ at, onClose, children, width = 220, sticky = false }: 
       }
       onClose();
     };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const key = (e: KeyboardEvent) => { // Escape in an open list closes that list, not the menu it sits in.
+      if (e.key === "Escape" && !(e.target as Element).closest?.("option, [data-float]")) { e.preventDefault(); onClose(); } };
     window.addEventListener("mousedown", down);
     window.addEventListener("keydown", key);
+    const scrolled = (e: Event) => { if (!ref.current?.contains(e.target as Node) && !floating(e.target)) onClose(); };
     window.addEventListener("resize", onClose);
-    return () => { window.removeEventListener("mousedown", down); window.removeEventListener("keydown", key); window.removeEventListener("resize", onClose); };
+    window.addEventListener("scroll", scrolled, true);
+    return () => { window.removeEventListener("scroll", scrolled, true); window.removeEventListener("mousedown", down); window.removeEventListener("keydown", key); window.removeEventListener("resize", onClose); };
   }, [at, onClose]);
   // Opens on its first item and gives focus back when it closes, so a menu is usable without a mouse.
   const shown = !!at;
@@ -133,4 +138,9 @@ export function PopMenu({ at, onClose, children, width = 220, sticky = false }: 
 
 export function MenuItem({ icon, onClick, danger, children, hint, disabled }: { icon?: ReactNode; onClick: () => void; danger?: boolean; children: ReactNode; hint?: string; disabled?: boolean }) {
   return <button type="button" role="menuitem" className={`item${danger ? " danger" : ""}`} onClick={onClick} disabled={disabled}>{icon}<span style={{ flex: 1 }}>{children}</span>{hint ? <span className="kbd">{hint}</span> : null}</button>;
+}
+
+/** Small choices of one kind on a line of a menu: a name, then what it can be. */
+export function MenuRow({ label, items }: { label: string; items: ([text: string, run: () => void, on?: boolean] | null)[] }) {
+  return <div className="menu-row" role="group" aria-label={label}><span>{label}</span>{items.map((i) => i && <button key={i[0]} type="button" role={i[2] === undefined ? "menuitem" : "menuitemradio"} aria-checked={i[2]} onClick={i[1]}>{i[0]}</button>)}</div>;
 }

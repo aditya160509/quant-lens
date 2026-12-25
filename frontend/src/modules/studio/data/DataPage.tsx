@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Search, X } from "@/kit/icons";
 import type { FeatureSpec } from "@/modules/research/types";
 import { studio } from "../api";
 
@@ -25,7 +26,7 @@ export default function DataPage(_: { features: FeatureSpec[] }) {
     <div className="dbr">
       <header className="dbr-hd">
         <h1>Data</h1>
-        <input aria-label="Search symbols" placeholder="Search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+        <label className="sh-q"><Search size={13} aria-hidden /><input aria-label="Search symbols" placeholder="Search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} /></label>
         <label><input type="checkbox" checked={flagged} onChange={(e) => { setFlagged(e.target.checked); setPage(0); }} />Flagged only</label>
         <span className="dbr-n">{d ? `${d.total.toLocaleString()} symbols${d.start ? `, ${d.start} to ${d.end}` : ""}` : ""}</span>
       </header>
@@ -34,7 +35,7 @@ export default function DataPage(_: { features: FeatureSpec[] }) {
           <table className="dbr-tbl">
             <thead><tr><th>Symbol</th><th>Coverage</th><th>First</th><th>Last</th><th>Bars</th>{FLAGS.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead>
             <tbody>{d.symbols.map((r) => (
-              <tr key={r.symbol} aria-selected={sel === r.symbol} onClick={() => setSel(r.symbol)}>
+              <tr key={r.symbol} tabIndex={0} aria-selected={sel === r.symbol} onClick={() => setSel(sel === r.symbol ? null : r.symbol)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(sel === r.symbol ? null : r.symbol); } else if (e.key === "Escape") setSel(null); else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); (e.currentTarget[e.key === "ArrowDown" ? "nextElementSibling" : "previousElementSibling"] as HTMLElement | null)?.focus(); } }}>
                 <td><b>{r.symbol}</b></td>
                 <td><Strip v={r.strip} /></td>
                 <td>{r.first}</td><td>{r.last}</td><td>{r.bars.toLocaleString()}</td>
@@ -44,7 +45,7 @@ export default function DataPage(_: { features: FeatureSpec[] }) {
           </table>
           {sel ? (
             <aside className="dbr-side">
-              <h2>{sel}<button className="btn sm ghost" onClick={() => setSel(null)}>Close</button></h2>
+              <h2>{sel}<button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={() => setSel(null)}><X size={13} /></button></h2>
               {one.isLoading ? <p className="dv-empty">Loading</p> : one.data ? (
                 one.data.issues.length ? <ul>{one.data.issues.map((i, n) => <li key={n}><b>{i.kind}</b><time>{i.date}</time><span>{i.detail}</span></li>)}</ul> : <p className="dv-empty">No issues</p>
               ) : <p className="dv-empty">{(one.error as Error | null)?.message}</p>}
@@ -55,7 +56,7 @@ export default function DataPage(_: { features: FeatureSpec[] }) {
       )}
       {d && d.total > PAGE ? (
         <footer className="dbr-pg">
-          <button className="btn sm ghost" disabled={!page} onClick={() => setPage(page - 1)}>Prev</button>
+          <button className="btn sm ghost" disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
           <span>{page * PAGE + 1} to {Math.min(d.total, (page + 1) * PAGE)}</span>
           <button className="btn sm ghost" disabled={(page + 1) * PAGE >= d.total} onClick={() => setPage(page + 1)}>Next</button>
         </footer>

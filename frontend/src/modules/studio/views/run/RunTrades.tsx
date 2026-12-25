@@ -53,7 +53,7 @@ export function RunTrades({ rows, result, spec }: ViewProps) {
       <div className="rs-bar">
         <Segmented label="Result" value={f.result} onChange={(v) => setF({ ...f, result: v })} options={[{ value: "all", label: "All" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }]} />
         {pick("side", "Side", options.side)}{pick("exit", "Exit", options.exit_reason)}{pick("tag", "Tag", options.tag)}
-        <span className="rs-dates num">{shown.length.toLocaleString()} of {rows.length.toLocaleString()}</span>
+        <span className="rs-dates num">{shown.length < rows.length ? `${shown.length.toLocaleString()} of ${rows.length.toLocaleString()}` : null}</span>
         {shown.length < rows.length ? <button type="button" className="btn sm ghost" onClick={() => { setF(NONE); scope?.setRange(null); }}>Clear</button> : null}
         <button type="button" className="btn sm ghost" onClick={() => downloadCsv(shown.map(({ number: _, ...t }) => t), "trades")}><Download size={12} />CSV</button>
         {job ? <a className="btn sm ghost" href={`${STUDIO_BASE}/jobs/${job}/trades.parquet`} download><Download size={12} />Parquet</a> : null}

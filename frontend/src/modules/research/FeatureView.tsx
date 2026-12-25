@@ -272,7 +272,7 @@ export function FeatureView({ feature, run }: { feature: FeatureSpec; run: Featu
             </motion.div>
           )
         ) : (
-          <Placeholder items={active?.items ?? []} running={running} onRun={run.run} featureId={feature.id} />
+          <Placeholder items={active?.items ?? []} outputs={feature.outputs} running={running} onRun={run.run} featureId={feature.id} />
         )}
         {lab().id === "ml" && feature.description ? <details className="ml-method"><summary>Method</summary><p>{feature.description}</p></details> : null}
       </div>
@@ -451,23 +451,21 @@ function Progress({ startedAt, status, progress }: { startedAt: number | null; s
   );
 }
 
-function Placeholder({ items, running, onRun, featureId }: { items: Item[]; running: boolean; onRun: () => void; featureId: string }) {
+/** Before the first run: the names of what will be here, and the button that makes it. */
+function Placeholder({ items, outputs, running, onRun, featureId }: { items: Item[]; outputs: FeatureSpec["outputs"]; running: boolean; onRun: () => void; featureId: string }) {
   return (
     <div style={{ position: "relative" }}>
-      <div className="out-grid" aria-hidden style={{ opacity: running ? 1 : 0.4 }}>
+      <div className="out-grid" aria-hidden>
         {items.map((i, n) => (
           <div key={i.keys.join("+") + (i.view ?? "")} className="card" style={{ gridColumn: `span ${i.span}`, height: i.span >= 8 ? 320 : 220 }}>
-            <div className="card-h"><span className="skel" style={{ width: 110 + (n % 3) * 34, height: 11 }} /></div>
+            <div className="card-h">{running ? <span className="skel" style={{ width: 110 + (n % 3) * 34, height: 11 }} /> : <h3 className="fv-soon">{i.title ?? outputs.find((o) => o.key === i.keys[0])?.title ?? label(i.keys[0])}</h3>}</div>
             <div className="card-b">{running ? <span className="skel" style={{ display: "block", height: "100%" }} /> : null}</div>
           </div>
         ))}
       </div>
       {!running ? (
-        <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "start center", paddingTop: 70 }}>
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DUR.base }}
-            style={{ textAlign: "center", background: "var(--panel)", padding: 14, borderRadius: 14, boxShadow: "var(--shadow)", maxWidth: 400 }}>
+        <div className="fv-first">
             <button className="btn primary" onClick={onRun}><Play size={11} weight="fill" />{lab().runLabel ? runLabel(featureId) : "Run with these settings"}<span className="kbd" style={{ background: "transparent", color: "inherit", boxShadow: "none", opacity: 0.55 }}>⌘↵</span></button>
-          </motion.div>
         </div>
       ) : null}
     </div>

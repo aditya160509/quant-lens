@@ -38,11 +38,13 @@ function DistributionImpl({ values, observed = null, tail = "right", xLabel = "S
     const scale = scaleLinear().domain([lo - pad, hi + pad]).nice();
     return { bins: bin().domain(scale.domain() as [number, number]).thresholds(scale.ticks(Math.min(48, Math.max(12, Math.round(Math.sqrt(clean.length) * 1.8)))))(body), domain: scale.domain(), q: [0.05, 0.25, 0.5, 0.75, 0.95].map((p) => quantileSorted(clean, p) ?? 0) };
   }, [clean, win, mark]);
-  const left = view === "histogram" ? 38 : 12, right = Math.max(24, width - 12), bottom = height - 32, top = 26;
+  const left = view === "histogram" ? 38 : 12, right = Math.max(24, width - 12), bottom = height - 32, top = mark === null && !yLabel ? 12 : 26;
   const x = scaleLinear().domain(domain).range([left, right]);
   const inTail = (v: number) => mark === null ? false : tail === "right" ? v >= mark : tail === "left" ? v <= mark : Math.abs(v) >= Math.abs(mark);
   const body = own ? "var(--accent)" : "var(--text-4)", past = own ? "var(--text-4)" : "var(--text-3)", line = own ? "var(--text-2)" : "var(--accent)";
   const extreme = mark === null ? null : clean.filter(inTail).length;
+  // The bars that hold what lies past the ends of the axis.
+  const ends = [bins.find((b) => b.length) ?? bins[0], bins.findLast((b) => b.length) ?? bins[0]];
   const hb = hover === null ? null : bins[hover];
   const midY = (top + bottom) / 2;
   const bell = useMemo(() => {
@@ -70,8 +72,8 @@ function DistributionImpl({ values, observed = null, tail = "right", xLabel = "S
         {view === "strip" ? clean.map((v, i) => <circle key={i} cx={x(v)} cy={midY + ((i * 37) % 11 - 5) * 4} r={clean.length > 1000 ? 1 : 2.5} fill={inTail(v) ? past : body} fillOpacity={clean.length > 1000 ? 0.35 : 0.75} />) : null}
         {view === "box" ? <g><line x1={x(q[0])} x2={x(q[4])} y1={midY} y2={midY} stroke="var(--text-2)" />{[q[0], q[4]].map((v, i) => <line key={i} x1={x(v)} x2={x(v)} y1={midY - 14} y2={midY + 14} stroke="var(--text-2)" />)}<rect x={x(q[1])} y={midY - 24} width={Math.max(1, x(q[3]) - x(q[1]))} height={48} rx={3} fill={body} fillOpacity={0.25} stroke={body} /><line x1={x(q[2])} x2={x(q[2])} y1={midY - 24} y2={midY + 24} stroke="var(--text)" strokeWidth={1.5} />{clean.filter((v) => v < q[0] || v > q[4]).map((v, i) => <circle key={i} cx={x(v)} cy={midY} r={2} fill="var(--text-3)" />)}</g> : null}
         {view === "histogram" && win && bins.length ? <>
-          {win.under ? <text x={x(bins[0].x0 ?? 0)} y={y(bins[0].length) - 4} fontSize={10} fill="var(--text-3)">under {tick(format(win.lo))}</text> : null}
-          {win.over ? <text x={x(bins[bins.length - 1].x1 ?? 0)} y={y(bins[bins.length - 1].length) - 4} textAnchor="end" fontSize={10} fill="var(--text-3)">over {tick(format(win.hi))}</text> : null}
+          {win.under ? <text x={x(ends[0].x0 ?? 0)} y={y(ends[0].length) - 5} fontSize={10} fill="var(--text-3)">under {tick(format(win.lo))}</text> : null}
+          {win.over ? <text x={x(ends[1].x1 ?? 0)} y={y(ends[1].length) - 5} textAnchor="end" fontSize={10} fill="var(--text-3)">over {tick(format(win.hi))}</text> : null}
         </> : null}
         {mark !== null ? <g><line x1={crisp(x(mark))} x2={crisp(x(mark))} y1={top - 10} y2={bottom} stroke={line} strokeWidth={own ? 1 : 2} strokeDasharray={own ? "4 3" : undefined} /><text x={x(mark) + (flip ? -7 : 7)} y={top - 6} textAnchor={flip ? "end" : "start"} fontSize={11.5} fontWeight={600} fill={own ? "var(--text-2)" : "var(--accent)"} paintOrder="stroke" stroke="var(--island)" strokeWidth={3} style={{ fontFamily: "var(--font)" }}>{own ? observedLabel : `${observedLabel} ${format(mark)}`}</text></g> : null}
         {view === "histogram" ? <AxisY scale={y} x={left} ticks={Math.min(4, maxCount)} format={(v) => String(v)} spine /> : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { diverging } from "./core";
+import { diverging, inkOn } from "./core";
 
 type Props = {
   rows: string[];
@@ -48,10 +48,10 @@ function HeatmapImpl({ rows, cols, values, format = (v) => v.toFixed(3), centere
   const totalFor = (j: number) => { const finite = values.map((row) => row[j]).filter((v): v is number => v != null && Number.isFinite(v)); return finite.length ? finite.reduce((a, b) => a + b, 0) : null; };
   return (
     <div style={{ overflowX: "auto" }}>
-      {colTitle ? <div style={{ fontSize: 11.5, color: "var(--text-3)", margin: "0 0 6px", paddingLeft: 120 }}>{colTitle} →</div> : null}
       <div className="heat-key"><span>{format(centered ? -maxAbs : flat.length ? min : 0)}</span>{[0, .25, .5, .75, 1].map((v) => <i key={v} aria-hidden style={{ background: fill(centered ? (v * 2 - 1) * maxAbs : min + v * (max - min)) }} />)}<span>{format(centered ? maxAbs : flat.length ? max : 0)}</span>{flat.length < rows.length * cols.length ? <span>Missing: –</span> : null}{sortRow || sortCol ? <button className="btn sm ghost" onClick={() => { setSortRow(null); setSortCol(null); }}>Reset order</button> : null}</div>
       <table aria-label={[rowTitle, colTitle].filter(Boolean).join(" by ") || "Heat table"} style={{ borderCollapse: "separate", borderSpacing: 3, width: "100%", fontFamily: "var(--mono)", fontSize: 11.5 }}>
         <thead>
+          {colTitle ? <tr><th /><th colSpan={cols.length} style={{ padding: "0 4px 2px", fontFamily: "var(--font)", fontWeight: 500, color: "var(--text-3)" }}>{colTitle}</th>{margin ? <th /> : null}</tr> : null}
           {colGroups?.length ? (
             <tr>
               <th />
@@ -76,7 +76,7 @@ function HeatmapImpl({ rows, cols, values, format = (v) => v.toFixed(3), centere
                 return (
                   <td key={`${c}-${j}`} onClick={onCell ? () => onCell(i, j) : undefined} onPointerEnter={() => setHover([i, j])} onPointerLeave={() => setHover(null)} title={`${rows[i]} · ${c}: ${v === null || !Number.isFinite(v) ? "No observation" : format(v)}`}
                     style={{
-                      height: 34, minWidth: 58, textAlign: "center", borderRadius: 6, background: fill(v), color: "var(--text)",
+                      height: 34, minWidth: 58, textAlign: "center", borderRadius: 6, background: fill(v), color: v === null || !Number.isFinite(v) ? "var(--text-4)" : inkOn(centered ? v / maxAbs : (v - min) / (max - min || 1)),
                       boxShadow: active ? "inset 0 0 0 1.5px var(--text)" : outline?.(i, j) ? "inset 0 0 0 1.5px var(--warn)" : undefined,
                       transition: "box-shadow .12s", cursor: onCell ? "pointer" : undefined,
                     }}>

@@ -13,7 +13,7 @@
 .va-qs > details > summary::-webkit-details-marker { display: none; }
 .va-qs > details > summary::after { content: ""; width: 6px; height: 6px; margin-inline: 2px; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; }
 .va-qs > details[open] > summary::after { rotate: 225deg; translate: 0 2px; }
-.va-qs > details > summary:hover { background: var(--hover); }
+.va-qs > details > summary:hover { background: var(--fill); }
 .va-qs summary b { font-weight: 550; color: var(--text); }
 .va-qs summary span.num { font-size: 12px; color: var(--text-3); }
 .va-qs .va-tests { margin: 0 0 12px 28px; width: calc(100% - 28px); }
@@ -93,7 +93,8 @@
 .tr-dial .input:is(:hover, :focus) { background: var(--panel-2); }
 .tr-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 172px); align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
 .tr-more[open] > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr)); gap: 14px 32px; }
-.tr-more > summary { width: max-content; padding: 4px 0; font-size: 12.5px; color: var(--text-3); cursor: pointer; }
+.tr-more > summary { display: flex; align-items: center; gap: 4px; width: max-content; height: 28px; font-size: 12.5px; color: var(--text-3); list-style: none; cursor: pointer; transition: color .12s; } .tr-more > summary::-webkit-details-marker { display: none; }
+.tr-more > summary::after { content: ""; width: 12px; height: 12px; background: var(--chevron); transition: transform .15s var(--ease); } .tr-more[open] > summary::after { transform: rotate(180deg); }
 .tr-more > summary:hover { color: var(--text); }
 .tr-more > :not(summary) { margin-top: 10px; }
 .tr-out { gap: 16px; transition: opacity .15s; }
@@ -105,11 +106,12 @@
 .tr-lead b[data-tone="down"] { color: var(--down); }
 .tr-lead span { font-size: 12px; color: var(--text-3); }
 .tr-setups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tr-chip { display: inline-flex; align-items: center; height: 28px; border-radius: 14px; background: var(--hover); color: var(--text-2); font-size: 12.5px; }
+.tr-chip { display: inline-flex; align-items: center; height: 28px; border-radius: 6px; background: var(--fill); color: var(--text-2); font-size: 12.5px; transition: background-color .12s, color .12s; }
 .tr-chip button { height: 100%; padding: 0 12px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer; }
 .tr-chip button + button { display: grid; place-items: center; padding: 0 10px 0 2px; color: var(--text-3); }
-.tr-chip:hover, .tr-chip button + button:hover { color: var(--text); }
-.tr-chip[data-on] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
+.tr-chip:hover, .tr-chip button + button:hover { background: var(--fill-2); color: var(--text); }
+.tr-chip button:active { transform: scale(.97); }
+.tr-chip[data-on] { background: var(--text); color: var(--bg); } .tr-chip[data-on] button + button { background: none; color: inherit; }
 .tr-chip button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tr-name { display: inline-flex; align-items: center; gap: 6px; }
 .tr-name .input { width: 210px; max-width: 210px; }
@@ -162,6 +164,10 @@
 .vs-set > .input, .vs-set select { width: 100%; }
 .vs-set :is(.tr-dial, .tr-pick) > span[data-changed]::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-inline-start: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 .vs-set .tr-pick .switch { justify-self: end; }
+.ds { display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); }
+.ds > div { display: grid; grid-template-columns: 116px minmax(0, 1fr) 24px; align-items: center; gap: 4px; }
+.ds .dp-btn { padding-inline: 7px; gap: 6px; } .ds .icon-btn { width: 24px; height: 24px; }
+.ds > .btn { justify-self: start; margin-inline-start: -8px; }
 .vs-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-top: 4px; font-size: 12px; color: var(--text-3); }
 .vs-foot > span { margin-inline-end: auto; }
 

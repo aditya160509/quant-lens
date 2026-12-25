@@ -30,7 +30,7 @@ export function Dots({ result, dots, lines = [], colours, xLabel, yLabel, format
   const [xa, xb] = xs.domain(), [ya, yb] = ys.domain(), lo = Math.max(xa, ya), hi = Math.min(xb, yb), names = Object.entries(colours);
   return (
     <div ref={ref} style={{ minHeight: height }}>
-      {names.length > 1 || lines.length ? <div className="sw-legend"><Legend items={[...(names.length > 1 ? names.map(([label, color]) => ({ label, color })) : []), ...lines.map((l) => ({ label: l.label, color: l.colour }))]} /></div> : null}
+      {names.length > 1 || lines.length ? <div className="sw-legend"><Legend items={[...(names.length > 1 ? names.map(([label, color]) => ({ label, color, dot: true })) : []), ...lines.map((l) => ({ label: l.label, color: l.colour }))]} /></div> : null}
       {width ? <Svg className="sw-dots" width={width} height={height} tabIndex={0} label={`${yLabel} against ${xLabel}, ${dots.length} settings`}
         onPointerDown={(e) => { if (e.button || e.pointerType === "touch") return; const [x, y] = spot(e); setBox([x, y, x, y]); e.currentTarget.setPointerCapture(e.pointerId); peek.hide(); }}
         onPointerMove={(e) => { const [x, y] = spot(e); if (box) { setBox([box[0], box[1], x, y]); return; } const p = near([x, y]); peek.show(p?.trial, { x: e.clientX, y: e.clientY }); }}

@@ -1,9 +1,10 @@
 /* Backtest: live statistics, trades and what-ifs */
 .rs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .rs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.rs-bar .seg button, .rs > .seg button { flex: none; }
+.rs-bar .seg button, .rs > .seg button, .rs > div > .seg:only-child button { flex: none; }
+.rs > div > .seg:only-child { width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .rs > .seg { justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.rs-bar .input { width: auto; max-width: 160px; }
+.rs-bar .input { width: auto; max-width: 160px; height: 28px; padding-left: 8px; border-radius: 6px; font-size: 12px; }
 .rs-dates { margin-inline-start: auto; font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .rs-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 12px 16px; margin: 0; }
 .rs-tiles > div, .rs-all dl > div { min-width: 0; }
@@ -28,7 +29,7 @@
 .rs-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
 .rs-field input[type="number"] { width: 68px; }
 .rs-slide { flex: 0 1 320px; }
-.rs-slide input { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.rs-slide input { flex: 1; min-width: 120px; }
 .rs-slide b { min-width: 34px; color: var(--text); }
 .rs-by { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .rs-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }

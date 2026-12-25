@@ -226,7 +226,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
   const inputList = Object.keys(inputs).length ? Object.entries(inputs).map(([n, p]) => (
     <div key={n} className="dv-input">
       <span><ParamButton className="rb-move" title={`Move ${n}`} payload={asPreviewed(spec, symbol, years, strategyId)} params={inputs} start={n} onUse={(k, v) => setInput(k, inputs[k], v)}><code>{n}</code></ParamButton><input className="input sm" type="number" aria-label={n} value={p.value} min={p.min ?? undefined} max={p.max ?? undefined} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /></span>
-      {p.min != null && p.max != null ? <input type="range" aria-label={n} value={p.value} min={p.min} max={p.max} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /> : null}
+      {p.min != null && p.max != null ? <input type="range" className="range" style={{ ["--fill" as string]: `${((p.value - p.min) / Math.max(1e-9, p.max - p.min)) * 100}%` }} aria-label={n} value={p.value} min={p.min} max={p.max} step={p.step ?? "any"} onChange={(e) => setInput(n, p, +e.target.value)} /> : null}
     </div>
   )) : <p className="dv-empty">None</p>;
   // Name the browser tab after the strategy.

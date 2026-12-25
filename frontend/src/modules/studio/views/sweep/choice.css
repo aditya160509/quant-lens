@@ -13,7 +13,7 @@
 .ch-rows tr[data-on] th, .ch-rows td[data-best] { font-weight: 600; }
 .ch-rows td[data-tone="up"] { color: var(--up); }
 .ch-rows td[data-tone="down"] { color: var(--down); }
-.ch-rows .ch-set { text-align: start; }
+.ch-rows .ch-set { min-width: 150px; text-align: start; white-space: normal; padding-block: 5px; }
 .ch-use { display: inline-flex; gap: 2px; vertical-align: middle; }
 .ch-picks .ch-use { opacity: 0; transition: opacity .12s; }
 .ch-picks tr:is(:hover, :focus-within) .ch-use { opacity: 1; }
