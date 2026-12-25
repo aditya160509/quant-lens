@@ -24,6 +24,7 @@ const CATALOG: Record<string, FeatureMeta> = {
 const page = (id: string): Page => ({ id, label: CATALOG[`fa${id}`].name, icon: CATALOG[`fa${id}`].icon, question: CATALOG[`fa${id}`].question, features: [`fa${id}`] });
 
 const D = group(() => import("./views/Deep") as Promise<Record<string, unknown>>);
+const U = group(() => import("./views/Unseen") as Promise<Record<string, unknown>>);
 const W = group(() => import("./views/Watch") as Promise<Record<string, unknown>>);
 const K = group(() => import("./views/Holdings") as Promise<Record<string, unknown>>);
 const C = group(() => import("./views/Combine") as Promise<Record<string, unknown>>);
@@ -35,6 +36,7 @@ registerViews({
   faAll: L.AllView, faMap: L.MapView, faByTheme: L.ByThemeView,
   faGrowth: F.GrowthView, faRecord: F.RecordView, faRecordTable: F.RecordTable, faGroups: F.GroupsView, faSides: F.SidesView, faNames: F.NamesView, faCame: F.CameView, faWays: F.WaysView, faChoice: F.ChoiceView,
   faFading: F.FadingView, faTrading: F.TradingView, faLess: F.LessView, faWhere: F.WhereView, faAdds: F.AddsView, faTwin: F.TwinView, faTwinYears: F.TwinYears, faAlike: F.AlikeView, faThemes: F.ThemesView,
+  faLoads: U.LoadsView, faTracedLines: U.TracedLines, faFoundSince: U.SinceTable, faChange: U.ChangeView, faSectorFirst: U.SectorFirst, faPriced: U.PricedView, faPricedLine: U.PricedLine, faOne: U.OneView, faOneTrades: U.OneTrades, faKnots: U.KnotsView, faNamed: U.NamedView, faKinds: U.KindsView,
   faYears: D.YearsView, faCosts: D.CostsView, faRoomFor: D.RoomView, faPure: D.PureView, faPureTable: D.PureTable, faWorld: D.WorldView, faFollow: D.FollowView, faStory: D.StoryView, faCompare: D.CompareView, faCompareLine: D.CompareLine, faTwinWhy: D.TwinWhy, faThemeLinks: D.ThemeLinks, faSpace: D.SpaceView, faFiles: D.FilesView, faChanged: D.ChangedView, faChecks: D.ChecksView, faJumps: D.JumpsView, faFailed: D.FailedView,
   faStrength: H.StrengthView, faWhat: H.WhatView, faSectors: H.SectorsView, faNamesMap: H.NamesMap, faFew: H.FewView, faGrip: H.GripView, faStretched: H.StretchedView, faTraded: H.TradedView, faTradedYears: H.TradedYears, faLeftPairs: H.LeftPairs,
   faLeads: W.LeadsView, faLengths: W.LengthsView, faCheap: W.CheapView, faCheapLine: W.CheapLine, faMine: W.MineView, faNews: W.NewsView, faAlerts: W.AlertsView, faBefore: W.BeforeView, faBeforeEach: W.BeforeEach, faCaught: W.CaughtView,
@@ -47,9 +49,9 @@ registerViews({
   faVerdict: T.VerdictView, faTestGroups: T.TestGroups, faSteps: T.StepsView, faTestGrowth: T.TestGrowth, faTestYears: T.TestYears, faTestRolling: T.TestRolling, faRandom: T.RandomView, faDayLuck: T.DaysView, faTestAlike: T.TestAlike, faTestAdds: T.TestAdds, faTestBeside: T.BesideView,
   faAgree: T.AgreeView, faAgreeKinds: T.KindsView, faTwoWay: T.TwoView, faTestNames: T.TestNames, faSmooth: T.SmoothView, faMixes: T.MixesView, faMixWeights: T.MixWeights, faMany: T.ManyView, faSince: T.SinceView,
   faExposure: E.ExposureView, faStyles: E.StylesView, faHolds: E.HoldsView, faBoth: E.BothView, faSplit: E.SplitView, faSplitLine: E.SplitLine, faExposureTime: E.ExposureTime, faMacro: E.MacroView,
-}, ["faYears", "faCosts", "faRoomFor", "faPure", "faWorld", "faFollow", "faCompareLine", "faTwinWhy", "faThemeLinks", "faSpace", "faLengths", "faCheapLine", "faBefore", "faLedgerLine", "faFrom", "faWithin", "faOffLine", "faShareLine", "faDry", "faSeveral", "faMix", "faTiming", "faLead", "faScale", "faChance", "faEvents", "faOrder", "faMoney", "faRiskRight", "faRiskCheck", "faRiskYears", "faRiskCrises", "faRiskExplains", "faRiskSaid", "faRiskAfter", "faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
+}, ["faTracedLines", "faChange", "faSectorFirst", "faPriced", "faPricedLine", "faOne", "faNamed", "faYears", "faCosts", "faRoomFor", "faPure", "faWorld", "faFollow", "faCompareLine", "faTwinWhy", "faThemeLinks", "faSpace", "faLengths", "faCheapLine", "faBefore", "faLedgerLine", "faFrom", "faWithin", "faOffLine", "faShareLine", "faDry", "faSeveral", "faMix", "faTiming", "faLead", "faScale", "faChance", "faEvents", "faOrder", "faMoney", "faRiskRight", "faRiskCheck", "faRiskYears", "faRiskCrises", "faRiskExplains", "faRiskSaid", "faRiskAfter", "faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
 registerAlternates({ faTiming: [{ label: "Every figure", view: "faTimingTable" }], faRecord: [{ label: "Every figure", view: "faRecordTable" }] });
-Object.assign(INSIDE, { fl_compare: ["with_"], fe_ledger: ["span"], fe_bets: ["meant"], fe_off: ["factor"], fe_share: ["name"], fe_baskets: ["baskets"], fe_goal: ["want"], fc_hold: ["mode"], fc_events: ["what", "factor", "dates"], fr_shock: ["moves"], fr_budget: ["budget"], ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span", "start", "end", "pin"], f_cheap: ["factor"], f_mine: ["portfolio", "days"], f_news: ["since"], f_alerts: ["kept"], f_caught: ["portfolio"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
+Object.assign(INSIDE, { fh_loads: ["turn"], fh_one: ["name"], fl_compare: ["with_"], fe_ledger: ["span"], fe_bets: ["meant"], fe_off: ["factor"], fe_share: ["name"], fe_baskets: ["baskets"], fe_goal: ["want"], fc_hold: ["mode"], fc_events: ["what", "factor", "dates"], fr_shock: ["moves"], fr_budget: ["budget"], ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span", "start", "end", "pin"], f_cheap: ["factor"], f_mine: ["portfolio", "days"], f_news: ["since"], f_alerts: ["kept"], f_caught: ["portfolio"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
 ASK.factors = ask;
 
 /** One output in its place. `card` is the question that answers it. It stays on the page when there are no rows, to say why. */
@@ -59,6 +61,8 @@ const also = (key: string, card: string, span: number, more: Partial<Item> = {})
 /** Left out where the factor is one this app does not build: a published record has no names in it. */
 const built = (r: FeatureResult) => Boolean((r.meta as { factor?: { ours: boolean } }).factor?.ours);
 const own = { when: built };
+/** A line the reader brought or kept has no paper behind it. */
+const theirs = { when: (r: FeatureResult) => !/^(file|hidden):/.test((r.meta as { factor?: { key: string } }).factor?.key ?? "") };
 const mixed = { when: (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.ft_mixes };
 /** Settings of Test and Combine that their own bars hold, so the panel leaves them out. */
 const IN_BAR = new Set(["idea", "parts", "formula", "file", "mix", "factors", "fixed"]);
@@ -110,15 +114,17 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "money", label: "Money", items: [put("fc_money", 12), put("fc_order", 7), also("fc_order_table", "fc_order", 5)] },
   ] },
   fahidden: { sections: [
-    { id: "count", label: "Factors", items: [put("fh_strength", 12), put("fh_what", 12), also("fh_sectors", "fh_what", 6), put("fh_map", 6)] },
-    { id: "enough", label: "How many", items: [put("fh_few", 5), put("fh_grip", 7)] },
-    { id: "left", label: "What is left", items: [put("fh_left", 12), put("fh_pairs", 12)] },
+    { id: "count", label: "Factors", items: [put("fh_strength", 12), put("fh_what", 12), also("fh_sectors", "fh_what", 6), put("fh_map", 6), put("fh_named", 6), put("fh_sector_first", 6), put("fh_kinds", 12)] },
+    { id: "every", label: "Every name", items: [put("fh_loads", 12)] },
+    { id: "time", label: "Through time", items: [put("fh_lines", 7), also("fh_since", "fh_lines", 5), put("fh_grip", 7), put("fh_change", 5)] },
+    { id: "enough", label: "Of use", items: [put("fh_few", 5), put("fh_priced", 7), also("fh_priced_line", "fh_priced", 12)] },
+    { id: "left", label: "What is left", items: [put("fh_left", 12), put("fh_one", 7), also("fh_one_trades", "fh_one", 5), put("fh_pairs", 12), put("fh_groups", 12)] },
     { id: "trade", label: "Trading it", items: [put("fh_traded", 8), also("fh_traded_years", "fh_traded", 4)] },
   ] },
   fafactor: { sections: [
     { id: "record", label: "Record", items: [put("fl_growth", 12), put("fl_record", 7), put("fl_where", 5), put("fl_years", 12)] },
-    { id: "story", label: "Story", items: [put("fl_story", 12)] },
-    { id: "world", label: "Countries", items: [put("fl_world", 12)] },
+    { id: "story", label: "Story", items: [put("fl_story", 12, theirs)] },
+    { id: "world", label: "Countries", items: [put("fl_world", 12, theirs)] },
     { id: "groups", label: "Groups", items: [put("fl_groups", 6, own), put("fl_sides", 6, own), put("fl_fading", 12, own)] },
     { id: "names", label: "Names", items: [put("fl_names", 7, own), also("fl_came", "fl_names", 5, own)] },
     { id: "trading", label: "Trading", items: [put("fl_trading", 7, own), also("fl_less", "fl_trading", 5, own), put("fl_costs", 7, own), also("fl_band", "fl_trading", 5, own), put("fl_room", 12, own)] },
@@ -146,7 +152,7 @@ export const FACTORS_LAB: LabConfig = {
   contextBar: ContextBar,
   inspectorClosed: Object.keys(CATALOG),
   overview: { home: () => createElement("div", { className: "skel pf-skel" }), intro: "", stages: [] },
-  widgets: { portfolio_id: SavedPortfolio, of: SectorSelect, sector: SectorSelect, have: FactorList, out_factors: FactorList },
+  widgets: { portfolio_id: SavedPortfolio, of: SectorSelect, sector: SectorSelect, have: FactorList, out_factors: FactorList, factors: FactorList },
   runLabel: () => "Run",
   useCard: usePortfolioCard,
   about: (card) => createElement(About, card),

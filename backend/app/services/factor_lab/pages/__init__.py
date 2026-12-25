@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..core import ideas
-from . import (  # noqa: F401  holdings, watch and deep add their cards to other pages
+from . import (  # noqa: F401  holdings, watch, deep and unseen add their cards to other pages
     bets,
     deep,
     holdings,
@@ -17,6 +17,7 @@ from . import (  # noqa: F401  holdings, watch and deep add their cards to other
     shelf,
     trial,
     unnamed,
+    unseen,
     watch,
 )
 from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, published

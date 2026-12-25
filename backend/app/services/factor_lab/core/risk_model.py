@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from threading import RLock
 
 import numpy as np
+import pandas as pd
 from numba import njit, prange
 
 from . import build as B
@@ -54,6 +55,20 @@ STYLES: dict[str, tuple[str, str, Callable[[Scores, Statements], np.ndarray], bo
     "leverage": ("Leverage", "Owes much against its value", lambda s, f: f("debt") / f.value, True),
     "investment": ("Investment", "Expands fast", lambda s, f: f.growth("assets"), True),
 }
+
+
+def style(key: str) -> tuple[str, str, Callable[[Scores, Statements], np.ndarray], bool]:
+    """A style of the model: one of ours, or any daily factor, by how much each name moves with it once the market is out."""
+    if key in STYLES:
+        return STYLES[key]
+    from .published import series
+
+    f = series(key)
+    if f.per_year != 252:
+        raise ValueError(f"{f.name} is by month. The model needs a factor with a return for every day")
+    return f.name, f"Moves with {f.name}", lambda s, _: s.with_line(pd.Series(f.r, f.dates)), False
+
+
 AFTER = {"liquidity": ("size",), "own_swing": ("beta",)}  # what is taken out first, where the two would say the same
 
 
@@ -376,10 +391,12 @@ class Forecasts:
 
 def make(spec: Spec, m: Market | None = None) -> Model:
     m = m or market()
-    keys = [k for k in (spec.styles or available()) if k in STYLES]
-    lost = [k for k in keys if STYLES[k][3] and not source()]
+    keys = [k for k in spec.styles if ":" not in k] or available()
+    keys = [*keys, *(k for k in spec.styles if ":" in k)]
+    styles = {k: style(k) for k in keys}
+    lost = [k for k in keys if styles[k][3] and not source()]
     if lost:
-        raise ValueError(f"{STYLES[lost[0]][0]} needs company figures, which are not on this computer yet")
+        raise ValueError(f"{styles[lost[0]][0]} needs company figures, which are not on this computer yet")
     at = B.changes(m.dates, "month")
     at = at[at >= 252]
     if len(at) < 24:
@@ -403,7 +420,7 @@ def make(spec: Spec, m: Market | None = None) -> Model:
     made: dict[str, np.ndarray] = {}
     with np.errstate(all="ignore"):
         for k in sorted(keys, key=lambda k: k in AFTER):
-            v = np.asarray(STYLES[k][2](s, f), float)
+            v = np.asarray(styles[k][2](s, f), float)
             v = np.where(np.isfinite(v), v, np.nan)
             z = wild(v, size, ok)
             others = [made[o] for o in AFTER.get(k, ()) if o in made]
@@ -414,7 +431,7 @@ def make(spec: Spec, m: Market | None = None) -> Model:
     begin, end = at + 1, np.r_[at[1:] + 1, len(m.dates)]
     w = np.sqrt(size) if spec.weight == "root" else ok.astype(float)
     out, sure, left, said = _days(np.asarray(m.r), np.ascontiguousarray(x), np.asarray(m.sectors, np.int64), len(m.sector_names), w, ok, begin, end)
-    names = ["Market", *m.sector_names, *(STYLES[k][0] for k in keys)]
+    names = ["Market", *m.sector_names, *(styles[k][0] for k in keys)]
     kinds = ["market", *["sector"] * len(m.sector_names), *["style"] * len(keys)]
     return Model(spec, m, names, kinds, at, x, size, ok, out, sure, left, said, int(begin[0]))
 

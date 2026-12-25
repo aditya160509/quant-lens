@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { API_BASE_URL } from "@/lib/apiBase";
@@ -42,3 +43,21 @@ export const useFiles = () => useQuery({ queryKey: ["factors", "files"], queryFn
 
 /** Which saved factor Test is about. Kept beside its settings, so that saving is not a change to run again. */
 export const useOwn = create<{ id: string; set: (id: string) => void }>()(persist((set) => ({ id: "", set: (id) => set({ id }) }), { name: "factors-own", storage: createJSONStorage(() => localStorage) }));
+
+/** Keeps a hidden factor by name. It is then among the factors of every page, and a symbol in Studio and Portfolio. */
+export function useKeep(r: FeatureResult) {
+  const cache = useQueryClient();
+  return async (factor: number, name: string) => {
+    try {
+      const got = await ask<{ key: string; name: string }>("POST", "/hidden", { payload: (metaOf(r) as Meta & { run: { payload: Payload } }).run.payload, factor, name });
+      await cache.invalidateQueries({ queryKey: ["factors"] });
+      toast.success(`${got.name} is kept. Find it by name among the factors`);
+    } catch (e) { toast.error((e as Error).message); }
+  };
+}
+
+/** Keeps a file of scores or of one factor's returns, and says how it was read. */
+export function sendFile(file: File) {
+  const body = new FormData(); body.append("file", file);
+  return ask<ScoreFile>("POST", "/files", body);
+}

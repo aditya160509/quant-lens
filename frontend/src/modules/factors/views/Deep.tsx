@@ -22,7 +22,7 @@ type Years = { best: [number, number]; worst: [number, number]; up: number; of: 
 export function YearsView({ rows, result }: ViewProps) {
   const d = found<Years>(result, "fl_years");
   return <Card result={result} card="fl_years">{() => d ? <><Leads items={[[s1(d.best[1]), `Best, ${d.best[0]}`, tone(d.best[1])], [s1(d.worst[1]), `Worst, ${d.worst[0]}`, tone(d.worst[1])], [`${d.up} of ${d.of}`, "Years above zero"]]} />
-    <Bars height={240} signed format={p0} labelled={(y) => rows.length <= 24 || Number(y) % (rows.length > 60 ? 20 : 5) === 0} bars={rows.map((r) => ({ label: String(r.year), value: Number(r.made), detail: [["When", String(r.kind)]] }))} /></> : null}</Card>;
+    <Bars height={240} signed format={p0} labelled={(y) => rows.length <= 24 || Number(y) % (rows.length > 60 ? 20 : 5) === 0} bars={rows.map((r) => ({ label: String(r.year), value: Number(r.made), detail: r.kind ? [["When", String(r.kind)]] : [] }))} /></> : null}</Card>;
 }
 
 export function CostsView({ rows, result }: ViewProps) {

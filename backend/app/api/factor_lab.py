@@ -14,7 +14,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app.services.factor_lab import pages, send
-from app.services.factor_lab.core import build, ideas, library, market, published
+from app.services.factor_lab.core import build, ideas, library, market, mine, published
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
 from app.services.studio.jobs import JobStore
 from app.services.studio_v3.core import formula as studio_formula
@@ -61,6 +61,7 @@ async def factors(q: str = Query("", max_length=80), where: str = Query("usa", p
     def look() -> list[dict[str, Any]]:
         usable = set(pages.Ctx("now", {}).usable)
         rows = [{"key": k, "name": f.name, "theme": f.theme, "paper": published.short(f.paper, f.year), "ours": True, "ready": k in usable} for k, f in library.ALL.items()] if where == "usa" else []
+        rows += [{**x, "paper": "Yours", "ours": False, "ready": True} for x in mine.listing()] if where == "usa" else []
         for k in published.factors(where):
             a = pages.about(k)
             rows.append({"key": k, "name": a["name"], "theme": a["theme"], "paper": published.short(a["paper"], a["year"]), "ours": False, "ready": True})
@@ -219,6 +220,12 @@ async def upload(file: UploadFile) -> dict[str, Any]:
     return await _do(keep)
 
 
+@router.delete("/files/{fid}")
+async def drop_file(fid: str) -> dict[str, str]:
+    await _do(ideas.drop_file, fid)
+    return {"status": "ok"}
+
+
 @router.get("/formula")
 def words() -> dict[str, Any]:
     """The words of Studio's language, for the formula field."""
@@ -244,6 +251,26 @@ async def set_alerts(body: Lines) -> dict[str, Any]:
     from app.services.factor_lab.pages import watch
 
     return {"rules": await _do(lambda: ideas.kv("alerts", watch.checked(body.rules)))}
+
+
+class Found(BaseModel):
+    payload: dict[str, Any] = {}
+    factor: int = Field(ge=1, le=30)
+    name: str = Field("", max_length=80)
+
+
+@router.post("/hidden")
+async def keep_hidden(body: Found) -> dict[str, str]:
+    """Keep a hidden factor, to be used like a named one on every page and in the other labs."""
+    from app.services.factor_lab.pages import unnamed
+
+    return await _do(lambda: unnamed.keep(pages.Ctx("hidden", body.payload), body.factor - 1, body.name))
+
+
+@router.delete("/hidden/{key}")
+async def drop_hidden(key: str) -> dict[str, str]:
+    await _do(mine.drop, key)
+    return {"status": "ok"}
 
 
 class Send(BaseModel):

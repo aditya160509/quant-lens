@@ -22,8 +22,16 @@ def _all(stamp: tuple) -> dict[str, tuple[str, str]]:
 
 
 def known() -> dict[str, tuple[str, str]]:
-    """Each symbol with the factor's key and its name."""
-    return _all(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())))
+    """Each symbol with the factor's key and its name. The reader's own come first, under their names."""
+    from . import mine
+
+    own: dict[str, tuple[str, str]] = {}
+    for x in mine.listing():
+        slug = MARK + (re.sub(r"[^A-Z0-9]+", "_", x["name"].upper()).strip("_") or x["key"].split(":")[1].upper())
+        while slug in own:
+            slug += "_2"
+        own[slug] = (x["key"], x["name"])
+    return own | _all(tuple(sorted((k, v.get("downloaded", "")) for k, v in published.log().items())))
 
 
 def matching(text: str) -> list[dict[str, str]]:
@@ -45,5 +53,7 @@ def line(ref: str) -> pd.Series:
         r, dates = b.side(), b.dates
     else:
         s = published.series(got[0])
+        if s.per_year != 252:
+            raise ValueError(f"{s.name} is by month, so it has no daily line")
         r, dates = s.r, s.dates
     return pd.Series(np.cumprod(1 + np.nan_to_num(r)) * 100, dates)

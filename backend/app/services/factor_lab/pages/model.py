@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ..core import hidden as H
+from ..core import mine
 from ..core import risk_model as R
 from ..core.market import label
 from ..core.risk_model import Spec
@@ -34,7 +35,7 @@ from .bets import subject
 YEAR = 252
 INPUTS["risk"] = (
     inp("What", "portfolio_id", "Portfolio", "", kind="text"), inp("What", "list", "Or tickers", "", kind="text", help="AAPL 40, MSFT 60"),
-    inp("Model", "styles", "Styles", "", kind="text", help="Which styles stand beside the market and the sectors. Empty is all that can be built here"), inp("Model", "most", "Only the names that trade most", 0, 0, 5000, 50, help="0 for all"), inp("Model", "dollars", "Least traded a day", 1.0, 0, 1000, 0.5, unit="$M"),
+    inp("Model", "styles", "Styles", "", kind="text", help="Which styles stand beside the market and the sectors. Empty is all that can be built here. A factor of your own, or a published daily one, stands beside them"), inp("Model", "most", "Only the names that trade most", 0, 0, 5000, 50, help="0 for all"), inp("Model", "dollars", "Least traded a day", 1.0, 0, 1000, 0.5, unit="$M"),
     inp("Model", "weight", "Names weigh by", "root", kind="choice", choices=(("root", "Root of size"), ("equal", "Equally")), help="Large names move less by themselves, so they say more about the factors"),
     inp("Memory", "swing", "Swings, half-life", 84, 5, 504, 1, unit="days"), inp("Memory", "link", "Links, half-life", 252, 21, 1260, 21, unit="days", help="Links change slower than swings, so more days are used"), inp("Memory", "own", "Own risk, half-life", 84, 10, 504, 1, unit="days"), inp("Memory", "lags", "Days a return spills into", 2, 0, 10, 1),
     inp("Corrections", "regime", "When all swings change together", True, kind="switch"), inp("Corrections", "mixes", "For mixes an optimiser picked", True, kind="switch"),
@@ -47,8 +48,9 @@ def spec(c: Ctx) -> Spec:
     if "styles" not in p:
         return Spec()
     named = {v[0].lower(): k for k, v in R.STYLES.items()}
+    named |= {x["name"].lower(): x["key"] for x in mine.listing()}  # the reader's own go by name too
     keys = tuple(named.get(x.strip().lower(), x.strip()) for x in p["styles"].split(",") if x.strip())
-    if bad := [k for k in keys if k not in R.STYLES]:
+    if bad := [k for k in keys if k not in R.STYLES and ":" not in k]:
         raise ValueError(f"No style called “{bad[0]}”")
     return Spec(keys, p["most"], p["dollars"] * 1e6, p["weight"], p["swing"], p["link"], p["own"], p["lags"], p["regime"], p["mixes"])
 

@@ -124,3 +124,5 @@
 .fa-dot { width: 8px; height: 8px; border-radius: 50%; }
 .fa-part:not(:has(button, input, select)) { padding-inline-end: 10px; }
 .fa-inline select { width: auto; }
+.fa-tall { max-height: 640px; overflow: auto; overscroll-behavior: contain; }
+.fa-bring { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line-2); }

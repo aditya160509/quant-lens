@@ -147,6 +147,10 @@ def factors(where: str = "usa") -> list[str]:
 
 def series(key: str) -> Series:
     group, _, column = key.partition(":")
+    if group in ("file", "hidden"):  # the reader's own
+        from . import mine
+
+        return mine.series(key)
     if group not in SETS:
         raise KeyError(f"No factor called {key}")
     if (t := table(group)) is None:

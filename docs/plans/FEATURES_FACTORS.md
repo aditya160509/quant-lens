@@ -53,21 +53,21 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Area | Items | Top | Done | Partly | Dropped, blocked or later |
 |---|---|---|---|---|---|
 | Fix first | 32 | 4 | 8 | 0 | 24 |
-| Data | 19 | 3 | 12 | 3 | 0 |
+| Data | 19 | 3 | 13 | 3 | 0 |
 | Overview | 15 | 3 | 14 | 1 | 0 |
 | Library | 22 | 6 | 21 | 1 | 0 |
 | Test | 25 | 6 | 22 | 3 | 0 |
 | Exposure | 25 | 8 | 24 | 1 | 0 |
 | Risk model | 17 | 6 | 14 | 3 | 0 |
-| Hidden factors (PCA) | 20 | 4 | 6 | 7 | 0 |
+| Hidden factors (PCA) | 20 | 4 | 19 | 1 | 0 |
 | Combine | 12 | 2 | 12 | 0 | 0 |
 | Crowding | 9 | 1 | 8 | 0 | 0 |
 | Every page | 16 | 4 | 3 | 2 | 0 |
 | Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
 | Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
-| **Total** | 235 | 47 | 144 | 21 | 36 |
+| **Total** | 235 | 47 | 158 | 15 | 36 |
 
-199 to build: 144 done, 21 partly, 34 not started.
+199 to build: 158 done, 15 partly, 26 not started.
 
 ## Order of work
 
@@ -137,7 +137,7 @@ What each factor can honestly be built from. The build machine has prices for 12
 - [x] FA-47 `[prices]` Names that stopped trading are kept to their last day. Until the file has them, every result says how many names it is missing in kind: today none has left
 - [x] FA-48 `[prices]` Guard against bad prints: a move of more than 8 times next to its neighbour, a price that has not changed for 15 days, a factor that moves more than 10% in a day with the names that did it (Factor Watch's rules)
 - [ ] FA-49 `[prices]` Which names count: size, price and dollar volume floors, countries, sectors, any saved universe from the Screener, or a list
-- [ ] FA-50 `[built]` Upload: a factor's returns, or a score by name and date, in CSV or Excel, with columns recognised and problems listed row by row
+- [x] FA-50 `[built]` Upload: a factor's returns, or a score by name and date, in CSV or Excel, with columns recognised and problems listed row by row
 - [x] FA-51 `[files]` Rights: the French library states no licence and names CRSP, so its numbers are read from the reader's own download and not shipped with the product
 
 ## Overview: what factors are doing now
@@ -273,26 +273,26 @@ Question: how much could it move, and is the forecast any good? Chart: forecast 
 
 Question: what moves these names that nobody named? Chart: strength of each hidden factor against the fair noise line. Any set of names; the reader's portfolio by default.
 
-- [ ] FA-156 **Top** `[built]` Strength of each factor with both noise lines, the count each rule gives (fair line, textbook line, Bai and Ng, Ahn and Horenstein, Onatski), and the one used. **Partly**: without Onatski
+- [x] FA-156 **Top** `[built]` Strength of each factor with both noise lines, the count each rule gives (fair line, textbook line, Bai and Ng, Ahn and Horenstein, Onatski), and the one used
 - [x] FA-157 **Top** `[built]` What each one is: its strongest names on both sides, the sector or known factor it follows most and how closely, and a plain name offered ("Technology against utilities"). "Component 4" means nothing to people, as users say
 - [x] FA-158 **Top** `[built]` Price of using few: what is lost at 3, 5, 10 or 17 factors on unseen days. Five instead of all costs 0.45 to 1.10 of Sharpe, and past data choose 17 or more ([Schreindorfer 2026](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7697602)). So the count is never set to 5 without a word
-- [ ] FA-159 `[built]` Map of names on any two factors, coloured by sector, sized by how well they are described. **Partly**: not sized by how well described
-- [ ] FA-160 `[built]` Loadings as a grid sorted by sector, with signs held steady from run to run. **Partly**: by sector, not name by name
+- [x] FA-159 `[built]` Map of names on any two factors, coloured by sector, sized by how well they are described
+- [x] FA-160 `[built]` Loadings as a grid sorted by sector, with signs held steady from run to run
 - [x] FA-161 `[built]` Which hold up: the share of resampled histories in which each factor comes back. Beyond the market and one or two more, few do
-- [ ] FA-162 `[built]` Factors matched from one date to another, so a line through time is one factor. **Partly**: compared between dates, not matched one by one
-- [ ] FA-163 `[built]` Turned to be easier to read (varimax, promax), marked as a different picture of the same thing
-- [ ] FA-164 `[built]` Estimate from: plain, shrunk, robust, recent days first; correlation or covariance; daily, weekly, hourly where held
-- [ ] FA-165 `[prices]` By sector first, then across sectors, so a small sector's own factor is not lost (hierarchical PCA)
-- [ ] FA-166 `[prices]` Two kinds that also look at average return: risk-premium PCA, and loadings tied to company figures (IPCA, MIT licence). Kept only if better than plain slopes on unseen days
+- [x] FA-162 `[built]` Factors matched from one date to another, so a line through time is one factor
+- [x] FA-163 `[built]` Turned to be easier to read (varimax, promax), marked as a different picture of the same thing
+- [ ] FA-164 `[built]` Estimate from: plain, shrunk, robust, recent days first; correlation or covariance; daily, weekly, hourly where held. **Partly**: hourly prices are not on this computer and are not read
+- [x] FA-165 `[prices]` By sector first, then across sectors, so a small sector's own factor is not lost (hierarchical PCA)
+- [x] FA-166 `[prices]` Two kinds that also look at average return: risk-premium PCA, and loadings tied to company figures (IPCA, MIT licence). Kept only if better than plain slopes on unseen days
 - [x] FA-167 `[built]` How much one factor rules the market now, against its past. Shown as a description: the tests we read do not show that it calls falls
-- [ ] FA-168 `[built]` Did the structure change: angle to the past, break date, before and after. **Partly**: how far they turned and when; no before and after
+- [x] FA-168 `[built]` Did the structure change: angle to the past, break date, before and after
 - [x] FA-169 **Top** `[built]` What is left of each name after the factors, and which are stretched: distance, days to come half way back, how sure, and expected gain after costs
-- [ ] FA-170 `[built]` One stretched name: its residual with entry, exit and stop lines, every past trade, and the news-free case that it is simply right to have moved
+- [x] FA-170 `[built]` One stretched name: its residual with entry, exit and stop lines, every past trade, and the news-free case that it is simply right to have moved
 - [x] FA-171 `[built]` All of them traded together, on days not seen, after costs, market-neutral, with the count of tries, by year. The well-known version had a Sharpe of 1.44 after costs from 1997 to 2007, most of it before 2003 ([Avellaneda and Lee](https://math.nyu.edu/inmemoriam/avellaneda/AvellanedaLeeStatArb20090616.pdf)); the page starts from that
-- [ ] FA-172 `[built]` Leftover links: pairs and groups that still move together, and when they began. **Partly**: pairs, without when they began
-- [ ] FA-173 `[built]` Any hidden factor used like a named one: in Exposure, Risk model, Studio and Portfolio
-- [ ] FA-174 `[built]` Hidden against named: how much of each hidden factor the known ones explain, and the reverse. **Partly**: one way only
-- [ ] FA-175 `[prices]` Not only shares: funds, rates, currencies, commodities and crypto, each scaled to its own swings, with raw futures marked as such, and pairs not held (USDTRY, USDCNH) listed as missing
+- [x] FA-172 `[built]` Leftover links: pairs and groups that still move together, and when they began
+- [x] FA-173 `[built]` Any hidden factor used like a named one: in Exposure, Risk model, Studio and Portfolio
+- [x] FA-174 `[built]` Hidden against named: how much of each hidden factor the known ones explain, and the reverse
+- [x] FA-175 `[prices]` Not only shares: funds, rates, currencies, commodities and crypto, each scaled to its own swings, with raw futures marked as such, and pairs not held (USDTRY, USDCNH) listed as missing
 
 ## Combine: put factors together, and decide when
 

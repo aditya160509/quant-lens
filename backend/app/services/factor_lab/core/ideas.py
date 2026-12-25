@@ -257,6 +257,13 @@ def file(fid: str) -> pd.DataFrame:
     return _file(fid)
 
 
+def drop_file(fid: str) -> None:
+    with db() as con:
+        if not con.execute("DELETE FROM files WHERE id = ?", (fid,)).rowcount:
+            raise KeyError("That file is not kept here")
+    _file.cache_clear()
+
+
 def files() -> list[dict[str, Any]]:
     with db() as con:
         rows = con.execute("SELECT * FROM files ORDER BY at DESC").fetchall()

@@ -268,7 +268,7 @@ def test_every_card_answers(client):
             for k, rows in tables.items():
                 assert k in ("f_news", "f_alerts", "fl_changed", "fl_jumps", "fl_failed", "fl_twin_why") or (rows and not set(fields[k]) - set(rows[0])), (k, set(fields[k]) - set(rows[0]))
     # a published factor has no names here, and says so
-    assert "published by" in m["refused"]["fl_names"] and "fl_record" in m["detail"]
+    assert "not one this app builds" in m["refused"]["fl_names"] and "fl_record" in m["detail"]
 
 
 def test_settings_change_the_answer(client):
@@ -420,8 +420,9 @@ def test_hidden_page_answers(client):
         if now["status"] in ("completed", "failed"):
             break
         time.sleep(0.1)
+    assert now["status"] == "completed", now.get("error")
     r = now["result"]
-    assert now["status"] == "completed" and r["meta"]["refused"] == {} and r["meta"]["detail"]["fh_strength"]["fair"] == 1  # the made world has a market and nothing else
+    assert now["status"] == "completed" and set(r["meta"]["refused"]) <= {"fh_priced", "fh_groups", "fh_named"} and r["meta"]["detail"]["fh_strength"]["fair"] == 1  # the made world has a market and nothing else
     assert r["tables"]["fh_what"][0]["name"] == "The market" and "stand above noise" in r["meta"]["headline"]
 
 
@@ -1019,3 +1020,114 @@ def test_nothing_left_by_the_others():
     assert unexplained(y[:, :1] + 0.002, x)["luck"] == pytest.approx(one.pvalues[0], abs=1e-9)
     nothing = [unexplained(x @ g.normal(size=(3, 5)) + g.normal(0, 0.02, (400, 5)), x)["luck"] < 0.05 for _ in range(400)]
     assert 0.025 < np.mean(nothing) < 0.08 and unexplained(y + 0.004, x)["luck"] < 0.05
+
+
+# --- hidden factors, further -----------------------------------------------------
+
+
+def _planted(seed=0, days=600, names=90):
+    g = np.random.default_rng(seed)
+    b = np.column_stack([np.ones(names), *(np.where(np.arange(names) // 30 == i, 1.0, 0.0) for i in range(2))])
+    return 0.01 * (g.normal(size=(days, 3)) @ (b * [1.2, 1.5, 1.3]).T + g.normal(size=(days, names))), b
+
+
+def test_every_rule_counts_planted_factors():
+    from app.services.factor_lab.core import hidden as H
+
+    r, _ = _planted()
+    n = H.count(H.fit(r))
+    assert (n.fair, n.textbook, n.bai_ng, n.onatski) == (3, 3, 3, 3)
+    noise = [H.onatski(H.fit(np.random.default_rng(s).normal(size=(400, 80))).value, 20) for s in range(20)]
+    assert np.mean([x == 0 for x in noise]) >= 0.8
+    for how in ("robust", "recent", "shrunk"):
+        m = H.fit(r, how, half=200)
+        assert H.angle(m.vector[:, :3], H.fit(r).vector[:, :3]) < 0.1 and (m.weight is None or m.weight.mean() == pytest.approx(1))
+    wild = r.copy()
+    wild[5, 3] = 5.0
+    assert H.angle(H.fit(wild, "robust").vector[:, :3], H.fit(r).vector[:, :3]) < 0.03 < H.angle(H.fit(wild, scale="covariance").vector[:, :3], H.fit(r).vector[:, :3])
+
+
+def test_turning_and_matching_keep_the_same_factors():
+    from app.services.factor_lab.core import hidden as H
+
+    r, _ = _planted()
+    m = H.fit(r)
+    x = H.turned(m.loads[:, :3], "varimax")
+    assert (x**2).sum(1) == pytest.approx((m.loads[:, :3] ** 2).sum(1)) and H.angle(np.linalg.qr(x)[0], m.vector[:, :3]) < 1e-6
+    assert (np.abs(x) > 0.3).sum() <= (np.abs(m.loads[:, :3]) > 0.3).sum()
+    turned = H.Model(m.value, m.vector * -1, m.x, m.swing)
+    assert (H.steady(turned, m).vector[:, :3] * m.vector[:, :3]).sum(0) == pytest.approx(np.ones(3))
+    col, link = H.paired(m.vector[:, [2, 0, 1]], m.vector[:, :3])
+    assert col.tolist() == [1, 2, 0] and link == pytest.approx(np.ones(3))
+    r2 = r.copy()
+    r2[:300, 60:] += 0.01 * 1.5 * np.random.default_rng(5).normal(size=(300, 1))  # a third group's factor that ends
+    t = H.trace(r2, 3, 200)
+    assert np.isfinite(t.value).all() and t.alike[:, 0].min() > 0.95 and list(t.at)[-1] == 599
+    late = r.copy()
+    late[:350] = 0.01 * np.random.default_rng(6).normal(size=(350, 90)) + 0.01 * np.random.default_rng(7).normal(size=(350, 1))
+    assert np.isnan(H.trace(late, 3, 150).value[0]).sum() == 2  # only the market was there before
+    at, real = H.began(np.r_[np.random.default_rng(1).normal(0, 1, 300), np.random.default_rng(2).normal(1, 1, 200)])
+    assert real and abs(at - 300) < 25 and not H.began(np.random.default_rng(3).normal(size=500))[1]
+
+
+def test_sectors_first_finds_a_small_ones_factor():
+    from app.services.factor_lab.core import hidden as H
+
+    g = np.random.default_rng(2)
+    group = np.repeat([0, 1, 2], [60, 50, 4])
+    f = g.normal(size=(500, 3))
+    r = 0.01 * (g.normal(size=(500, 1)) + f[:, group] * 0.9 + g.normal(size=(500, 114)))
+    m = H.fit(r)
+    tall, own = H.by_group(m, group, 4)
+    line = m.x[:, group == 2] @ own[2]
+    seen = lambda x: 1 - (line - x @ np.linalg.lstsq(x, line, rcond=None)[0]).var() / line.var()
+    assert sorted(own) == [0, 1, 2] and seen(m.x @ tall.vector) > 0.8
+
+
+def test_loads_tied_to_figures_are_found():
+    from app.services.factor_lab.core import hidden as H
+
+    g = np.random.default_rng(4)
+    true = np.linalg.qr(g.normal(size=(6, 2)))[0]
+    w, x = [], []
+    for _ in range(240):
+        z = np.column_stack([np.ones(300), g.normal(size=(300, 5))])
+        r = z @ true @ (g.normal([0.6, 0.2], 1) * 0.03) + g.normal(0, 0.08, 300)
+        w.append(z.T @ z / 300)
+        x.append(z.T @ r / 300)
+    w, x = np.array(w), np.array(x)
+    assert np.linalg.svd(H.ipca(w, x, 2).T @ true, compute_uv=False).min() > 0.98
+    got = H.priced(w, x, 2, 120)
+    assert all(np.isnan(v[:120]).all() and np.isfinite(v[120:]).all() for v in got.values())
+    later = x.copy()
+    later[200:] *= -3
+    assert all(np.allclose(H.priced(w, later, 2, 120)[k][120:192], v[120:192]) for k, v in got.items())  # nothing from later months
+
+
+def test_a_factor_of_the_readers_own(client, world, monkeypatch):
+    from app.services.factor_lab.core import ideas, mine, published, symbols
+
+    ask = lambda card, **o: client.post(f"{BASE}/ask/{card}", json={"page": "hidden", "payload": {"many": 60, "days": 252}, "options": o}).json()
+    for card in ("fh_loads", "fh_lines", "fh_change", "fh_one", "fh_kinds"):
+        got = ask(card)
+        assert "tables" in got and all(got["tables"].values()), (card, got)
+    with pytest.raises(AssertionError):
+        assert "tables" in ask("fh_one", name="NOBODY")
+    kept = client.post(f"{BASE}/hidden", json={"payload": {"many": 60, "days": 252}, "factor": 1, "name": "All together"}).json()
+    s = published.series(kept["key"])
+    average = pd.Series(np.nanmean(np.asarray(world.r), 1), world.dates)
+    assert s.per_year == 252 and len(s.r) > 500 and np.corrcoef(s.r, average[s.dates])[0, 1] > 0.9
+    monkeypatch.setattr(mine.market, "version", lambda: ("cut",))
+    cut = replace(world, **{k: getattr(world, k)[:-40] for k in ("dates", "open", "high", "low", "close", "dollars")})
+    monkeypatch.setattr(mine.market, "market", lambda which="share": cut)
+    again = published.series(kept["key"])
+    both = pd.concat([pd.Series(s.r, s.dates), pd.Series(again.r, again.dates)], axis=1, join="inner")
+    assert len(both) > 400 and both.corr().iloc[0, 1] > 0.9
+    text = "date,return\n" + "\n".join(f"{d.date()},{x}" for d, x in zip(pd.bdate_range("2020-01-01", periods=300), np.random.default_rng(1).normal(0, 0.01, 300), strict=True))
+    file = client.post(f"{BASE}/files", files={"file": ("mine.csv", text)}).json()
+    f = published.series(f"file:{file['id']}")
+    assert f.name == "mine" and len(f.r) == 300 and f.per_year == 252 and {"F:ALL_TOGETHER", "F:MINE"} <= set(symbols.known())
+    names = [x["name"] for x in client.get(f"{BASE}/factors").json()["factors"]]
+    assert {"All together", "mine"} <= set(names)
+    assert client.delete(f"{BASE}/files/{file['id']}").json()["status"] == "ok" and not ideas.files() and client.delete(f"{BASE}/files/nothing").status_code == 404
+    assert client.delete(f"{BASE}/hidden/{kept['key']}").json()["status"] == "ok" and not ideas.kv("hidden")

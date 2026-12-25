@@ -40,7 +40,7 @@ def years(c: Ctx, o: dict) -> Answer:
     a = Answer()
     r, dates, _, sample, year, is_published = _of(c)
     y = pd.Series(np.nan_to_num(r), dates).groupby(dates.year).apply(lambda q: (1 + q).prod() - 1)
-    a.tables["fl_years"] = [{"year": str(i), "made": float(v), "kind": "In its paper's years" if sample[0] and sample[0] <= i <= sample[1] else "Since it was published" if i > year else "Between"} for i, v in y.items()]
+    a.tables["fl_years"] = [{"year": str(i), "made": float(v), "kind": "" if c.own_line else "In its paper's years" if sample[0] and sample[0] <= i <= sample[1] else "Since it was published" if i > year else "Between"} for i, v in y.items()]
     whole = y.iloc[1:-1] if len(y) > 4 else y
     a.detail = {"best": [int(whole.idxmax()), float(whole.max())], "worst": [int(whole.idxmin()), float(whole.min())], "up": int((y > 0).sum()), "of": len(y), "published": is_published, "from": str(dates[0].date()), "to": str(dates[-1].date())}
     return a

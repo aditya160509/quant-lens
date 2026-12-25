@@ -120,7 +120,7 @@ def growth_of(c: Ctx, o: dict) -> Answer:
     at = dated(t.index, 1400)
     a.tables["fl_growth"] = [{"date": str(d.date()), **{k: float(row[k]) if k in row and np.isfinite(row[k]) else None for k in ("published", "built", "net")}} for d, row in zip(t.index[at], t.iloc[at].to_dict("records"), strict=True)]
     f = record.figures(lead.to_numpy(), per if "published" in parts else 252)
-    a.detail = {"sample": list(sample) if sample[0] else None, "year": year, "from": str(lead.index[0].date()), "to": str(lead.index[-1].date()), "source": c.series.source if is_published else "Built here", "downloaded": c.series.downloaded if is_published else "", **{k: f[k] for k in ("yearly", "sharpe", "fall", "wait", "volatility")}}
+    a.detail = {"sample": list(sample) if sample[0] else None, "year": None if c.own_line else year, "from": str(lead.index[0].date()), "to": str(lead.index[-1].date()), "source": c.series.source if is_published else "Built here", "downloaded": c.series.downloaded if is_published else "", **{k: f[k] for k in ("yearly", "sharpe", "fall", "wait", "volatility")}}
     return a
 
 
@@ -134,7 +134,7 @@ def then_and_now(c: Ctx, o: dict) -> Answer:
     cuts = [("All", np.ones(len(y), bool))]
     if sample[0]:
         cuts += [(f"In its paper's years, {max(sample[0], y[0])} to {sample[1]}", (y >= sample[0]) & (y <= sample[1])), (f"After them, to {year}", (y > sample[1]) & (y <= year))]
-    cuts += [(f"Since it was published, {year}", y > year), ("Since 2005", y >= 2005), ("Last 10 years", y > y[-1] - 10), ("Last 3 years", y > y[-1] - 3)]
+    cuts += [*([] if c.own_line else [(f"Since it was published, {year}", y > year)]), ("Since 2005", y >= 2005), ("Last 10 years", y > y[-1] - 10), ("Last 3 years", y > y[-1] - 3)]
     try:
         b = c.built if c.key in library.ALL else None
         traded = float(b.traded[1:, [0, -1]].sum(1).mean() * len(b.starts) / (len(b.dates) / 252)) if b is not None else None
@@ -150,7 +150,9 @@ def then_and_now(c: Ctx, o: dict) -> Answer:
     by = {x["period"].split(",")[0]: x for x in rows}
     now, then = by.get("Since it was published"), by.get("In its paper's years")
     sentence = c.name
-    if now:
+    if c.own_line:
+        sentence = f"{c.name} made {rows[0]['yearly']:.1%} a year from {dates[0].year}, {'and that could be luck' if (rows[0]['luck'] or 1) > 0.05 else 'more than luck explains'}"
+    elif now:
         sure = "and that could be luck" if (now["luck"] or 1) > 0.05 else "more than luck explains"
         sentence = f"{c.name} made {now['yearly']:.1%} a year since it was published" + (f", against {then['yearly']:.1%} in its paper's years" if then else "") + f", {sure}"
     a.detail = {"sentence": sentence, "traded": traded, "published": is_published, "source": c.series.source if is_published else "Built here"}

@@ -18,7 +18,7 @@ const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: u
 /** The range of an estimate says whether it can be told from nothing. */
 const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 
-type Growth = { downloaded: string; sample: [number, number] | null; year: number; from: string; to: string; source: string; yearly: number; sharpe: number; fall: number; wait: number; volatility: number };
+type Growth = { downloaded: string; sample: [number, number] | null; year: number | null; from: string; to: string; source: string; yearly: number; sharpe: number; fall: number; wait: number; volatility: number };
 export function GrowthView({ rows, result }: ViewProps) {
   const [o, set] = useOptions("fl_growth", result), d = found<Growth>(result, "fl_growth"), has = (k: string) => rows.some((r) => r[k] !== null && r[k] !== undefined);
   return <Card result={result} card="fl_growth">{() => d ? <>

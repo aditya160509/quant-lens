@@ -90,7 +90,7 @@ class Ctx:
     def built(self) -> Built:
         """The page's factor, made from the names on this machine."""
         if self.key not in library.ALL:
-            raise ValueError(f"{self.name} is published by {self.series.source} and is not one this app builds itself. Pick one of ours to see its names and groups")
+            raise ValueError(f"{self.name} is not one this app builds itself. Pick one of ours to see its names and groups")
         if self.key not in self.usable:
             raise ValueError("This factor needs company figures, which are not on this computer yet")
         return build.one(self.key, self.recipe)
@@ -103,6 +103,11 @@ class Ctx:
                 raise ValueError("Nobody publishes this one, or the factor files are not on this computer")
             return s
         return published.series(self.key)
+
+    @property
+    def own_line(self) -> bool:
+        """A line the reader brought or kept: it has no paper and no year of publication."""
+        return self.key.startswith(("file:", "hidden:"))
 
     @property
     def indian(self) -> bool:

@@ -104,6 +104,8 @@ HERE = ("small", "cheap", "gross_profit", "slow_assets", "mom_12", "low_vol")
 def line_of(c: Ctx, key: str) -> published.Series:
     """A published factor, or one built here: `ours:` both sides, `long:` only what it buys, against the average name."""
     kind, _, k = key.partition(":")
+    if key in library.ALL:
+        kind, k = "ours", key
     if kind not in ("ours", "long"):
         return published.series(key)
     b, f = B.one(k, B.Recipe()), library.ALL[k]
@@ -116,7 +118,7 @@ def factors(c: Ctx) -> list[str]:
     if c.p["model"] == "own":
         keys = [k.strip() for k in c.p["factors"].split(",") if k.strip()]
         for k in keys:
-            published.series(k)  # says which one is not known
+            line_of(c, k)  # says which one is not known
         if not 1 <= len(keys) <= 15:
             raise ValueError("Give one to fifteen factors")
         return keys

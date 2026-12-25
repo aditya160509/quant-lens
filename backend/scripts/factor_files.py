@@ -1,4 +1,4 @@
-"""Published factor returns, macro series and short interest from their own sites: `.venv/bin/python scripts/factor_files.py [french aqr q5 jkp osap india invespar macro shorts names world]`.
+"""Published factor returns, macro series and short interest from their own sites: `.venv/bin/python scripts/factor_files.py [french aqr q5 jkp osap india invespar macro assets shorts names world]`.
 
 Each download is kept as it came under backend/data/factor_files/raw/<set>/<day>/, because the publishers change the past: a dollar in the French value factor from 1926 to 2005 is $25 in one file and $40 in a later one.
 What the app reads is written next to it, one tidy parquet for each set, and what a new download changed about the past goes to changes.json. The rights stay with the publishers: the files are for the machine that fetched them and are not shipped."""
@@ -26,6 +26,8 @@ TODAY = date.today().isoformat()
 FRENCH = {"ff5": "F-F_Research_Data_5_Factors_2x3_daily", "ff3": "F-F_Research_Data_Factors_daily", "momentum": "F-F_Momentum_Factor_daily", "short_reversal": "F-F_ST_Reversal_Factor_daily", "long_reversal": "F-F_LT_Reversal_Factor_daily", "industries": "12_Industry_Portfolios_daily"}
 AQR = {"QMJ": "Quality-Minus-Junk-Factors-Daily", "BAB": "Betting-Against-Beta-Equity-Factors-Daily", "HML Devil": "The-Devil-in-HMLs-Details-Factors-Daily"}
 MACRO = ["VIXCLS", "DGS3MO", "DGS2", "DGS10", "T10YIE", "BAMLH0A0HYM2", "BAA10Y", "DCOILWTICO", "DTWEXBGS", "FEDFUNDS", "CPIAUCSL", "INDPRO", "UNRATE", "USREC"]
+
+ASSETS = ["DGS2", "DGS10", "DGS30", "BAMLH0A0HYM2", "DCOILWTICO", "DCOILBRENTEU", "DHHNGSP", "DEXUSEU", "DEXUSUK", "DEXUSAL", "DEXUSNZ", "DEXJPUS", "DEXSZUS", "DEXCAUS", "DEXSDUS", "DEXNOUS", "DEXMXUS", "DEXBZUS", "DEXSFUS", "DEXINUS", "DEXKOUS", "DEXCHUS", "DEXSIUS", "CBBTCUSD", "CBETHUSD"]
 
 
 def get(url: str, name: str, group: str) -> bytes:
@@ -249,12 +251,21 @@ def india() -> list[str]:
     return [keep("india", t.apply(pd.to_numeric, errors="coerce") / 100)]
 
 
-def macro() -> list[str]:
+def fred(codes: list[str], group: str) -> pd.DataFrame:
     parts = []
-    for code in MACRO:
-        t = pd.read_csv(io.BytesIO(get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}", f"{code}.csv", "macro")), index_col=0, parse_dates=True)
+    for code in codes:
+        t = pd.read_csv(io.BytesIO(get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}", f"{code}.csv", group)), index_col=0, parse_dates=True)
         parts.append(pd.to_numeric(t.iloc[:, 0], errors="coerce").rename(code.lower()))
-    got = pd.concat(parts, axis=1, sort=True)
+    return pd.concat(parts, axis=1, sort=True)
+
+
+def assets() -> list[str]:
+    """Rates, currencies, oil, gas and crypto by day from FRED, for finding what moves them together."""
+    return [keep("assets", fred(ASSETS, "assets"))]
+
+
+def macro() -> list[str]:
+    got = fred(MACRO, "macro")
     cache = DATA / "parquet_cache"
     cache.mkdir(parents=True, exist_ok=True)
     got.rename_axis("Date").reset_index().to_parquet(cache / "macro_fred.parquet", index=False)  # where the older labs look
@@ -293,7 +304,7 @@ def names() -> list[str]:
     return [f"names: {len(rows)}"]
 
 
-SETS: dict[str, Callable[[], list[str]]] = {"french": french, "aqr": aqr, "q5": q5, "jkp": jkp, "osap": osap, "india": india, "invespar": invespar, "macro": macro, "shorts": shorts, "names": names, "world": world}
+SETS: dict[str, Callable[[], list[str]]] = {"french": french, "aqr": aqr, "q5": q5, "jkp": jkp, "osap": osap, "india": india, "invespar": invespar, "macro": macro, "assets": assets, "shorts": shorts, "names": names, "world": world}
 
 if __name__ == "__main__":
     for want in sys.argv[1:] or SETS:

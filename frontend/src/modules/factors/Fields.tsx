@@ -20,12 +20,12 @@ export function SectorSelect({ value, onChange }: Field) {
   return <select className="input" aria-label="Sector" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}><option value="">All</option>{q.data?.sectors.map((s) => <option key={s} value={s}>{s}</option>)}</select>;
 }
 
-/** Factors of the library, added one at a time. */
-export function FactorList({ field, value, onChange }: Field & { field: { label: string } }) {
+/** Factors added one at a time: those built here, and where a page can use any line, published ones and the reader's own. */
+export function FactorList({ field, value, onChange }: Field & { field: { key: string; label: string } }) {
   const [find, setFind] = useState(false), list = useFactors("usa"), keys = String(value ?? "").split(",").map((k) => k.trim()).filter(Boolean);
   return <div className="fa-parts" role="group" aria-label={field.label}>{keys.map((k) => { const name = list.data?.find((f) => f.key === k)?.name ?? k; return <span key={k} className="fa-part"><span>{name}</span><button type="button" aria-label={`Remove ${name}`} onClick={() => onChange(keys.filter((x) => x !== k).join(", "))}><X size={12} /></button></span>; })}
     <button type="button" className="btn sm ghost" onClick={() => setFind(true)}><Plus size={13} />Factor</button>
-    {find ? <Find current="" onClose={() => setFind(false)} take={(f) => { if (!keys.includes(f.key)) onChange([...keys, f.key].join(", ")); }} /> : null}</div>;
+    {find ? <Find current="" any={field.key === "factors"} onClose={() => setFind(false)} take={(f) => { if (!keys.includes(f.key)) onChange([...keys, f.key].join(", ")); }} /> : null}</div>;
 }
 /** Exposure starts with the portfolio open in Portfolio, or with the market's fund where none is saved. True once there is something to look at. */
 export function useStart(on: boolean, run: FeatureRun) {

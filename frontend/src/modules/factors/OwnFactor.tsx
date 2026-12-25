@@ -9,7 +9,7 @@ import { day } from "@/modules/portfolio/views/parts";
 import type { FeatureRun } from "@/modules/research/ResearchApp";
 import type { InputSpec } from "@/modules/research/types";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
-import { ask, useFactors, useFiles, useIdeas, useOwn, type Idea, type ScoreFile } from "./api";
+import { ask, sendFile, useFactors, useFiles, useIdeas, useOwn, type Idea, type ScoreFile } from "./api";
 import { Find } from "./FactorPick";
 import { SendTo } from "./SendTo";
 
@@ -74,8 +74,8 @@ export function Recipe({ run }: { run: FeatureRun }) {
   const words = useQuery({ queryKey: ["factors", "formula"], enabled: writing || Boolean(formula), staleTime: Infinity, queryFn: () => ask<{ fields: string[]; functions: string[] }>("GET", "/formula") });
   const bring = async (f?: File) => {
     if (!f) return;
-    const body = new FormData(); body.append("file", f); setBusy(true);
-    try { const got = await ask<ScoreFile>("POST", "/files", body); if (got.kind === "returns") throw new Error("This file holds returns, not scores by name. Open it in Library to see its record"); setSaid(got); await qc.invalidateQueries({ queryKey: ["factors", "files"] }); run.setForm((x) => ({ ...x, file: got.id })); } catch (e) { failed(e); } finally { setBusy(false); if (input.current) input.current.value = ""; }
+    setBusy(true);
+    try { const got = await sendFile(f); if (got.kind === "returns") throw new Error(`This file holds returns, not scores by name. It is kept as a factor, ${got.name.replace(/\.[^.]+$/, "")}`); setSaid(got); await qc.invalidateQueries({ queryKey: ["factors", "files"] }); run.setForm((x) => ({ ...x, file: got.id })); } catch (e) { failed(e); } finally { setBusy(false); if (input.current) input.current.value = ""; }
   };
   return <div className="fa-recipe">
     <div className="fa-parts" role="group" aria-label="Made of">
