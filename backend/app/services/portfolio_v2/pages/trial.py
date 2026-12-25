@@ -92,4 +92,4 @@ def whatif(c: Ctx, o: dict) -> Answer:
 
 
 def headline(c: Ctx, detail: dict) -> str:
-    return ""
+    return f"As held, volatility is {c.volatility:.1%} a year"
