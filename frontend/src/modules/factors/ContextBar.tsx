@@ -11,6 +11,7 @@ import { useLayout } from "@/workspace/layout";
 import { metaFor, useFactor } from "./api";
 import { FactorPick, fetchAbout } from "./FactorPick";
 import { SubjectPick, useStart } from "./Fields";
+import { MixPick } from "./MixPick";
 import { ModelTables } from "./ModelTables";
 import { OwnFactor, Recipe } from "./OwnFactor";
 
@@ -38,7 +39,7 @@ export function ContextBar({ feature, run }: { feature: FeatureSpec; run: Featur
       {feature.id === "farisk" ? <ModelTables run={run} /> : null}
       {m ? <span>Prices to {day(m.as_of)}</span> : null}
       {run.stale && !BUSY.has(run.status) ? <button type="button" className="btn sm" onClick={run.run}>Run with the new settings</button> : null}</div>
-    {feature.id === "fatest" ? <Recipe run={run} /> : null}
+    {feature.id === "fatest" ? <Recipe run={run} /> : feature.id === "facombine" ? <div className="fa-recipe"><MixPick run={run} /></div> : null}
     {one && now ? <p className="fa-is">{now.says}{now.formula ? <code>{now.formula}</code> : null}{now.paper ? <span>{now.paper} {now.year}</span> : null}</p> : null}
   </>);
 }

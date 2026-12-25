@@ -21,9 +21,9 @@ export function FactorPick({ now }: { now: About | null }) {
 }
 
 /** Search over the factors. `take` gets the one picked in place of opening its page, and only what is built here is offered then. */
-export function Find({ current, onClose, take }: { current: string; onClose: () => void; take?: (f: Listed) => void }) {
+export function Find({ current, onClose, take, any }: { current: string; onClose: () => void; take?: (f: Listed) => void; /** Published ones too. */ any?: boolean }) {
   const [q, setQ] = useState(""), [at, setAt] = useState(0), [where, setWhere] = useState<"usa" | "india">(current.includes("ind") && current.includes(":") ? "india" : "usa"), list = useRef<HTMLDivElement>(null), go = useOpenFactor(), all = useFactors(where), text = useDeferredValue(q);
-  const rows = useMemo(() => { const words = text.toLowerCase().split(/\s+/).filter(Boolean); return (all.data ?? []).filter((f) => (!take || f.ours) && fits(f, words)); }, [all.data, take, text]);
+  const rows = useMemo(() => { const words = text.toLowerCase().split(/\s+/).filter(Boolean); return (all.data ?? []).filter((f) => (!take || any || f.ours) && fits(f, words)); }, [all.data, any, take, text]);
   useEffect(() => { list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" }); }, [at]);
   const pick = (f?: Listed) => { if (f?.ready) { if (take) take(f); else go(f.key); onClose(); } };
   return (
@@ -31,7 +31,7 @@ export function Find({ current, onClose, take }: { current: string; onClose: () 
       <label><Search size={16} aria-hidden /><input autoFocus aria-label="Search factors" placeholder="Name, theme or author" value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }} onKeyDown={(e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))); }
         if (e.key === "Enter") { e.preventDefault(); pick(rows[at]); }
-      }} />{take ? null : <Pick label="Country" value={where} options={[["usa", "US"], ["india", "India"]]} onChange={(w) => { setWhere(w); setAt(0); }} />}</label>
+      }} />{take && !any ? null : <Pick label="Country" value={where} options={[["usa", "US"], ["india", "India"]]} onChange={(w) => { setWhere(w); setAt(0); }} />}</label>
       <div className="ch-search-list" role="listbox" aria-label="Factors" ref={list}>
         {rows.map((f, i) => (
           <div key={f.key} role="option" aria-selected={i === at} aria-disabled={!f.ready || undefined} onMouseMove={() => setAt(i)}>

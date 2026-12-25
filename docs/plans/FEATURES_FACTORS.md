@@ -1,6 +1,6 @@
 # Factor features
 
-Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Test, Exposure, Risk model and Hidden factors are live at `/factors`; Combine is next.
+Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Test, Exposure, Risk model, Combine and Hidden factors are live at `/factors`.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
 - This is the only Factors tracker. It replaces the November checklist (now in `archive/`), whose open items are all carried over; old ids are in brackets: `H1` to `H41` from the [PCA review](../reviews/product/PCA_V2_PRODUCT_REVIEW.md), `F01` to `F14` from the [Factors review](../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md).
@@ -60,14 +60,14 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Exposure | 25 | 8 | 9 | 6 | 0 |
 | Risk model | 17 | 6 | 14 | 3 | 0 |
 | Hidden factors (PCA) | 20 | 4 | 6 | 7 | 0 |
-| Combine | 12 | 2 | 0 | 0 | 0 |
+| Combine | 12 | 2 | 12 | 0 | 0 |
 | Crowding | 9 | 1 | 4 | 1 | 0 |
 | Every page | 16 | 4 | 2 | 2 | 0 |
 | Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
 | Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
-| **Total** | 235 | 47 | 85 | 41 | 36 |
+| **Total** | 235 | 47 | 97 | 41 | 36 |
 
-199 to build: 85 done, 41 partly, 73 not started.
+199 to build: 97 done, 41 partly, 61 not started.
 
 ## Order of work
 
@@ -298,18 +298,18 @@ Question: what moves these names that nobody named? Chart: strength of each hidd
 
 Question: which mix, and should it change? Chart: the reader's mix against an equal mix that never changes, after costs, on days not seen.
 
-- [ ] FA-176 **Top** `[built]` A mix of factors with fixed weights first: equal, equal risk, least risk, or typed. Everything else has to beat it
-- [ ] FA-177 **Top** `[built]` Each way of timing against that fixed mix: momentum of factors, cheapness, swings, season, economy, all together. Same risk, after costs, with trading a day late, and the chance the lead is luck. The newest review says timing profits are often a fixed tilt, more risk or fitting ([Blitz and Fabozzi 2026](https://pm-research.com/content/iijpormgmt/early/2026/10/28/jpm2026083)), so it is off by default
-- [ ] FA-178 `[built]` Scaling by swings, with and without the leverage it needs
-- [ ] FA-179 `[built]` Regimes: the chance of each state from past days only, returns of each factor in each, the number of separate spells, and how late it calls the turn. One regime engine, from Volatility
-- [ ] FA-180 `[free]` Around events: a factor 6 months before and after rate peaks, recessions or dates the reader enters, each past case, the average, and now laid over it (Piper Sandler)
-- [ ] FA-181 `[free]` Growth and inflation: how each factor did in each corner, with error ranges and the number of spells
-- [ ] FA-182 `[prices]` From factors to holdings: a list of names with the wanted exposure, limits on names, sectors, trading and money, whole shares. Portfolio's engine builds it
-- [ ] FA-183 `[prices]` Long only, 130/30, or neutral, with borrowing cost and what the limit to long-only loses
-- [ ] FA-184 `[prices]` Mix the scores and then pick, or pick for each and then mix: both, and which won
-- [ ] FA-185 `[prices]` Money it can hold: return after impact as the amount grows, the most it can take, days to get out
-- [ ] FA-186 `[prices]` Orders to move from now to the target, as a sheet
-- [ ] FA-187 `[prices]` Send to Portfolio as targets, or to Studio as a strategy
+- [x] FA-176 **Top** `[built]` A mix of factors with fixed weights first: equal, equal risk, least risk, or typed. Everything else has to beat it
+- [x] FA-177 **Top** `[built]` Each way of timing against that fixed mix: momentum of factors, cheapness, swings, season, economy, all together. Same risk, after costs, with trading a day late, and the chance the lead is luck. The newest review says timing profits are often a fixed tilt, more risk or fitting ([Blitz and Fabozzi 2026](https://pm-research.com/content/iijpormgmt/early/2026/10/28/jpm2026083)), so it is off by default
+- [x] FA-178 `[built]` Scaling by swings, with and without the leverage it needs
+- [x] FA-179 `[built]` Regimes: the chance of each state from past days only, returns of each factor in each, the number of separate spells, and how late it calls the turn. One regime engine, from Volatility
+- [x] FA-180 `[free]` Around events: a factor 6 months before and after rate peaks, recessions or dates the reader enters, each past case, the average, and now laid over it (Piper Sandler)
+- [x] FA-181 `[free]` Growth and inflation: how each factor did in each corner, with error ranges and the number of spells
+- [x] FA-182 `[prices]` From factors to holdings: a list of names with the wanted exposure, limits on names, sectors, trading and money, whole shares. Portfolio's engine builds it
+- [x] FA-183 `[prices]` Long only, 130/30, or neutral, with borrowing cost and what the limit to long-only loses
+- [x] FA-184 `[prices]` Mix the scores and then pick, or pick for each and then mix: both, and which won
+- [x] FA-185 `[prices]` Money it can hold: return after impact as the amount grows, the most it can take, days to get out
+- [x] FA-186 `[prices]` Orders to move from now to the target, as a sheet
+- [x] FA-187 `[prices]` Send to Portfolio as targets, or to Studio as a strategy
 
 ## Crowding
 

@@ -238,6 +238,7 @@ class Send(BaseModel):
     to: str = Field(pattern="^(portfolio|screener|studio|research)$")
     name: str = Field("", max_length=80)
     payload: dict[str, Any] = {}
+    mix: bool = False  # the payload is Combine's: its factors, by the ones built here
     count: int = Field(500, ge=1, le=500)
 
 
@@ -247,6 +248,11 @@ async def send_to(body: Send) -> dict[str, Any]:
     name = body.name.strip() or "My factor"
 
     def go() -> dict[str, Any]:
+        if body.mix:
+            from app.services.factor_lab.pages import mixing
+
+            keys, w = mixing.mine(pages.Ctx("combine", body.payload))
+            body.payload = {"parts": ", ".join(f"{k} {v:g}" for k, v in zip(keys, w, strict=True))}
         if body.to == "portfolio":
             return send.to_portfolio(body.payload, name, body.count)
         if body.to == "screener":

@@ -95,7 +95,7 @@ export function Recipe({ run }: { run: FeatureRun }) {
   </div>;
 }
 
-function Weight({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+export function Weight({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   const [typed, setTyped] = useState<string | null>(null), take = (t: string) => { const v = Number(t); setTyped(null); if (t.trim() && Number.isFinite(v) && v !== 0) onChange(v); };
   return <input className="num" inputMode="decimal" aria-label={label} value={typed ?? String(value)} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={(e) => take(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") take(e.currentTarget.value); }} />;
 }

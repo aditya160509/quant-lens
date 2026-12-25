@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { BookOpen, FlaskConical, Layers, LayoutGrid, PieChart, ShieldCheck, Sigma } from "@/kit/icons";
+import { Blend, BookOpen, FlaskConical, Layers, LayoutGrid, PieChart, ShieldCheck, Sigma } from "@/kit/icons";
 import { About, ASK, INSIDE, SETTINGS, usePortfolioCard } from "@/modules/portfolio/card";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
 import type { FeatureLayout, Item } from "@/modules/research/layouts";
@@ -17,11 +17,13 @@ const CATALOG: Record<string, FeatureMeta> = {
   fatest: { name: "Test", slug: "test", icon: FlaskConical, question: "Is my factor real?" },
   faexposure: { name: "Exposure", slug: "exposure", icon: PieChart, question: "Which factors am I betting on, and did they pay?" },
   farisk: { name: "Risk model", slug: "risk", icon: ShieldCheck, question: "How much could it move, and is that right?" },
+  facombine: { name: "Combine", slug: "combine", icon: Blend, question: "Which mix of factors, and should it change?" },
   fahidden: { name: "Hidden factors", slug: "hidden", icon: Sigma, question: "What moves these names that nobody named?" },
   fafactor: { name: "Factor", slug: "factor", icon: Layers, question: "What is this factor, and does it still work?" },
 };
 const page = (id: string): Page => ({ id, label: CATALOG[`fa${id}`].name, icon: CATALOG[`fa${id}`].icon, question: CATALOG[`fa${id}`].question, features: [`fa${id}`] });
 
+const C = group(() => import("./views/Combine") as Promise<Record<string, unknown>>);
 const R = group(() => import("./views/Risk") as Promise<Record<string, unknown>>);
 const T = group(() => import("./views/Test") as Promise<Record<string, unknown>>);
 const N = group(() => import("./views/Now") as Promise<Record<string, unknown>>), L = group(() => import("./views/Library") as Promise<Record<string, unknown>>), F = group(() => import("./views/Factor") as Promise<Record<string, unknown>>), E = group(() => import("./views/Exposure") as Promise<Record<string, unknown>>), H = group(() => import("./views/Hidden") as Promise<Record<string, unknown>>);
@@ -31,14 +33,16 @@ registerViews({
   faGrowth: F.GrowthView, faRecord: F.RecordView, faRecordTable: F.RecordTable, faGroups: F.GroupsView, faSides: F.SidesView, faNames: F.NamesView, faCame: F.CameView, faWays: F.WaysView, faChoice: F.ChoiceView,
   faFading: F.FadingView, faTrading: F.TradingView, faLess: F.LessView, faWhere: F.WhereView, faAdds: F.AddsView, faTwin: F.TwinView, faTwinYears: F.TwinYears, faAlike: F.AlikeView, faThemes: F.ThemesView,
   faStrength: H.StrengthView, faWhat: H.WhatView, faSectors: H.SectorsView, faNamesMap: H.NamesMap, faFew: H.FewView, faGrip: H.GripView, faStretched: H.StretchedView, faTraded: H.TradedView, faTradedYears: H.TradedYears, faLeftPairs: H.LeftPairs,
+  faMix: C.MixView, faFixed: C.FixedView, faMixNow: C.MixNow, faTiming: C.TimingView, faTimingTable: C.TimingTable, faLead: C.LeadView, faTiltNow: C.TiltNow, faScaling: C.ScalingView, faScale: C.ScaleView, faStates: C.StatesView, faChance: C.ChanceView, faSpells: C.SpellsView,
+  faEvents: C.EventsView, faCases: C.CasesView, faEconomy: C.EconomyView, faCorners: C.CornersView, faHold: C.HoldView, faLean: C.LeanView, faModes: C.ModesView, faOrders: C.OrdersView, faOrder: C.OrderView, faOrderTable: C.OrderTable, faMoney: C.MoneyView,
   faRiskNow: R.RiskNow, faRiskRight: R.RiskRight, faRiskCheck: R.RiskCheck, faRiskYears: R.RiskYears, faRiskCrises: R.RiskCrises, faRiskModels: R.RiskModels, faRiskExplains: R.RiskExplains, faRiskSaid: R.RiskSaid, faRiskFactors: R.RiskFactors, faRiskMisses: R.RiskMisses,
   faRiskShock: R.RiskShock, faRiskShockBy: R.RiskShockBy, faRiskPast: R.RiskPast, faRiskBack: R.RiskBack, faRiskDays: R.RiskDays, faRiskAfter: R.RiskAfter, faRiskBudget: R.RiskBudget,
   faVerdict: T.VerdictView, faTestGroups: T.TestGroups, faSteps: T.StepsView, faTestGrowth: T.TestGrowth, faTestYears: T.TestYears, faTestRolling: T.TestRolling, faRandom: T.RandomView, faDayLuck: T.DaysView, faTestAlike: T.TestAlike, faTestAdds: T.TestAdds, faTestBeside: T.BesideView,
   faAgree: T.AgreeView, faAgreeKinds: T.KindsView, faTwoWay: T.TwoView, faTestNames: T.TestNames, faSmooth: T.SmoothView, faMixes: T.MixesView, faMixWeights: T.MixWeights, faMany: T.ManyView, faSince: T.SinceView,
   faExposure: E.ExposureView, faStyles: E.StylesView, faHolds: E.HoldsView, faBoth: E.BothView, faSplit: E.SplitView, faSplitLine: E.SplitLine, faExposureTime: E.ExposureTime, faMacro: E.MacroView,
-}, ["faRiskRight", "faRiskCheck", "faRiskYears", "faRiskCrises", "faRiskExplains", "faRiskSaid", "faRiskAfter", "faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
-registerAlternates({ faRecord: [{ label: "Every figure", view: "faRecordTable" }] });
-Object.assign(INSIDE, { fr_shock: ["moves"], fr_budget: ["budget"], ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
+}, ["faMix", "faTiming", "faLead", "faScale", "faChance", "faEvents", "faOrder", "faMoney", "faRiskRight", "faRiskCheck", "faRiskYears", "faRiskCrises", "faRiskExplains", "faRiskSaid", "faRiskAfter", "faTestGroups", "faTestGrowth", "faTestYears", "faTestRolling", "faRandom", "faDayLuck", "faTestBeside", "faAgree", "faAgreeKinds", "faTwoWay", "faMixWeights", "faSince", "faStrength", "faSectors", "faNamesMap", "faGrip", "faTraded", "faExposure", "faHolds", "faSplitLine", "faExposureTime", "faMacro", "faLinks", "faSeason", "faMap", "faGrowth", "faRecord", "faGroups", "faSides", "faWays", "faFading", "faTrading", "faWhere", "faAdds", "faTwin", "faTwinYears"]);
+registerAlternates({ faTiming: [{ label: "Every figure", view: "faTimingTable" }], faRecord: [{ label: "Every figure", view: "faRecordTable" }] });
+Object.assign(INSIDE, { fc_hold: ["mode"], fc_events: ["what", "factor", "dates"], fr_shock: ["moves"], fr_budget: ["budget"], ft_two: ["by", "factor"], ft_many: ["list"], fl_where: ["by"], fl_growth: ["since"], f_ranked: ["span"], f_quilt: ["by"], fl_all: ["where"], fe_styles: ["by"], fe_split: ["span"], fe_time: ["factor"] });
 ASK.factors = ask;
 
 /** One output in its place. `card` is the question that answers it. It stays on the page when there are no rows, to say why. */
@@ -49,8 +53,8 @@ const also = (key: string, card: string, span: number, more: Partial<Item> = {})
 const built = (r: FeatureResult) => Boolean((r.meta as { factor?: { ours: boolean } }).factor?.ours);
 const own = { when: built };
 const mixed = { when: (r: FeatureResult) => !(r.meta as { refused?: Record<string, string> }).refused?.ft_mixes };
-/** Settings of Test that its own bar holds, so the panel leaves them out. */
-const IN_BAR = new Set(["idea", "parts", "formula", "file", "mix"]);
+/** Settings of Test and Combine that their own bars hold, so the panel leaves them out. */
+const IN_BAR = new Set(["idea", "parts", "formula", "file", "mix", "factors", "fixed"]);
 const LAYOUTS: Record<string, FeatureLayout> = {
   fanow: { sections: [
     { id: "now", label: "Now", items: [put("f_ranked", 12), put("f_quilt", 12)] },
@@ -82,6 +86,14 @@ const LAYOUTS: Record<string, FeatureLayout> = {
     { id: "check", label: "Is the model right?", items: [put("fr_check", 6), put("fr_models", 6), also("fr_years", "fr_check", 12), also("fr_crises", "fr_check", 12)] },
     { id: "factors", label: "Factors", items: [also("fr_factors", "fr_explains", 12), put("fr_explains", 12), also("fr_said", "fr_explains", 6), put("fr_misses", 6)] },
   ] },
+  facombine: { sections: [
+    { id: "mix", label: "The mix", items: [put("fc_mix", 12), also("fc_fixed", "fc_mix", 7), also("fc_weights", "fc_mix", 5)] },
+    { id: "timing", label: "Should it change?", items: [put("fc_timing", 6), also("fc_now", "fc_timing", 6), also("fc_lead", "fc_timing", 12), put("fc_swings", 7), also("fc_scale", "fc_swings", 5)] },
+    { id: "when", label: "When", items: [put("fc_economy", 8), also("fc_corners", "fc_economy", 4), put("fc_states", 5), also("fc_chance", "fc_states", 7), also("fc_spells", "fc_states", 12), put("fc_events", 7), also("fc_cases", "fc_events", 5)] },
+    { id: "names", label: "Names", items: [also("fc_modes", "fc_hold", 7), also("fc_lean", "fc_hold", 5), put("fc_hold", 12)] },
+    { id: "orders", label: "Orders", items: [put("fc_orders", 12)] },
+    { id: "money", label: "Money", items: [put("fc_money", 12), put("fc_order", 7), also("fc_order_table", "fc_order", 5)] },
+  ] },
   fahidden: { sections: [
     { id: "count", label: "Factors", items: [put("fh_strength", 12), put("fh_what", 12), also("fh_sectors", "fh_what", 6), put("fh_map", 6)] },
     { id: "enough", label: "How many", items: [put("fh_few", 5), put("fh_grip", 7)] },
@@ -108,9 +120,9 @@ export const FACTORS_LAB: LabConfig = {
   homeFeature: "fanow",
   base: FACTORS_BASE,
   catalog: CATALOG,
-  pages: [page("library"), page("factor"), page("test"), page("exposure"), page("risk"), page("hidden")],
+  pages: [page("library"), page("factor"), page("test"), page("exposure"), page("risk"), page("combine"), page("hidden")],
   layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { ...v, verdict }])),
-  manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return f.id === "fatest" ? { ...f, inputs: f.inputs.map((i) => (IN_BAR.has(i.key) ? { ...i, depends_on: { field: "in_bar", values: ["shown"] } } : i)) } : f; }),
+  manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return f.id === "fatest" || f.id === "facombine" ? { ...f, inputs: f.inputs.map((i) => (IN_BAR.has(i.key) ? { ...i, depends_on: { field: "in_bar", values: ["shown"] } } : i)) } : f; }),
   // The factor is chosen on its page, so it is not among the settings.
   submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: id === "fafactor" ? { ...payload, factor: useFactor.getState().id } : id === "fatest" ? { ...payload, idea: useOwn.getState().id } : payload } }),
   contextBar: ContextBar,

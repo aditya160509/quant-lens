@@ -225,10 +225,10 @@ def test_counts_filed_in_the_wrong_unit():
 
 def test_every_card_answers(client):
     got = client.get(f"{BASE}/features").json()["features"]
-    assert [f["id"] for f in got] == ["fanow", "falibrary", "fatest", "faexposure", "farisk", "fahidden", "fafactor"]
+    assert [f["id"] for f in got] == ["fanow", "falibrary", "fatest", "faexposure", "farisk", "facombine", "fahidden", "fafactor"]
     keys = [o["key"] for f in got for o in f["outputs"]]
     assert len(keys) == len(set(keys)) and all(len(o["how"]) > 20 and o["how"].endswith(".") for f in got for o in f["outputs"])
-    for f in (x for x in got if x["id"] not in ("faexposure", "fahidden", "fatest", "farisk")):  # these have their own tests
+    for f in (x for x in got if x["id"] not in ("faexposure", "fahidden", "fatest", "farisk", "facombine")):  # these have their own tests
         for key in ("mom_12", "jkp_usa:be_me") if f["id"] == "fafactor" else ("mom_12",):
             job = client.post(f"{BASE}/feature/{f['id']}/jobs", json={"payload": {"factor": key, "dollars": 0}}).json()
             for _ in range(200):
@@ -748,3 +748,112 @@ def test_risk_page_adds_up(risky):
     for what, columns in (("exposures", 9), ("covariance", 13), ("own", 3), ("returns", 9)):
         text = risky.post(f"{BASE}/model/{what}", json={"payload": payload}).text.splitlines()
         assert text[0].startswith(f"# {what}, prices to") and len(text) > 10 and len(text[1].split(",")) >= columns
+
+
+# --- Combine -------------------------------------------------------------------
+
+
+def mixed(r: np.ndarray, start: str = "1990-01-01"):
+    from app.services.factor_lab.core import combine as K
+
+    t = pd.DataFrame(r, pd.bdate_range(start, periods=len(r)), [f"f{i}" for i in range(r.shape[1])])
+    month = t.index.to_period("M")
+    return K.Panel(list(t.columns), list(t.columns), t, 252, np.flatnonzero(month[1:] != month[:-1]))
+
+
+def test_a_run_by_hand():
+    from app.services.factor_lab.core import combine as K
+
+    p = mixed(np.random.default_rng(1).normal(0.0002, 0.01, (1300, 2)))
+    w = np.tile([0.5, 0.5], (len(p.ends), 1))
+    w[40] = [1.0, 0.0]
+    q = K.run(p, w, late=1, cost=0.001)
+    x, a, b = p.r.to_numpy(), p.ends[40] + 2, p.ends[41] + 2  # known at the month's last close, traded at the next, earning from the day after that
+    first = p.ends[K.WARM] + 2
+    assert q.gross[a - first : b - first] == pytest.approx(x[a:b, 0]) and q.gross[a - first - 1] == pytest.approx(x[a - 1].mean())
+    assert q.gross[a - first] - q.r[a - first] == pytest.approx(2 * 1.0 * 0.001) and q.r[5] == q.gross[5]
+
+
+@pytest.mark.parametrize("rule", ["momentum", "swings", "season"])
+def test_no_timing_sees_the_future(rule):
+    from app.services.factor_lab.core import combine as K
+
+    r = np.random.default_rng(2).normal(0.0002, 0.01, (3800, 3))
+    whole, part = mixed(r), mixed(r[:3001])
+    n = len(part.ends)
+    assert np.allclose(K.tilts(whole, rule)[0][:n], K.tilts(part, rule)[0]) and np.ptp(K.tilts(whole, rule)[0]) > 0.5
+    for how in ("equal", "swings", "risk", "least"):
+        assert np.allclose(K.fixed(whole, how)[:n], K.fixed(part, how)), how
+    base = K.fixed(whole, "equal")
+    assert np.allclose(K.same_risk(whole, base * K.tilts(whole, rule)[0], base)[:n], K.same_risk(part, base[:n] * K.tilts(part, rule)[0], base[:n]))
+
+
+def test_timing_wins_only_where_there_is_something_to_time():
+    from app.services.factor_lab.core import combine as K
+
+    rng = np.random.default_rng(5)
+    noise = rng.normal(0.0002, 0.005, (9000, 4))
+    slow = np.repeat(rng.choice([-1, 1], (9000 // 500, 4)), 500, 0) * 0.0006  # each factor good for two years, then bad
+    lead = {}
+    for name, r in (("noise", noise), ("slow", noise + slow)):
+        p = mixed(r)
+        w = K.fixed(p, "equal")
+        a, b = K.run(p, K.same_risk(p, w * K.tilts(p, "momentum")[0], w), cost=0), K.run(p, w, cost=0)
+        d = (a.r * b.r.std() / a.r.std() - b.r).reshape(-1)
+        d = d[: len(d) // 21 * 21].reshape(-1, 21).sum(1)
+        lead[name] = K.by_luck(np.column_stack([d, rng.normal(0, d.std(), (len(d), 4))]), draws=500)
+    assert lead["slow"][1][0] < 0.02 and 0.1 < lead["noise"][0][0] <= lead["noise"][1][0]  # and picking the best of five makes luck likelier
+
+
+def test_what_a_trade_costs():
+    from app.services.factor_lab.core import combine as K
+
+    one = lambda size, traded, swing: float(K.cost_of(np.array([size]), np.array([traded]), np.array([swing]))[0]) * 1e4
+    assert one(0, 40e6, 0.02) == pytest.approx(8.21) and one(0.4e6, 40e6, 0.02) == pytest.approx(8.21 + 2.50)
+    assert one(0, 8 * 40e6, 0.02) == pytest.approx(8.21 / 2) and one(8 * 0.4e6, 8 * 40e6, 0.02) == pytest.approx(8.21 / 2 + 2 * 2.50)
+    assert 0.5 < one(1e4, 1e10, 0.017) < 3 and 20 < one(1e4, 1e6, 0.03) < 60  # a giant and a small one
+
+
+@pytest.fixture
+def blender(risky, desk, world, monkeypatch):
+    from app.services.factor_lab.core import combine as K
+    from app.services.portfolio_v2.core import panel
+
+    monkeypatch.setattr(K, "source", lambda: None)
+    monkeypatch.setattr(panel, "dollars_traded", lambda refs, days=60: np.full(len(refs), 1e8))
+    return risky
+
+
+def test_combine_page_answers(blender, world):
+    payload = {"factors": "mom_6, little_traded, rev_1m", "since": 1926, "money": 1_000_000}
+    ask = lambda card, **o: blender.post(f"{BASE}/ask/{card}", json={"page": "combine", "payload": payload, "options": o}).json()
+    mix = ask("fc_mix")
+    assert "tables" in mix, mix
+    assert sum(r["weight"] for r in mix["tables"]["fc_weights"]) == pytest.approx(1) and sum(r["risk"] for r in mix["tables"]["fc_weights"]) == pytest.approx(1)
+    timing = ask("fc_timing")["detail"]["fc_timing"]
+    assert timing["of"] + len(timing["lost"]) == 6 and "Cheapness" in timing["lost"]
+    ev = ask("fc_events", what="own", dates="2018-01-02, 2019-06-03", factor="mom_6", months=3)
+    b = build.build(["mom_6"], Recipe())["mom_6"]
+    r = pd.Series(b.side(net=True), b.dates)
+    i = r.index.searchsorted(pd.Timestamp("2018-01-02"), side="right")
+    assert ev["tables"]["fc_cases"][0]["after"] == pytest.approx(r.iloc[i : i + 63].sum()) and ev["tables"]["fc_cases"][0]["before"] == pytest.approx(r.iloc[i - 63 : i].sum())
+    for card in ("fc_swings", "fc_order", "fc_money"):
+        got = ask(card)
+        assert "tables" in got, (card, got)
+    assert "not on this computer" in ask("fc_economy")["detail"] and "two to fifteen" in blender.post(f"{BASE}/ask/fc_mix", json={"page": "combine", "payload": {"factors": "mom_6"}}).json()["detail"]
+
+
+def test_names_keep_the_limits(blender, world):
+    ask = lambda card, **o: blender.post(f"{BASE}/ask/{card}", json={"page": "combine", "payload": {"factors": "mom_6, low_vol", "money": 1_000_000}, "options": o}).json()
+    for mode, net, gross in (("long", 1, 1), ("some", 1, 1.6), ("neutral", 0, 2)):
+        got = ask("fc_hold", mode=mode, most=0.05, sector=0.02, apart=0.04)
+        w = np.array([r["weight"] for r in got["tables"]["fc_hold"]])
+        by = pd.DataFrame(got["tables"]["fc_hold"]).groupby("sector")["weight"].sum()
+        assert w.sum() == pytest.approx(net, abs=2e-3) and np.abs(w).sum() <= gross + 2e-3 and np.abs(w).max() <= 0.05 + 1e-6, mode
+        assert (w.min() >= 0) == (mode == "long") and got["detail"]["fc_hold"]["far"] == pytest.approx(0.04, rel=0.05), mode
+        assert mode != "neutral" or by.abs().max() <= 0.02 + 1e-4  # each sector as much bought as sold
+    modes = {r["mode"]: r["reach"] for r in got["tables"]["fc_modes"]}
+    assert modes["Long only"] < modes["130/30"] <= 1.001 and all(r["lean"] > 0 for r in ask("fc_hold")["tables"]["fc_lean"])
+    o = ask("fc_orders")
+    d, rows = o["detail"]["fc_orders"], o["tables"]["fc_orders"]
+    assert all(r["side"] == "Buy" and r["shares"] == int(r["shares"]) for r in rows) and d["buys"] + d["cost"] + d["cash"] == pytest.approx(1_000_000)
