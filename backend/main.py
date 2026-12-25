@@ -29,6 +29,7 @@ from app.api import (
     studio_sweeps,
     studio_v3,
     studio_validate,
+    vol_lab,
 )
 from app.services.studio_v3.core import engine as studio_engine
 
@@ -102,7 +103,7 @@ app.add_middleware(
 )
 
 
-for module in (research_v2, research_v2_reports, research_v2_signals, research_v2_projects, screener_v2, studio_v3, studio_sweeps, studio_validate, studio_outputs, studio_asks, ml_v2, portfolio_v2, factor_lab):
+for module in (research_v2, research_v2_reports, research_v2_signals, research_v2_projects, screener_v2, studio_v3, studio_sweeps, studio_validate, studio_outputs, studio_asks, ml_v2, portfolio_v2, factor_lab, vol_lab):
     app.include_router(module.router, prefix="/api", tags=[module.__name__.rpartition(".")[2]])
 app.router.on_startup.append(lambda: threading.Thread(target=studio_engine.warm, daemon=True).start())
 
