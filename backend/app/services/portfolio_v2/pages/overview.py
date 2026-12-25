@@ -29,23 +29,57 @@ from .base import (
     out,
 )
 from .measures import fits, kept, of_each, of_whole
-from .track import PERIODS, first_day, open_lots, own_rate, track, unrecorded, yearly
+from .track import (
+    PERIODS,
+    Track,
+    first_day,
+    open_lots,
+    own_rate,
+    track,
+    unrecorded,
+    yearly,
+)
 
 INPUTS["overview"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""),)
 VISIT = 6 * 3600
 
 
 @card("overview", "value", {"value_line": out("Value", "pfValue", date=("Date", DATE, "x"), value=("Portfolio", MONEY, "value"), benchmark=("Same money in the benchmark", MONEY, "was"))},
-      (Opt("period", "Period", "1y", kind="choice", choices=PERIODS),))
+      (Opt("period", "Period", "1y", kind="choice", choices=PERIODS), Opt("marks", "Marks on the line", "trades", kind="choice", choices=(("", "None"), ("trades", "Trades"), ("money", "Money in and out"), ("decisions", "Your decisions"), ("all", "All")))))
 def value(c: Ctx, o: dict) -> Answer:
     whole = track(c)
-    t = whole.since(first_day(whole.dates, o["period"]))
+    t = whole.since(first_day(whole.dates, o["period"])) if not any(c.span) else whole
     same = ledger.same_flows(t.flows, t.against)
     a = Answer()
     a.tables["value_line"] = lines(t.dates, 800, value=t.value, benchmark=same)
     a.detail = {"own": t.own, "gain": float(t.value[-1] - t.flows.sum()), "apart": float(t.value[-1] - same[-1]), "benchmark": c.benchmark_name, "return": float(np.prod(1 + t.returns) - 1), "yearly": yearly(t.returns, t.dates), "own_rate": own_rate(t) if t.own else None,
-                "fall": _fall(t.returns), "from": str(t.dates[0].date()), "unrecorded": unrecorded(c, t)}
+                "fall": _fall(t.returns), "from": str(t.dates[0].date()), "unrecorded": unrecorded(c, t), "marks": marks(c, t, o["marks"])}
     return a
+
+
+MOST_MARKS = 24
+
+
+def marks(c: Ctx, t: Track, what: str) -> list[dict[str, str]]:
+    """What to point out on the line, a day at a time and the largest first when there are too many."""
+    by: dict[pd.Timestamp, tuple[float, list[str]]] = {}
+
+    def add(day, size, say):
+        d = pd.Timestamp(day)
+        if d >= t.dates[0]:
+            was = by.get(d, (0.0, []))
+            by[d] = (was[0] + size, [*was[1], say])
+
+    for x in c.book.doc.trades:
+        if x.kind in ("buy", "sell") and what in ("trades", "all"):
+            add(x.date, x.amount, f"{'Bought' if x.kind == 'buy' else 'Sold'} {panel.label(x.ref)}")
+        elif x.kind in ("deposit", "withdraw") and what in ("money", "all"):
+            add(x.date, x.amount, f"${x.amount:,.0f} {'in' if x.kind == 'deposit' else 'out'}")
+    if what in ("decisions", "all"):
+        for d in c.book.doc.decisions:
+            add(d.date, 1e18, d.text[:60])
+    some = sorted(by, key=lambda d: -by[d][0])[:MOST_MARKS]
+    return [{"date": str(d.date()), "label": ", ".join(by[d][1][:3]) + (f" and {len(by[d][1]) - 3} more" if len(by[d][1]) > 3 else "")} for d in sorted(some)]
 
 
 def _fall(r: np.ndarray) -> float:

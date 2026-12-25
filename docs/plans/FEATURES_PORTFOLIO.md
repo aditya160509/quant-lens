@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 36 | 2 | 62 | 7 |
+| Second pass | 48 | 2 | 50 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 158 | 6 | 62 | 21 |
+| **Total** | 170 | 6 | 50 | 21 |
 
 ## Next
 
@@ -250,16 +250,16 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-202 **Top** Slice everything: one filter (holding, account, group, tag, age of the lot) that every card on the page follows, grouped by up to two things (Capitally $7 to $27 a month)
 - [ ] PF-203 Saved views: filter, period, benchmark, columns and grouping under a name in the menu, opened with a key (Capitally bookmarks) **Partly** Left: the period and the columns in a kept view (filter, benchmark and the key work)
 - [ ] PF-204 Up to ten benchmarks at once: symbols, blends, own portfolios, inflation, cash plus a spread (Capitally, paid plans)
-- [ ] PF-205 Any return with something taken off it: inflation, cash or a benchmark, with every deposit deflated on its own day (Capitally, Discount by)
-- [ ] PF-206 Any period: two dates, named periods of your own, or a stretch dragged on any chart that the whole page follows (Studio's Backtest has the drag; portfolio-lab.net has return between two dates)
+- [x] PF-205 Any return with something taken off it: inflation, cash or a benchmark, with every deposit deflated on its own day (Capitally, Discount by)
+- [x] PF-206 Any period: two dates, named periods of your own, or a stretch dragged on any chart that the whole page follows (Studio's Backtest has the drag; portfolio-lab.net has return between two dates)
 - [x] PF-207 **Top** Try it in a copy: every change to a portfolio made in a scratch copy with a list of the changes and all figures before and after, then kept or thrown away (Capitally project copies; Novus and FactSet PM Hub)
 - [ ] PF-208 Undo and redo for everything, and the portfolio as it stood on any day (Capitally)
 - [ ] PF-209 Portfolio actions and a calculator in the search box, and a key for each main action (Capitally v2.74)
 - [ ] PF-210 Own presets for costs, tax, limits and methods, and defaults for each new portfolio (Venn Portfolio Policy; ArthaPilot)
 - [ ] PF-211 Tables that work like a sheet: search with wildcards and minus, colours by size, small charts in cells, totals that follow the filter (Capitally v2.72; Koyfin)
-- [ ] PF-212 Marks on the value line: trades, rebalances with their orders, deposits and your own notes (EuroFolio; Portfolio Performance)
+- [x] PF-212 Marks on the value line: trades, rebalances with their orders, deposits and your own notes (EuroFolio; Portfolio Performance)
 - [ ] PF-213 Show how any number was made: its formula, its inputs and the days it used, from a click (ArthaPilot publishes its methods; not seen on the number itself in the tools read)
-- [ ] PF-214 Hide money: every sum as a share, on screen and in what is shared (Capitally)
+- [x] PF-214 Hide money: every sum as a share, on screen and in what is shared (Capitally)
 
 ### Ideas and sizes
 
@@ -305,9 +305,9 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [ ] PF-248 All at once or spread out, over every start day and any spread, and buying only on falls with a longest wait (testfolio Pro+ $25 a month)
 - [ ] PF-249 The chance that one portfolio beats another over 1 to 20 years (ArthaPilot)
 - [x] PF-250 **Top** Against random portfolios: a thousand drawn from the same names under the same limits, and where yours falls (skfolio has random mixes; no tool read shows the comparison)
-- [ ] PF-251 Each holding's year ranked in colour, year by year (testfolio Returns Quilt)
-- [ ] PF-252 Each holding's figures beside the whole, over the same days (testfolio Asset Stats, Pro)
-- [ ] PF-253 How long you had to wait: worst, middle and best for each length of holding, and the length that never lost (portfolio-lab.net Entry timing. PF-103 has the map of years)
+- [x] PF-251 Each holding's year ranked in colour, year by year (testfolio Returns Quilt)
+- [x] PF-252 Each holding's figures beside the whole, over the same days (testfolio Asset Stats, Pro)
+- [x] PF-253 How long you had to wait: worst, middle and best for each length of holding, and the length that never lost (portfolio-lab.net Entry timing. PF-103 has the map of years)
 - [ ] PF-254 Any line changed before use: borrowed, with a fee, capped, delayed, or joined to a stand-in you choose, with how well the stand-in fits (testfolio ticker modifiers)
 - [ ] PF-255 A portfolio as a symbol in Build, Chart and every benchmark box (testfolio Pro)
 - [ ] PF-256 Up to ten portfolios in one ranked table, with the after-tax winner named first (testfolio My Leaderboard, Pro; ArthaPilot. PF-173 has two)
@@ -318,8 +318,8 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 - [x] PF-258 The hedge that takes the unwanted drivers to zero with a few funds, tested on unseen days (multi-manager funds do this daily. PF-77 finds one fund)
 - [x] PF-259 Hidden drivers found in the prices themselves, and the share of the risk in each (testfolio, ArthaPilot and Portfolio Visualizer, principal components)
 - [x] PF-260 **Top** Risk rules tried on the past: cut by half after one fall, stop after another, come back when; what they saved and cost (reported for multi-manager funds, 5% and 7.5%, second-hand. PF-109 has one throttle)
-- [ ] PF-261 Risk through time: swings, beta, bets and shares of risk, for the portfolio as it was or for today's holdings (Capitally Historical allocation)
-- [ ] PF-262 Each measure on its own scale beside the benchmark, with your own marks for good and bad (Capitally Risk Report. Its single score is left out: one number hides the cause)
+- [x] PF-261 Risk through time: swings, beta, bets and shares of risk, for the portfolio as it was or for today's holdings (Capitally Historical allocation)
+- [x] PF-262 Each measure on its own scale beside the benchmark, with your own marks for good and bad (Capitally Risk Report. Its single score is left out: one number hides the cause)
 - [ ] PF-263 How much can be sold in 1, 5 and 20 days, as volume dries up (Bloomberg PORT, Risk Shell. PF-61 has the days for each holding)
 - [x] PF-264 Two holdings together through time, with the normal range and the days they broke it (OutputLens, testfolio)
 - [x] PF-265 A loss explained: between two dates, by holding and by driver, adding up to it (Bloomberg PORT, FactSet)
@@ -342,13 +342,13 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Performance and records
 
-- [ ] PF-279 Against yourself, frozen at the start, at the end or today (Capitally. PF-36 has the start)
+- [x] PF-279 Against yourself, frozen at the start, at the end or today (Capitally. PF-36 has the start)
 - [ ] PF-280 Attribution your way: two levels of groups, the formula and the way periods are joined (FactSet; portfolio-lab.net offers three ways to join)
-- [ ] PF-281 Lead over the benchmark by year, rolling, by market phase and by holding (portfolio-lab.net)
+- [x] PF-281 Lead over the benchmark by year, rolling, by market phase and by holding (portfolio-lab.net)
 - [x] PF-282 **Top** Import anything: drop a file anywhere, columns guessed from their values, taught once and remembered for each account (Capitally v2.60; Ghostfolio issue 6003)
 - [ ] PF-283 Lots that keep their cost and date through moves, splits, mergers and spin-offs (Capitally v2.56)
 - [ ] PF-284 One list of what is wrong in the record: gaps, doubles, cash below zero, prices that do not match, each with its fix (Portfolio Performance; Ghostfolio issues)
-- [ ] PF-285 Income received by month and holding, on what you paid, from your own file (Snowball $79.99 to $249.99 a year; Sharesight)
+- [x] PF-285 Income received by month and holding, on what you paid, from your own file (Snowball $79.99 to $249.99 a year; Sharesight)
 
 ### Plan
 

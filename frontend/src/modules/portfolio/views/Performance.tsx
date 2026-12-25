@@ -99,10 +99,10 @@ export function FactorsView({ rows, result }: ViewProps) {
 }
 
 export function UntouchedView({ rows, result }: ViewProps) {
-  const [o, set] = useOptions("untouched", result), d = found<{ apart: number; from: string; trades: number }>(result, "untouched");
+  const [o, set] = useOptions("untouched", result), d = found<{ apart: number; apart_today: number; from: string; trades: number }>(result, "untouched");
   return <Card result={result} card="untouched">{() => d ? <>
-    <div className="pf-top"><Leads items={[[gained(d.apart), `What ${d.trades === 1 ? "one trade" : `${d.trades} trades`} since ${day(d.from)} ${d.trades === 1 ? "was" : "were"} worth`, tone(d.apart)]]} /><DatePick label="Left alone from" value={String(o.start ?? "")} empty="Choose a day" onChange={(start) => set({ start })} /></div>
-    <TimeSeries data={rows} height={240} format={dollars} directLabels series={[{ key: "value", label: "As you traded", color: "var(--s1)", width: 2 }, { key: "untouched", label: "Left alone", color: "var(--text-3)" }]} />
+    <div className="pf-top"><Leads items={[[gained(d.apart), `What ${d.trades === 1 ? "one trade" : `${d.trades} trades`} since ${day(d.from)} ${d.trades === 1 ? "was" : "were"} worth`, tone(d.apart)], [gained(d.apart_today), "Against holding today's mix all along", tone(d.apart_today)]]} /><DatePick label="Left alone from" value={String(o.start ?? "")} empty="Choose a day" onChange={(start) => set({ start })} /></div>
+    <TimeSeries data={rows} height={240} format={dollars} directLabels series={[{ key: "value", label: "As you traded", color: "var(--s1)", width: 2 }, { key: "untouched", label: "Left alone", color: "var(--text-3)" }, { key: "today", label: "Today's mix", color: "var(--s2)" }]} />
   </> : null}</Card>;
 }
 

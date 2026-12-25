@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -10,7 +10,7 @@ import pandas as pd
 from ..core import ledger, panel
 from ..core.orders import Sale
 from ..core.simulate import Rules, simulate
-from .base import Ctx
+from .base import SPANNED, Ctx
 
 PERIODS = (("1m", "1 month"), ("3m", "3 months"), ("6m", "6 months"), ("ytd", "This year"), ("1y", "1 year"), ("3y", "3 years"), ("5y", "5 years"), ("10y", "10 years"), ("all", "All"))
 
@@ -65,10 +65,50 @@ def first_day(dates: pd.DatetimeIndex, period: str) -> int:
     return int(dates.searchsorted(start, side="right"))
 
 
+def deflated(t: Track, less: np.ndarray) -> Track:
+    """The record with something taken off every day's return, in the money of the last day. Money put in is worth what it would be worth had it earned that."""
+    rate = np.where(np.arange(len(less)) == 0, 0.0, less)
+    grown = np.cumprod(1 + rate)
+    now = grown[-1] / grown  # what a dollar of each day is on the last
+    before = now * (1 + rate)
+    profit = t.held * now[:, None] - (t.held - t.profit) * before[:, None]
+    return replace(t, value=t.value * now, returns=(1 + t.returns) / (1 + rate) - 1, flows=t.flows * now, base=t.base * before, profit=profit, held=t.held * now[:, None], benchmark=(1 + t.benchmark) / (1 + rate) - 1, cash=(1 + t.cash) / (1 + rate) - 1)
+
+
 def track(c: Ctx) -> Track:
     if "_track" not in c.__dict__:
-        c.__dict__["_track"] = _recorded(c) if c.book.doc.trades else _as_held(c)
+        got = _recorded(c) if c.book.doc.trades else _as_held(c)
+        if any(c.span) and (got.own or c.page not in SPANNED):
+            first, last = (pd.Timestamp(x) if x else None for x in c.span)
+            stop = len(got.dates) if last is None else int(got.dates.searchsorted(last, side="right"))
+            start = 0 if first is None else int(got.dates.searchsorted(first))
+            if stop - start < 20:
+                raise ValueError("Your trades cover less than 20 days of that period")
+            if stop < len(got.dates):
+                got = replace(got, **{k: getattr(got, k)[:stop] for k in ("dates", "value", "returns", "flows", "base", "profit", "held", "benchmark", "cash")})
+            got = got.since(start) if start > 0 else got
+        if less := _less(c, got):
+            got = deflated(got, less[0])
+        c.__dict__["_track"] = got
     return c.__dict__["_track"]
+
+
+LESS = (("", "Nothing"), ("cash", "Cash"), ("benchmark", "The benchmark"), ("rate", "A rate of your own"), ("prices", "Prices, from the macro files"))
+
+
+def _less(c: Ctx, t: Track) -> tuple[np.ndarray] | None:
+    """What the reader wants taken off every return, as a daily rate."""
+    what = c.p.get("less") or ""
+    if what == "cash":
+        return (t.cash,)
+    if what == "benchmark":
+        return (t.benchmark,)
+    if what == "rate":
+        return (np.full(len(t.dates), (1 + c.p["less_rate"]) ** (1 / 252) - 1),)
+    if what == "prices":
+        level = panel.price_level(t.dates)
+        return (np.r_[0.0, level[1:] / level[:-1] - 1],)
+    return None
 
 
 def _group_of(c: Ctx, refs: list[str]) -> list[str]:

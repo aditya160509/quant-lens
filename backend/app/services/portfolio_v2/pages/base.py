@@ -117,6 +117,9 @@ def card(page: str, key: str, outputs: Mapping[str, Out], opts: tuple[Opt, ...] 
     return keep
 
 
+SPANNED = ("performance", "risk", "stress", "construct", "plan", "try")  # pages that learn from the days of a period the reader sets
+
+
 class Ctx:
     """One portfolio with the settings of a page. What several cards need is worked out once."""
 
@@ -129,6 +132,9 @@ class Ctx:
             self.book = panel.sliced(self.book, only)
         if (against := str(payload.get("against_all") or "")) and book is None:
             self.book = panel.beside(self.book, against)
+        self.span = (str(payload.get("since") or ""), str(payload.get("until") or ""))
+        if any(self.span) and book is None and page in SPANNED:
+            self.book = panel.within(self.book, *self.span)
         self.notes: list[str] = ["These are the weights you are trying, not the ones you hold."] if draft else []
         if only and book is None:
             self.notes.append("This is only the part that passes your filter, without cash.")

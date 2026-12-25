@@ -203,12 +203,12 @@ async def copy(pid: str, to: Name) -> dict[str, Any]:
 
 
 @router.get("/portfolios/{pid}/overview")
-async def overview(pid: str, draft: str = Query("", max_length=8000), slice: str = Query("", max_length=8000), against_all: str = Query("", max_length=80)) -> dict[str, Any]:
+async def overview(pid: str, draft: str = Query("", max_length=8000), slice: str = Query("", max_length=8000), against_all: str = Query("", max_length=80), since: str = Query("", max_length=10), until: str = Query("", max_length=10)) -> dict[str, Any]:
     """`draft` is a JSON object of weights being tried, `slice` one of what to show: {"group": ["Shares"], "age": ["long"]}."""
 
     def look() -> dict[str, Any]:
-        out = pages.run("overview", {"portfolio_id": pid, "draft": draft, "slice": slice, "against_all": against_all})
-        if not (draft or slice or against_all):
+        out = pages.run("overview", {"portfolio_id": pid, "draft": draft, "slice": slice, "against_all": against_all, "since": since, "until": until})
+        if not (draft or slice or against_all or since or until):
             remember(pages.Ctx("overview", {"portfolio_id": pid}))
         return out
 

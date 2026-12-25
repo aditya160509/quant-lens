@@ -17,7 +17,7 @@ import { TrialNote } from "../ContextBar";
 import { Filter } from "../Filter";
 import { PortfolioSelect, useChosen } from "../Picker";
 import { OVERVIEW } from "../portfolioLab";
-import { day, dollars, gained, pct, signed, tone } from "../views/parts";
+import { day, dollars, gained, pct, purse, signed, tone } from "../views/parts";
 import { All } from "./All";
 import { OwnPage } from "./OwnPage";
 import { usePages } from "./pages";
@@ -38,6 +38,7 @@ function One({ features }: { features: FeatureSpec[] }) {
   const feature = features.find((f) => f.id === "pfoverview"), result = overview.data, card = cards.find((c) => c.id === id);
   if (error) return <div className="pf-home"><p className="pf-why" role="alert">{error.message}. Start the backend and reload.</p></div>;
   if (!loading && !cards.length) return <Start />;
+  if (result) purse.value = metaOf(result).portfolio.value;
   const m = result ? metaOf(result) : null, figures = (result?.summary_cards ?? []) as Figure[], shown = OVERVIEW.filter((i) => !max || i.keys[0] === max);
   return (
     <ChartScope key={id ?? "none"}><div className="pf-home" data-lab="portfolio">

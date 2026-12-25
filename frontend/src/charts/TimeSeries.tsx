@@ -43,6 +43,8 @@ export type TimeSeriesProps = {
   ribbon?: { key: string; label?: string; colors?: Record<string, string> };
   /** Highlight points where this boolean column is true. */
   highlight?: string;
+  /** What the readout says about a day besides the values, from this text column. */
+  said?: string;
   height?: number;
   format?: (v: number) => string;
   yLabel?: string;
@@ -107,7 +109,7 @@ const RIBBON_H = 14;
  * a categorical ribbon and notes pinned to dates.
  */
 function TimeSeriesImpl({
-  data, x = "date", series: seriesProp, band, refLines: givenLines = [], markers: suppliedMarkers = [], regions = [], ribbon, highlight, height = 260,
+  data, x = "date", series: seriesProp, band, refLines: givenLines = [], markers: suppliedMarkers = [], regions = [], ribbon, highlight, said, height = 260,
   format = fmtTick, yLabel, notesKey, legend = true, robust = false, zeroFill = false, bars, toolbar, directLabels = false, log: logGiven = false, limits: givenLimits, pointLabels = false,
 }: TimeSeriesProps) {
   const uid = useId();
@@ -395,7 +397,7 @@ function TimeSeriesImpl({
             ))}
             {highlight ? visible.filter((d) => d.r[highlight] === true).map((d) => {
               const v = num(d.r[series[0].key]);
-              return v === null ? null : <circle key={d.t} cx={xs(d.t)} cy={ys(clampY(v))} r={2.5} fill="var(--accent)" />;
+              return v === null ? null : <circle key={d.t} cx={xs(d.t)} cy={ys(clampY(v))} r={3.5} fill="var(--island)" stroke="var(--accent)" strokeWidth={2} />;
             }) : null}
           </g>
 
@@ -490,6 +492,7 @@ function TimeSeriesImpl({
           <ReadoutTitle>{fmtDate(hovered.t, true)}</ReadoutTitle>
           {[...visibleSeries].sort((a, b) => (num(hovered.r[b.s.key]) ?? -Infinity) - (num(hovered.r[a.s.key]) ?? -Infinity)).map((p) => { const v = num(hovered.r[p.s.key]); return v === null ? null : <ReadoutRow key={p.s.key} label={p.s.label} value={(p.s.format ?? format)(v)} swatch={p.color} />; })}
           {band && num(hovered.r[band.lo]) !== null ? <ReadoutRow label={band.label ?? "95% band"} value={`${format(num(hovered.r[band.lo]) as number)} to ${format(num(hovered.r[band.hi]) as number)}`} /> : null}
+          {said && typeof hovered.r[said] === "string" ? <div style={{ color: "var(--text-2)", marginTop: 4 }}>{hovered.r[said]}</div> : null}
           {ribbon ? <ReadoutRow label={ribbon.label ?? "State"} value={String(hovered.r[ribbon.key] ?? "–")} /> : null}
         </Readout>
       ) : null}

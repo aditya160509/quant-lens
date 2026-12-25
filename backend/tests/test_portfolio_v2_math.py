@@ -845,3 +845,18 @@ def test_own_measures_and_the_search_for_the_best_mix():  # PF-201
     tries = r.dirichlet(np.ones(4), 4000)
     tries = tries[tries.max(axis=1) <= 0.6]
     assert calmar(best) >= max(calmar(w) for w in tries) * 0.97 and best.max() <= 0.6 + 1e-9
+
+
+def test_a_record_with_something_taken_off_and_the_turns_of_a_market():  # PF-205, PF-281
+    from app.services.portfolio_v2.pages.history import phases
+    from app.services.portfolio_v2.pages.track import Track, deflated
+
+    days = pd.bdate_range("2020-01-01", periods=4)
+    r, d = np.array([0.0, 0.1, 0.0, 0.05]), np.full(4, 0.02)
+    value = 100 * np.cumprod(1 + r)
+    t = Track(days, value, r, np.array([100.0, 0, 0, 0]), value / (1 + r), (value - value / (1 + r))[:, None], value[:, None], ["A"], ["A"], [""], np.zeros(4), np.zeros(4))
+    got = deflated(t, d)
+    assert got.value[-1] == value[-1] and got.value[0] == pytest.approx(100 * 1.02**3) and got.flows[0] == pytest.approx(100 * 1.02**3)
+    assert np.prod(1 + got.returns) == pytest.approx(value[-1] / 100 / 1.02**3) and got.profit.sum() == pytest.approx(got.value[-1] - got.flows.sum())
+    line = np.array([1, 1.2, 1.1, 1.0, 0.9, 1.0, 1.3])
+    assert phases(line, 0.2) == [(0, 1, True), (1, 4, False), (4, 6, True)]

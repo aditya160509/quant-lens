@@ -13,15 +13,23 @@ import { metaOf, useOptions } from "../card";
 import { said } from "../edit/Measures";
 import { Card, day, dollars, found, gained, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, tone, Unrecorded, type Row } from "./parts";
 
-type Value = { own: boolean; gain: number; apart: number; benchmark: string; return: number; yearly: number | null; own_rate: number | null; from: string; unrecorded?: number };
+type Value = { own: boolean; gain: number; apart: number; benchmark: string; return: number; yearly: number | null; own_rate: number | null; from: string; unrecorded?: number; marks?: { date: string; label: string }[] };
 const SPANS: [string, string][] = [["1m", "1M"], ["6m", "6M"], ["ytd", "YTD"], ["1y", "1Y"], ["3y", "3Y"], ["5y", "5Y"], ["all", "All"]];
+
+/** Each mark on the drawn day nearest to its own. */
+function marked(rows: Row[], marks: { date: string; label: string }[]): Row[] {
+  if (!marks.length) return rows;
+  const by = new Map<number, string[]>(), days = rows.map((r) => String(r.date));
+  for (const m of marks) { const i = days.findIndex((d) => d >= m.date); if (i >= 0) by.set(i, [...(by.get(i) ?? []), m.label]); }
+  return rows.map((r, i) => (by.has(i) ? { ...r, mark: true, said: by.get(i)!.join(", ") } : r));
+}
 
 export function ValueLine({ rows, result }: ViewProps) {
   const [o, set] = useOptions("value", result), d = found<Value>(result, "value");
   return <Card result={result} card="value">{() => d ? <>
     <div className="pf-top"><Leads items={[[gained(d.gain), d.own ? "Gain" : "Change in value", tone(d.gain)], [signed(d.return, 1), "Return"], [gained(d.apart), `Against ${d.benchmark}`, tone(d.apart)]]} />
       <Pick label="Period" value={String(o.period)} options={SPANS} onChange={(period) => set({ period })} /></div>
-    <TimeSeries data={rows} height={332} format={dollars} directLabels series={[{ key: "value", label: "Portfolio", color: "var(--s1)", width: 2 }, { key: "benchmark", label: d.benchmark, color: "var(--text-3)" }]} />
+    <TimeSeries data={marked(rows, d.marks ?? [])} highlight="mark" said="said" height={332} format={dollars} directLabels series={[{ key: "value", label: "Portfolio", color: "var(--s1)", width: 2 }, { key: "benchmark", label: d.benchmark, color: "var(--text-3)" }]} />
     <Unrecorded cash={d.unrecorded} />
   </> : null}</Card>;
 }

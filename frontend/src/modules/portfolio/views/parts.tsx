@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
+import { SERIES } from "@/charts/core";
 import { downloadCsv } from "@/charts/export";
 import { Copy, Download } from "@/kit/icons";
 import { Th, useSort } from "@/kit/useSort";
@@ -26,10 +27,14 @@ export const pts = (v: unknown, d = 1) => (isNum(v) ? plus((v * 100).toFixed(d),
 /** The change in a ratio. */
 export const change = (v: unknown) => (isNum(v) ? plus(v.toFixed(2), v > 0) : "–");
 export const signed = (v: unknown, d?: number) => (isNum(v) ? plus(pct(v, d), v > 0) : "–");
+/** A colour for each name, the first ones the strongest. */
+export const shades = (names: string[]) => Object.fromEntries(names.map((n, i) => [n, i < SERIES.length ? SERIES[i] : `color-mix(in oklab, ${SERIES[i % SERIES.length]} ${i < 12 ? 55 : 30}%, var(--text-4))`]));
 /** A chance, without calling anything certain. */
 export const odds = (v: unknown) => (!isNum(v) ? "–" : v < 0.01 ? "Under 1%" : v > 0.99 ? "Over 99%" : pct(v, 0));
 export const f2 = (v: unknown) => (isNum(v) ? v.toFixed(2) : "–");
-export const dollars = (v: unknown) => (isNum(v) ? `${v < 0 ? "-" : ""}$${write("money", Math.abs(v))}` : "–");
+/** What money is written against while sums are hidden: each is then a share of the portfolio. */
+export const purse = { hidden: false, value: 1 };
+export const dollars = (v: unknown) => (!isNum(v) ? "–" : purse.hidden ? `${pct(v / (purse.value || 1), 1)}` : isNum(v) ? `${v < 0 ? "-" : ""}$${write("money", Math.abs(v))}` : "–");
 export const gained = (v: unknown) => (isNum(v) ? `${v > 0 ? "+" : ""}${dollars(v)}` : "–");
 export const tone = (v: unknown) => (isNum(v) && Math.abs(v) > 1e-9 ? (v > 0 ? "up" : "down") : undefined);
 export const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(`${v}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "–");
@@ -47,6 +52,7 @@ export function cellText(unit: Unit | undefined, v: unknown): string {
 /** Holds a card's place with the reason when its question cannot be answered. */
 export function Card({ result, card, children }: { result: FeatureResult; card: string; children: () => ReactNode }) {
   const why = metaOf(result).refused[card];
+  purse.value = metaOf(result).portfolio.value;
   return why ? <p className="pf-why" role="status">{why}</p> : <div className="rs">{children()}</div>;
 }
 

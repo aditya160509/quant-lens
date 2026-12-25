@@ -13,7 +13,7 @@ import type { ViewProps } from "@/modules/research/outputs/types";
 import { EMPTY, useDo } from "../api";
 import { metaOf, useOptions } from "../card";
 import { said } from "../edit/Measures";
-import { Card, change, day, f2, found, gained, Grid, Leads, odds, Pairs, pct, pts, rowsOf, Say, type Row } from "./parts";
+import { Card, change, day, f2, found, gained, Grid, Leads, odds, Pairs, pct, pts, rowsOf, Say, type Row, shades } from "./parts";
 
 type Stats = { volatility: number; return: number; sharpe: number | null };
 type Weights = { method: string; cash: number; was: Stats; then: Stats; turnover: number; raised: boolean; estimated: string[]; count: number; gave: { limit: string; at: number; needs: number }[] };
@@ -30,7 +30,6 @@ export function WeightsView({ rows, result }: ViewProps) {
 }
 
 /** A colour for each holding, with lighter ones after the first six so that no two are the same. */
-const shades = (names: string[]) => Object.fromEntries(names.map((n, i) => [n, i < SERIES.length ? SERIES[i] : `color-mix(in oklab, ${SERIES[i % SERIES.length]} ${i < 12 ? 55 : 30}%, var(--text-4))`]));
 
 const grid = (rows: Row[], row: string, col: string, value: string) => {
   const a = [...new Set(rows.map((r) => String(r[row])))], b = [...new Set(rows.map((r) => String(r[col])))], at = new Map(rows.map((r) => [`${String(r[row])}|${String(r[col])}`, r[value] as number]));

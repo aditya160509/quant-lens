@@ -238,6 +238,20 @@ class Book:
         return r, gap
 
 
+def price_level(days: pd.DatetimeIndex) -> np.ndarray:
+    """Consumer prices on each day, from the macro file, in straight lines between the months."""
+    from app.services.research_v2.core.data_loader import load_macro
+
+    table = load_macro()
+    table.columns = [str(c).lower() for c in table.columns]
+    name = next((c for c in ("cpi", "cpiaucsl", "consumer_prices", "cpi_all") if c in table), None)
+    if table.empty or name is None:
+        raise ValueError("There are no consumer prices in the macro files here. Use a rate of your own.")
+    s = pd.Series(pd.to_numeric(table[name], errors="coerce").to_numpy(), index=pd.to_datetime(table["date"])).dropna().sort_index()
+    s = s[s.ne(s.shift())]
+    return np.exp(np.interp(days.astype("int64"), s.index.astype("int64"), np.log(s.to_numpy(float))))
+
+
 def market_returns(days: pd.DatetimeIndex) -> np.ndarray:
     ref = next((m for m in MARKET if m in known()), None)
     if ref is None:
@@ -333,6 +347,18 @@ def sliced(b: Book, text: str) -> Book:
     while len(_BOOKS) > 128:
         _BOOKS.popitem(last=False)
     return _BOOKS[key]
+
+
+def within(b: Book, since: str, until: str) -> Book:
+    """The same portfolio with only some days of the past to look at. What it is worth and holds stays as it is today."""
+    try:
+        first, last = pd.Timestamp(since) if since else b.dates[0], pd.Timestamp(until) if until else b.dates[-1]
+    except ValueError:
+        raise ValueError("Give the days as 2020-03-31") from None
+    keep = (b.dates >= first) & (b.dates <= last)
+    if keep.sum() < 60:
+        raise ValueError("Pick a stretch of at least 60 trading days")
+    return replace(b, returns=b.returns[keep], dates=b.dates[keep], benchmark=b.benchmark[keep], cash=b.cash[keep])
 
 
 def beside(b: Book, benchmark: str) -> Book:

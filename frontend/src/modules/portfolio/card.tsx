@@ -34,20 +34,20 @@ export const useTrial = create<{ on: string | null; show: (id: string | null) =>
 /** The weights being tried on a portfolio, when they are shown on every page. */
 export const draftOf = (id: string | null, on: string | null, mine: Record<string, Values>) => (id && on === id ? String(mine[`${id}:whatif`]?.weights ?? "") : "");
 /** What to show of a portfolio on every page: the holdings that pass, and what to compare them with. */
-export type Slice = { group?: string[]; account?: string[]; tag?: string[]; ref?: string[]; age?: string[]; against?: string };
-type Views = { now: Record<string, Slice>; kept: { name: string; slice: Slice }[]; set: (id: string, s: Slice) => void; keep: (name: string, s: Slice) => void; forget: (name: string) => void };
+export type Slice = { group?: string[]; account?: string[]; tag?: string[]; ref?: string[]; age?: string[]; against?: string; since?: string; until?: string };
+type Views = { /** Every sum as a share of the portfolio. */ hide: boolean; setHide: (hide: boolean) => void; now: Record<string, Slice>; kept: { name: string; slice: Slice }[]; set: (id: string, s: Slice) => void; keep: (name: string, s: Slice) => void; forget: (name: string) => void };
 export const useSlices = create<Views>()(persist((set) => ({
-  now: {}, kept: [],
+  hide: false, setHide: (hide) => set({ hide }), now: {}, kept: [],
   set: (id, slice) => set((s) => ({ now: { ...s.now, [id]: slice } })),
   keep: (name, slice) => set((s) => ({ kept: [...s.kept.filter((k) => k.name !== name), { name, slice }].slice(-30) })),
   forget: (name) => set((s) => ({ kept: s.kept.filter((k) => k.name !== name) })),
 }), { name: "portfolio-slices", storage: createJSONStorage(() => localStorage) }));
 syncPart("portfolio_views", { get: () => useSlices.getState().kept, set: (kept: never) => useSlices.setState({ kept }), subscribe: useSlices.subscribe, empty: (v: unknown[]) => !v.length });
 /** What is asked of the server beside the portfolio itself: weights being tried, a filter, another benchmark. */
-export type Extra = { draft?: string; slice?: string; against_all?: string };
+export type Extra = { draft?: string; slice?: string; against_all?: string; since?: string; until?: string };
 export const extraOf = (id: string | null, feature: string, on: string | null, mine: Record<string, Values>, now: Record<string, Slice>): Extra => {
-  const draft = feature === "pftry" ? "" : draftOf(id, on, mine), { against, ...rest } = (id && now[id]) || {}, some = Object.fromEntries(Object.entries(rest).filter(([, v]) => v?.length));
-  return { ...(draft ? { draft } : {}), ...(Object.keys(some).length ? { slice: JSON.stringify(some) } : {}), ...(against ? { against_all: against } : {}) };
+  const draft = feature === "pftry" ? "" : draftOf(id, on, mine), { against, since, until, ...rest } = (id && now[id]) || {}, some = Object.fromEntries(Object.entries(rest).filter(([, v]) => v?.length));
+  return { ...(draft ? { draft } : {}), ...(Object.keys(some).length ? { slice: JSON.stringify(some) } : {}), ...(against ? { against_all: against } : {}), ...(since ? { since } : {}), ...(until ? { until } : {}) };
 };
 export const extraNow = (id: string | null, feature: string) => extraOf(id, feature, useTrial.getState().on, useSettings.getState().mine, useSlices.getState().now);
 export const useExtra = (id: string | null, feature: string): Extra => { const on = useTrial((s) => s.on), mine = useSettings((s) => s.mine), now = useSlices((s) => s.now), text = JSON.stringify(extraOf(id, feature, on, mine, now)); return useMemo(() => JSON.parse(text) as Extra, [text]); };
@@ -65,7 +65,7 @@ export function useOptions(card: string, result: FeatureResult): [Values, (chang
 
 type Answered = { tables: FeatureResult["tables"]; charts: FeatureResult["charts"]; detail: Values; options: Values; took: number };
 /** Settings a card shows in its own body, so its menu leaves them out. */
-const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights", "locked", "give"], holdings: ["by", "then"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], money: ["start", "monthly"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
+const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"], neutral: ["own", "with_"], large: ["holding"], ways: ["futures"], pair: ["first", "second"], between: ["start", "end"], replay: ["start", "end", "chain"], scenarios: ["chances"], whatif: ["weights", "locked", "give"], holdings: ["by", "then"], waiting: ["yearly"], through: ["what", "as_"], lead: ["months"], scales: ["marks"], income: ["by"], scenario: ["shocks", "follow", "level", "swings", "length", "back", "back_days"], by_group: ["against"], drivers: ["of"], over_time: ["method"], value: ["period"], changes: ["since"], untouched: ["start"], start_end: ["show"], lots: ["show"], rolling: ["what"], fall_chance: ["fall"], crisis_path: ["crisis"], reverse: ["loss", "days"], jump: ["level"], added: ["by"], shares: ["by"], money: ["start", "monthly"], saving: ["goal", "years"], names: ["by"], name_limits: ["one"] };
 
 /** A card answered with the settings on it. The page's own answer is used while they are the ones it started with. */
 export function usePortfolioCard({ item, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: ReactNode; busy?: boolean } {

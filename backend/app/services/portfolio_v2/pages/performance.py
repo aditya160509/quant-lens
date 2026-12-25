@@ -33,6 +33,7 @@ from .base import (
 )
 from .risk import by_factors, known_factors
 from .track import (
+    LESS,
     PERIODS,
     Track,
     added,
@@ -43,7 +44,7 @@ from .track import (
     yearly,
 )
 
-INPUTS["performance"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""), inp("Period", "period", "Period", "all", kind="choice", choices=PERIODS))
+INPUTS["performance"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""), inp("Period", "period", "Period", "all", kind="choice", choices=PERIODS), inp("Returns", "less", "Take off every return", "", kind="choice", choices=LESS), inp("Returns", "less_rate", "That rate, a year", 0.025, -0.2, 0.5, 0.001, kind="share", needs=("less", "rate")))
 
 
 def _t(c: Ctx) -> Track:
@@ -280,7 +281,7 @@ def factors(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("performance", "untouched", {"untouched": out("If you had not traded", "pfUntouched", date=("Date", DATE, "x"), value=("As you traded", MONEY, "value"), untouched=("Left alone", MONEY, "was"))},
+@card("performance", "untouched", {"untouched": out("If you had not traded", "pfUntouched", date=("Date", DATE, "x"), value=("As you traded", MONEY, "value"), untouched=("Left alone", MONEY, "was"), today=("Today's mix all along", MONEY, "was"))},
       (Opt("start", "Left alone from", "", kind="text"),))
 def untouched(c: Ctx, o: dict) -> Answer:
     whole, a = track(c), Answer()
@@ -301,8 +302,12 @@ def untouched(c: Ctx, o: dict) -> Answer:
             held = held * (1 + move[i]) + start * t.flows[i]
             cash = cash * (1 + idle[i]) + (1 - start.sum()) * t.flows[i]
         path[i] = held.sum() + cash
-    a.tables["untouched"] = lines(t.dates, 800, value=t.value, untouched=path)
-    a.detail = {"apart": float(t.value[-1] - path[-1]), "from": str(t.dates[0].date()), "trades": int((traded > first).sum())}
+    past = pd.DataFrame(np.nan_to_num(c.book.returns) @ c.w + c.book.cash * c.book.cash_weight, index=c.book.dates).reindex(t.dates).fillna(0.0)[0].to_numpy()
+    mix = np.empty(len(t.dates))
+    for i in range(len(t.dates)):
+        mix[i] = t.value[0] if i == 0 else mix[i - 1] * (1 + past[i]) + t.flows[i]
+    a.tables["untouched"] = lines(t.dates, 800, value=t.value, untouched=path, today=mix)
+    a.detail = {"apart_today": float(t.value[-1] - mix[-1]), "apart": float(t.value[-1] - path[-1]), "from": str(t.dates[0].date()), "trades": int((traded > first).sum())}
     return a
 
 

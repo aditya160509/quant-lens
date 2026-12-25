@@ -8,7 +8,7 @@ import { KpiStrip } from "@/kit/KpiStrip";
 import { isNum } from "@/modules/research/format";
 import { call, KEY, usePanel } from "../api";
 import { useChosen } from "../Picker";
-import { dollars, Grid, pct, signed, type Row } from "../views/parts";
+import { dollars, Grid, pct, purse, signed, type Row } from "../views/parts";
 
 type Todo = { what: string; why: string; rank: number };
 type One = { id: string; name: string; counted: boolean; value?: number; day?: number; year?: number; vol?: number; below?: number; risk?: number; todo: Todo[]; rank: number; error: string | null };
@@ -20,6 +20,7 @@ export function All() {
   const q = useQuery({ queryKey: [KEY, "every", ids], queryFn: () => call<Every>("GET", `/everything${ids ? `?ids=${encodeURIComponent(ids.join(","))}` : ""}`), staleTime: 60_000, placeholderData: keepPreviousData }), d = q.data;
   if (q.error) return <div className="pf-home"><p className="pf-why" role="alert">{(q.error as Error).message}</p></div>;
   if (!d) return <div className="pf-home"><div className="skel pf-skel" /><div className="skel" style={{ height: 320, borderRadius: 12 }} /></div>;
+  purse.value = d.value;
   const counted = d.portfolios.filter((p) => p.counted).map((p) => p.id), need = d.portfolios.filter((p) => p.rank <= 3).length;
   const go = (id: string) => { set(id); router.push(`/portfolio?p=${id}`); };
   const count = (id: string) => setIds(counted.includes(id) ? counted.filter((x) => x !== id) : [...counted, id]);

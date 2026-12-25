@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import time
 import zipfile
@@ -96,7 +97,7 @@ def test_every_page_answers_every_card(client, page):
         time.sleep(0.1)
     assert got["status"] == "completed", got["error"]
     result = got["result"]
-    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors", "trade_skill", "sizes"}  # trades, strategies, or a file
+    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors", "trade_skill", "sizes", "income"}  # trades, strategies, or a file
     assert set(result["meta"]["refused"]) <= needs, result["meta"]["refused"]
     assert result["meta"]["headline"]
     spec = next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == f"pf{page}")
@@ -442,6 +443,38 @@ def test_import_reads_columns_by_what_they_hold_and_remembers_what_it_was_taught
     assert client.post(f"{BASE}/import/teach", json={"shape": right["shape"], "names": {"X": "NOPE"}}).status_code == 422
 
 
+def test_the_past_in_more_ways(client):  # PF-205, PF-206, PF-212, PF-251 to PF-253, PF-261, PF-281, PF-285
+    p = panel.prices(["AAA", "BBB", "SPY"])
+    buy = lambda d, r, n: {"date": d, "kind": "buy", "ref": r, "shares": n, "price": float(p[r].loc[d]), "amount": n * float(p[r].loc[d])}
+    paid = {"date": "2020-06-01", "kind": "dividend", "ref": "AAA", "amount": 12.5}
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Past", "benchmark": "SPY", "trades": [buy("2018-03-01", "AAA", 10), buy("2019-03-01", "BBB", 5), paid]}).json()["id"]
+    ask = lambda card, page="performance", more=None, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid, **(more or {})}, "options": o}).json()
+    rows = [r for r in ask("quilt")["tables"]["quilt"] if r["year"] == 2019]
+    of = lambda r, y: float(p[r].loc[:f"{y}-12-31"].iloc[-1] / p[r].loc[:f"{y - 1}-12-31"].iloc[-1] - 1)
+    assert {r["name"]: r["value"] for r in rows if r["name"] != "Portfolio"} == pytest.approx({"AAA": of("AAA", 2019), "BBB": of("BBB", 2019)}) and [r["value"] for r in rows] == sorted((r["value"] for r in rows), reverse=True)
+    beside = {r["name"]: r for r in ask("beside")["tables"]["beside"]}
+    daily = p["AAA"].pct_change().iloc[1:]
+    assert beside["AAA"]["volatility"] == pytest.approx(daily.std() * 252**0.5, rel=1e-6) and beside["Portfolio"]["correlation"] is None
+    wait = ask("waiting")
+    assert wait["tables"]["waiting"][0]["months"] == 1 and all(r["worst"] <= r["low"] <= r["middle"] <= r["best"] for r in wait["tables"]["waiting"])
+    got = ask("income", by="year")
+    assert got["tables"]["income"] == [{"month": "2020-01-01", "name": "AAA", "money": pytest.approx(12.5)}] and got["detail"]["income"]["guessed"] is False
+    turns = ask("lead", depth=0.05)["tables"]["lead_phases"]
+    assert all(a["to"] == b["from_"] and a["phase"] != b["phase"] for a, b in itertools.pairwise(turns))
+    through = ask("through", "risk", what="beta")["tables"]["through"]
+    assert len(through) > 5 and through[-1]["date"] == str(p.index[-1].date())
+    # a period the reader sets, and something taken off every return
+    span = {"since": "2020-01-02", "until": "2020-12-31"}
+    line = ask("earned", more=span)["tables"]["growth"]
+    assert line[0]["date"] < "2020-01-03" and line[-1]["date"] <= "2020-12-31"
+    whole, less = (ask("earned", more={"less": k, "less_rate": 3})["detail"]["earned"] for k in ("", "rate"))
+    assert (1 + whole["yearly"]) / (1 + less["yearly"]) == pytest.approx(1.03, rel=2e-3)
+    assert ask("earned", more={"less": "benchmark"})["detail"]["earned"]["benchmark_total"] == pytest.approx(0, abs=1e-9)
+    assert "macro files" in ask("earned", more={"less": "prices"})["detail"]
+    marks = ask("value", "overview", period="all", marks="trades")["detail"]["value"]["marks"]
+    assert marks == [{"date": "2018-03-01", "label": "Bought AAA"}, {"date": "2019-03-01", "label": "Bought BBB"}]
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]
@@ -508,7 +541,7 @@ def test_import_trades_twice_adds_nothing_and_edits_join_the_record(client):
     doc = client.put(f"{BASE}/portfolios/{p['id']}", json=doc).json()
     assert len(doc["trades"]) == 4
     result = pages.run("performance", {"portfolio_id": p["id"]})
-    assert set(result["meta"]["refused"]) == {"by_group", "factors", "sizes"}  # one holding; no targets yet, and no factor file
+    assert set(result["meta"]["refused"]) == {"by_group", "factors", "income", "quilt", "sizes"}  # one holding; no targets yet, and no factor file
     d = result["meta"]["detail"]["earned"]
     assert d["gain"] == pytest.approx(sum(r["money"] for r in result["tables"]["added"]), rel=1e-6)
     assert sum(r["added"] for r in result["tables"]["added"]) == pytest.approx(d["total"], rel=1e-9)
