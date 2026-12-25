@@ -80,7 +80,7 @@ def own_symbols() -> dict[str, tuple[str, str]]:
 
 
 def _own(symbols: list[str], start: str | None, end: str | None) -> pd.DataFrame:
-    """Closes of the reader's portfolios, at today's weights put back every quarter, and of factors, from 100."""
+    """Closes of the reader's portfolios, at today's weights put back every quarter, and of factors, from 100. Readings of Volatility keep their own level, since a rule asks whether the VIX is above 30."""
     from app.services.factor_lab.core.symbols import MARK
     from app.services.portfolio_v2.core import panel as book
 
@@ -88,7 +88,14 @@ def _own(symbols: list[str], start: str | None, end: str | None) -> pd.DataFrame
     known |= {OWN + ref[2:].upper(): (name, ref) for name, ref in known.values()}  # also by its id, which a new name does not change
     known |= {s: (s, s) for s in symbols if s.startswith(MARK)}
     for s in symbols:
-        if s in known:
+        if s.startswith("V:"):
+            from app.services.vol_lab.core import symbols as readings
+
+            try:
+                out[s] = readings.line(s)
+            except (ValueError, KeyError):
+                continue
+        elif s in known:
             try:
                 line = book.prices([known[s][1]])[known[s][1]].dropna()
             except (ValueError, KeyError):
@@ -101,7 +108,7 @@ def _own(symbols: list[str], start: str | None, end: str | None) -> pd.DataFrame
 
 def panel(symbols, start: str | None = None, end: str | None = None) -> Panel:
     keys = performance.symbol_key(symbols)
-    mine = [k for k in keys if k.startswith((OWN, "F:"))]
+    mine = [k for k in keys if k.startswith((OWN, "F:", "V:"))]
     if not mine:
         return _panel(keys, start, end, performance._market_version())
     rest = _panel(tuple(k for k in keys if k not in mine), start, end, performance._market_version()) if len(mine) < len(keys) else None

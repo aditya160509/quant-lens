@@ -116,7 +116,7 @@ def the_futures(c: Ctx, o: dict) -> Answer:
     for _, r in now.iterrows():
         table_.append({"expiry": str(r["expiry"].date()), "days": int(r["days"]), "settle": float(r["settle"]), "change": float(r["settle"] - before[r["expiry"]]) if r["expiry"] in before.index else None, "over": float(r["settle"] / last - 1) if last else None, "volume": float(r["volume"]), "open": float(r["open"])})
         last = r["settle"]
-    put(a, "vx_futures_table", table_, table("expiry", "days", {"key": "settle", "fmt": "f2"}, {"key": "change", "fmt": "sf2", "tone": True}, {"key": "over", "fmt": "spct1"}, {"key": "volume", "fmt": "int"}, {"key": "open", "fmt": "int"}))
+    put(a, "vx_futures_table", table_, table("expiry", {"key": "settle", "fmt": "f2"}, "days", {"key": "change", "fmt": "sf2", "tone": True}, {"key": "over", "fmt": "spct1"}, {"key": "volume", "fmt": "int"}, {"key": "open", "fmt": "int"}))
     q = cboe.steady().loc[pd.Timestamp(days[i])]
     tell(a, (number(float(q["m30"]), 1), f"A future 30 days out, the VIX is {s:.1f}"), (f"{q['carry'] * 100:+.2f}%", "A day for holding it if nothing changes", "up" if q["carry"] > 0 else "down"), (f"{q['slope'] * 100:+.1f}%", "Second month over the first"), key="vx_futures", to=str(pd.Timestamp(days[i]).date()))
     return a

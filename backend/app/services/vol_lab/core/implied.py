@@ -91,7 +91,7 @@ def _inner(k, w, u, m, s):
         n[i, i] += 1e-12
     g = np.linalg.solve(n, v)
     a, d, c = g[0], g[1], g[2]
-    top = 4 * s  # Lee: a wing may not be steeper than 2, so c = b s has at most 4 s with d inside
+    top = 2 * s  # Lee: total variance may not rise faster than 2 for each unit of k, so b (1 + |rho|) <= 2
     if not (0 <= c <= top and abs(d) <= min(c, top - c) and a >= 0):
         # the best point on the bounds: try each on its own and take the least miss
         best = np.inf
@@ -129,7 +129,7 @@ def fit_svi(k, w, u):
     for _ in range(7):
         mb, sb = mc, sc
         for i in range(-6, 7):
-            m = mc + mr * i / 6
+            m = min(max(mc + mr * i / 6, lo), hi)  # with its centre outside the strikes a smile is a wing and nothing else
             for j in range(-6, 7):
                 q = sc + sr * j / 6
                 s = math.exp(q)
@@ -159,13 +159,14 @@ def bends(k, p):
 
 
 def fitted(k: np.ndarray, vol: np.ndarray, years: float, weight: np.ndarray | None = None) -> np.ndarray:
-    """SVI through volatilities. A smile that could be arbitraged inside the strikes is flattened until it cannot."""
+    """SVI through volatilities. A smile that could be arbitraged, eight steps to each side, is flattened until it cannot."""
     w = vol * vol * years
     u = np.ones_like(k) if weight is None else np.asarray(weight, float) / np.max(weight)
     u = u / np.maximum(4 * w * years, 1e-12)  # misses counted in points of volatility, not of variance
     u = u / u.max()
     p = fit_svi(k.astype(float), w.astype(float), u.astype(float))
-    grid = np.linspace(k.min() - 0.1 * np.ptp(k), k.max() + 0.1 * np.ptp(k), 201)
+    wide = 8 * math.sqrt(float(np.interp(0, k, w)))
+    grid = np.linspace(min(-wide, k.min()), max(wide, k.max()), 401)
     for _ in range(12):
         if not np.isfinite(p).all() or bends(grid, p).min() >= -1e-9:
             break

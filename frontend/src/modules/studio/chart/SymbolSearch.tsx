@@ -34,7 +34,7 @@ export function SymbolSearch({ seed, current, held, watch, compare, onPick, onCo
       <div className="ch-search-list" role="listbox" aria-label="Symbols" ref={list}>
         {rows.map((r, i) => (
           <div key={r.symbol} role="option" aria-selected={i === at} onMouseMove={() => setAt(i)}>
-            <button type="button" tabIndex={-1} onClick={() => pick(r.symbol)}><b>{r.symbol}</b>{r.name ? <span>{r.symbol.startsWith("F:") ? `${r.name}, a factor` : `${r.name}, your portfolio`}</span> : r.first ? <span>{r.first.slice(0, 4)} to {r.last?.slice(0, 4)}</span> : null}</button>
+            <button type="button" tabIndex={-1} onClick={() => pick(r.symbol)}><b>{r.symbol}</b>{r.name ? <span>{r.symbol.startsWith("V:") ? r.name : r.symbol.startsWith("F:") ? `${r.name}, a factor` : `${r.name}, your portfolio`}</span> : r.first ? <span>{r.first.slice(0, 4)} to {r.last?.slice(0, 4)}</span> : null}</button>
             <button type="button" className="icon-btn" aria-pressed={watch.includes(r.symbol)} aria-label={`${watch.includes(r.symbol) ? "Remove" : "Add"} ${r.symbol} ${watch.includes(r.symbol) ? "from" : "to"} watchlist`} title="Watchlist" onClick={() => onWatch(r.symbol)}><Star size={14} /></button>
             <button type="button" className="icon-btn" aria-pressed={compare.includes(r.symbol)} disabled={r.symbol === current} aria-label={`Compare with ${r.symbol}`} title="Compare" onClick={() => onCompare(r.symbol)}><GitCompareArrows size={14} /></button>
           </div>

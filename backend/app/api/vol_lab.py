@@ -10,10 +10,11 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app.services.studio.jobs import JobStore
-from app.services.vol_lab import pages
+from app.services.vol_lab import pages, send, words
 from app.services.vol_lab.core import chains, files, forecast, panel
 
 router = APIRouter(prefix="/labs/volatility/v3", tags=["volatility"])
@@ -98,6 +99,34 @@ async def bring(file: UploadFile) -> dict[str, Any]:
 async def drop(key: str) -> dict[str, str]:
     await _do(chains.drop, key)
     return {"key": key}
+
+
+class Say(BaseModel):
+    payload: dict[str, Any] = {}
+
+
+@router.post("/today", response_class=PlainTextResponse)
+async def today(body: Say) -> PlainTextResponse:
+    """The day in words."""
+    return PlainTextResponse(await _do(words.today, body.payload), media_type="text/markdown")
+
+
+@router.post("/mcp")
+async def mcp(body: dict[str, Any]) -> dict[str, Any]:
+    """The same numbers for assistants, read only (Model Context Protocol over stateless HTTP)."""
+    return await _do(words.rpc, body)
+
+
+class Send(BaseModel):
+    payload: dict[str, Any] = {}
+    name: str = Field("Volatility", max_length=80)
+    pick: str = Field("loud", pattern="^(loud|quiet|all)$")
+
+
+@router.post("/send")
+async def send_names(body: Send) -> dict[str, Any]:
+    """Keeps the names of the Screen page as a universe of the Screener."""
+    return await _do(send.to_screener, body.payload, body.name.strip() or "Volatility", body.pick)
 
 
 @router.get("/files")

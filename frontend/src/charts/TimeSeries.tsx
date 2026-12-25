@@ -25,6 +25,8 @@ export type Series = {
   width?: number;
   /** Faint lines drawn behind the main series, e.g. placebo paths. Excluded from the legend and readout. */
   muted?: boolean;
+  /** Bars in their own colour, where above zero is not good news. */
+  plain?: boolean;
   /** Read on its own scale at the left, for a series in another unit. */
   left?: boolean;
   /** How this series' values are written, when not as the rest. */
@@ -383,7 +385,7 @@ function TimeSeriesImpl({
                   const w = Math.max(1, ((x1 - x0) / Math.max(1, visible.length)) * 0.7);
                   const y0 = ys(Math.max(yMin, Math.min(yMax, 0)));
                   const y1 = ys(clampY(v));
-                  return <rect key={d.t} x={xs(d.t) - w / 2} y={Math.min(y0, y1)} width={w} height={Math.abs(y1 - y0)} rx={1} fill={v >= 0 ? "var(--up)" : "var(--down)"} fillOpacity={0.75} />;
+                  return <rect key={d.t} x={xs(d.t) - w / 2} y={Math.min(y0, y1)} width={w} height={Math.abs(y1 - y0)} rx={1} fill={p.s.plain ? p.s.color : v >= 0 ? "var(--up)" : "var(--down)"} fillOpacity={0.75} />;
                 })}
               </g>
             ) : (

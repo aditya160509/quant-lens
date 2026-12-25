@@ -78,7 +78,7 @@ def headline(c: Ctx, d: dict) -> str:
     if "now" not in x:
         return ""
     s = d.get("vm_state") or {}
-    return f"The market is {x['zone'].lower()}, {x['now']:.0f} of 100" + (f". It has been in a {s['state'].lower()} state for {s['days']} days" if s.get("state") else "")
+    return f"Nervousness is {x['now']:.0f} of 100, {x['zone'].lower()}" + (f". The slower reading of the market's state has been {s['state'].lower()} for {s['days']} days" if s.get("state") else "")
 
 
 @card("now", "vm_barometer", {"vm_barometer": out("Barometer", date=("Day", DATE, "x"), value=("Barometer", RATIO, "value"), market=("S&P 500", RATIO, "value")), "vm_parts": out("What it is made of", part=("Part", TEXT, "group"), now=("Now", RATIO, "value"), place=("Place, three years", PCT, "value"), all_=("Place, all its past", PCT, "value"), week=("A week before", PCT, "value"), begins=("Since", COUNT, "value"))},
@@ -273,7 +273,7 @@ def shock(c: Ctx, o: dict) -> Answer:
     x = x / x.expanding(250).mean().shift(1)
     x = x.dropna()
     k = since(pd.DatetimeIndex(x.index), o["span"])
-    put(a, "vm_shock", rows_of(pd.DatetimeIndex(x.index[k:]), 2600, size=x.to_numpy()[k:]), lines(("size", "Size", {"kind": "bars"}), fmt="f1"))
+    put(a, "vm_shock", rows_of(pd.DatetimeIndex(x.index[k:]), 2600, size=x.to_numpy()[k:]), lines(("size", "Size", {"kind": "bars", "plain": True}), fmt="f1"))
     ret = lambda n, d: float(np.expm1(pd.Series(subject(n).r, subject(n).dates).get(d, np.nan)))
     top = x.iloc[k:].nlargest(o["count"])
     put(a, "vm_shock_days", [{"date": str(d.date()), "size": float(v), "markets": float((t.loc[d].dropna() > 4).mean()), "sp": ret("^GSPC", d), "gold": ret("GC=F", d), "bonds": ret("TLT", d)} for d, v in top.items()], table("date", {"key": "size", "fmt": "f1", "heat": True}, {"key": "markets", "fmt": "pct0"}, *({"key": q, "fmt": "spct1", "tone": True} for q in ("sp", "gold", "bonds"))))
