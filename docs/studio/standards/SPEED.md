@@ -109,4 +109,3 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Factors: Test, the first idea after a start (the 35 factors it is compared with are kept on disk, by prices, files and code) | 9.6 s, 1,347 MB held | 3.3 s, 970 MB held | Bit for bit, factors and answer |
 | Portfolio: bars of 5 names (asked for as the file writes them, so only their part of it is read) | 0.44 s | 0.03 s | Same rows |
 | ML: bars of 5 names, the same way | 0.68 s | 0.06 s | Same rows |
-| Home: graphics memory of the three 3D scenes at 1440 by 900, twice the pixels (edges smoothed once, estimated from what the page asks for) | about 1,000 MB | about 540 MB | Looks the same |
