@@ -57,7 +57,7 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Overview | 15 | 3 | 6 | 4 | 0 |
 | Library | 22 | 6 | 8 | 9 | 0 |
 | Test | 25 | 6 | 22 | 3 | 0 |
-| Exposure | 25 | 8 | 9 | 6 | 0 |
+| Exposure | 25 | 8 | 24 | 1 | 0 |
 | Risk model | 17 | 6 | 14 | 3 | 0 |
 | Hidden factors (PCA) | 20 | 4 | 6 | 7 | 0 |
 | Combine | 12 | 2 | 12 | 0 | 0 |
@@ -65,9 +65,9 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 | Every page | 16 | 4 | 2 | 2 | 0 |
 | Checks before anything is called done | 11 | 0 | 0 | 0 | 0 |
 | Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
-| **Total** | 235 | 47 | 97 | 41 | 36 |
+| **Total** | 235 | 47 | 112 | 36 | 36 |
 
-199 to build: 97 done, 41 partly, 61 not started.
+199 to build: 112 done, 36 partly, 51 not started.
 
 ## Order of work
 
@@ -221,31 +221,31 @@ Question: is my factor real? Chart: return by group with the count of tries besi
 
 Question: which factors am I betting on, and did they pay? Chart: exposure against the benchmark, factor by factor, sorted by the difference.
 
-- [ ] FA-114 **Top** `[prices]` Pick a saved portfolio, a fund, a share, a strategy from Studio, or paste a list. **Partly**: no strategies from Studio yet
+- [x] FA-114 **Top** `[prices]` Pick a saved portfolio, a fund, a share, a strategy from Studio, or paste a list
 - [x] FA-115 **Top** `[fund]` From what is held: the weighted score of the holdings on each factor against the benchmark's, on a scale of 1 to 100 or in standard deviations, sorted by the difference (Style Skyline; Piper Sandler; Bloomberg DRIV)
 - [x] FA-116 **Top** `[files]` From returns: a regression on the chosen factors, each with its error range, overlap-safe errors, and how much is explained
 - [x] FA-117 **Top** Both side by side, and why they differ. On one test portfolio the two disagreed, and three factor sets gave three answers with 61%, 80% and 91% explained ([Finominal](https://wps.factorresearch.com/research-the-complexity-of-factor-exposure-analysis)). What is held leads when it is known
-- [ ] FA-118 `[files]` Any model: market only, 3, 4, 5 or 6 factors, q, AQR, our own, macro, or a list the reader picks. **Partly**: macro has its own card; our own factors are not a model yet
+- [x] FA-118 `[files]` Any model: market only, 3, 4, 5 or 6 factors, q, AQR, our own, macro, or a list the reader picks
 - [x] FA-119 `[files]` Let the data pick which factors matter (Lasso, as Venn does), with the ones left out listed
 - [x] FA-120 `[files]` Factors set to the same swings, so that sizes can be compared. Momentum's lower number is partly its higher swing ([AQR](https://www.aqr.com/-/media/AQR/Documents/Insights/White-Papers/JAI_Summer_2017_AQR.PDF))
 - [x] FA-121 `[files]` A note when value uses old prices: it carries about a fifth of momentum and hides the real one. One click to the version with current prices
-- [ ] FA-122 `[files]` A long-only portfolio measured with long-only factors, so its alpha is not marked down for shorts it cannot have
+- [x] FA-122 `[files]` A long-only portfolio measured with long-only factors, so its alpha is not marked down for shorts it cannot have
 - [x] FA-123 `[files]` Through time: rolling exposure with bands, 36 months at least by default, and the dates it changed
-- [ ] FA-124 **Top** `[files]` What each factor earned or cost: return split into market, each factor, sector and the part left, adding up exactly to the total on every span. **Partly**: market, each factor and the rest; no sectors
+- [x] FA-124 **Top** `[files]` What each factor earned or cost: return split into market, each factor, sector and the part left, adding up exactly to the total on every span
 - [x] FA-125 `[files]` The part left, with its error. "Skill" is said only when it clears it, and how many more years would settle it
-- [ ] FA-126 **Top** `[prices]` Share of the risk from each factor and from single names, beside share of the money. **Partly**: from factors, not from single names
-- [ ] FA-127 `[prices]` Drill down: which holdings give each exposure, and what each holding adds and takes away. **Partly**: each holding's place; not what it takes away
-- [ ] FA-128 `[prices]` Exposure within each sector: where the lean comes from
-- [ ] FA-129 **Top** `[prices]` Bets meant and not meant: the reader marks the ones wanted, the rest are listed by the risk they carry
-- [ ] FA-130 **Top** `[prices]` Take a bet off: the fewest funds or names that remove it, what is left over, its cost and its record on days not seen. Built on Portfolio's hedge (PF-258)
-- [ ] FA-131 `[prices]` Why exposure moved: prices, trades, or the names' own scores changing (Style Analytics DeltaZoom)
-- [ ] FA-132 `[prices]` Funds like this one, by exposure, and cheaper ones with the same (Similyzer, Portfolio Visualizer factor match)
-- [ ] FA-133 `[fund]` One share: its place on every factor among all names and its own sector, now and over time, with the figure behind each. **Partly**: type one ticker: its place among all names today, not its sector or past
+- [x] FA-126 **Top** `[prices]` Share of the risk from each factor and from single names, beside share of the money
+- [x] FA-127 `[prices]` Drill down: which holdings give each exposure, and what each holding adds and takes away
+- [x] FA-128 `[prices]` Exposure within each sector: where the lean comes from
+- [x] FA-129 **Top** `[prices]` Bets meant and not meant: the reader marks the ones wanted, the rest are listed by the risk they carry
+- [x] FA-130 **Top** `[prices]` Take a bet off: the fewest funds or names that remove it, what is left over, its cost and its record on days not seen. Built on Portfolio's hedge (PF-258)
+- [x] FA-131 `[prices]` Why exposure moved: prices, trades, or the names' own scores changing (Style Analytics DeltaZoom)
+- [ ] FA-132 `[prices]` Funds like this one, by exposure, and cheaper ones with the same (Similyzer, Portfolio Visualizer factor match). **Partly**: by exposure, not by cost: no file here says what a fund costs
+- [x] FA-133 `[fund]` One share: its place on every factor among all names and its own sector, now and over time, with the figure behind each
 - [x] FA-134 `[free]` To rates, inflation, oil, the dollar and credit: which matter, how sure, and in which years
-- [ ] FA-135 `[prices]` To liquidity: how the holdings move when trading dries up (old F11, once its errors are checked)
-- [ ] FA-136 `[prices]` To themes made from the reader's own baskets, each with its dates and reasons
-- [ ] FA-137 `[prices]` Several portfolios side by side, and added together
-- [ ] FA-138 `[prices]` Goal: reach a wanted exposure with the smallest change to what is held
+- [x] FA-135 `[prices]` To liquidity: how the holdings move when trading dries up (old F11, once its errors are checked)
+- [x] FA-136 `[prices]` To themes made from the reader's own baskets, each with its dates and reasons
+- [x] FA-137 `[prices]` Several portfolios side by side, and added together
+- [x] FA-138 `[prices]` Goal: reach a wanted exposure with the smallest change to what is held
 
 ## Risk model
 

@@ -857,3 +857,52 @@ def test_names_keep_the_limits(blender, world):
     o = ask("fc_orders")
     d, rows = o["detail"]["fc_orders"], o["tables"]["fc_orders"]
     assert all(r["side"] == "Buy" and r["shares"] == int(r["shares"]) for r in rows) and d["buys"] + d["cost"] + d["cash"] == pytest.approx(1_000_000)
+
+
+# --- Exposure on the risk model ------------------------------------------------
+
+
+def test_exposure_adds_up_every_way(risky, world):
+    payload = {"list": "N100 60, N003 25, N050 15"}
+    ask = lambda card, **o: risky.post(f"{BASE}/ask/{card}", json={"page": "exposure", "payload": payload, "options": o}).json()
+    rows = {r["name"]: r["made"] for r in ask("fe_ledger", span="1")["tables"]["fe_ledger"]}
+    j, w = [100, 3, 50], np.array([0.6, 0.25, 0.15])
+    r = world.r[-252:][:, j].astype(float) @ w
+    assert rows["In all"] == pytest.approx(np.prod(1 + r) - 1, rel=1e-6) and sum(v for k, v in rows.items() if k != "In all") == pytest.approx(rows["In all"], abs=1e-3)
+    line = ask("fe_ledger", span="1")["tables"]["fe_ledger_line"][-1]
+    assert line["market"] + line["sectors"] + line["styles"] + line["own"] == pytest.approx(line["total"]) == pytest.approx(rows["In all"], rel=1e-6)
+    names = ask("fe_names")
+    assert sum(q["risk"] for q in names["tables"]["fe_names"]) == pytest.approx(1) and all(q["factors"] + q["own"] == pytest.approx(q["risk"]) for q in names["tables"]["fe_names"])
+    inside = ask("fe_sector")
+    d = inside["detail"]["fe_sector"]
+    assert sum(q["adds"] for q in inside["tables"]["fe_sector"] if q["factor"] == d["factor"]) == pytest.approx(d["lean"])
+    bets = ask("fe_bets", meant="Beta")
+    lean = {q["name"]: q for q in bets["tables"]["fe_bets"]}
+    assert lean["Beta"]["meant"] and sum(q["risk"] for q in lean.values()) == pytest.approx(1, abs=0.05)
+    assert abs(lean[d["factor"]]["exposure"] - d["lean"]) < 1e-6 if d["factor"] in lean else True
+    moved = ask("fe_moved", days=252)["tables"]["fe_moved"]
+    assert all(q["prices"] + q["trades"] + q["scores"] == pytest.approx(q["now"] - q["was"], abs=1e-9) for q in moved)
+    share = ask("fe_share", name="n100")
+    place = {q["key"]: q for q in share["tables"]["fe_share"]}
+    assert place["low_beta"]["all"] < 35 and share["detail"]["fe_share"]["name"] == "N100" and "No figures" in ask("fe_share", name="NOBODY")["detail"]
+    theme = ask("fe_baskets", baskets="High beta | N110, N111, N112 | | Moves most\nLow | N001 N002", days=500)["tables"]["fe_baskets"]
+    assert [t["name"] for t in theme] == ["High beta", "Low"] and theme[0]["why"] == "Moves most" and theme[0]["held"] == 0
+    assert "tickers" in ask("fe_baskets")["detail"] and "tables" in ask("fe_dry")
+
+
+def test_smallest_change_reaches_the_goal(risky, world):
+    ask = lambda card, **o: risky.post(f"{BASE}/ask/{card}", json={"page": "exposure", "payload": {"list": "N100 60, N003 25, N050 15"}, "options": o}).json()
+    got = ask("fe_goal", want="Beta 0.1", most=0.7, hold=2)
+    after = {r["name"]: r for r in got["tables"]["fe_goal_left"]}
+    moves = got["tables"]["fe_goal"]
+    assert after["Beta"]["after"] == pytest.approx(0.1, abs=0.006) and sum(m["change"] for m in moves) == pytest.approx(0, abs=1e-3) and min(m["then"] for m in moves) >= -1e-9
+    assert "Could not read" in ask("fe_goal", want="Luck")["detail"]
+
+
+def test_a_bet_comes_off_and_nothing_else_moves():
+    from app.services.factor_lab.pages.holdings import hedge
+
+    tools = np.array([[1.0, 0.0, 0.0], [1.0, 0.8, 0.0], [1.0, 0.0, 0.9], [1.0, 0.1, 0.1]])  # the market, one with the bet, one with another, one with little of either
+    picked, w = hedge(0.4, np.diag([4e-4, 1e-4, 1e-4]), tools, np.full(4, 1e-6), 1, 2)
+    left = np.array([0, 0.4, 0]) + w @ tools[picked]
+    assert picked == [1, 0] and w == pytest.approx([-0.5, 0.5], abs=0.02) and left[1] == pytest.approx(0) and abs(left[0]) < 0.01

@@ -42,7 +42,10 @@ INPUTS["risk"] = (
 
 
 def spec(c: Ctx) -> Spec:
+    """The page's model; pages without its settings use our own."""
     p = c.p
+    if "styles" not in p:
+        return Spec()
     named = {v[0].lower(): k for k, v in R.STYLES.items()}
     keys = tuple(named.get(x.strip().lower(), x.strip()) for x in p["styles"].split(",") if x.strip())
     if bad := [k for k in keys if k not in R.STYLES]:

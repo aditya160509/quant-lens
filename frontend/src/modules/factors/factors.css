@@ -87,3 +87,18 @@
   .fa-co span { max-width: 44vw; }
 }
 .fa-part select { height: 24px; max-width: 170px; padding-block: 0; border: 0; background-color: transparent; font-size: 13px; }
+.fa-bets { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fa-bets th, .fa-bets td { padding: 6px 8px; border-bottom: 1px solid var(--line-2); text-align: left; font-weight: 450; }
+.fa-bets thead th { font-size: 12px; color: var(--text-3); }
+.fa-bets :is(th, td):first-child { width: 52px; padding-left: 0; }
+.fa-bets .num { text-align: right; width: 64px; }
+.fa-bets thead th:nth-child(3) { text-align: right; }
+.fa-bets input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.fa-bets tr[data-meant] :is(th, .num) { color: var(--text-3); }
+.fa-bar { width: 34%; }
+.fa-bar i { display: block; height: 8px; border-radius: 3px; background: var(--s1); }
+.fa-bar i[data-tone="less"] { background: var(--text-4); }
+.fa-bets tr[data-meant] .fa-bar i { opacity: .35; }
+.fa-share-is { display: grid; font-size: 14px; } .fa-share-is b { font-weight: 550; } .fa-share-is span { font-size: 12.5px; color: var(--text-3); }
+.fa-ticker { width: 110px; } .fa-to { width: 72px; text-align: right; }
+@media (max-width: 760px) { .fa-bets input { width: 22px; height: 22px; } .fa-bets :is(th, td) { padding-block: 9px; } .fa-ticker, .fa-to { font-size: 16px; } }

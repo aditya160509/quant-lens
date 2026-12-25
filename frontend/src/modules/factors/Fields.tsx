@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useActive, useCards } from "@/modules/portfolio/api";
 import type { FeatureRun } from "@/modules/research/ResearchApp";
+import { STUDIO_BASE } from "@/modules/studio/base";
 import { Plus, X } from "@/kit/icons";
 import { ask, useFactors } from "./api";
 import { Find } from "./FactorPick";
@@ -36,10 +37,13 @@ export function useStart(on: boolean, run: FeatureRun) {
   }, [on, chosen, cards.isLoading, cards.data, active, setForm]);
   return !on || chosen;
 }
-/** What the page is about: a saved portfolio, or tickers with weights. Typing tickers takes the portfolio's place. */
+const strategies = () => fetch(`${STUDIO_BASE}/strategies`).then((r) => (r.ok ? r.json() : { strategies: [] })).then((d: { strategies: { id: string; name: string }[] }) => d.strategies);
+/** What the page is about: a saved portfolio, a strategy of Studio, or tickers with weights. Typing tickers takes the others' place. */
 export function SubjectPick({ run }: { run: FeatureRun }) {
-  const cards = useCards().data?.filter((c) => c.holdings) ?? [], list = String(run.form.list ?? ""), [typed, setTyped] = useState<string | null>(null);
-  const take = (text: string) => { setTyped(null); if (text.trim() !== list) run.setForm((f) => ({ ...f, list: text.trim(), ...(text.trim() ? { portfolio_id: "" } : {}) })); };
-  return <>{cards.length ? <select className="input" aria-label="Portfolio" value={list ? "" : String(run.form.portfolio_id ?? "")} onChange={(e) => run.setForm((f) => ({ ...f, portfolio_id: e.target.value, list: "" }))}><option value="" disabled={!list}>Tickers</option>{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select> : null}
-    <input className="input fa-tickers" aria-label="Tickers" placeholder="AAPL 40, MSFT 60" value={typed ?? list} onChange={(e) => setTyped(e.target.value)} onBlur={(e) => take(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") take(e.currentTarget.value); }} /></>;
+  const cards = useCards().data?.filter((c) => c.holdings) ?? [], made = useQuery({ queryKey: ["studio", "strategies", "names"], staleTime: 60_000, queryFn: strategies }).data ?? [], list = String(run.form.list ?? ""), one = /^s:\S+$/.test(list), [typed, setTyped] = useState<string | null>(null);
+  const take = (text: string) => { setTyped(null); if (text.trim() !== list && !(one && !text.trim())) run.setForm((f) => ({ ...f, list: text.trim(), ...(text.trim() ? { portfolio_id: "" } : {}) })); };
+  const pick = (v: string) => run.setForm((f) => ({ ...f, ...(v.startsWith("s:") ? { list: v, portfolio_id: "" } : { portfolio_id: v, list: "" }) }));
+  return <>{cards.length || made.length ? <select className="input" aria-label="Portfolio or strategy" value={one ? list : list ? "" : String(run.form.portfolio_id ?? "")} onChange={(e) => pick(e.target.value)}><option value="" disabled={!list || one}>Tickers</option>
+    {cards.length ? <optgroup label="Portfolios">{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup> : null}{made.length ? <optgroup label="Strategies">{made.map((c) => <option key={c.id} value={`s:${c.id}`}>{c.name}</option>)}</optgroup> : null}</select> : null}
+    <input className="input fa-tickers" aria-label="Tickers" placeholder="AAPL 40, MSFT 60" value={typed ?? (one ? "" : list)} onChange={(e) => setTyped(e.target.value)} onBlur={(e) => take(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") take(e.currentTarget.value); }} /></>;
 }

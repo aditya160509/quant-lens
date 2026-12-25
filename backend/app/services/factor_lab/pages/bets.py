@@ -34,7 +34,7 @@ from .shelf import MODELS
 
 INPUTS["exposure"] = (
     inp("What", "portfolio_id", "Portfolio", "", kind="text"), inp("What", "list", "Or tickers", "", kind="text", help="AAPL 40, MSFT 60"),
-    inp("Returns", "model", "Against", "ff6", kind="choice", choices=(*((k, n) for k, (n, _) in MODELS.items()), ("aqr", "Market, size, value now, momentum, quality, low beta"), ("own", "My own list"))),
+    inp("Returns", "model", "Against", "ff6", kind="choice", choices=(*((k, n) for k, (n, _) in MODELS.items()), ("aqr", "Market, size, value now, momentum, quality, low beta"), ("here", "Factors built here"), ("long", "Long-only factors built here"), ("own", "My own list"))),
     inp("Returns", "factors", "My list", "french:Mkt-RF, french:Mom, aqr:QMJ", kind="text", needs=("model", "own")), inp("Returns", "days", "Days", 1260, 252, 7560, 21, unit="days"),
 )
 AQR = ("french:Mkt-RF", "french:SMB", "aqr:HML Devil", "french:Mom", "aqr:QMJ", "aqr:BAB")
@@ -67,12 +67,13 @@ def subject(c: Ctx) -> Subject:
     text, pid = c.p["list"].strip(), c.p["portfolio_id"].strip()
     if text:
         weights: dict[str, float] = {}
-        for part in filter(None, re.split(r"[,;\n]+", text.upper())):
+        for part in filter(None, re.split(r"[,;\n]+", text)):
             words = part.split()
             if len(words) > 2 or (len(words) == 2 and not re.fullmatch(r"-?[\d.]+%?", words[1])):
                 raise ValueError(f"Could not read “{part.strip()}”. Write a ticker and its weight, with commas between them")
-            weights[panel.data_loader.normalize_symbol(words[0])] = float(words[1].strip("%")) if len(words) == 2 else 1.0
-        gone = [k for k in weights if k not in panel.known()]
+            ref = words[0] if words[0][:2] in ("s:", "p:", "x:") else panel.data_loader.normalize_symbol(words[0].upper())
+            weights[ref] = float(words[1].strip("%")) if len(words) == 2 else 1.0
+        gone = [k for k in weights if k not in panel.known() and k[:2] not in ("s:", "p:", "x:")]
         if gone:
             raise ValueError(f"No prices for {', '.join(gone[:5])}")
         size = sum(abs(v) for v in weights.values())
@@ -97,7 +98,21 @@ def subject(c: Ctx) -> Subject:
     return got
 
 
+HERE = ("small", "cheap", "gross_profit", "slow_assets", "mom_12", "low_vol")
+
+
+def line_of(c: Ctx, key: str) -> published.Series:
+    """A published factor, or one built here: `ours:` both sides, `long:` only what it buys, against the average name."""
+    kind, _, k = key.partition(":")
+    if kind not in ("ours", "long"):
+        return published.series(key)
+    b, f = B.one(k, B.Recipe()), library.ALL[k]
+    return published.Series(key, f.name + (", bought side" if kind == "long" else ""), f.theme, f.says, f.paper, f.year, f.sample, b.dates, b.side("long" if kind == "long" else "both"), 252, "Built here", "")
+
+
 def factors(c: Ctx) -> list[str]:
+    if c.p["model"] in ("here", "long"):
+        return ["french:Mkt-RF", *(f"{'ours' if c.p['model'] == 'here' else 'long'}:{k}" for k in HERE if k in c.usable)]
     if c.p["model"] == "own":
         keys = [k.strip() for k in c.p["factors"].split(",") if k.strip()]
         for k in keys:
@@ -111,7 +126,7 @@ def factors(c: Ctx) -> list[str]:
 def table(c: Ctx, keys: list[str] | None = None, days: int | None = None) -> tuple[pd.DataFrame, bool]:
     """The subject beside its factors on the days all have; months where a factor is published by month."""
     s = subject(c)
-    parts = {k: published.series(k) for k in keys or factors(c)}
+    parts = {k: line_of(c, k) for k in keys or factors(c)}
     by_month = any(x.per_year == 12 for x in parts.values())
     y = pd.Series(s.r, s.dates)
     if by_month:
@@ -159,14 +174,14 @@ def by_returns(c: Ctx, o: dict) -> Answer:
     t = t.assign(**{k: t[k] * v for k, v in size.items()})
     f = fit(t, by_month)
     var = t["y"].var()
-    rows = [{"key": k, "name": published.series(k).name, "beta": float(f.params[k]), "low": float(f.params[k] - 1.645 * f.bse[k]), "high": float(f.params[k] + 1.645 * f.bse[k]), "made": float(f.params[k] * t[k].mean() * per), "risk": float(f.params[k] * t[k].cov(t["y"]) / var)} for k in t.columns[1:]]
+    rows = [{"key": k, "name": line_of(c, k).name, "beta": float(f.params[k]), "low": float(f.params[k] - 1.645 * f.bse[k]), "high": float(f.params[k] + 1.645 * f.bse[k]), "made": float(f.params[k] * t[k].mean() * per), "risk": float(f.params[k] * t[k].cov(t["y"]) / var)} for k in t.columns[1:]]
     for x in rows:
         x["clear"] = "Yes" if x["low"] * x["high"] > 0 else "No"
     rows.sort(key=lambda x: -abs(x["risk"]))
     a.tables["fe_returns"] = rows
     left, se = float(f.params["const"] * per), float(f.bse["const"] * per)
     years = len(t) / per
-    a.detail = {"name": subject(c).name, "explained": float(f.rsquared), "left": left, "low": left - 1.645 * se, "high": left + 1.645 * se, "luck": float(f.pvalues["const"]), "total": float(t["y"].mean() * per), "own_risk": float(1 - f.rsquared), "leans": [[x["name"], x["beta"] > 0] for x in rows if x["clear"] == "Yes"], "dropped": [published.series(k).name for k in dropped],
+    a.detail = {"name": subject(c).name, "explained": float(f.rsquared), "left": left, "low": left - 1.645 * se, "high": left + 1.645 * se, "luck": float(f.pvalues["const"]), "total": float(t["y"].mean() * per), "own_risk": float(1 - f.rsquared), "leans": [[x["name"], x["beta"] > 0] for x in rows if x["clear"] == "Yes"], "dropped": [line_of(c, k).name for k in dropped],
                 "from": str(t.index[0].date()), "to": str(t.index[-1].date()), "years": years, "needed": float(years * (1.96 * se / left) ** 2) if left and abs(left) < 1.96 * se else None, "old_prices": "french:HML" in t and "french:Mom" in t}
     return a
 
@@ -188,7 +203,7 @@ def split(c: Ctx, o: dict) -> Answer:
     whole = float(np.expm1(np.log1p(y).sum()))
     grown = np.log1p(y).sum()
     scale = whole / grown if abs(grown) > 1e-12 else 1.0
-    rows = [{"name": published.series(k).name, "made": float((v * link).sum() * scale)} for k, v in parts.items()]
+    rows = [{"name": line_of(c, k).name, "made": float((v * link).sum() * scale)} for k, v in parts.items()]
     rows.sort(key=lambda x: -abs(x["made"]))
     a.tables["fe_split"] = [*rows, {"name": "The rest", "made": float((rest * link).sum() * scale)}, {"name": "In all", "made": whole}]
     at = dated(t.index, 800)
@@ -223,7 +238,7 @@ def through_time(c: Ctx, o: dict) -> Answer:
     whole = float(fit(t, by_month).params[key])
     d = pd.DatetimeIndex([q[0] for q in rows])
     a.tables["fe_time"] = lines(d, value=np.array([q[1] for q in rows]), low=np.array([q[2] for q in rows]), high=np.array([q[3] for q in rows]), all=np.full(len(rows), whole))
-    a.detail = {"factor": key, "name": published.series(key).name, "now": float(rows[-1][1]), "whole": whole, "moved": bool(rows[-1][2] > whole or rows[-1][3] < whole), "choices": [[k, published.series(k).name] for k in t.columns[1:]]}
+    a.detail = {"factor": key, "name": line_of(c, key).name, "now": float(rows[-1][1]), "whole": whole, "moved": bool(rows[-1][2] > whole or rows[-1][3] < whole), "choices": [[k, line_of(c, k).name] for k in t.columns[1:]]}
     return a
 
 

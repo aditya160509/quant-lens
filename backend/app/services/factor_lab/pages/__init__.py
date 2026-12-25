@@ -7,7 +7,16 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..core import ideas
-from . import bets, mixing, model, now, shelf, trial, unnamed
+from . import (  # noqa: F401  holdings adds its cards to Exposure
+    bets,
+    holdings,
+    mixing,
+    model,
+    now,
+    shelf,
+    trial,
+    unnamed,
+)
 from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, published
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
