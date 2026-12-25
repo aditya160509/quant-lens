@@ -137,7 +137,7 @@ These print on every result and in the PDF:
 
 ## 8. Build checklist (E easy, M medium, H hard)
 
-The list lives in `docs/plans/FACTORS_CHECKLIST.md`. The additions this deepening makes, placed in the batch that owns the code:
+The list lives in `docs/plans/FEATURES_FACTORS.md`. The additions this deepening makes, placed in the batch that owns the code:
 
 Batch 1 (clean):
 - [ ] `E` F05 half-life formulas: `ln2/b` for exponential, `1/b` for hyperbolic; add one assert-based check that a known curve returns its known half-life

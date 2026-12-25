@@ -21,7 +21,7 @@ Since 2026-12-25 there is one Portfolio section, at `/portfolio` (owner decision
 
 ## Other decisions on 2026-11-17
 
-- PCA is a section of Factors, not its own lab (`plans/FACTORS_CHECKLIST.md`).
+- PCA is a section of Factors, not its own lab (`plans/FEATURES_FACTORS.md`).
 - Widget workspace: deferred, not cut.
   1. Now: every exhibit in the shared kit gets one contract (inputs, data fetch, min size).
   2. After the data refresh: "Pin" on any exhibit and a Home dashboard of pins, refreshing daily (1–2 weeks).

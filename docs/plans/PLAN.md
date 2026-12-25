@@ -266,7 +266,7 @@ Spec: `../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md`. About 4 to 6 sessions. 
 
 #### 3a. Factors checklist and order
 
-Build list: [FACTORS_CHECKLIST.md](FACTORS_CHECKLIST.md), 10 batches, 28 items. Order: Clean, Workspace, Value and exposure, Regime and timing, Test and capacity, Risk and construction, Monitor, Validate, Freedom, Ship. Later items wait for data.
+Build list: [FEATURES_FACTORS.md](FEATURES_FACTORS.md) (rewritten 2026-12-25; the batches here are from the old list), 10 batches, 28 items. Order: Clean, Workspace, Value and exposure, Regime and timing, Test and capacity, Risk and construction, Monitor, Validate, Freedom, Ship. Later items wait for data.
 
 - **Needs Screener:** the kit, universe picker and search (Batches 1 to 3 there), the scheduler and alerts for Monitor (Screener Batch 9), shared validation for the Validate hand-off (Screener Batch 8).
 - **Needs Volatility:** Batch 4 uses the regime kernel Volatility owns (decision 7), so Volatility Batch 4 comes first or the kernel is built once in `services/shared/` by whichever module reaches it first.

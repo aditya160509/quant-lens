@@ -1,8 +1,10 @@
-# Factors checklist
+# Factors checklist (old)
 
-Open-source picks for every batch: [Open source stack](../references/2026-11-open-source.md).
+Replaced on 2026-12-25 by [FEATURES_FACTORS.md](../FEATURES_FACTORS.md). Nothing is ticked here.
 
-Tick Factors items here only. Spec: [product review](../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md). Stages: [PLAN step 3](PLAN.md). Merge decisions: [merge map section 8](../architecture/CROSS_MODULE_MERGE_MAP.md). F numbers are the review's feature ids; "idea" numbers are its section 5.
+Open-source picks for every batch: [Open source stack](../../references/2026-11-open-source.md).
+
+Tick Factors items here only. Spec: [product review](../../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md). Stages: [PLAN step 3](../PLAN.md). Merge decisions: [merge map section 8](../../architecture/CROSS_MODULE_MERGE_MAP.md). F numbers are the review's feature ids; "idea" numbers are its section 5.
 
 This is the one list of everything to build. The review stays the spec and has no ticks. Items marked "reuse" use a Screener or kit piece that already exists; they add no new component.
 
@@ -10,7 +12,7 @@ Tags: `E` easy, up to a few hours. `M` medium, about a session. `H` hard, severa
 
 ## Rules for every batch
 
-- Finish matches [the finish target](../reviews/design/ML_UI_ISSUES.md); none of the 23 logged issues appear here
+- Finish matches [the finish target](../../reviews/design/ML_UI_ISSUES.md); none of the 23 logged issues appear here
 - Competitors teach features only. Portfolio123, Barra and Axioma set what to include, never how it looks
 - Every number is real. Unknown is shown as unknown, never zero or blank
 - Every result prints its limits: 90-day statement lag, survivorship, 2021+ statements
@@ -117,11 +119,11 @@ Tags set here; the review gives none. E0 M0 H5
 
 # Section: PCA (statistical factors), merged 2026-11-17
 
-PCA is now a section of the Factors lab, not a separate lab. Its full list moved here unchanged; the spec is still the [PCA review](../reviews/product/PCA_V2_PRODUCT_REVIEW.md). The 33 correctness fixes still land before any PCA screen.
+PCA is now a section of the Factors lab, not a separate lab. Its full list moved here unchanged; the spec is still the [PCA review](../../reviews/product/PCA_V2_PRODUCT_REVIEW.md). The 33 correctness fixes still land before any PCA screen.
 
 ### PCA: Rules for every batch
 
-- Finish matches [the finish target](../reviews/design/ML_UI_ISSUES.md); none of the 23 logged issues appear here
+- Finish matches [the finish target](../../reviews/design/ML_UI_ISSUES.md); none of the 23 logged issues appear here
 - Competitors teach features only. Axioma, Barra and Bloomberg PORT set what to include, never how it looks
 - Every number is real. Unknown is shown as unknown, never zero or blank
 - Every result prints its limits: complete-case window shrinkage, survivorship on the default universe, in-sample residuals, raw continuous futures

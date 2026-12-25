@@ -83,7 +83,7 @@ Tick items here only. The plan is in [PLAN.md](PLAN.md).
 - [ ] Build: see [SCREENER_CHECKLIST.md](SCREENER_CHECKLIST.md); ship and tag `screener-v1`
 
 ## Step 3: Factors (includes PCA as a section)
-- [ ] Build: see [FACTORS_CHECKLIST.md](FACTORS_CHECKLIST.md), PCA section included (33 correctness fixes first); ship and tag `factors-v1`
+- [ ] Build: see [FEATURES_FACTORS.md](FEATURES_FACTORS.md), PCA included (its Fix first part comes before any screen); ship and tag `factors-v1`
 
 ## Step 4: Volatility
 - [ ] Redo product review against the feature rule (listed under Planning)

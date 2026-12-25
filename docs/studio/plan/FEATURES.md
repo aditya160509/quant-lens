@@ -36,6 +36,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ## Next
 
+**Marked by the owner on 2026-12-25 as what is left of Studio: Chart and Live.** Chart has 4 items open and 2 partly done (CH-, EX- in its section). Live has 10 open and 8 partly done (L-). Live comes after the daily price job, DR-3. The Factors rebuild goes first; its list is [FEATURES_FACTORS.md](../../plans/FEATURES_FACTORS.md).
+
 Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in order of what people pay for:
 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
