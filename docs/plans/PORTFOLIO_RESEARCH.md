@@ -151,6 +151,66 @@ What this means here: equal weight is the benchmark for every method; minimum va
 - PORT puts one question on each tab. The new risk tools lead with a pair of bars for each holding: money and risk.
 - MEDGE writes the answer first ("SPY carries 92% of the risk with 60% of the money") and puts the statistics under it.
 
-## How far this went
+## 13. Second pass (2026-12-25)
+
+Read to find what the first pass missed: release notes of 2026, fund tools, optimisers, tax and income tools, and requests by users. Letters as at the top. Prices are as shown on the day. "Not seen" in the tracker means not seen in what is listed here.
+
+### What it says
+
+1. **The gap is control, not analysis.** Our pages answer more than most paid ones. What people pay for beyond them is their own measures, pages, filters, saved views, limits and assumptions.
+2. **Practical limits separate a real optimiser from a demo.** Number of holdings, smallest trade, limits that bend and an explanation when nothing fits are standard at Axioma and Barra. No private-investor tool read here has all of them.
+3. **Fund managers pay for sizing.** Price targets with chances, the size they imply, and what the held sizes did against that. No private-investor tool read here offers it.
+4. **A target is not a plan.** The newest tax tools show several routes to it (now, slowly, with new money, within a gain limit), with the cost of each.
+5. **One scenario figure is out of date.** Newer stress tools give a range, and let the reader set swings, correlation and length.
+6. **Tools now say when a result rests on luck of dates**, but not when it rests on having tried many. That stays our opening.
+7. **How often you rebalance matters more than which risk measure you pick**, in one 2026 comparison on US sector funds. More risk measures are offered for control, not as a promise.
+
+### Products read
+
+| Product | Price | What the first pass missed | Read |
+|---|---|---|---|
+| testfolio | Free; Pro $12.50, Pro+ $25, Max $80 a month, yearly | Rule grids, buying on falls, money streams, year quilt, own metrics tab, own factors, changed symbols, portfolio as a symbol, matching factors | O [changelog](https://testfol.io/changelog), [pricing](https://testfol.io/pricing) |
+| portfolio-lab.net | Beta, with a Pro plan; price not read | Own rules drawn as edited, own signal file, fixed loan with margin call, index copied with few names, entry timing, hedging with several instruments | O [what's new](https://portfolio-lab.net/whats-new) |
+| ArthaPilot | Free with limits; Pro, price not read | Four routes to a target, account placement, six kinds of monitor, decision record, sale planner, chance one beats another, limits on results | O [changelog](https://www.arthapilot.com/docs/changelog) |
+| Capitally | $7, $13, $27 a month (first pass) | Filters and views, ten benchmarks, discounted returns, command box, import that guesses columns, lots kept through moves, look inside funds, risk report | O [changelog](https://www.mycapitally.com/changelog) |
+| Portfolio Performance | Free, open source | 48 kinds of widget, dashboards by the reader | O [manual](https://help.portfolio-performance.info/en/reference/view/reports/performance/dashboard/), T [Capitally](https://www.mycapitally.com/blog/best-private-portfolio-tracker) for the count |
+| Koyfin | Premium $79 a month, yearly | Own formulas, linked widgets, saved table views | O [dashboards](https://www.koyfin.com/help/mydashboards-myd/), T [review](https://tradingview-alternatives.com/koyfin-review/) |
+| PortfoliosLab | Max $75 a month, yearly | Nested clusters and Schur only in the dearest plan | O [subscription](https://portfolioslab.com/subscription) |
+| Alpha Theory | By quote | Sizes from targets and chances; held against suggested | O [post](https://alphatheory.com/blog/built-for-sizing-rebuilt-for-what-comes-next) |
+| SEI Novus, FactSet | By quote | Skill by decision, sizing and trading; trying changes at every level | O [Novus](https://www.novus.com/solutions/hedge-funds), O [PM Hub](https://www.factset.com/marketplace/catalog/product/factset-pm-hub) |
+| Venn | By quote | Limits on exposures, locked holdings, a saved policy, own forecasts | O [Portfolio Lab](https://help.venn.twosigma.com/en/articles/2350645-feature-overview-optimization-and-portfolio-lab) |
+| Axioma, Barra Optimizer | By quote | Limits that bend, order of limits, whole lots, names count, what each limit did to each weight | O [Axioma guide, 2020](https://studylib.net/doc/27675412/axiomaportfoliooptimizer-apiguide-2020.2.0), O [Barra](https://www.msci.com/documents/10199/7bcc8d27-1780-4385-85dd-19fad2667435) |
+| Clearwater Factor Risk Lens | By quote | Effect of an order on factor risk before it is placed | O [page](https://cwan.com/solutions/factor-risk-lens/) |
+| MantaRisk | Not read | All portfolios on one page, those near a limit first; most return for a set tail risk | O [release notes](https://www.mantarisk.com/docs/release-notes) |
+| Komaris | $19.99, $34.99 a month | Scenario by severity, correlation and length | O [site](https://komaris.io/) |
+| Orion Risk Intelligence | $275 a month | Over 100 scenarios | O [page](https://orion.com/advisor-tech/risk-intelligence) |
+| Frec, Vise, Quorus, Parametric, Orion | Frec from 0.09% a year; AssetMark from 0.50% | Own index, tilts and exclusions, limits on gains, large holdings unwound over years | O [Frec](https://frec.com/direct-indexing), [Vise](https://vise.com/direct-indexing), [Quorus](https://www.quorus.io/products/direct-indexing), [Orion](https://orion.com/wealth-management/custom-indexing), [AssetMark](https://www.assetmark.com/services/direct-indexing/) |
+| Snowball, Simply Safe Dividends, DivTracker | $79.99 to $249.99; $468; $29.99 a year | Income calendar, forecast, safety | O [Snowball](https://snowball-analytics.com/dividend-tracker), T [comparison](https://topdividendtools.com/best-dividend-portfolio-tracker-2026.html) |
+| ProjectionLab | $129 a year | Milestones and plans side by side | O [pricing](https://projectionlab.com/pricing) |
+
+### Users
+
+| What they ask for | Where |
+|---|---|
+| At least this Sharpe, then the most return: several conditions at once | U [r/LETFs](https://reddit.com/r/LETFs/comments/1icly3f/testfolio_now_has_a_portfolio_optimizer_tab_lots) |
+| What each limit costs, instead of another optimiser | U [r/quant](https://www.reddit.com/r/quant/comments/1s42h6w/portfolio_optimization_most_used_methods_recently/) |
+| One allocation over many accounts | U [Bogleheads](https://bogleheads.org/forum/viewtopic.php?t=472481) |
+| The reason for each holding kept beside it | U [r/ValueInvesting](https://reddit.com/r/ValueInvesting/comments/1rjmbnv/an_actually_useful_tool_specifically_for_value) |
+| Do my decisions follow my own principles? | U [Ghostfolio 6601](https://github.com/ghostfolio/ghostfolio/issues/6601) |
+| Import that copes when a broker changes its file | U [Ghostfolio 6003](https://github.com/ghostfolio/ghostfolio/issues/6003) |
+
+### Methods and evidence
+
+- Lists of risk measures and limits to choose from: [skfolio](https://skfolio.org/user_guide/optimization.html) and [Riskfolio-Lib](https://github.com/dcajasn/Riskfolio-Lib), both BSD-3, so results can be checked against them.
+- Trading several steps ahead: P [Boyd and others](https://web.stanford.edu/~boyd/papers/pdf/cvx_portfolio.pdf), with [cvxportfolio](https://github.com/cvxgrp/cvxportfolio). Views of any kind: [fortitudo.tech](https://github.com/fortitudo-tech/fortitudo.tech).
+- Rebalancing frequency matters more than the choice of risk measure: P [Shah and others, 2026](https://www.mdpi.com/2227-9091/14/10/229), abstract only.
+- Large single holdings and tax: P [Bouchey and others, 2026](https://www.pm-research.com/content/iijwealthmgmt/early/2026/06/12/jwm.2026.009.full.pdf), abstract only.
+- Fall limits at multi-manager funds (5%, 7.5%): T [newsletter](https://youngandcalculated.substack.com/p/risk-management-inside-a-pod-how), second-hand.
+
+### How far this went
+
+Release notes were read in full or in large part for testfolio, portfolio-lab.net, ArthaPilot and Capitally; the rest from product pages, manuals and search extracts. Reddit and Bogleheads refused reading, so users are quoted from search extracts. PortfoliosLab's release notes and Venn's report guide could not be opened. Vendors' claims of extra return are their own and were not checked. No product was used by hand.
+
+## How far the first pass went
 
 About 25 pages were opened and read, and the passages that matter from about 70 more. Every area in the brief was covered, but the rule of three searches in a row with nothing new was met only for construction, rebalancing and prices of private-investor tools. Thinner: what Aladdin, Axioma and Barra contain beyond their brochures, currency handling, and glide paths. Reddit blocked two of three pages. Morningstar's own page blocked reading, so its price is second-hand.
