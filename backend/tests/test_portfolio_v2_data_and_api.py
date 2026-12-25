@@ -96,7 +96,7 @@ def test_every_page_answers_every_card(client, page):
         time.sleep(0.1)
     assert got["status"] == "completed", got["error"]
     result = got["result"]
-    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors"}  # trades, strategies, or a file
+    needs = {"sources", "untouched", "lots", "names", "together", "capacity", "name_limits", "strategy_orders", "factors", "trade_skill", "sizes"}  # trades, strategies, or a file
     assert set(result["meta"]["refused"]) <= needs, result["meta"]["refused"]
     assert result["meta"]["headline"]
     spec = next(f for f in client.get(f"{BASE}/features").json()["features"] if f["id"] == f"pf{page}")
@@ -268,6 +268,53 @@ def test_causes_and_scenarios_add_up(client):  # PF-257 to PF-259, PF-264, PF-26
     assert ask("stress", "scenarios", chances='{"Shares fall 20%": 1.2}').status_code == 422
 
 
+def test_views_ask_for_sizes_and_decisions_are_followed(client):  # PF-215, PF-217 to PF-219
+    pid = _make(client, cash=0)["id"]
+    ask = lambda **o: client.post(f"{BASE}/ask/ideas", json={"page": "construct", "payload": {"portfolio_id": pid}, "options": o}).json()
+    put = lambda ref, **v: client.put(f"{BASE}/portfolios/{pid}/views/{ref}", json=v)
+    assert ask()["detail"]["ideas"]["views"] == 0
+    price = {r["ref"]: r["price"] for r in ask()["tables"]["ideas"]}
+    p = price["AAA"]
+    assert put("AAA", good=p * 2, likely=p * 1.2, bad=p * 0.7, p_good=0.4, p_bad=0.2, wrong="close > 0", look="2020-01-01").status_code == 200
+    all_ = ask(most=0.6)["tables"]["ideas"]
+    row = next(r for r in all_ if r["ref"] == "AAA")
+    others = [r["size"] / r["held"] for r in all_ if r["ref"] != "AAA"]
+    assert max(others) - min(others) < 1e-9 and sum(r["size"] for r in all_) <= 1 + 1e-9  # no view, no change among them
+    assert row["expected"] == pytest.approx(0.4 * 2 + 0.2 * 0.7 + 0.4 * 1.2 - 1) and row["reward"] == pytest.approx((0.4 * 1 + 0.4 * 0.2) / (0.2 * 0.3))
+    assert row["broken"] is True and row["due"] is True and row["age"] == 0
+    high = row["size"]
+    put("AAA", good=p * 1.05, likely=p * 0.8, bad=p * 0.5, p_good=0.2, p_bad=0.5)
+    assert next(r for r in ask(most=0.6)["tables"]["ideas"] if r["ref"] == "AAA")["size"] < high
+    assert put("AAA", good=p, bad=p * 2).status_code == 422 and put("AAA", p_good=0.7, p_bad=0.7).status_code == 422
+    assert client.request("PUT", f"{BASE}/portfolios/{pid}/views/AAA").json()["views"] == {}
+    saved = client.post(f"{BASE}/portfolios/{pid}/decisions", json={"text": "Hold"}).json()
+    doc = {**saved, "decisions": [{**saved["decisions"][0], "date": "2022-01-03", "weights": {"SPY": 0.6, "AGG": 0.4}}]}
+    assert client.put(f"{BASE}/portfolios/{pid}", json=doc).status_code == 200
+    got = client.post(f"{BASE}/ask/decisions", json={"page": "performance", "payload": {"portfolio_id": pid}}).json()["tables"]["decisions"][0]
+    p = panel.prices(["SPY", "AGG"])
+    grown = p.iloc[-1] / p.loc[:"2022-01-03"].iloc[-1]
+    assert got["kept"] == pytest.approx(0.6 * grown["SPY"] + 0.4 * grown["AGG"] - 1) and got["market"] == pytest.approx(grown["SPY"] - 1)
+    assert client.delete(f"{BASE}/portfolios/{pid}/decisions/{saved['decisions'][0]['id']}").json()["decisions"] == []
+
+
+def test_trades_are_judged_against_the_benchmark_and_against_waiting(client):  # PF-216, PF-221
+    p = panel.prices(["AAA", "BBB", "SPY"])
+    buys = [("2018-03-01", "AAA", 10), ("2019-03-01", "BBB", 5), ("2020-03-02", "AAA", 4)]
+    trades = [{"date": d, "kind": "buy", "ref": r, "shares": n, "price": float(p[r].loc[d]), "amount": n * float(p[r].loc[d])} for d, r, n in buys]
+    trades.append({"date": "2021-03-01", "kind": "sell", "ref": "BBB", "shares": 5, "price": float(p["BBB"].loc["2021-03-01"]), "amount": 5 * float(p["BBB"].loc["2021-03-01"])})
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Traded", "benchmark": "SPY", "trades": trades}).json()["id"]
+    ask = lambda card, **o: client.post(f"{BASE}/ask/{card}", json={"page": "performance", "payload": {"portfolio_id": pid}, "options": o}).json()
+    got = ask("trade_skill")
+    rows = {(r["name"], r["bought"]): r for r in got["tables"]["trade_list"]}
+    row, end = rows["BBB", "2019-03-01"], p.loc["2021-03-01"] / p.loc["2019-03-01"]
+    assert row["names"] == pytest.approx(row["money"] * (end["BBB"] - end["SPY"]), rel=2e-3) and row["sold"] == "2021-03-01"
+    at = p.index.get_loc(pd.Timestamp("2021-03-01"))
+    assert row["after"] == pytest.approx(p["BBB"].iloc[at + 60] / p["BBB"].iloc[at] - p["SPY"].iloc[at + 60] / p["SPY"].iloc[at], abs=2e-3)
+    assert next(r for r in got["tables"]["trade_skill"] if r["decision"] == "What you bought")["added"] == pytest.approx(sum(r["names"] for r in rows.values()))
+    both = ask("sizes")["detail"]["sizes"]
+    assert both["held"] != both["even"] and both["from"] == "2019-03-04"
+
+
 def test_a_card_answers_again_with_its_own_settings(client):
     pid = _make(client)["id"]
     ask = lambda card, page, **o: client.post(f"{BASE}/ask/{card}", json={"page": page, "payload": {"portfolio_id": pid}, "options": o})
@@ -315,7 +362,7 @@ def test_import_trades_twice_adds_nothing_and_edits_join_the_record(client):
     doc = client.put(f"{BASE}/portfolios/{p['id']}", json=doc).json()
     assert len(doc["trades"]) == 4
     result = pages.run("performance", {"portfolio_id": p["id"]})
-    assert set(result["meta"]["refused"]) == {"by_group", "factors"}  # no targets yet, and no factor file
+    assert set(result["meta"]["refused"]) == {"by_group", "factors", "sizes"}  # one holding; no targets yet, and no factor file
     d = result["meta"]["detail"]["earned"]
     assert d["gain"] == pytest.approx(sum(r["money"] for r in result["tables"]["added"]), rel=1e-6)
     assert sum(r["added"] for r in result["tables"]["added"]) == pytest.approx(d["total"], rel=1e-9)

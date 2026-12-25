@@ -238,6 +238,27 @@ class PaperStart(BaseModel):
     since: date | None = None
 
 
+@router.put("/portfolios/{pid}/views/{ref}")
+async def set_view(pid: str, ref: str, view: store.View | None = None) -> dict[str, Any]:
+    """What the reader expects of a holding. An empty body forgets it."""
+    return await _do(service.set_view, pid, ref, view)
+
+
+class Said(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/portfolios/{pid}/decisions")
+async def decide(pid: str, request: Said) -> dict[str, Any]:
+    """Write down a decision, with the portfolio as it is now."""
+    return await _do(service.decide, pid, request.text)
+
+
+@router.delete("/portfolios/{pid}/decisions/{did}")
+async def forget_decision(pid: str, did: str) -> dict[str, Any]:
+    return await _do(service.forget_decision, pid, did)
+
+
 @router.post("/portfolios/{pid}/paper")
 async def start_paper(pid: str, body: PaperStart, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
     """Follow a portfolio on paper from a day on. As in Studio, an agent cannot start one."""

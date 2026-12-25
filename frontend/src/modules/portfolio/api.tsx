@@ -19,7 +19,9 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
 export type Holding = { ref: string; shares?: number | null; amount?: number | null; weight?: number | null; cost?: number | null; target?: number | null; group: string; account: string; start?: string | null; off?: boolean; vol?: number | null };
 export type Trade = { id: string; date: string; kind: string; ref: string; shares: number; price: number; amount: number; fee: number; split: number; account: string };
 export type Guard = { holding?: number | null; group?: number | null; vol?: number | null; loss?: number | null; fall?: number | null; beta?: number | null; band: number };
-export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard; paper?: unknown };
+export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard; paper?: unknown; views?: Record<string, View>; decisions?: unknown[] };
+/** What the reader expects of a holding. */
+export type View = { good: number | null; likely: number | null; bad: number | null; p_good: number; p_bad: number; months: number; why: string; wrong: string; look: string | null; at?: string };
 export type Saved = Doc & { id: string; updated: number; created: number; names?: Record<string, string>; benchmark_name?: string };
 export type Card = { id: string; name: string; /** Set on one account of a portfolio. */ parent?: string | null; updated: number; holdings: number; trades: number; value: number | null; day: number | null; as_of?: string; error: string | null };
 export type Template = { name: string; holdings: Holding[] };
@@ -59,6 +61,9 @@ export function useDo() {
   return {
     fresh, save,
     create: async (doc: Doc, say = "Portfolio saved") => { const p = await wrap(call<Saved>("POST", "/portfolios", doc), say); if (p) setActive(p.id); return p; },
+    view: (id: string, ref: string, view: View | null) => wrap(call<Saved>("PUT", `/portfolios/${id}/views/${encodeURIComponent(ref)}`, view)),
+    decide: (id: string, text: string) => wrap(call<Saved>("POST", `/portfolios/${id}/decisions`, { text }), "Written down"),
+    undecide: (id: string, did: string) => wrap(call<Saved>("DELETE", `/portfolios/${id}/decisions/${did}`)),
     /** Save, and offer the way back. */
     edit: async (was: Saved, doc: Doc) => {
       const p = await save(was.id, doc, was.updated);

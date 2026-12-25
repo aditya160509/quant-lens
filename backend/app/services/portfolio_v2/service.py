@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import json
+import uuid
 from datetime import date
 from typing import Any
 
@@ -348,3 +349,36 @@ def search(q: str, limit: int = 25) -> list[dict[str, Any]]:
     found = [s for s in every if key in s] if key else list(every)
     found.sort(key=lambda s: (s != key, not s.startswith(key), len(s) if key else 0, rank[s]))
     return [{"symbol": s, "name": panel.label(s)} for s in found[:limit]]
+
+
+def set_view(pid: str, ref: str, view: store.View | None) -> dict[str, Any]:
+    """Write down, change or forget what the reader expects of a holding. The day and the price are the last ones known here."""
+    doc = Portfolio(**store.get(pid))
+    if view is None:
+        doc.views.pop(ref, None)
+    else:
+        if view.p_good + view.p_bad > 1 + 1e-9:
+            raise ValueError("The chances add up to more than 100%")
+        marks = [x for x in (view.bad, view.likely, view.good) if x is not None]
+        if marks != sorted(marks):
+            raise ValueError("The price if wrong is the lowest and the price if right the highest")
+        last, was = float(_prices([ref])[ref]), doc.views.get(ref)
+        same = was is not None and all(getattr(was, k) == getattr(view, k) for k in ("good", "likely", "bad", "p_good", "p_bad", "months"))
+        view.at, view.price = (was.at, was.price) if same and was is not None else (_today(), last)  # a reworded reason does not make the numbers fresh
+        doc.views[ref] = view
+    return store.save(pid, doc)
+
+
+def decide(pid: str, text: str) -> dict[str, Any]:
+    doc, b = Portfolio(**store.get(pid)), panel.book(pid)
+    doc.decisions.append(store.Decision(id=uuid.uuid4().hex[:12], date=b.dates[-1].date(), text=text.strip(), value=b.value, weights={r: round(float(w), 6) for r, w in zip(b.refs, b.weights)}))
+    return store.save(pid, doc)
+
+
+def forget_decision(pid: str, did: str) -> dict[str, Any]:
+    doc = Portfolio(**store.get(pid))
+    left = [d for d in doc.decisions if d.id != did]
+    if len(left) == len(doc.decisions):
+        raise KeyError("No such decision")
+    doc.decisions = left
+    return store.save(pid, doc)

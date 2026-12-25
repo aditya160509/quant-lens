@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 19 | 0 | 81 | 7 |
+| Second pass | 24 | 1 | 75 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 141 | 4 | 81 | 21 |
+| **Total** | 146 | 5 | 75 | 21 |
 
 ## Next
 
@@ -263,13 +263,13 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Ideas and sizes
 
-- [ ] PF-215 **Top** Your own view of each holding: price if right, if wrong and in between, with a chance for each; the return it adds up to, the size it deserves under your limits, and the holdings whose size does not match (Alpha Theory, sold to funds by quote)
-- [ ] PF-216 **Top** What your sizes did: as held, against the size your own views asked for and against equal sizes, with the chance it is luck (Alpha Theory says its suggested sizes beat the held ones by 3.9% a year over 14 years; its own figure, not checked)
-- [ ] PF-217 Views that went stale: the age of each, and how much of the money rests on old ones (Alpha Theory: targets under 90 days old went with better results)
-- [ ] PF-218 The reason for each holding, what would prove it wrong as a rule that is checked, and a day to look again (asked for on r/ValueInvesting and r/investing in 2026)
-- [ ] PF-219 A record of decisions: what you decided and why, the portfolio on that day, and what followed (ArthaPilot Household Review)
+- [x] PF-215 **Top** Your own view of each holding: price if right, if wrong and in between, with a chance for each; the return it adds up to, the size it deserves under your limits, and the holdings whose size does not match (Alpha Theory, sold to funds by quote)
+- [ ] PF-216 **Top** What your sizes did: as held, against the size your own views asked for and against equal sizes, with the chance it is luck (Alpha Theory says its suggested sizes beat the held ones by 3.9% a year over 14 years; its own figure, not checked) **Partly** Left: the sizes your own views asked for, which needs views kept through time (equal sizes and luck work)
+- [x] PF-217 Views that went stale: the age of each, and how much of the money rests on old ones (Alpha Theory: targets under 90 days old went with better results)
+- [x] PF-218 The reason for each holding, what would prove it wrong as a rule that is checked, and a day to look again (asked for on r/ValueInvesting and r/investing in 2026)
+- [x] PF-219 A record of decisions: what you decided and why, the portfolio on that day, and what followed (ArthaPilot Household Review)
 - [ ] PF-220 Your own rules of conduct, and how often you broke them and what that cost (Ghostfolio issue 6601)
-- [ ] PF-221 **Top** Skill in your real trades: names, days bought and sold, sizes, sold too early, each in money with the chance it is luck (SEI Novus, Essentia, FactSet Cabot. Reuse Backtest's K-98 to K-101)
+- [x] PF-221 **Top** Skill in your real trades: names, days bought and sold, sizes, sold too early, each in money with the chance it is luck (SEI Novus, Essentia, FactSet Cabot. Reuse Backtest's K-98 to K-101)
 
 ### Construct
 

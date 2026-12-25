@@ -73,6 +73,32 @@ class Guard(_Model):
     band: float = Field(0.05, gt=0, le=1)  # how far a weight may be from its target
 
 
+class View(_Model):
+    """What the reader expects of one holding, and what would prove it wrong."""
+
+    good: float | None = Field(None, gt=0, le=1e9)  # price if right
+    likely: float | None = Field(None, gt=0, le=1e9)
+    bad: float | None = Field(None, ge=0, le=1e9)  # price if wrong
+    p_good: float = Field(0.3, ge=0, le=1)
+    p_bad: float = Field(0.2, ge=0, le=1)
+    months: int = Field(12, ge=1, le=120)
+    why: str = Field("", max_length=2000)
+    wrong: str = Field("", max_length=300)  # a formula on its price; true means the idea has failed
+    look: date | None = None  # look again on this day
+    at: date | None = None  # when it was written, set by the server
+    price: float | None = None  # the price then
+
+
+class Decision(_Model):
+    """What was decided on a day, with the portfolio as it was."""
+
+    id: str = Field("", max_length=32)
+    date: date
+    text: str = Field(min_length=1, max_length=2000)
+    value: float = 0
+    weights: dict[str, float] = Field(default_factory=dict, max_length=500)
+
+
 class Paper(_Model):
     """A portfolio followed from a day on with the weights and strategy versions it had when it was started."""
 
@@ -91,6 +117,8 @@ class Portfolio(_Model):
     trades: list[Trade] = Field(default_factory=list, max_length=20_000)
     limits: Guard = Field(default_factory=Guard)
     paper: Paper | None = None
+    views: dict[str, View] = Field(default_factory=dict, max_length=500)
+    decisions: list[Decision] = Field(default_factory=list, max_length=2000)
 
     @field_validator("name")
     @classmethod
