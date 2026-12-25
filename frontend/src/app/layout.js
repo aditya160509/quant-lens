@@ -1,7 +1,6 @@
 import { IBM_Plex_Mono, DM_Sans, JetBrains_Mono, Inter } from "next/font/google";
 import NextTopLoader from "nextjs-toploader";
 import "./globals.css";
-import GlobalLayout from "../components/GlobalLayout";
 import { Providers } from "../components/Providers.js";
 import RouteTransition from "../components/RouteTransition";
 
@@ -56,9 +55,7 @@ export default function RootLayout({ children }) {
       <body className={`${inter.variable} ${ibmPlexMono.variable} ${dmSans.variable} ${jetbrainsMono.variable} antialiased`}>
         <NextTopLoader color="#2F81F7" height={2} showSpinner={false} />
         <Providers>
-          <GlobalLayout>
-            <RouteTransition>{children}</RouteTransition>
-          </GlobalLayout>
+          <RouteTransition>{children}</RouteTransition>
         </Providers>
       </body>
     </html>

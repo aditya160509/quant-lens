@@ -112,7 +112,7 @@ Merged into Factors as a section (2026-11-17). See Step 3.
 - [ ] Ship, tag `workspace-v1`
 
 ## Step 9: Product shell
-- [ ] New Home
+- [x] New Home (2026-12-25): `modules/home`; its figures come from `scripts/home_page.py`
 - [ ] Auth, profile, per-user data
 - [ ] Data licence decision
 - [ ] Payments and pricing
