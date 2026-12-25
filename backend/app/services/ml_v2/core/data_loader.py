@@ -74,15 +74,25 @@ def _symbol_counts(cutoff: pd.Timestamp | None) -> tuple[str, ...]:
     return tuple(counts["Ticker"].to_list())
 
 
+@lru_cache(maxsize=1)
+def _written(stamp: int) -> dict[str, tuple[str, ...]]:
+    """How the file writes each name. It is sorted by them, so asking for a name as written opens only the part that holds it."""
+    out: dict[str, list[str]] = {}
+    for t in pl.scan_parquet(str(MARKET_UNIVERSE)).select(pl.col("Ticker").unique()).collect()["Ticker"].drop_nulls():
+        out.setdefault(normalize_symbol(t), []).append(t)
+    return {k: tuple(v) for k, v in out.items()}
+
+
 def load_market_ohlcv(symbols: Iterable[str] | None = None) -> pd.DataFrame:
     """Validated daily OHLCV for `symbols` (all symbols when None); only requested symbols are materialised."""
     columns = ["Ticker", "Date", *_PRICE_COLUMNS]
     if not MARKET_UNIVERSE.exists():
         return pd.DataFrame(columns=columns)
-    lazy = pl.scan_parquet(str(MARKET_UNIVERSE)).select(columns).with_columns(_TICKER.alias("Ticker"))
+    lazy = pl.scan_parquet(str(MARKET_UNIVERSE)).select(columns)
     if symbols is not None:
-        lazy = lazy.filter(pl.col("Ticker").is_in(sorted({normalize_symbol(s) for s in symbols})))
-    df = lazy.collect().to_pandas()
+        written = _written(MARKET_UNIVERSE.stat().st_mtime_ns)
+        lazy = lazy.filter(pl.col("Ticker").is_in([t for s in sorted({normalize_symbol(s) for s in symbols}) for t in written.get(s, ())]))
+    df = lazy.with_columns(_TICKER.alias("Ticker")).collect().to_pandas()
     df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
     for col in _PRICE_COLUMNS:
         df[col] = pd.to_numeric(df[col], errors="coerce")

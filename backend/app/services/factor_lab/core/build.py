@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+import pickle
 from collections import OrderedDict
 from dataclasses import astuple, dataclass, field, replace
 from functools import cached_property, lru_cache
+from pathlib import Path
 from threading import RLock
 
 import numpy as np
@@ -12,7 +16,7 @@ import pandas as pd
 from numba import njit, prange
 
 from . import library
-from .market import Market, market, version
+from .market import COPIES, WHOLE, Market, market, version, view
 from .scores import BETA, Scores
 from .statements import Statements, ranks
 
@@ -318,11 +322,47 @@ def _scores(v: tuple, m: Market, every: str, at: np.ndarray):
     return s, raw
 
 
+@lru_cache(maxsize=1)
+def _code() -> bytes:
+    """Changes with any line that a kept factor depends on."""
+    return b"".join(p.read_bytes() for p in sorted(Path(__file__).parent.glob("*.py")))
+
+
+def _copy(v: tuple) -> Path:
+    """Where the factors built the usual way are kept between runs. New prices, figures or code make a new copy."""
+    return COPIES.parent / "usual" / f"{hashlib.sha256(repr(v).encode() + _code()).hexdigest()[:16]}.pkl"
+
+
+def _open(v: tuple) -> dict[str, Built | ValueError]:
+    try:
+        return pickle.loads(_copy(v).read_bytes())  # written by this app alone, in its own folder
+    except (OSError, EOFError, pickle.UnpicklingError, AttributeError):
+        return {}
+
+
+def _save(v: tuple, got: dict[str, Built | ValueError]) -> None:
+    path = _copy(v)
+    part = path.with_suffix(f".{os.getpid()}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part.write_bytes(pickle.dumps(got, protocol=5))
+        part.replace(path)  # whole or not at all
+        for old in path.parent.glob("*.pkl"):
+            if old != path:
+                old.unlink(missing_ok=True)
+    except OSError:
+        part.unlink(missing_ok=True)  # no room for a copy: built again next time
+
+
 def build(keys: list[str], r: Recipe) -> dict[str, Built]:
-    """Several factors by one recipe. What they share is worked out once, and each is kept."""
+    """Several factors by one recipe. What they share is worked out once, and each is kept. Those built the usual way are also kept on disk."""
     m, v = market(), version()
     with _LOCK:
         missing = [k for k in keys if (v, k, astuple(r)) not in _BUILT]
+        usual = r == Recipe() and view() == WHOLE and len(missing) > 1
+        if usual:
+            _BUILT.update({(v, k, astuple(r)): b for k, b in _open(v).items()})
+            missing = [k for k in keys if (v, k, astuple(r)) not in _BUILT]
         if missing:
             at = changes(m.dates, r.every)
             at = at[at >= max(60, m.begin)]
@@ -333,6 +373,8 @@ def build(keys: list[str], r: Recipe) -> dict[str, Built]:
                 except ValueError as why:
                     got = why
                 _BUILT[v, k, astuple(r)] = got
+            if usual:
+                _save(v, {k: _BUILT[v, k, astuple(r)] for k in library.ALL if (v, k, astuple(r)) in _BUILT})
             while len(_BUILT) > 600:
                 _BUILT.popitem(last=False)
         return {k: _BUILT[v, k, astuple(r)] for k in keys if isinstance(_BUILT[v, k, astuple(r)], Built)}

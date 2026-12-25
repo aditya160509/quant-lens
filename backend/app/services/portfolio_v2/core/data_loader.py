@@ -47,12 +47,22 @@ def available_symbols() -> list[str]:
     return list(_symbols(version))
 
 
+@lru_cache(maxsize=4)
+def _written(path: str, stamp: int, size: int) -> dict[str, tuple[str, ...]]:
+    """How the file writes each name. It is sorted by them, so asking for a name as written opens only the part that holds it."""
+    out: dict[str, list[str]] = {}
+    for t in pl.scan_parquet(path).select(pl.col("Ticker").cast(pl.String).unique()).collect()["Ticker"].drop_nulls():
+        out.setdefault(normalize_symbol(t), []).append(t)
+    return {k: tuple(v) for k, v in out.items()}
+
+
 def bars(symbols: tuple[str, ...], version: tuple) -> pd.DataFrame:
     """Date, close and volume of these names, one row a day."""
     name = pl.col("Ticker").cast(pl.String).str.to_uppercase().str.replace_all(r"[.\-]", "_")
     frames = []
-    for path, *_ in version:
-        got = pl.scan_parquet(path).with_columns(name.alias("Ticker")).filter(pl.col("Ticker").is_in(list(symbols))).select("Ticker", pl.col("Date").cast(pl.Datetime("ns")), pl.col("Close").cast(pl.Float64), pl.col("Volume").cast(pl.Float64)).collect()
+    for path, stamp, size in version:
+        written = _written(path, stamp, size)
+        got = pl.scan_parquet(path).filter(pl.col("Ticker").is_in([t for s in symbols for t in written.get(s, ())])).with_columns(name.alias("Ticker")).select("Ticker", pl.col("Date").cast(pl.Datetime("ns")), pl.col("Close").cast(pl.Float64), pl.col("Volume").cast(pl.Float64)).collect()
         if got.height:
             frames.append(got.to_pandas())
     if not frames:

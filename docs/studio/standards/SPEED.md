@@ -106,3 +106,7 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Volatility: Results soon (the next date of every company worked out at once) | 2.9 to 8.0 s | 0.13 s | Same dates |
 | Volatility pages, first opening of a name nobody asked for: Overview, Screen, Name, Options, Events, Together, Size, Forecast | 1.3, 10.2, 0.3, 8.9, 0.7, 10.6, 10.7, 5.3 s | 1.1, 1.3, 0.2, 3.0, 0.4, 1.9, 3.1, 5.5 s | Pages warmed at the start, and the two lines above |
 | The same pages opened again | | Under 0.05 s | The same answer |
+| Factors: Test, the first idea after a start (the 35 factors it is compared with are kept on disk, by prices, files and code) | 9.6 s, 1,347 MB held | 3.3 s, 970 MB held | Bit for bit, factors and answer |
+| Portfolio: bars of 5 names (asked for as the file writes them, so only their part of it is read) | 0.44 s | 0.03 s | Same rows |
+| ML: bars of 5 names, the same way | 0.68 s | 0.06 s | Same rows |
+| Home: graphics memory of the three 3D scenes at 1440 by 900, twice the pixels (edges smoothed once, estimated from what the page asks for) | about 1,000 MB | about 540 MB | Looks the same |
