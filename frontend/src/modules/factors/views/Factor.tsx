@@ -18,7 +18,7 @@ const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: u
 /** The range of an estimate says whether it can be told from nothing. */
 const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 
-type Growth = { sample: [number, number] | null; year: number; from: string; to: string; source: string; yearly: number; sharpe: number; fall: number; wait: number; volatility: number };
+type Growth = { downloaded: string; sample: [number, number] | null; year: number | null; from: string; to: string; source: string; yearly: number; sharpe: number; fall: number; wait: number; volatility: number };
 export function GrowthView({ rows, result }: ViewProps) {
   const [o, set] = useOptions("fl_growth", result), d = found<Growth>(result, "fl_growth"), has = (k: string) => rows.some((r) => r[k] !== null && r[k] !== undefined);
   return <Card result={result} card="fl_growth">{() => d ? <>
@@ -27,6 +27,7 @@ export function GrowthView({ rows, result }: ViewProps) {
     <TimeSeries data={rows} height={320} log directLabels format={(v) => (v < 0.1 ? String(Number(v.toPrecision(2))) : v.toFixed(v < 10 ? 2 : 0))} refLines={[{ y: 1 }]}
       regions={d.sample ? [{ from: `${Math.max(d.sample[0], Number(d.from.slice(0, 4)))}-01-01`, to: `${d.sample[1]}-12-31`, label: "Its paper's years" }] : []} markers={d.year ? [{ date: `${d.year}-07-01`, label: `Published ${d.year}` }] : []}
       series={[...(has("published") ? [{ key: "published", label: d.source, color: "var(--s1)", width: 2 }] : []), ...(has("built") ? [{ key: "built", label: "Built here", color: "var(--s2)" }, { key: "net", label: "After costs", color: "var(--text-3)" }] : [])]} />
+    {d.downloaded ? <Say>{`${d.source}, downloaded ${day(d.downloaded)}.`}</Say> : null}
   </> : null}</Card>;
 }
 
@@ -58,8 +59,8 @@ export function SidesView({ rows, result }: ViewProps) {
 }
 
 export function FadingView({ rows, result }: ViewProps) {
-  const d = found<{ sure: boolean; best: number | null }>(result, "fl_fading");
-  return <Card result={result} card="fl_fading">{() => <><Leads items={[d?.sure && d.best ? [held(d.best), "Where it tells the most"] : ["None", "No span where it tells more than luck"]]} />
+  const d = found<{ sure: boolean; best: number | null; half: number | null; begins: boolean }>(result, "fl_fading");
+  return <Card result={result} card="fl_fading">{() => <><Leads items={[d?.sure && d.best ? [held(d.best), "Where it tells the most"] : ["None", "No span where it tells more than luck"], ...(d?.begins ? [[d.half ? held(Math.round(d.half)) : "Over a year", "Until it is half as strong"] as [string, string]] : [])]} />
     <PointRange height={260} robust={false} xLabel="Days later" yLabel="Rank agreement" format={(v) => v.toFixed(3)} series={[{ label: "Rank agreement", bandStyle: "ribbon", points: rows.map((r) => ({ x: Number(r.days), y: Number(r.ic), lo: Number(r.low), hi: Number(r.high) })) }]} /></>}</Card>;
 }
 
@@ -98,12 +99,12 @@ export function LessView({ rows, result }: ViewProps) {
   return <Card result={result} card="fl_trading">{() => <><Pairs tones a="Before costs" b={`After ${bps(d?.cost)} a trade`} format={p1} rows={rows.map((r) => ({ label: String(r.way), a: Number(r.gross), b: Number(r.net), note: `Traded ${Number(r.traded).toFixed(1)} times a year` }))} /></>}</Card>;
 }
 
-type Adds = { left: number; low: number; high: number; total: number; explained: number; without: number; with: number; model: string; months: number; from: string };
+type Adds = { left: number; low: number; high: number; total: number; explained: number; without: number; with: number; model: string; months: number; from: string; grs: { luck: number; groups: number } | null };
 export function AddsView({ rows, result }: ViewProps) {
   const d = found<Adds>(result, "fl_adds");
   return <Card result={result} card="fl_adds">{() => d ? <><Leads items={[[s1(d.left), `A year the others do not explain, ${s1(d.low)} to ${s1(d.high)}`, d.low > 0 ? "up" : d.high < 0 ? "down" : undefined], [`${f2(d.without)} to ${f2(d.with)}`, "Best Sharpe ratio without it, and with it"]]} />
     <Forest format={f2} rows={rows.map((r) => ({ label: String(r.driver), estimate: Number(r.beta), lo: Number(r.low), hi: Number(r.high), tone: sure(r.low, r.high) }))} />
-    <Say>{`${d.model}. They explain ${p0(d.explained)} of its moves over ${Math.round(d.months / 12)} years.`}</Say></> : null}</Card>;
+    <Say>{`${d.model}. They explain ${p0(d.explained)} of its moves over ${Math.round(d.months / 12)} years.${d.grs ? ` The chance that they explain all ${d.grs.groups} groups built here: ${odds(d.grs.luck).toLowerCase()}.` : ""}`}</Say></> : null}</Card>;
 }
 
 export function AlikeView({ rows, result }: ViewProps) {
@@ -115,10 +116,10 @@ export function ThemesView({ rows, result }: ViewProps) {
   return <Card result={result} card="fl_alike">{() => <Pairs tones b="Average link" format={f2} rows={[...rows].reverse().map((r) => ({ label: String(r.theme), b: Number(r.together) }))} />}</Card>;
 }
 
-type Twin = { together: number; ours: number; theirs: number; name: string; source: string; from: string };
+type Twin = { close: boolean; together: number; ours: number; theirs: number; name: string; source: string; from: string };
 export function TwinView({ rows, result }: ViewProps) {
   const d = found<Twin>(result, "fl_twin");
-  return <Card result={result} card="fl_twin">{() => d ? <><Leads items={[[f2(d.together), "Move together"], [s1(d.ours), "A year, built here", tone(d.ours)], [s1(d.theirs), "A year, published", tone(d.theirs)]]} />
+  return <Card result={result} card="fl_twin">{() => d ? <><Leads items={[[f2(d.together), d.close ? "Move together" : "Move together, below 0.9", d.close ? undefined : "down"], [s1(d.ours), "A year, built here", tone(d.ours)], [s1(d.theirs), "A year, published", tone(d.theirs)]]} />
     <XYPlot height={260} square diagonal xLabel={`${d.name}, ${d.source}`} yLabel="Built here" formatX={p0} formatY={p0} points={rows.map((r) => ({ x: Number(r.theirs), y: Number(r.ours), label: new Date(`${r.date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }) }))} /></> : null}</Card>;
 }
 export function TwinYears({ rows, result }: ViewProps) {

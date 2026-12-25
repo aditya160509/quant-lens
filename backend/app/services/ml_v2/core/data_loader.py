@@ -202,11 +202,6 @@ def _fetch(symbols: Iterable[str], lookback_days: int, frequency: str) -> pd.Dat
     return ohlcv_for_symbols(list(symbols), lookback_days=int(lookback_days) + 120, frequency=frequency)
 
 
-def returns_matrix(symbols: Iterable[str], lookback_days: int = 504, frequency: str = "daily") -> pd.DataFrame:
-    ohlcv = _fetch(symbols, lookback_days, frequency)
-    return pd.DataFrame() if ohlcv.empty else returns_from_ohlcv(ohlcv, lookback_days)
-
-
 def close_matrix(symbols: Iterable[str], lookback_days: int = 504, frequency: str = "daily") -> pd.DataFrame:
     ohlcv = _fetch(symbols, lookback_days, frequency)
     return pd.DataFrame() if ohlcv.empty else _wide(ohlcv, "Close").tail(lookback_rows(lookback_days))

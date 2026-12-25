@@ -4,7 +4,7 @@ import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } f
 import toast from "react-hot-toast";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { BarChart3, BookOpen, Check, ChevronDown, Copy, EyeOff, Link2, Loader2, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, RotateCcw, Settings2, SlidersHorizontal, X } from "@/kit/icons";
+import { BarChart3, BookOpen, Check, ChevronDown, Copy, EyeOff,  Loader2, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, RotateCcw, Settings2, SlidersHorizontal, X } from "@/kit/icons";
 import { Exhibit } from "@/kit/Exhibit";
 import { copyPng, download, downloadCsv, downloadJson, downloadTickers, downloadXlsx } from "@/charts/export";
 import { CardCharts, useChartScope } from "@/charts/ChartScope";

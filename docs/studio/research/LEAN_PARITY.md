@@ -2,7 +2,7 @@
 
 Goal: every price, fill, cost, position, equity point and statistic Studio produces matches what QuantConnect LEAN produces on the same data and the same rules, within stated tolerances, proven by automated tests. LEAN (Apache 2.0) is the oracle; Studio keeps its own fast engines.
 
-Companion files: `CODE_STANDARDS.md` (gates and severities), `LEAN_REUSE.md` (formula list), `DECISIONS.md` (data limits).
+Companion files: `CODE_STANDARDS.md` (gates and severities), `DECISIONS.md` (data limits).
 
 ## 1. Decision: oracle, not replacement
 

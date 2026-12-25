@@ -25,7 +25,6 @@ from .performance import (
     _path_version,
     cached_close_matrix,
     cached_fundamental_history,
-    cached_returns_matrix,
     cached_volume_matrix,
     frame_to_pandas,
     pivot_last,
@@ -43,7 +42,6 @@ FX_DAILY = BACKEND_DATA / "canonical" / "fx_daily.parquet"
 FF5_DAILY = BACKEND_DATA / "factors_us" / "ff5_daily.csv"
 MOM_DAILY = BACKEND_DATA / "factors_us" / "momentum_daily.csv"
 MARKET_CACHE_DIR = BACKEND_DATA / "screener_v2" / "market_cache"
-
 
 
 AS_OF = ContextVar("screener_as_of", default=None)
@@ -393,15 +391,6 @@ def volume_matrix(symbols: Iterable[str], lookback_days: int = 756) -> pd.DataFr
     return _session_matrix(cached_volume_matrix(symbol_key(symbols), int(lookback_days)).copy(deep=False), lookback_days)
 
 
-def returns_matrix(symbols: Iterable[str], lookback_days: int = 756, min_coverage: float = 0.55) -> pd.DataFrame:
-    if AS_OF.get() is not None:
-        prices = close_matrix(symbols, lookback_days)
-        rets = np.log(prices / prices.shift(1)).replace([np.inf, -np.inf], np.nan).dropna(how="all")
-        return rets.dropna(axis=1, thresh=max(20, int(len(rets) * min_coverage)))
-    min_coverage_bps = int(max(0.0, min(1.0, float(min_coverage))) * 10000)
-    return cached_returns_matrix(symbol_key(symbols), int(lookback_days), min_coverage_bps).copy(deep=False)
-
-
 # Every fundamentals column a Screener module reads by name; the other 311 stay on disk.
 FUNDAMENTAL_COLUMNS = (
     "ticker", "reportDate", "periodType", "sector", "industry", "currency", "marketCap", "trailingPE", "forwardPE",
@@ -436,16 +425,6 @@ def _normalize_fundamentals(df: pd.DataFrame) -> pd.DataFrame:
 
 def load_fundamentals() -> pd.DataFrame:
     return _load_fundamentals_versioned(_path_version(MASTER_FUNDAMENTALS))
-
-
-@lru_cache(maxsize=1)
-def latest_fundamentals() -> pd.DataFrame:
-    df = load_fundamentals()
-    if df.empty:
-        return pd.DataFrame(columns=["ticker"])
-    if "reportDate" in df.columns:
-        df = df.sort_values(["ticker", "reportDate"])
-    return df.groupby("ticker", as_index=False).tail(1).set_index("ticker", drop=False)
 
 
 def fundamental_history(symbol: str, all_columns: bool = False) -> pd.DataFrame:

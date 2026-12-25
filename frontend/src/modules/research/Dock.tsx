@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import { Maximize2, Minimize2, Minus, Trash2 } from "@/kit/icons";
 import { useLayout } from "@/workspace/layout";
 import { Chip, Tabs } from "@/workspace/ui";
-import { useRuns } from "./api";
+import { metricsOf, useJob, useRuns } from "./api";
 import { featureHref, metaFor } from "./catalog";
 import { label } from "./format";
 import { XYPlot } from "@/charts/XYPlot";
-import type { RunRecord } from "./types";
+import type { FeatureResult, RunRecord } from "./types";
 
 type View = "runs" | "log" | "sweep";
 
@@ -158,9 +158,11 @@ function SweepView({ group }: { group: SweepGroup }) {
 
 /** Two finished runs side by side: every headline figure, the change, and the settings that differ. */
 function Compare({ a, b, onClear }: { a: RunRecord; b: RunRecord; onClear: () => void }) {
-  const keys = [...new Set([...Object.keys(a.metrics ?? {}), ...Object.keys(b.metrics ?? {})])];
-  const diff = Object.keys({ ...a.payload, ...b.payload }).filter((k) => JSON.stringify(a.payload?.[k]) !== JSON.stringify(b.payload?.[k]));
-  const fmt = (v: unknown) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toPrecision(4)) : v === undefined ? "–" : Array.isArray(v) ? `${v.length} items` : String(v));
+  // What was sent can hold more than the page's form, such as the factor and the days set for every page.
+  const ra = useJob(a.jobId).data?.result, rb = useJob(b.jobId).data?.result, sent = (r: RunRecord, x?: FeatureResult) => (x?.meta as { run?: { payload?: Record<string, unknown> } } | undefined)?.run?.payload ?? r.payload ?? {}, pa = sent(a, ra), pb = sent(b, rb);
+  const ma = a.metrics ?? (ra ? metricsOf(ra) : {}), mb = b.metrics ?? (rb ? metricsOf(rb) : {}), keys = [...new Set([...Object.keys(ma), ...Object.keys(mb)])];
+  const diff = Object.keys({ ...pa, ...pb }).filter((k) => JSON.stringify(pa[k]) !== JSON.stringify(pb[k]));
+  const fmt = (v: unknown) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toPrecision(4)) : v === undefined ? "–" : Array.isArray(v) ? `${v.length} items` : v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${label(k).toLowerCase()} ${String(x)}`).join(", ") : String(v));
   const name = (r: RunRecord) => `${metaFor(r.featureId, r.featureName).name} · ${time(r.startedAt)}`;
   return (
     <div style={{ margin: 10, padding: "10px 12px", borderRadius: 10, boxShadow: "inset 0 0 0 1px var(--line)", background: "var(--panel)" }}>
@@ -172,14 +174,14 @@ function Compare({ a, b, onClear }: { a: RunRecord; b: RunRecord; onClear: () =>
         <thead><tr><th>Figure</th><th className="r">A</th><th className="r">B</th><th className="r">B − A</th></tr></thead>
         <tbody>
           {keys.map((k) => {
-            const x = a.metrics?.[k], y = b.metrics?.[k];
+            const x = ma[k] as number | undefined, y = mb[k] as number | undefined;
             const d = x !== undefined && y !== undefined ? y - x : undefined;
             return (
               <tr key={k}><td>{k}</td><td className="r num">{fmt(x)}</td><td className="r num">{fmt(y)}</td>
                 <td className="r num" style={{ color: d === undefined || d === 0 ? "var(--text-3)" : d > 0 ? "var(--up)" : "var(--down)" }}>{d === undefined ? "–" : `${d > 0 ? "▲" : d < 0 ? "▼" : ""} ${fmt(Math.abs(d))}`}</td></tr>
             );
           })}
-          {diff.map((k) => <tr key={`p-${k}`} style={{ color: "var(--text-3)" }}><td>Setting: {label(k)}</td><td className="r num">{fmt(a.payload?.[k])}</td><td className="r num">{fmt(b.payload?.[k])}</td><td /></tr>)}
+          {diff.map((k) => <tr key={`p-${k}`} style={{ color: "var(--text-3)" }}><td>Setting: {label(k)}</td><td className="r num">{fmt(pa[k])}</td><td className="r num">{fmt(pb[k])}</td><td /></tr>)}
         </tbody>
       </table>
     </div>

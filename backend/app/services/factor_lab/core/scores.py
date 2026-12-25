@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 from numba import njit, prange
 
 from .market import Market
@@ -218,6 +219,20 @@ class Scores:
         x = np.stack(got)
         n = np.isfinite(x).sum(0)
         return np.where(n >= 3, np.where(np.isfinite(x), x, 0).sum(0) / np.maximum(n, 1), np.nan)
+
+    def with_line(self, line: pd.Series, days: int = 252) -> np.ndarray:
+        """How much each name moves with a line of daily returns once the market is out of both."""
+        y, r = line.reindex(self.m.dates).to_numpy(float), np.asarray(self.m.r)
+        out = np.full((len(self.at), r.shape[1]), np.nan)
+        for a, d in enumerate(self.at):
+            s = slice(max(d + 1 - days, 0), d + 1)
+            ok = np.isfinite(y[s])
+            if ok.sum() < 0.5 * days:
+                continue
+            x = r[s][ok]
+            b = np.linalg.pinv(np.column_stack([np.ones(ok.sum()), self.market[s][ok], y[s][ok]]))[2] @ np.nan_to_num(x)
+            out[a] = np.where(np.isfinite(x).mean(0) >= 0.8, b, np.nan)
+        return out
 
     def dollars(self, days: int = 126) -> np.ndarray:
         x = _mean_of(self.m.dollars, self.at, days, days // 2)

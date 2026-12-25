@@ -1,1 +1,0 @@
-# Sovereign Algo Studio Routers

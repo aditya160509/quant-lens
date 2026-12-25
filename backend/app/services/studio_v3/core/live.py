@@ -20,7 +20,6 @@ from .backtest import Refusal, prepare, simulate, trades_table
 from .spec import Settings, Strategy
 
 logger = logging.getLogger(__name__)
-STALE_DAYS = 10
 
 
 def freeze(sid: str, version: int, as_of: str | None, actor: str) -> dict:

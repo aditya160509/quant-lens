@@ -64,6 +64,8 @@ export type LabConfig = {
     /** Words for the headline counts, e.g. "Held up" instead of "Pass". */
     words?: { tests: string; pass: string; mixed: string; fail: string };
   };
+  /** What a saved view keeps besides a page's form, and how it is put back. */
+  more?: { get: () => unknown; set: (v: unknown) => void };
   /** A custom control for an input, keyed by the input's key. */
   widgets?: Record<string, ComponentType<{ field: InputSpec; value: unknown; onChange: (v: unknown) => void }>>;
   /** Per-filter counts from a finished run, keyed by the filter's metric name. */

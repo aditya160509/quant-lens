@@ -24,7 +24,7 @@ import { Inspector, OverviewInspector } from "./Inspector";
 import { verdictFor } from "./layouts";
 import { Overview } from "./Overview";
 import { sweepValues, useStudies, useSweeps } from "./store";
-import { useViews } from "@/workspace/views";
+import { useViews, type SavedView } from "@/workspace/views";
 import { decodeSettings, defaultsFor, toPayload, validate, type FormState } from "./StudyForm";
 import type { FeatureSpec, RunRecord } from "./types";
 
@@ -92,28 +92,35 @@ function ResearchPanels() {
   }, [animate]);
 
   const views = useViews((s) => s.views);
+  const openView = useCallback((v: SavedView) => {
+    const l = useLayout.getState();
+    (["left", "right", "bottom"] as const).forEach((r) => l.set(r, v.open[r], true));
+    if (v.more) L.more?.set(v.more);
+    if (v.featureId) {
+      const f = v.form;
+      useStudies.setState((s) => ({ forms: { ...s.forms, [v.featureId as string]: f } }));
+      router.push(featureHref(v.featureId));
+    } else router.push(L.root);
+  }, [router, L]);
+  useEffect(() => {
+    const open = (e: Event) => { const v = views.find((x) => x.id === (e as CustomEvent<string>).detail); if (v) openView(v); };
+    window.addEventListener("workspace:view", open);
+    return () => window.removeEventListener("workspace:view", open);
+  }, [views, openView]);
   useEffect(() => {
     registerPalette("views", [
       { id: "view-save", group: "Workspaces", icon: Bookmark, label: "Save current workspace as view…", run: () => {
         const name = window.prompt("Name this workspace view")?.trim();
         if (!name) return;
         const fid = featureId;
-        useViews.getState().save({ name, featureId: fid, open: useLayout.getState().open, form: fid ? useStudies.getState().forms[fid] ?? {} : {} });
+        useViews.getState().save({ name, featureId: fid, open: useLayout.getState().open, form: fid ? useStudies.getState().forms[fid] ?? {} : {}, more: L.more?.get() });
       } },
       ...views.flatMap((v) => [
-        { id: `view-open-${v.id}`, group: "Workspaces", icon: Bookmark, label: `Open view: ${v.name}`, meta: v.featureId ? metaFor(v.featureId, v.featureId).name : "Overview", run: () => {
-          const l = useLayout.getState();
-          (["left", "right", "bottom"] as const).forEach((r) => l.set(r, v.open[r], true));
-          if (v.featureId) {
-            const f = v.form;
-            useStudies.setState((s) => ({ forms: { ...s.forms, [v.featureId as string]: f } }));
-            router.push(featureHref(v.featureId));
-          } else router.push(L.root);
-        } },
+        { id: `view-open-${v.id}`, group: "Workspaces", icon: Bookmark, label: `Open view: ${v.name}`, meta: v.featureId ? metaFor(v.featureId, v.featureId).name : "Overview", run: () => openView(v) },
         { id: `view-del-${v.id}`, group: "Workspaces", icon: Trash2, label: `Delete view: ${v.name}`, run: () => useViews.getState().remove(v.id) },
       ]),
     ]);
-  }, [views, featureId, registerPalette, router, L.root]);
+  }, [views, featureId, registerPalette, openView, L]);
 
   useEffect(() => {
     if (!manifest.data) return;
@@ -347,6 +354,7 @@ function useFeatureRun(feature: FeatureSpec) {
     const sweep = Object.entries(useSweeps.getState().sweeps[feature.id] ?? {}).map(([k, list]) => [k, sweepValues(list)] as const).filter(([, v]) => v.length);
     // One job per swept value (first swept field); the last submitted job is shown, all appear in the dock.
     const [sweepKey, sweepVals] = sweep[0] ?? [null, [null]];
+    const here = location.pathname, home = featureHref(feature.id); // a reader who has left by the time the job is made is not pulled back
     void (async () => {
       let lastId = "";
       const group = `${feature.id}:${sweepKey ?? ""}:${Date.now()}`;
@@ -363,7 +371,7 @@ function useFeatureRun(feature: FeatureSpec) {
           });
         } catch { break; }
       }
-      if (lastId) router.replace(`${featureHref(feature.id)}?run=${lastId}`, { scroll: false });
+      if (lastId && location.pathname === here) router.replace(`${home}?run=${lastId}`, { scroll: false });
       if (lastId) document.querySelector<HTMLDialogElement>("dialog.ws-sheet")?.close();
       if (sweepKey && lastId) useLayout.getState().set("bottom", true, true);
     })();

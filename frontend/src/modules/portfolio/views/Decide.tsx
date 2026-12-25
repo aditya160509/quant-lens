@@ -4,7 +4,7 @@ import { useState } from "react";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
-import { Plus, X } from "@/kit/icons";
+import { Plus } from "@/kit/icons";
 import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { useDo } from "../api";

@@ -2,7 +2,7 @@
 
 Date: 2026-11-15. Status: proposed, not started. Owner decision taken: **rewrite from scratch**. Nothing in the current Studio code is kept as code; ideas that worked are carried over by name (section 4). The chart engine is also taken apart and rebuilt (section 6); it is the only part with progress worth mining.
 
-Companion files: [FEATURES_AND_OUTPUTS.md](../archive/FEATURES_AND_OUTPUTS.md) (every page, input and output), [REUSE.md](../research/REUSE.md) (what to copy from Screener, Research, ML), [COMPETITORS.md](../research/COMPETITORS.md) and [OPEN_SOURCE.md](../research/OPEN_SOURCE.md) (research), [FEATURES.md](FEATURES.md) (progress).
+Progress is in [FEATURES.md](FEATURES.md).
 
 ---
 
@@ -27,7 +27,7 @@ One sentence per mode:
 
 ## 2. Why rewrite (and not repair)
 
-Read in `docs/reviews/product/STUDIO_V2_PRODUCT_REVIEW.md` (2026-11-09) and confirmed by size: 15k lines in `app/studio_v2`, 2.2k in `routers/studio.py`, 11k in `components/studio`, 25k in `chart_engine`, two data stacks, two routers.
+Confirmed by size: 15k lines in `app/studio_v2`, 2.2k in `routers/studio.py`, 11k in `components/studio`, 25k in `chart_engine`, two data stacks, two routers.
 
 - The validation tests the wrong thing: the sensitivity grid runs a built-in momentum rule, not the user's strategy.
 - Controls look wired but are not: `universe` ignored on execute; `end_date` breaks for past dates.
@@ -111,7 +111,7 @@ Fill model (shared, explicit, printed on every run):
 - Delisted holdings settle at last close into cash (same rule as `screener_v2/core/backtest.py`).
 - Corporate actions: adjusted prices for signals, raw for share counts when both exist; otherwise adjusted, said in limits.
 
-Why our own engine: vectorbt OSS carries the Commons Clause (not shippable), nautilus_trader is LGPL and an execution platform we do not need, backtesting.py is AGPL, backtrader GPL, zipline is portfolio-only and slow. Our arrays plus numba match their speed for the cases we sell. Licences: see [OPEN_SOURCE.md](../research/OPEN_SOURCE.md).
+Why our own engine: vectorbt OSS carries the Commons Clause (not shippable), nautilus_trader is LGPL and an execution platform we do not need, backtesting.py is AGPL, backtrader GPL, zipline is portfolio-only and slow. Our arrays plus numba match their speed for the cases we sell. Licences: see OPEN_SOURCE.md.
 
 ### 5.2 API
 
@@ -144,7 +144,7 @@ No new router. Studio registers as a lab on the same pattern as Screener:
 
 ## 7. Phases
 
-The build order, phase by phase, is [FEATURES.md](FEATURES.md); pages and acceptance tests are [PAGES.md](../archive/PAGES.md). Summary: 0 engine, 1 Backtest end to end, 2 Build, 3 Optimise and Validate, 4 Chart, 5 Portfolio and Live, 6 Library, 7 cross-page finish, 8 phone, 9 data refresh (after the whole build).
+The build order, phase by phase, is [FEATURES.md](FEATURES.md). Summary: 0 engine, 1 Backtest end to end, 2 Build, 3 Optimise and Validate, 4 Chart, 5 Portfolio and Live, 6 Library, 7 cross-page finish, 8 phone, 9 data refresh (after the whole build).
 
 ## 8. Removed
 

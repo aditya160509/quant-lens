@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { SERIES } from "@/charts/core";
 import { BarList } from "@/charts/BarList";
 import { Heatmap } from "@/charts/Heatmap";
 import { StackedArea } from "@/charts/StackedArea";

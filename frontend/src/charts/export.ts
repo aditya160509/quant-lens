@@ -40,27 +40,6 @@ export function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadSvg(svg: SVGSVGElement, name: string) {
-  download(`${name}.svg`, new Blob([serializeSvg(svg)], { type: "image/svg+xml" }));
-}
-
-export async function downloadPng(svg: SVGSVGElement, name: string, scale = 3) {
-  const src = serializeSvg(svg);
-  const { width, height } = svg.viewBox.baseVal;
-  const img = new Image();
-  img.decoding = "async";
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}`;
-  await img.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.scale(scale, scale);
-  ctx.drawImage(img, 0, 0, width, height);
-  canvas.toBlob((blob) => blob && download(`${name}.png`, blob), "image/png");
-}
-
 /** RFC 4180 CSV. Numbers stay numbers; text starting with = + - @ (or tab/CR) gets a leading apostrophe so spreadsheets do not run it as a formula. */
 export const csvCell = (v: unknown) => {
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";

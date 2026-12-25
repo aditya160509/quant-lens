@@ -188,7 +188,6 @@ rate_limiter = RateLimiter(
 # Regex patterns for validation - supports US, Indian (.NS, .BO), and international tickers
 # Examples: AAPL, RELIANCE.NS, TCS.BO, ^NSEI, 005930.KS
 SAFE_TICKER_PATTERN = re.compile(r'^[\^]?[A-Z0-9]{1,20}(\.[A-Z]{1,4})?$')
-SAFE_SYMBOL_LIST_PATTERN = re.compile(r'^[A-Z0-9.,\s\^]{1,500}$')
 UNSAFE_PATTERNS = [
     re.compile(r'<script', re.IGNORECASE),
     re.compile(r'javascript:', re.IGNORECASE),

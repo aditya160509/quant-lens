@@ -20,6 +20,13 @@ def share(name: str, groups: list[dict[str, Any]], page: dict[str, Any], days: i
     """Works out the cards on portfolios worth 100 and keeps the answers behind a token. Nothing in them says what is held in money."""
     results = {}
     for g in groups:
+        if g.get("lab") == "factors":
+            from app.services.factor_lab import pages as factors
+
+            got = factors.run(str(g["page"]), {**g["payload"], "money": 100}, None, list(g["cards"]))
+            got["meta"]["run"] = {"page": str(g["page"]), "payload": {}, "lab": "factors"}
+            results[g["key"]] = got
+            continue
         pid, feature = str(g["payload"].get("portfolio_id") or ""), str(g["page"])
         payload = {k: v for k, v in g["payload"].items() if k in ("period", "against_all", "slice", "since", "until")} | {"portfolio_id": pid}
         got = pages.run(feature, payload, None, list(g["cards"]), book=panel.without_sums(pid))

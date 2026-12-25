@@ -42,10 +42,6 @@ export function useManifest() {
   });
 }
 
-export function searchSymbols(q: string) {
-  return request<{ results: { ticker: string; sector?: string | null }[] }>(`/symbols?q=${encodeURIComponent(q)}&limit=12`, undefined, DATA_BASE).then((d) => d.results);
-}
-
 export type UniverseSymbol = { ticker: string; sector: string | null; rank: number };
 
 /** Every US common equity with its sector, in data-coverage order. Fetched once per session. */
@@ -70,7 +66,7 @@ const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 
 /** Headline numbers of a finished run, by summary-card label. */
 export const metricsOf = (result: FeatureResult): Record<string, number> =>
-  Object.fromEntries((result.summary_cards ?? []).filter((c) => typeof c.value === "number" && Number.isFinite(c.value)).map((c) => [c.label, c.value as number]));
+  Object.fromEntries(((result.summary_cards?.length ? result.summary_cards : (result.meta as { figures?: FeatureResult["summary_cards"] }).figures ?? []) ?? []).filter((c) => typeof c.value === "number" && Number.isFinite(c.value)).map((c) => [c.label, c.value as number]));
 
 /** Polls every unfinished run except the one on screen, so sweeps and background jobs complete in the dock. */
 export function useBackgroundRuns(features: FeatureSpec[] | undefined, activeJob: string | null, verdict: (f: FeatureSpec, r: FeatureResult) => { headline: string | null; tone: RunRecord["tone"] | null }) {
@@ -173,7 +169,7 @@ export function latestRun(runs: RunRecord[], featureId: string) {
   return runs.find((r) => r.featureId === featureId && r.status === "completed");
 }
 
-// ---------------------------------------------------------------- signals, projects, reports (docs/RESEARCH_V3_CONTRACTS.md)
+// ---------------------------------------------------------------- signals, projects, reports
 
 export type Operator = { name: string; args: string[]; doc: string; example: string; category: string };
 export type Field = { name: string; source: string; doc: string; coverage: number };

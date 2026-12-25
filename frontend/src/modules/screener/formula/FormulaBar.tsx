@@ -12,6 +12,8 @@ export interface FormulaBarProps {
   /** Shown under the editor, e.g. what the formula gives today. */
   preview?: ReactNode;
   onSubmit?: () => void;
+  /** Shown while nothing is typed. */
+  hint?: string;
 }
 
 const theme = EditorView.theme({
@@ -35,7 +37,7 @@ const highlight = (known: Set<string>, functions: Set<string>) => {
   }, { decorations: (v) => v.decorations });
 };
 
-export function FormulaBar({ value, onChange, fields, functions, error, preview, onSubmit }: FormulaBarProps) {
+export function FormulaBar({ value, onChange, fields, functions, error, preview, onSubmit, hint = "rank(roe) + zscore(momentum_jt)" }: FormulaBarProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const cb = useRef({ onChange, onSubmit });
@@ -62,7 +64,7 @@ export function FormulaBar({ value, onChange, fields, functions, error, preview,
           highlight(new Set(fields), new Set([...functions, "if"])),
           autocompletion({ override: [complete] }),
           keymap.of([{ key: "Mod-Enter", run: () => (cb.current.onSubmit?.(), true) }]),
-          placeholder("rank(roe) + zscore(momentum_jt)"),
+          placeholder(hint),
           EditorView.updateListener.of((u) => u.docChanged && cb.current.onChange(u.state.doc.toString())),
         ],
       }),

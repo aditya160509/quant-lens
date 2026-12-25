@@ -3,10 +3,10 @@
 Everything the Volatility lab should do, with the research behind it. One file. Written 2026-12-25 from 40 searches and 23 pages read with TinyFish and Exa, 25 free data sources tried (19 answered), and two tests on our own prices. Nothing here is built yet: the owner asked for the list.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
-- This is the only Volatility tracker. It replaces the November checklist (now in `archive/`).
+- This is the only Volatility tracker. The November checklist and its review were removed the same day.
 - **Top** marks what matters most.
 - What an item needs: `[prices]` our daily prices are enough. `[cboe]` the free Cboe index and futures files. `[chains]` free option files (India, Bitcoin and Ether) or the reader's upload. `[filings]` the SEC filings already used by Factors. `[hourly]` hourly or 5-minute bars. `[free]` another free download. No mark: nothing new.
-- **Built fresh.** The owner decided on 2026-12-25 that nothing old is worked on. The engine in `volatility_v2` is not repaired, extended or deleted here; it may be used in tests to compare numbers.
+- **Built fresh.** The old engine was removed on 2026-12-25. What stays and is reused: the market states in `services/shared/regimes.py`, the 1,500-name price file and statements from Factors, the cards from Portfolio.
 
 ## What the research says, in fourteen lines
 
@@ -70,6 +70,7 @@ Eight pages. States of the market (regimes) are cards on Overview, Name and Size
 | Loss limits, stress and hedges of a portfolio | Portfolio | Sends the forecast; reuses PF-52 and its record of being right |
 | Correlation of holdings, weights, optimiser | Portfolio | Adds implied correlation and dispersion of the market |
 | Swings of factors | Factors | Gives the forecast engine |
+| States of the market | `services/shared/regimes.py` | Reads them; the jump model is added there, so Factors gets it too |
 | Strategy tests | Studio | Each volatility series is a symbol and each state a filter there |
 | Screens | Screener | Offers forecast, rank and change as columns |
 | Learned models | ML | Takes their forecasts onto the same scoreboard |

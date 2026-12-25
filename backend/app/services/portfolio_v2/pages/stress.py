@@ -89,7 +89,7 @@ def _moves(c: Ctx, shocks: dict[str, float], follow: bool, level: float | None, 
     apart = [k for k, _ in OUTSIDE if k in shocks and k not in c.book.refs and k in panel.known()]
     more = [panel.prices([k])[k].pct_change(fill_method=None).reindex(c.dates).fillna(0).to_numpy()[-len(c.x) :] for k in apart]
     x = np.column_stack([c.x, c.market[-len(c.x) :], *more])
-    cov = covariance(x, c.p["estimator"], c.p["half_life"])
+    cov = covariance(x, c.p["estimator"], c.p["half_life"], [*c.book.refs, "", *apart], c.dates[-len(x) :])
     if level is not None:
         cov = stress.jump(cov, level)
     known: dict[int, float] = {}

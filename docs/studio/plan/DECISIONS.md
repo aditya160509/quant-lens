@@ -42,7 +42,7 @@ What the data can and cannot support, and what Studio does about it. Source: `li
 
 ## Decisions already taken
 
-- 2026-12-24: the list was compared with what people pay for elsewhere ([COMPETITORS](../research/COMPETITORS.md), fifth pass). 17 items added, duplicates and team or broker items taken out. No public gallery, options, tick data or signal selling. Tax becomes an estimate (K-59).
+- 2026-12-24: the list was compared with what people pay for elsewhere (COMPETITORS, fifth pass). 17 items added, duplicates and team or broker items taken out. No public gallery, options, tick data or signal selling. Tax becomes an estimate (K-59).
 - 2026-12-25: OD-20 is done. `/portfolio` does all that Studio's Portfolio did, and that page is gone. Its address goes to `/portfolio` by a plain redirect, although OD-20 asked for none, so that a kept link does not end on an error; old runs and saved books open as portfolios.
 - 2026-12-24 (owner): Studio has seven pages: Home, Build with Chart, Backtest, Optimise, Validate, Live, and Library. Report and Shared left the sidebar; their addresses still work. Data moves into Library and Portfolio moves to the main Portfolio page (OD-20) when those are built.
 - 2026-11-17 (owner):
@@ -55,7 +55,7 @@ What the data can and cannot support, and what Studio does about it. Source: `li
 
 - 2026-11-16: hourly bars removed from Studio (bar magnifier, fill check, 1h chart bars, hourly audit). Yahoo keeps only 730 days of hourly bars: too short for walk-forward or luck tests, and held for 23 indices, no stocks. A stop and a target inside one bar now always fill the stop first (worst case). Saved runs that still carry `magnifier` load fine; the field is dropped on read. `data_version` no longer changes when the hourly file changes.
 - 2026-11-15: old Studio removed; Studio Chart embeds the full `chart_engine` chart (owner ask).
-- `/trade` is not redirected to `/studio/chart`: it is a multi-tab trading page.
+- 2026-12-25: `/trade`, `/security` and `chart_engine` removed (owner ask).
 - Docker sandbox for Python strategies deferred (owner: "keep for later"); Python runs in a locked child process instead.
 - Portfolio weights default to in-sample and say so; quarterly re-estimation on the trailing year is the honest option.
 - The PBO rank scatter was replaced by in-sample vs out-of-sample Sharpe of the winner: the winner's in-sample rank is always top, so the scatter said nothing.

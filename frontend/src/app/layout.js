@@ -1,4 +1,4 @@
-import { IBM_Plex_Mono, DM_Sans, Syne, Outfit, JetBrains_Mono, Inter } from "next/font/google";
+import { IBM_Plex_Mono, DM_Sans, JetBrains_Mono, Inter } from "next/font/google";
 import NextTopLoader from "nextjs-toploader";
 import "./globals.css";
 import GlobalLayout from "../components/GlobalLayout";
@@ -15,18 +15,6 @@ const ibmPlexMono = IBM_Plex_Mono({
 const dmSans = DM_Sans({
   subsets: ['latin'],
   variable: '--font-dm-sans',
-  display: 'swap',
-});
-
-const syne = Syne({
-  subsets: ['latin'],
-  variable: '--font-syne',
-  display: 'swap',
-});
-
-const outfit = Outfit({
-  subsets: ['latin'],
-  variable: '--font-outfit',
   display: 'swap',
 });
 
@@ -65,7 +53,7 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${ibmPlexMono.variable} ${dmSans.variable} ${syne.variable} ${outfit.variable} ${jetbrainsMono.variable} antialiased`}>
+      <body className={`${inter.variable} ${ibmPlexMono.variable} ${dmSans.variable} ${jetbrainsMono.variable} antialiased`}>
         <NextTopLoader color="#2F81F7" height={2} showSpinner={false} />
         <Providers>
           <GlobalLayout>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useCursorDate } from "./trace";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { minMax, tradeSummary } from "./devStats";
@@ -10,7 +9,6 @@ import { MIN_TRADES, type Stat, StatStrip } from "./RunSummary";
 
 export const show = (v: unknown) => (v === null || v === undefined ? "–" : typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 1000 ? 2 : 4 }).replace("-", "−") : typeof v === "object" ? JSON.stringify(v) : String(v));
 export const pct = (v?: number) => (v === undefined ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`);
-export const money = (v: number) => `${v < 0 ? "−" : ""}$${Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 /** Icicle chart: one row per stack depth, width = inclusive seconds; callees sit inside their caller's span. */
 export function Flame({ stacks }: { stacks: { path: string[]; seconds: number }[] }) {
   type N = { name: string; sec: number; kids: Map<string, N> };
@@ -25,11 +23,6 @@ export function Flame({ stacks }: { stacks: { path: string[]; seconds: number }[
   const walk = (n: N, depth: number, left: number) => { let x = left; for (const k of [...n.kids.values()].sort((a, b) => b.sec - a.sec)) { (rows[depth] ??= []).push({ name: k.name, left: x, width: k.sec / total, sec: k.sec }); walk(k, depth + 1, x); x += k.sec / total; } };
   walk(root, 0, 0);
   return <div className="dv-flame">{rows.map((row, d) => <div key={d} className="dv-flame-row">{row.map((c, i) => <div key={i} title={`${c.name}  ${c.sec.toFixed(4)} s`} style={{ left: `${c.left * 100}%`, width: `${Math.max(c.width * 100, 0.2)}%` }}>{c.name}</div>)}</div>)}</div>;
-}
-/** The chart's crosshair date in the status bar (listens to studio:cursor-date, so DevIDE does not re-render on mouse moves). */
-export function CursorDate() {
-  const d = useCursorDate();
-  return d ? <span title="Chart cursor date">{d}</span> : null;
 }
 /** plot() output from a cell or the Console's Python session. */
 export function CellPlots({ plots }: { plots?: CellPlot[] }) {

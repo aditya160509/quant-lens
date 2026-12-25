@@ -166,7 +166,7 @@ def _fast_synth():
 
 
 def _fit_variant(variant: str, y: pd.DataFrame, treated: str, donors: list[str], pre_mask: np.ndarray, payload: dict[str, Any]) -> dict[str, Any]:
-    from pysyncon import AugSynth, Dataprep, RobustSynth, Synth
+    from pysyncon import AugSynth, Dataprep, RobustSynth
 
     if variant == "generalized":
         return generalized_scm(y, treated, donors, pre_mask)

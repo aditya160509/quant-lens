@@ -13,7 +13,7 @@ import { CardSettings, type Opt } from "@/modules/studio/views/validate/card";
 import { call, type Call } from "./api";
 
 type Values = Record<string, unknown>;
-export type Meta = { detail: Record<string, unknown>; refused: Record<string, string>; as_of: string; at: number; took: Record<string, number>; portfolio: { id: string; name: string; updated: number; value: number; benchmark: string; benchmark_name: string }; run: { page: string; payload: Values; lab?: string } };
+export type Meta = { detail: Record<string, unknown>; refused: Record<string, string>; as_of: string; at: number; took: Record<string, number>; portfolio: { id: string; name: string; updated: number; value: number; benchmark: string; benchmark_name: string }; run: { page: string; payload: Values; lab?: string }; /** What the answer was read from, and when it was made. */ files?: [string, string][] };
 export const metaOf = (r: FeatureResult) => r.meta as unknown as Meta;
 
 /** Where the cards of each lab ask. A lab that uses these cards adds itself. */
@@ -112,6 +112,7 @@ export function About({ item, feature, result }: { item: Item; feature: FeatureS
   const page = feature.inputs.filter((i) => i.key !== "portfolio_id" && m.run.payload[i.key] !== undefined && m.run.payload[i.key] !== "" && (!i.depends_on || i.depends_on.values.includes(m.run.payload[i.depends_on.field] as never))).map((i) => [i.label, String((i as { labels?: Record<string, string> }).labels?.[String(m.run.payload[i.key])] ?? m.run.payload[i.key]) + (i.unit ? ` ${i.unit}` : "")] as [string, string]), d = m.detail[card] as { from?: string; to?: string; days?: number } | undefined;
   return <div className="pf-about"><p>{spec?.how}</p>
     <h4 className="insp-h">Days</h4><p>{`${d?.from && /^\d{4}-/.test(d.from) ? `${d.from} to ` : "Prices to "}${d?.to && /^\d{4}-/.test(d.to) ? d.to : m.as_of}${typeof d?.days === "number" && d.days > 1 ? `, ${d.days.toLocaleString("en-US")} days` : ""}`}</p>
+    {m.files?.length ? <><h4 className="insp-h">Files</h4><dl>{m.files.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></> : null}
     {opts.length ? <><h4 className="insp-h">This card</h4><dl>{opts.map((o) => <div key={o.key}><dt>{o.label}</dt><dd>{said(o)}</dd></div>)}</dl></> : null}
     {page.length ? <><h4 className="insp-h">This page</h4><dl>{page.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.slice(0, 120)}</dd></div>)}</dl></> : null}
     {typeof m.took?.[card] === "number" ? <p className="pf-say">{`Worked out in ${m.took[card] < 0.01 ? "under 0.01" : m.took[card].toFixed(2)} s.`}</p> : null}</div>;

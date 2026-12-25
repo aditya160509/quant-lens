@@ -27,7 +27,7 @@ _LOCK = threading.Lock()
 
 
 def kind(ref: str) -> str:
-    return {"s:": "strategy", "p:": "portfolio", "x:": "series"}.get(ref[:2], "asset")
+    return {"s:": "strategy", "p:": "portfolio", "x:": "series", "F:": "factor"}.get(ref[:2], "asset")
 
 
 def known() -> set[str]:
@@ -55,6 +55,10 @@ def label(ref: str) -> str:
             return store.series(ref[2:])["name"]
     except (KeyError, ValueError):
         return f"Missing {what}"
+    if what == "factor":
+        from app.services.factor_lab.core import symbols
+
+        return symbols.label(ref)
     return ref.replace("_", "-")
 
 
@@ -123,6 +127,10 @@ def prices(refs: list[str], inside: tuple[str, ...] = ()) -> pd.DataFrame:
         what = kind(r)
         if what == "strategy":
             out[r] = _strategy(r)
+        elif what == "factor":
+            from app.services.factor_lab.core import symbols
+
+            out[r] = symbols.line(r)
         elif what == "series":
             s = store.series(r[2:])
             growth = np.cumprod(1 + np.asarray(s["returns"], float)) * 100

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
+import pandas as pd
 from sklearn.covariance import OAS, LedoitWolf
 
 ESTIMATORS = {
@@ -12,7 +15,10 @@ ESTIMATORS = {
     "ewma": "Recent days weigh more",
     "constant_correlation": "One correlation for all",
     "gerber": "Gerber (ignores small moves)",
+    "factors": "Factor model",
+    "factors_half": "Factor model and shrunk, half each",
 }
+BY_FACTORS = ("factors", "factors_half")
 MEANS = {"shrunk": "Past average, shrunk", "sample": "Past average", "implied": "Implied by the weights held", "views": "Implied, mixed with your views", "own": "Your own"}
 
 
@@ -21,16 +27,24 @@ def decay_weights(n: int, half_life: float) -> np.ndarray:
     return w / w.sum()
 
 
-def covariance(x: np.ndarray, method: str = "ledoit_wolf", half_life: float = 63) -> np.ndarray:
-    """Daily covariance of complete returns (days by names). Always symmetric and positive definite, so every solver can use it."""
+def covariance(x: np.ndarray, method: str = "ledoit_wolf", half_life: float = 63, refs: Sequence[str] = (), dates: pd.DatetimeIndex | None = None) -> np.ndarray:
+    """Daily covariance of complete returns (days by names). Always symmetric and positive definite, so every solver can use it. The factor model also needs to know which names and days these are; a column without a name goes by its returns."""
     if method not in ESTIMATORS:
         raise ValueError(f"Covariance is one of {', '.join(ESTIMATORS)}")
     if len(x) < 2 or not np.isfinite(x).all():
         raise ValueError("Covariance needs two or more complete days")
-    if method == "ledoit_wolf":
-        cov = LedoitWolf().fit(x).covariance_
+    if method in BY_FACTORS:
+        from app.services.factor_lab.core import named
+
+        if len(refs) != x.shape[1] or dates is None:
+            raise ValueError("The factor model needs to know which names and days these are")
+        cov = named.covariance(x, tuple(refs), dates)
+        if method == "factors_half":
+            cov = (cov + LedoitWolf(store_precision=False).fit(x).covariance_) / 2
+    elif method == "ledoit_wolf":
+        cov = LedoitWolf(store_precision=False).fit(x).covariance_
     elif method == "oas":
-        cov = OAS().fit(x).covariance_
+        cov = OAS(store_precision=False).fit(x).covariance_
     elif method == "ewma":
         w = decay_weights(len(x), half_life)
         d = x - w @ x
@@ -60,8 +74,12 @@ def _gerber(x: np.ndarray, sd: np.ndarray, threshold: float = 0.5) -> np.ndarray
 def positive_definite(cov: np.ndarray, floor: float = 1e-8) -> np.ndarray:
     """Lift eigenvalues below `floor` times the average variance; the diagonal is kept."""
     cov = (cov + cov.T) / 2
-    values, vectors = np.linalg.eigh(cov)
     low = max(floor * np.trace(cov) / len(cov), 1e-14)
+    try:  # it has a root once `low` is taken off only when every eigenvalue is above that, and a root is quick to find
+        np.linalg.cholesky(cov - low * np.eye(len(cov)))
+        return cov
+    except np.linalg.LinAlgError:
+        values, vectors = np.linalg.eigh(cov)
     if values[0] >= low:
         return cov
     fixed = (vectors * np.maximum(values, low)) @ vectors.T

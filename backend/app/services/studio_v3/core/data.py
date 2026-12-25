@@ -80,11 +80,13 @@ def own_symbols() -> dict[str, tuple[str, str]]:
 
 
 def _own(symbols: list[str], start: str | None, end: str | None) -> pd.DataFrame:
-    """Closes of the reader's portfolios, at today's weights put back every quarter, from 100."""
+    """Closes of the reader's portfolios, at today's weights put back every quarter, and of factors, from 100."""
+    from app.services.factor_lab.core.symbols import MARK
     from app.services.portfolio_v2.core import panel as book
 
     known, out = own_symbols(), {}
     known |= {OWN + ref[2:].upper(): (name, ref) for name, ref in known.values()}  # also by its id, which a new name does not change
+    known |= {s: (s, s) for s in symbols if s.startswith(MARK)}
     for s in symbols:
         if s in known:
             try:
@@ -99,10 +101,10 @@ def _own(symbols: list[str], start: str | None, end: str | None) -> pd.DataFrame
 
 def panel(symbols, start: str | None = None, end: str | None = None) -> Panel:
     keys = performance.symbol_key(symbols)
-    mine = [k for k in keys if k.startswith(OWN)]
+    mine = [k for k in keys if k.startswith((OWN, "F:"))]
     if not mine:
         return _panel(keys, start, end, performance._market_version())
-    rest = _panel(tuple(k for k in keys if not k.startswith(OWN)), start, end, performance._market_version()) if len(mine) < len(keys) else None
+    rest = _panel(tuple(k for k in keys if k not in mine), start, end, performance._market_version()) if len(mine) < len(keys) else None
     line = _own(mine, start, end)
     if line.empty:
         return rest if rest is not None else Panel(pd.DatetimeIndex([]), (), *(np.empty((0, 0)) for _ in FIELDS))

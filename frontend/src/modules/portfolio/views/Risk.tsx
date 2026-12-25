@@ -9,7 +9,7 @@ import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useOptions } from "../card";
-import { Card, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick, rowsOf, Say, type Row, day } from "./parts";
+import { Card, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick,  Say, type Row, day } from "./parts";
 
 type Shares = { volatility: number; beta: number | null; bets_money: number; bets_risk: number; bets_independent: number; holdings: number };
 /** The money beside the risk, one line for each holding. */

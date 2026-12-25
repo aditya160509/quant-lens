@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from ..core import hidden as H
-from ..core import record
+from ..core import mine, others, record
 from .base import (
     COUNT,
     DATE,
@@ -29,10 +29,12 @@ from .base import (
 )
 
 INPUTS["hidden"] = (
-    inp("Names", "who", "Names", "traded", kind="choice", choices=(("traded", "Those that trade most"), ("sector", "One sector"), ("list", "My list"), ("portfolio", "A saved portfolio"))),
+    inp("Names", "who", "Names", "traded", kind="choice", choices=(("traded", "Those that trade most"), ("sector", "One sector"), ("list", "My list"), ("portfolio", "A saved portfolio"), ("assets", "Funds, rates, currencies, commodities and crypto"))),
     inp("Names", "many", "How many", 150, 20, 600, 10, needs=("who", "traded")), inp("Names", "of", "Sector", "", kind="text", needs=("who", "sector")),
     inp("Names", "list", "Tickers", "", kind="text", needs=("who", "list")), inp("Names", "portfolio_id", "Portfolio", "", kind="text", needs=("who", "portfolio")),
     inp("Factors", "days", "Days", 504, 120, 2520, 21, unit="days"), inp("Factors", "count", "Factors used", 0, 0, 30, 1, help="0 for the number that stands above noise"),
+    inp("Estimate", "how", "Estimate", "plain", kind="choice", choices=(("plain", "Plain"), ("shrunk", "Shrunk"), ("robust", "Wild days pulled in"), ("recent", "Recent days first"))), inp("Estimate", "half", "A day counts half after", 126, 10, 1260, 1, unit="days", needs=("how", "recent")),
+    inp("Estimate", "scale", "Each name", "correlation", kind="choice", choices=(("correlation", "At the same swings"), ("covariance", "At its own swings"))), inp("Estimate", "step", "Returns", "day", kind="choice", choices=(("day", "By day"), ("week", "By week"), ("hour", "By hour, two years at most"))),
 )
 NAMED = {"french:Mkt-RF": "the market", "french:SMB": "small companies", "french:HML": "value", "french:RMW": "profitability", "french:CMA": "low investment", "french:Mom": "momentum"}
 
@@ -45,8 +47,15 @@ def headline(c: Ctx, d: dict) -> str:
     return said + (f". The first is {w['first']} and holds {w['first_share']:.0%} of all moves" if w.get("first") else "")
 
 
+def place(c: Ctx):
+    """Where the names come from: the shares, or the other kinds of assets."""
+    return others.table() if c.p["who"] == "assets" else market.market()
+
+
 def picked(c: Ctx) -> np.ndarray:
     """The names the page is about, as places in the market."""
+    if c.p["who"] == "assets":
+        return np.arange(len(others.table().names))
     m = market.market()
     p, last = c.p, np.nan_to_num(m.traded[-1])
     if p["who"] == "sector":
@@ -71,24 +80,82 @@ def picked(c: Ctx) -> np.ndarray:
     return np.argsort(-last)[: int(p["many"])]
 
 
+def est(c: Ctx) -> tuple:
+    return c.p["how"], c.p["scale"], int(c.p["half"])
+
+
+def weeks(r: np.ndarray, step: str) -> np.ndarray:
+    """Returns over five days at a time, counted back from the last."""
+    if step in ("day", "hour"):
+        return r
+    r = r[len(r) % 5 :]
+    return np.prod(1 + r.reshape(-1, 5, *r.shape[1:]), axis=1) - 1
+
+
+@lru_cache(maxsize=2)
+def _hours(path: str, stamp: int, end: str) -> pd.DataFrame:
+    t = pd.read_parquet(path).set_index("date").sort_index()
+    return (t[: f"{end} 23:59"] if end else t).ffill(limit=2).pct_change(fill_method=None)
+
+
+def hours() -> pd.DataFrame:
+    """Returns by the hour. The first of a day holds the night before it."""
+    path = published.FILES / "hours.parquet"
+    if not path.exists():
+        raise ValueError("Prices by the hour are not on this computer. Run scripts/company_files.py hours to download them")
+    return _hours(str(path), path.stat().st_mtime_ns, market.view().end)
+
+
+def _by_hour(m, names: np.ndarray, days: int) -> tuple[np.ndarray, np.ndarray]:
+    """The returns of the hours of the last days, and of which names."""
+    t = hours()
+    t = t[t.index.normalize() >= t.index.normalize().unique()[-min(days, t.index.normalize().nunique() - 1)]]
+    its = np.array([j for j in names if m.names[j] in t.columns and t[m.names[j]].notna().mean() >= 0.98], int)
+    if len(its) < 8:
+        raise ValueError("Fewer than eight of these names have prices by the hour here")
+    return np.nan_to_num(t[[m.names[j] for j in its]].to_numpy(float)), its
+
+
 @lru_cache(maxsize=16)
-def _model(version: tuple, names: tuple, days: int) -> tuple[np.ndarray, np.ndarray, H.Model, H.Counts]:
-    r, who = H.whole(market.market(), np.array(names), days)
-    if r.shape[1] < 8 or r.shape[0] < 100:
-        raise ValueError("Needs eight names with a hundred days of prices each")
-    m = H.fit(r)
-    return r, who, m, H.count(m)
+def _model(version: tuple, assets: bool, names: tuple, days: int, est_: tuple, step: str) -> tuple[np.ndarray, np.ndarray, H.Model, H.Counts]:
+    m = others.table() if assets else market.market()
+    r, who = _by_hour(m, np.array(names), days) if step == "hour" else H.whole(m, np.array(names), days)
+    r = weeks(r, step)
+    if r.shape[1] < 8 or r.shape[0] < 60:
+        raise ValueError("Needs eight names with sixty returns each")
+    found = H.fit(r, *est_)
+    year = int(np.flatnonzero(m.dates.year == m.dates[-1].year)[0])  # the same names at the turn of the year hold each factor's side still
+    old = np.nan_to_num(np.asarray(m.r)[max(year - days, 0) : year][:, who]).astype(float)
+    if len(old) > 100 and step != "hour":
+        found = H.steady(found, H.fit(weeks(old, step), *est_))
+    return r, who, found, H.count(found)
 
 
 def model(c: Ctx) -> tuple[np.ndarray, np.ndarray, H.Model, H.Counts, int]:
-    r, who, m, n = _model(market.version(), tuple(picked(c).tolist()), int(c.p["days"]))
+    r, who, m, n = _model(market.version(), c.p["who"] == "assets", tuple(picked(c).tolist()), int(c.p["days"]), est(c), c.p["step"])
     k = int(c.p["count"]) or max(n.fair, 1)
     return r, who, m, n, min(k, r.shape[1] - 1, r.shape[0] - 2)
 
 
-def label(names: np.ndarray) -> list[str]:
-    m = market.market()
+def dates_of(c: Ctx, rows: int) -> pd.DatetimeIndex:
+    """The last day of each return the factors were found from."""
+    if c.p["step"] == "hour":
+        return hours().index[-rows:]
+    return place(c).dates[:: -5 if c.p["step"] == "week" else -1][:rows][::-1]
+
+
+def label(names: np.ndarray, m) -> list[str]:
     return [market.label(m.names[j]) for j in names]
+
+
+def keep(c: Ctx, i: int, name: str) -> dict[str, str]:
+    """Keep the page's factor `i` by name."""
+    if c.p["who"] == "assets":
+        raise ValueError("Only factors found among shares can be kept, since the other labs trade shares")
+    _, who, m, *_ = model(c)
+    if i >= m.vector.shape[1]:
+        raise ValueError(f"There are only {m.vector.shape[1]} factors")
+    return mine.keep(name, [market.market().names[j] for j in who], m.vector[:, i], int(c.p["days"]), est(c))
 
 
 @card("hidden", "fh_strength", {"fh_strength": out("Strength of each factor", "faStrength", factor=("Factor", COUNT, "x"), value=("Strength", RATIO, "value"), share=("Of all moves", PCT, "value"), total=("In all", PCT, "value"), fair=("Noise, fair line", RATIO, "was"), textbook=("Noise, textbook line", RATIO, "was"))},
@@ -99,15 +166,15 @@ def strength(c: Ctx, o: dict) -> Answer:
     r, _, m, n, k = model(c)
     share = m.value / m.value.sum()
     a.tables["fh_strength"] = [{"factor": i + 1, "value": float(m.value[i]), "share": float(share[i]), "total": float(share[: i + 1].sum()), "fair": n.line, "textbook": n.book} for i in range(min(int(o["shown"]), len(m.value)))]
-    a.detail = {"fair": n.fair, "textbook": n.textbook, "bai_ng": n.bai_ng, "ratio": n.ratio, "used": k, "names": r.shape[1], "days": r.shape[0], "line": n.line, "book": n.book, "held": float(share[:k].sum())}
+    a.detail = {"fair": n.fair, "textbook": n.textbook, "bai_ng": n.bai_ng, "ratio": n.ratio, "onatski": n.onatski, "used": k, "names": r.shape[1], "days": r.shape[0], "line": n.line, "book": n.book, "held": float(share[:k].sum())}
     return a
 
 
-def known(dates: pd.DatetimeIndex) -> dict[str, np.ndarray]:
+def known(dates: pd.DatetimeIndex, step: str = "day") -> dict[str, np.ndarray]:
     """Factors with names on the same days, where the files reach them."""
-    if (t := published.table("french")) is None:
+    if step == "hour" or (t := published.table("french")) is None:  # nobody publishes them by the hour
         return {}
-    got = {k: t[k.split(":")[1]].reindex(dates).to_numpy(float) for k in NAMED if k.split(":")[1] in t}
+    got = {k: weeks(t[k.split(":")[1]].reindex(dates).to_numpy(float), step) for k in NAMED if k.split(":")[1] in t}
     return {k: v for k, v in got.items() if np.isfinite(v).sum() > 100}
 
 
@@ -117,13 +184,12 @@ def known(dates: pd.DatetimeIndex) -> dict[str, np.ndarray]:
 def what(c: Ctx, o: dict) -> Answer:
     """The strongest names on both sides of each factor, the sectors that part most, and the published factor it follows closest. The names offered are made from these. How often it comes back is the share of redrawn histories that hold a factor with nearly the same names."""
     a = Answer()
-    mk = market.market()
+    mk = place(c)
     r, who, m, _, k = model(c)
     n = min(max(k, 1), int(o["shown"]))
-    names, sectors = np.array(label(who)), mk.sectors[who]
+    names, sectors = np.array(label(who, mk)), mk.sectors[who]
     loads, moves = m.loads, m.moves
-    dates = mk.dates[-len(r) :]
-    have, back = known(dates), H.repeated(r, m, n)
+    have, back = known(mk.dates[-int(c.p["days"]) :], c.p["step"]), H.repeated(r, m, n, est=est(c))
     rows = []
     for i in range(n):
         v = loads[:, i]
@@ -151,7 +217,7 @@ def what(c: Ctx, o: dict) -> Answer:
             name = f"{names[order[0]]} and {names[order[1]]} against {names[order[-1]]}"
         if any(x["name"] == name for x in rows):  # two factors part the same sectors: their names tell them apart
             name = f"{names[order[0]]} and {names[order[1]]} against {names[order[-1]]} and {names[order[-2]]}"
-        rows.append({"factor": i + 1, "name": name, "share": float(m.value[i] / m.value.sum()), "up": ", ".join(names[order[:5]]), "down": "" if one_way else ", ".join(names[order[::-1][:5]]), "like": (("" if alike > 0 else "The opposite of ") + best) if best and abs(alike) > 0.25 else "Nothing named", "alike": abs(alike) if best else None, "named": explained, "stays": float(back[i])})
+        rows.append({"factor": i + 1, "name": name, "share": float(m.value[i] / m.value.sum()), "up": ", ".join(names[order[:5]]), "down": "" if one_way else ", ".join(names[order[::-1][:5]]), "like": (("" if alike > 0 else "The opposite of ") + best) if best and abs(alike) > 0.25 else "Nothing named" if have else "Not known by the hour", "alike": abs(alike) if best else None, "named": explained, "stays": float(back[i])})
     a.tables["fh_what"] = rows
     a.detail = {"first": rows[0]["name"][0].lower() + rows[0]["name"][1:] if rows else None, "first_share": rows[0]["share"] if rows else None, "firm": sum(x["stays"] >= 0.8 for x in rows), "of": n}
     return a
@@ -162,19 +228,19 @@ def what(c: Ctx, o: dict) -> Answer:
 def name_map(c: Ctx, o: dict) -> Answer:
     """Each name's link with two of the factors. Names that sit together move together beyond what the other factors explain."""
     a = Answer()
-    mk = market.market()
+    mk = place(c)
     _, who, m, _, k = model(c)
     i, j = min(int(o["across"]), len(m.value)) - 1, min(int(o["up"]), len(m.value)) - 1
     held = (m.loads[:, :k] ** 2).sum(1)
     kinds = [*mk.sector_names, "Other"]
-    a.tables["fh_map"] = [{"name": n, "sector": kinds[s], "x": float(u), "y": float(v), "explained": float(e)} for n, s, u, v, e in zip(label(who), mk.sectors[who], m.loads[:, i], m.loads[:, j], held, strict=True)]
+    a.tables["fh_map"] = [{"name": n, "sector": kinds[s], "x": float(u), "y": float(v), "explained": float(e)} for n, s, u, v, e in zip(label(who, mk), mk.sectors[who], m.loads[:, i], m.loads[:, j], held, strict=True)]
     a.detail = {"across": i + 1, "up": j + 1}
     return a
 
 
 @lru_cache(maxsize=8)
-def _few(version: tuple, names: tuple, days: int, years: int) -> list[dict]:
-    m = market.market()
+def _few(version: tuple, assets: bool, names: tuple, days: int, years: int, est_: tuple) -> list[dict]:
+    m = others.table() if assets else market.market()
     r, _ = H.whole(m, np.array(names), min(days + years * 252, len(m.dates)))
     t, n = r.shape
     if t < days + 252:
@@ -183,7 +249,7 @@ def _few(version: tuple, names: tuple, days: int, years: int) -> list[dict]:
     lines: dict[str, list] = {str(k): [] for k in most} | {"all": [], "equal": []}
     for at in range(days, t - 20, 63):
         past, ahead = r[at - days : at], r[at : at + 63]
-        m_ = H.fit(past)
+        m_ = H.fit(past, *est_)
         for k in most:
             lines[str(k)].append(ahead @ H.least_risk(past, k, m_))
         lines["all"].append(ahead @ H.least_risk(past, None))
@@ -199,7 +265,7 @@ def _few(version: tuple, names: tuple, days: int, years: int) -> list[dict]:
 def few(c: Ctx, o: dict) -> Answer:
     """The mix of these names with the least risk, worked out from so many factors on the days before each quarter and held through it. If a few were enough, using more would not lower what it swings."""
     a = Answer()
-    rows = _few(market.version(), tuple(picked(c).tolist()), int(c.p["days"]), int(o["years"]))
+    rows = _few(market.version(), c.p["who"] == "assets", tuple(picked(c).tolist()), int(c.p["days"]), int(o["years"]), est(c))
     a.tables["fh_few"] = rows
     best = min((x for x in rows if x["used"] not in ("equal",)), key=lambda x: x["volatility"])
     five = next((x for x in rows if x["used"] == "5"), None)
@@ -211,14 +277,14 @@ def few(c: Ctx, o: dict) -> Answer:
 def grip(c: Ctx, o: dict) -> Answer:
     """The share of all moves held by the first factor and by those used, over the days before each month, and how far the factors have turned from those of a year before. A description: tests find that it does not call falls."""
     a = Answer()
-    mk = market.market()
+    mk = place(c)
     *_, k = model(c)
     w = int(o["window"])
     r, _ = H.whole(mk, picked(c), min(len(mk.dates), 2520 + w))
     dates = mk.dates[-len(r) :]
     rows, kept = [], []
     for at in range(w, len(r) + 1, 21):
-        m = H.fit(r[at - w : at])
+        m = H.fit(r[at - w : at], *est(c))
         v = m.vector[:, :k]
         rows.append({"date": str(dates[at - 1].date()), "first": float(m.value[0] / r.shape[1]), "used": float(m.value[:k].sum() / r.shape[1]), "turned": H.angle(kept[-12], v) if len(kept) >= 12 else None})
         kept.append(v)
@@ -233,12 +299,13 @@ def grip(c: Ctx, o: dict) -> Answer:
 def left(c: Ctx, o: dict) -> Answer:
     """What each name did beyond its factors, added up over the last days, as a distance from its own middle in its own usual swings. Some have moved for good reason and will not come back. After Avellaneda and Lee (2010)."""
     a = Answer()
-    mk = market.market()
-    r, who, m, _, k = model(c)
+    mk = place(c)
+    _, who, m, _, k = model(c)
+    r = np.nan_to_num(np.asarray(mk.r)[-int(c.p["days"]) :][:, who]).astype(float)
     v = m.vector[:, :k] / np.where(m.swing > 1e-9, m.swing, np.inf)[:, None]
     n = min(int(o["fit"]), len(r))
     s = H.stretch(r[-n:], r[-n:] @ (v / np.abs(v).sum(0)))
-    kinds, names = [*mk.sector_names, ""], label(who)
+    kinds, names = [*mk.sector_names, ""], label(who, mk)
     rows = []
     for j in np.argsort(-np.abs(np.nan_to_num(s.score))):
         if not np.isfinite(s.score[j]) or abs(s.score[j]) < o["least"]:
@@ -252,8 +319,8 @@ def left(c: Ctx, o: dict) -> Answer:
 
 
 @lru_cache(maxsize=8)
-def _trade(version: tuple, names: tuple, k: int, years: int, cost: float, enter: float) -> tuple[pd.DatetimeIndex, H.Traded]:
-    m = market.market()
+def _trade(version: tuple, assets: bool, names: tuple, k: int, years: int, cost: float, enter: float) -> tuple[pd.DatetimeIndex, H.Traded]:
+    m = others.table() if assets else market.market()
     r, _ = H.whole(m, np.array(names), min(len(m.dates), years * 252 + 252))
     t = H.trade(r, min(k, r.shape[1] // 3), 252, cost=cost, enter=enter)
     return m.dates[-len(r) :][t.at], t
@@ -265,7 +332,7 @@ def traded(c: Ctx, o: dict) -> Answer:
     """Every stretched name bought or sold against its factors, a close after the signal, left half way back, one dollar of positions in all. Each month's factors come only from the year before it. The names are those that trade most today, which flatters the past. The best known version made a Sharpe ratio of 1.44 after costs from 1997 to 2007, most of it before 2003."""
     a = Answer()
     *_, k = model(c)
-    dates, t = _trade(market.version(), tuple(picked(c).tolist()), k, int(o["years"]), o["cost"] / 1e4, o["enter"])
+    dates, t = _trade(market.version(), c.p["who"] == "assets", tuple(picked(c).tolist()), k, int(o["years"]), o["cost"] / 1e4, o["enter"])
     at = dated(dates, 1000)
     net, gross = np.cumprod(1 + t.returns), np.cumprod(1 + t.gross)
     a.tables["fh_traded"] = [{"date": str(dates[i].date()), "net": float(net[i]), "gross": float(gross[i])} for i in at]
@@ -276,22 +343,28 @@ def traded(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("hidden", "fh_pairs", {"fh_pairs": out("Still move together", "faLeftPairs", pair=("Pair", TEXT, "group"), sector=("Sector", TEXT, "group"), link=("What is left moves together", RATIO, "value"), plain=("Before", RATIO, "was"), chance=("Chance it is luck", PCT, "value"))}, (Opt("shown", "Pairs", 12, 5, 50, 1),))
+@card("hidden", "fh_pairs", {"fh_pairs": out("Still move together", "faLeftPairs", pair=("Pair", TEXT, "group"), sector=("Sector", TEXT, "group"), link=("What is left moves together", RATIO, "value"), plain=("Before", RATIO, "was"), began=("Since", TEXT, "group"), chance=("Chance it is luck", PCT, "value"))}, (Opt("shown", "Pairs", 12, 5, 50, 1),))
 def pairs(c: Ctx, o: dict) -> Answer:
-    """Pairs whose returns stay linked once every factor used is taken out: something else they share. The chance counts every pair looked at."""
+    """Pairs whose returns stay linked once every factor used is taken out: something else they share. The chance counts every pair looked at. Since is the day the link changed the most, where that is more than chance."""
     from scipy import stats
 
     a = Answer()
-    mk = market.market()
+    mk = place(c)
     _, who, m, _, k = model(c)
     e = m.left(k)
     x, y = np.corrcoef(e.T), np.corrcoef(m.x.T)
     i, j = np.triu_indices(len(x), 1)
     order = np.argsort(-np.abs(x[i, j]))[: int(o["shown"])]
-    names, kinds = label(who), [*mk.sector_names, ""]
+    names, kinds = label(who, mk), [*mk.sector_names, ""]
     t, many = len(e), len(i)
+    dates = dates_of(c, t)
+
+    def since(z: np.ndarray) -> str:
+        at, real = H.began(z)
+        return f"{dates[at]:%-d %b %Y}" if real and z[at:].mean() > z[:at].mean() else "All along"
+
     said = lambda u, v: kinds[mk.sectors[who[u]]] if mk.sectors[who[u]] == mk.sectors[who[v]] else f"{kinds[mk.sectors[who[u]]]} and {kinds[mk.sectors[who[v]]]}"
-    a.tables["fh_pairs"] = [{"pair": f"{names[u]} and {names[v]}", "sector": said(u, v), "link": float(x[u, v]), "plain": float(y[u, v]), "chance": float(min(1.0, many * 2 * stats.norm.sf(abs(np.arctanh(np.clip(x[u, v], -0.9999, 0.9999))) * np.sqrt(max(t - k - 3, 1)))))} for u, v in ((i[q], j[q]) for q in order)]
+    a.tables["fh_pairs"] = [{"pair": f"{names[u]} and {names[v]}", "sector": said(u, v), "link": float(x[u, v]), "plain": float(y[u, v]), "began": since(e[:, u] * e[:, v]), "chance": float(min(1.0, many * 2 * stats.norm.sf(abs(np.arctanh(np.clip(x[u, v], -0.9999, 0.9999))) * np.sqrt(max(t - k - 3, 1)))))} for u, v in ((i[q], j[q]) for q in order)]
     a.detail = {"left": float(np.abs(x[i, j]).mean()), "was": float(np.abs(y[i, j]).mean()), "factors": k}
     return a
 

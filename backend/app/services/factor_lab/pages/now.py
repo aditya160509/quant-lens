@@ -9,6 +9,7 @@ from numba import njit, prange
 from ..core import record
 from ..core.market import FILES
 from .base import (
+    BOOL,
     COUNT,
     DATE,
     DAYS,
@@ -29,7 +30,7 @@ from .base import (
 )
 
 INPUTS["now"] = RECIPE
-SPANS = (("1", "Day"), ("5", "Week"), ("21", "Month"), ("63", "3 months"), ("ytd", "This year"), ("252", "Year"), ("756", "3 years"))
+SPANS = (("own", "My dates"), ("1", "Day"), ("5", "Week"), ("21", "Month"), ("63", "3 months"), ("ytd", "This year"), ("252", "Year"), ("756", "3 years"))
 SIDES = Opt("side", "Show", "both", kind="choice", choices=(("both", "Bought less sold"), ("long", "What it buys"), ("short", "What it sells")))
 
 
@@ -39,6 +40,16 @@ def headline(c: Ctx, d: dict) -> str:
         return ""
     odd = r.get("oddest")
     return f"{r['best']} led over the last {r['said']}, {r['best_made']:+.1%}; {r['worst']} trailed, {r['worst_made']:+.1%}" + (f". {odd['name']} is having its {odd['said']} since {odd['from']}" if odd else "")
+
+
+def own_dates(o: dict) -> tuple[pd.Timestamp, pd.Timestamp]:
+    try:
+        a, b = pd.Timestamp(o["start"]), pd.Timestamp(o["end"]) if o["end"] else pd.Timestamp.max
+    except ValueError as e:
+        raise ValueError("Write dates as 2020-02-19") from e
+    if pd.isna(a) or a >= b:
+        raise ValueError("Give a first day, and a last one after it")
+    return a, b
 
 
 def span_days(dates: pd.DatetimeIndex, span: str) -> int:
@@ -59,26 +70,41 @@ def told(p: record.Place, days: int) -> str:
     return f"{nth(n)}{'worst' if low else 'best'}"
 
 
-@card("now", "f_ranked", {"f_ranked": out("Factor returns", "faRanked", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), made=("Return", PCT, "value"), share=("Better than", PCT, "value"), z=("Standard score", RATIO, "value"), swing=("Usual size", PCT, "value"), said=("Place", TEXT, "group"), since=("Last this far", DATE, "x"), yearly=("A year, all along", PCT, "value"), published=("A year, published", PCT, "value"))},
-      (Opt("span", "Over", "21", kind="choice", choices=SPANS), SIDES, Opt("against", "Compared with", "all", kind="choice", choices=(("all", "All its past"), ("year", "The past year")))))
+@card("now", "f_ranked", {"f_ranked": out("Factor returns", "faRanked", name=("Factor", TEXT, "group"), theme=("Theme", TEXT, "group"), made=("Return", PCT, "value"), share=("Better than", PCT, "value"), z=("Standard score", RATIO, "value"), swing=("Usual size", PCT, "value"), said=("Place", TEXT, "group"), since=("Last this far", DATE, "x"), yearly=("A year, all along", PCT, "value"), published=("A year, published", PCT, "value"), pinned=("Pinned", BOOL, "group"))},
+      (Opt("span", "Over", "21", kind="choice", choices=SPANS), SIDES, Opt("against", "Compared with", "all", kind="choice", choices=(("all", "All its past"), ("year", "The past year"))), Opt("where", "Country", "usa", kind="choice", choices=(("usa", "United States"), ("india", "India"))), Opt("start", "From", "", kind="text", needs=("span", "own")), Opt("end", "To", "", kind="text", needs=("span", "own")), Opt("pin", "Pinned", "", kind="text")))
 def ranked(c: Ctx, o: dict) -> Answer:
-    """Each factor's return over the span, and where that stands among every earlier span of the same length."""
+    """Each factor's return over the span, and where that stands among every earlier span of the same length. The ones you pin stay on top. For India the published factors are used, since no Indian names are here."""
     a, rows = Answer(), []
-    for k, b in c.all.items():
-        days = span_days(b.dates, o["span"])
-        r = b.side(o["side"])
-        p = record.place(r, b.dates, days, 252 if o["against"] == "year" else None)
+    pinned = [x.strip() for x in o["pin"].split(",") if x.strip()]
+    if o["where"] == "india":
+        lines = {k: published.series(k) for k in published.factors("india") if k.startswith("india:")}
+        if not lines:
+            raise ValueError(f"The factor files are not on this computer. {published.HOW}")
+        every = {k: (s.dates, s.r, s.name, s.theme) for k, s in lines.items()}
+    else:
+        every = {k: (b.dates, b.side(o["side"]), library.ALL[k].name, library.ALL[k].theme) for k, b in c.all.items()}
+    for k, (dates, r, name, theme) in every.items():
+        if o["span"] == "own":
+            first, last = own_dates(o)
+            keep = dates <= last
+            dates, r = dates[keep], r[keep]
+            days = int((dates > first).sum())
+            if days < 1:
+                continue  # it began later
+        else:
+            days = span_days(dates, o["span"])
+        p = record.place(r, dates, days, 252 if o["against"] == "year" else None)
         if p is None:
             continue
-        f, t = library.ALL[k], published.twin(k)
-        rows.append({"key": k, "name": f.name, "theme": f.theme, "made": p.now, "share": p.share, "z": p.z, "swing": float(r.std() * np.sqrt(days)), "said": told(p, days), "since": p.since, "yearly": float(r.mean() * 252), "published": float(t.r.mean() * t.per_year) if t and o["side"] == "both" else None})
+        t = published.twin(k)
+        rows.append({"key": k, "name": name, "theme": theme, "pinned": k in pinned, "made": p.now, "share": p.share, "z": p.z, "swing": float(r.std() * np.sqrt(days)), "said": told(p, days), "since": p.since, "yearly": float(r.mean() * 252), "published": float(t.r.mean() * t.per_year) if t and o["side"] == "both" else None})
+        last_day, began = dates[-1], dates[0]
     if not rows:
-        raise ValueError("No factor could be built from the names that pass these settings")
+        raise ValueError("No factor has a record around these dates" if o["span"] == "own" else "No factor could be built from the names that pass these settings")
     rows.sort(key=lambda x: -x["made"])
-    a.tables["f_ranked"] = rows
+    a.tables["f_ranked"] = sorted(rows, key=lambda x: pinned.index(x["key"]) if x["pinned"] else len(pinned))
     odd = max((x for x in rows if x["said"]), key=lambda x: abs(x["z"]), default=None)
-    b = next(iter(c.all.values()))
-    a.detail = {"best": rows[0]["name"], "best_made": rows[0]["made"], "worst": rows[-1]["name"], "worst_made": rows[-1]["made"], "said": dict(SPANS)[o["span"]].lower() if o["span"] != "ytd" else "year so far", "oddest": odd and {"name": odd["name"], "said": f"{odd['said']} {dict(SPANS)[o['span']].lower()}", "from": b.dates[0].year}, "to": str(b.dates[-1].date()), "names": int((next(iter(c.all.values())).group[-1] >= 0).sum())}
+    a.detail = {"best": rows[0]["name"], "best_made": rows[0]["made"], "worst": rows[-1]["name"], "worst_made": rows[-1]["made"], "said": "days you chose" if o["span"] == "own" else dict(SPANS)[o["span"]].lower() if o["span"] != "ytd" else "year so far", "oddest": odd and {"name": odd["name"], "said": f"{odd['said']} {'stretch of such a length' if o['span'] == 'own' else dict(SPANS)[o['span']].lower()}", "from": began.year}, "to": str(last_day.date()), "names": int((next(iter(c.all.values())).group[-1] >= 0).sum()) if o["where"] == "usa" else None}
     return a
 
 
@@ -147,7 +173,7 @@ def links(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@card("now", "f_season", {"f_season": out("Seasonality", "faSeason", name=("Factor", TEXT, "group"), month=("Month", TEXT, "x"), made=("Average", PCT, "value"), hit=("Months up", PCT, "value"), years=("Years", YEAR_, "group"), luck=("Chance it is luck", PCT, "value"))},
+@card("now", "f_season", {"f_season": out("Seasonality", "faSeason", name=("Factor", TEXT, "group"), month=("Month", TEXT, "x"), made=("Average", PCT, "value"), middle=("Middle", PCT, "value"), hit=("Months up", PCT, "value"), years=("Years", YEAR_, "group"), luck=("Chance it is luck", PCT, "value"))},
       (Opt("since", "Since", 1963, 1926, 2010, 1),))
 def season(c: Ctx, o: dict) -> Answer:
     """Average return of each published factor in each month of the year. With twelve months and many factors some will stand out by chance, so the chance shown counts them all."""
@@ -165,7 +191,7 @@ def season(c: Ctx, o: dict) -> Answer:
         for i in range(1, 13):
             x = m[m.index.month == i].to_numpy()
             alone = float(2 * stats.t.sf(abs((x.mean() - m.mean()) / (x.std(ddof=1) / np.sqrt(len(x)))), len(x) - 1))
-            rows.append({"key": k, "name": s.name, "month": pd.Timestamp(2000, i, 1).strftime("%b"), "made": float(x.mean()), "hit": float((x > 0).mean()), "years": len(x), "luck": min(1.0, alone * 12 * len(have))})
+            rows.append({"key": k, "name": s.name, "month": pd.Timestamp(2000, i, 1).strftime("%b"), "made": float(x.mean()), "middle": float(np.median(x)), "hit": float((x > 0).mean()), "years": len(x), "luck": min(1.0, alone * 12 * len(have))})
     a.tables["f_season"] = rows
     this = c.today.strftime("%b")
     mine = [r for r in rows if r["month"] == this]
@@ -197,40 +223,71 @@ def room(c: Ctx, o: dict) -> Answer:
     return a
 
 
-PARTS = {"together": "Its names move as one", "swing": "It swings more than the market", "ran": "It rose for three years", "shorts": "What it sells is shorted"}
+PARTS = {"dear": "What it buys is dear", "together": "Its names move as one", "swing": "It swings more than the market", "ran": "It rose for three years", "shorts": "What it sells is shorted"}
 
 
 @card("now", "f_crowd", {"f_crowd": out("Crowding", "faCrowd", name=("Factor", TEXT, "group"), score=("Score", RATIO, "value"), **{k: (v, RATIO, "value") for k, v in PARTS.items()})})
 def crowd(c: Ctx, o: dict) -> Answer:
-    """Up to four signs that many hold the same trade, each as standard deviations from the factor's own past, and their average. After MSCI (2018), who also use how dear the bought side is."""
+    """Up to five signs that many hold the same trade, each as standard deviations from the factor's own past, and their average, after MSCI (2018). How closely names move is measured once the market, beta and size are out. How dear what it buys is comes from the four value measures. A sign without data here is left out and named."""
     a, rows = Answer(), []
+    for k, got in signs(c).items():
+        last = {p: _score(v) for p, v in got.items()}
+        have = [v for v in last.values() if v is not None]
+        if len(have) >= 2:
+            rows.append({"key": k, "name": library.ALL[k].name, "score": float(np.mean(have)), **{p: last.get(p) for p in PARTS}})
+    if not rows:
+        raise ValueError("The record is too short to tell what is usual")
+    a.tables["f_crowd"] = sorted(rows, key=lambda x: -x["score"])
+    a.detail = {"lost": [v.lower() for p, v in PARTS.items() if all(x[p] is None for x in rows)], "crowded": [x["name"] for x in rows if x["score"] > 1]}
+    return a
+
+
+def signs(c: Ctx) -> dict[str, dict[str, np.ndarray]]:
+    """Each sign of crowding at every change of every factor with five years of them."""
+    if "_signs" in c.__dict__:
+        return c.__dict__["_signs"]
+    from ..core import combine as K
+
     m = market.market()
-    r = np.nan_to_num(m.r)
-    mk1 = record_market(m)
-    own = np.asfortranarray(r - mk1[:, None])
-    shorts = _shorts(m)
+    mk1, own, shorts, out_ = record_market(m), alone(m), _shorts(m), {}
     for k, b in c.all.items():
         side = b.side()
         at = b.starts + len(m.dates) - len(b.dates)
         if len(at) < 60:
             continue
-        together = _together(own, at, b.group[: len(at)], b.recipe.groups - 1)
         s2, mk = np.concatenate([[0], np.cumsum(side**2)]), np.concatenate([[0], np.cumsum(mk1[-len(side) :] ** 2)])
         day = np.minimum(b.starts, len(side))
         back = np.maximum(day - 63, 0)
         with np.errstate(invalid="ignore", divide="ignore"):
             swing = np.where(day >= 63, np.sqrt((s2[day] - s2[back]) / (mk[day] - mk[back])), np.nan)
         s = np.concatenate([[0], np.cumsum(np.log1p(np.maximum(side, -0.9)))])
-        ran = np.where(day >= 756, s[day] - s[np.maximum(day - 756, 0)], np.nan)
-        got = {"together": _score(together), "swing": _score(swing), "ran": _score(ran), "shorts": shorts(b) if shorts else None}
-        have = [v for v in got.values() if v is not None]
-        if len(have) >= 2:
-            rows.append({"key": k, "name": library.ALL[k].name, "score": float(np.mean(have)), **got})
-    if not rows:
-        raise ValueError("The record is too short to tell what is usual")
-    a.tables["f_crowd"] = sorted(rows, key=lambda x: -x["score"])
-    a.detail = {"shorts": bool(shorts), "crowded": [x["name"] for x in rows if x["score"] > 1]}
-    return a
+        got = {"together": _together(own, at, b.group[: len(at)], b.recipe.groups - 1), "swing": swing, "ran": np.where(day >= 756, s[day] - s[np.maximum(day - 756, 0)], np.nan)}
+        if shorts:
+            got["shorts"] = shorts(b)
+        if (dear := K.dearness(k)) is not None:
+            got["dear"] = dear.reindex(b.dates[b.starts], method="ffill").to_numpy()
+        out_[k] = got
+    c.__dict__["_signs"] = out_
+    return out_
+
+
+def alone(m: market.Market) -> np.ndarray:
+    """Returns of names once the market, beta and size are out, by the risk model where it can be made, else less the average name."""
+    from ..core import risk_model as R
+
+    r = np.nan_to_num(m.r)
+    try:
+        o = R.model(R.Spec())
+    except ValueError:
+        return np.asfortranarray(r - record_market(m)[:, None])
+    out_ = r - record_market(m)[:, None]
+    which = [i for i, n in enumerate(o.names) if n in ("Beta", "Size")]
+    begin, end = o.at + 1, np.r_[o.at[1:] + 1, len(m.dates)]
+    k = 1 + o.sectors
+    for a in range(len(o.at)):
+        z = slice(begin[a], end[a])
+        out_[z] = r[z] - o.f[z, :1] - o.f[z][:, which] @ o.x[a][:, [i - k for i in which]].T
+    return np.asfortranarray(out_.astype(np.float32))
 
 
 @njit(cache=True, parallel=True)
@@ -270,7 +327,7 @@ def record_market(m: market.Market) -> np.ndarray:
 
 def _score(x: np.ndarray) -> float | None:
     x = x[np.isfinite(x)]
-    return float((x[-1] - x.mean()) / x.std()) if len(x) >= 36 and x.std() > 0 else None
+    return float((x[-1] - x.mean()) / x.std()) if len(x) >= 24 and x.std() > 0 else None
 
 
 def _shorts(m: market.Market):
@@ -282,7 +339,7 @@ def _shorts(m: market.Market):
     t["ticker"] = t["ticker"].str.replace(r"[.\-/]", "_", regex=True)
     t = t[t["ticker"].isin(m.at)].pivot_table(index="known", columns="ticker", values="days_to_cover").reindex(columns=list(m.names)).sort_index()
 
-    def score(b) -> float | None:
+    def score(b) -> np.ndarray:
         dates = b.dates[b.starts]
         at = t.index.searchsorted(dates, side="right") - 1
         x = np.full(len(dates), np.nan)
@@ -290,8 +347,7 @@ def _shorts(m: market.Market):
             if j >= 0:
                 row = t.to_numpy()[j]
                 x[i] = np.nanmean(row[b.group[i] == 0]) - np.nanmean(row[b.group[i] == b.recipe.groups - 1])
-        x = x[np.isfinite(x)]
-        return float((x[-1] - x.mean()) / x.std()) if len(x) >= 24 and x.std() > 0 else None
+        return x
 
     return score
 

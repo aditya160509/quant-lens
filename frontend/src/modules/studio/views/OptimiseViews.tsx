@@ -20,7 +20,7 @@ import { Dots } from "./sweep/Dots";
 import { Fan } from "./sweep/Fan";
 import { Peek, usePeeking } from "./sweep/Peek";
 import { GoalSelect, Picked, StarButton, StatSelect, useBacktest } from "./sweep/Picked";
-import { cellsOf, chosenOf, failed, fmt, indexOf, labelOf, metaOf, minusOf, paramText, presentOf, save, signOf, statOf, statsOf, type Cell } from "./sweep/shared";
+import { cellsOf, chosenOf, failed, fmt, indexOf, labelOf, metaOf, minusOf,  presentOf, save, signOf, statOf, statsOf, type Cell } from "./sweep/shared";
 import { settingKey, useGoal, useMarks, usePicked, usePrefs, type Mark, type Prefs } from "./sweep/state";
 import "./run/run.css";
 import "./sweep/sweep.css";

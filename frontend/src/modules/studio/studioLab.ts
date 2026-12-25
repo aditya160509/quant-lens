@@ -2,7 +2,7 @@ import dynamic from "next/dynamic";
 import { Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
 import { STUDIO_BASE } from "./base";
 import { StudioContext, StrategiesPicker, StrategyPicker } from "./RunHeader";
-import { isNum, pct } from "@/modules/research/format";
+import {  pct } from "@/modules/research/format";
 import type { HeroSpec } from "@/modules/research/Hero";
 import { group, registerAlternates, registerLive, registerViews } from "@/modules/research/outputs/registry";
 import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";

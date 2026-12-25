@@ -27,7 +27,6 @@ def sma_cross_event(short: pd.DataFrame, long: pd.DataFrame) -> pd.DataFrame:
 
 
 # Universe-relative columns: ranked over the requested names plus SPY, never stored (plan D04).
-TECHNICAL_RANK_COLUMNS = ["bollinger_width_percentile", "short_term_reversal_flag", "amihud_percentile", "technical_percentile"]
 
 
 def technical_ranks(out: pd.DataFrame) -> pd.DataFrame:
@@ -57,10 +56,6 @@ def finish_technical(out: pd.DataFrame, requested_symbols: list[str]) -> pd.Data
     out.attrs["dropped_symbols"] = dropped_symbols
     out.attrs["dropped_symbol_count"] = len(dropped_symbols)
     return out
-
-
-def latest_technical_features(symbols: list[str], lookback_days: int = 756, periods: dict[str, Any] | None = None) -> pd.DataFrame:
-    return finish_technical(raw_technical_features(symbols, lookback_days, periods), [normalize_symbol(s) for s in symbols])
 
 
 def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods: dict[str, Any] | None = None) -> pd.DataFrame:

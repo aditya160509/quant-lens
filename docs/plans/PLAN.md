@@ -22,7 +22,7 @@ The single forward plan. Progress lives in [CHECKLIST.md](CHECKLIST.md). Updated
 
 One quant research platform where every number is real, every result says how far it can be trusted, and every screen matches the ML cinema standard.
 
-Modules: Home, Chart, ML, Research, Screener, Factors, PCA, Volatility, Portfolio, Studio, and a widget workspace. PCA, Factors, Portfolio and Volatility keep their own pages. Only duplicated features merge.
+Modules: Home, Chart, ML, Research, Screener, Factors, PCA, Portfolio, Studio, and a widget workspace. PCA, Factors and Portfolio keep their own pages. Only duplicated features merge.
 
 ## 1b. What the product is about
 
@@ -58,13 +58,12 @@ One search everywhere, at the level of TradingView's. It replaces the current we
 | Area | Backend | Frontend | Plan doc |
 |---|---|---|---|
 | ML | Done | Done, tagged `ml-design-v1`; polish open | `ML_CINEMA_PLAN.md` |
-| Research | Done | On the new workspace | `../reviews/product/RESEARCH_PRODUCT_REVIEW_FINAL_BATCH.md` |
-| Screener | Done | Removed; rebuild | `../reviews/product/SCREENER_V2_PRODUCT_REVIEW.md` |
-| Factors | Done | Removed; rebuild | `../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md` |
-| Volatility | Done | Removed; rebuild | `../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md` |
-| PCA | Done | Removed; rebuild | `../reviews/product/PCA_V2_PRODUCT_REVIEW.md` |
+| Research | Done | On the new workspace | |
+| Screener | Done | Removed; rebuild | |
+| Factors | Done | Removed; rebuild | |
+| PCA | Done | Removed; rebuild | |
 | Portfolio | Rebuilt | Done, 2026-12-25 | [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md) |
-| Studio | Working | Working | `../reviews/product/STUDIO_V2_PRODUCT_REVIEW.md` |
+| Studio | Working | Working | |
 | Chart | On legacy data files | Working; moving into Studio | Part of the Studio review |
 | Widget workspace | None | Removed with Sovereign | Plan missing |
 | Auth, payments, docs pages | Removed | Removed | Rebuild last |
@@ -104,7 +103,7 @@ The working standard is the F1 project (`~/Documents/f1/daedalus-x/docs/build`).
 
 ## 5. Open source stack
 
-Licences and activity were checked on GitHub on 2026-11-06. Sources are in `../references/2026-11-open-source.md`. A pick is confirmed by a short spike in our app before it replaces anything.
+Licences and activity were checked on GitHub on 2026-11-06. A pick is confirmed by a short spike in our app before it replaces anything.
 
 ### Interface
 
@@ -181,7 +180,7 @@ Phase 0 tooling is deferred by the owner. The repo stays private on GitHub.
 
 ### Merge order (6a)
 
-From `../architecture/CROSS_MODULE_MERGE_MAP.md`. Each merge needs its golden tests first. The proposed defaults wait for the owner (map section 0).
+The proposed defaults wait for the owner.
 
 | Order | Merge | Map steps | Needed by |
 |---|---|---|---|
@@ -211,7 +210,7 @@ Then hill climb: Heat table, Distribution, Scatter v2, Waterfall v2, Dendrogram 
 
 ### Step 2: Screener
 
-Spec: `../reviews/product/SCREENER_V2_PRODUCT_REVIEW.md`, redone 2026-11-08 against the feature rule. Sources: `../references/2026-11-screener-competitors.md`. It lists 76 features people pay for in India and globally: 35 exist in the backend, 29 are builds on data we hold, 12 wait for new data (8 free, 4 paid). Twenty-six items are cut, with reasons.
+It lists 76 features people pay for in India and globally: 35 exist in the backend, 29 are builds on data we hold, 12 wait for new data (8 free, 4 paid). Twenty-six items are cut, with reasons.
 
 The product is Screen, Rank, Test, Monitor, plus global search. Other screeners stop at a list. We add trust on every result, why-here, near-miss, proof in one click, a trial counter and alert precision. Plain-English screening is offered by Fiscal.ai, YCharts and TradingView already, so it is parity, not an edge.
 
@@ -250,7 +249,7 @@ Steps 3 to 6 repeat the same six stages. Module tables below list only what is s
 
 ### Step 3: Factors
 
-Spec: `../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md`. About 4 to 6 sessions. A factor lab that shows its own limits; it is not sold as a Barra replacement.
+About 4 to 6 sessions. A factor lab that shows its own limits; it is not sold as a Barra replacement.
 
 | Stage | Build | Merge | Done when |
 |---|---|---|---|
@@ -266,42 +265,19 @@ Spec: `../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md`. About 4 to 6 sessions. 
 
 #### 3a. Factors checklist and order
 
-Build list: [FEATURES_FACTORS.md](FEATURES_FACTORS.md) (rewritten 2026-12-25; the batches here are from the old list), 10 batches, 28 items. Order: Clean, Workspace, Value and exposure, Regime and timing, Test and capacity, Risk and construction, Monitor, Validate, Freedom, Ship. Later items wait for data.
+Build list: [FEATURES_FACTORS.md](FEATURES_FACTORS.md), 10 batches, 28 items. Order: Clean, Workspace, Value and exposure, Regime and timing, Test and capacity, Risk and construction, Monitor, Validate, Freedom, Ship. Later items wait for data.
 
 - **Needs Screener:** the kit, universe picker and search (Batches 1 to 3 there), the scheduler and alerts for Monitor (Screener Batch 9), shared validation for the Validate hand-off (Screener Batch 8).
-- **Needs Volatility:** Batch 4 uses the regime kernel Volatility owns (decision 7), so Volatility Batch 4 comes first or the kernel is built once in `services/shared/` by whichever module reaches it first.
 - **Needs Portfolio:** Batch 6 uses the covariance and construction engines Portfolio owns (decision 3), so Portfolio Batch 3 comes first.
 - **Feeds:** the execution kernel built in Batch 5 serves Volatility and Portfolio Test.
 
 ### Step 4: Volatility
 
-Spec: `../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md`. About 5 to 7 sessions. Lead with V03 HAR, V01 estimators and V06 connectedness.
-
-| Stage | Build | Merge | Done when |
-|---|---|---|---|
-| 4.1 Clean | Remove hero literals, cross-type fallback keys, the synthetic surface request, duplicate keys | None | Missing data shows the backend's message |
-| 4.2 Workspace | `/volatility`, 6 pages, inputs pruned, 41-input Budget form cut down | None | Forms come from the manifest |
-| 4.3 Estimators | V01; estimator choice with the reason | Range-based estimators (row 27) | Each ticker shows its best estimator and why |
-| 4.4 Forecast | V02, V03; model confidence set exhibit | GARCH owner decision | No single "best" model without its set |
-| 4.5 Regime | V04 on the kernel built for Factors | Reuse | Same answer as Factors on the same input |
-| 4.6 Risk premium | V05, gated when IV data is missing | None | Page says plainly what it cannot compute |
-| 4.7 Cross-asset | V06, V07 on the shared covariance engine | Reuse, plus one DCC | Spillover chart uses shared kernels |
-| 4.8 Budget | V09, shared Kelly, Validate hand-off | Kelly (row 22) | Sizing lives in the Portfolio engine |
-| 4.9 New | Data gap ledger on every page; pre-registered vol target | None | Saved targets are scored after the fact |
-| 4.10 Ship | Recipe stage 6 | Shared loader for this module | Tag `volatility-v1` |
-
-#### 4a. Volatility checklist and order
-
-Build list: [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md), which replaces this step (2026-12-25). What follows is the old plan, 10 batches, 23 items. Its review is due to be redone against the feature rule, so the list is provisional. Order: Clean, Workspace, Estimators and Forecast, Regime, Cross-asset and stress, Risk premium, Budget, Trust, Consolidate, Ship.
-
-- **Needs Screener:** the kit and universe picker.
-- **Owns:** the regime kernel (Batch 4) and the DCC. Factors Batch 4 and PCA contagion reuse them.
-- **Needs Portfolio:** Batch 5 uses Portfolio's covariance engine and the stress engine shared with Factors F11 and Portfolio F04; Batch 7 uses Portfolio's Kelly (F10). Portfolio Batches 3 and 5 come first.
-- **Needs Research and ML:** the Validate hand-off in Batch 7 uses the shared validation statistics and the Research trial ledger.
+Old plan and engine dropped 2026-12-25 (owner). A researched list for a fresh lab, built from nothing old, is in [FEATURES_VOLATILITY.md](FEATURES_VOLATILITY.md); building it is not decided. The market states live in `services/shared/regimes.py`.
 
 ### Step 5: PCA
 
-Spec: `../reviews/product/PCA_V2_PRODUCT_REVIEW.md` (written 2026-11-09); page cuts below are provisional. Lead with F04 residual stat-arb, F03 risk decomposition and F08 contagion.
+Page cuts below are provisional. Lead with F04 residual stat-arb, F03 risk decomposition and F08 contagion.
 
 | Stage | Build | Merge | Done when |
 |---|---|---|---|
@@ -318,7 +294,6 @@ Spec: `../reviews/product/PCA_V2_PRODUCT_REVIEW.md` (written 2026-11-09); page c
 Build list (removed 2026-11-24): 8 batches, 71 items. Batches 1 and 2 are the 33 correctness fixes; no page is built before they land. Batch 2 holds three owner decisions (H1, H2, H3) that block the spectrum and contagion pages. Order: Correctness (two batches), Data path, Workspace, Pages, Freedom, Validate and monitor, Ship.
 
 - **Needs Screener:** global search, kit, saved universes, and for Batch 7 the scheduler and alerts (Screener Batch 9).
-- **Needs Volatility:** the event ledger and regime and covariance work stay consistent with Volatility's kernels (decisions 7 and 14).
 - **Needs Research and ML:** the Validate hand-off and the trial ledger (decision 4).
 - **Shares with Portfolio:** HRP (PCA Later, via skfolio) is one spike for both modules.
 
@@ -326,7 +301,7 @@ Build list (removed 2026-11-24): 8 batches, 71 items. Batches 1 and 2 are the 33
 
 **Done 2026-12-25.** What was built, what was dropped and why is in [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md). The table below is the first plan, kept as history.
 
-Spec: `../reviews/product/PORTFOLIO_V2_PRODUCT_REVIEW.md` (written 2026-11-09); 13 engines become fewer pages. Lead with F08 contagion, F04 reverse stress and F02 honest backtest.
+13 engines become fewer pages. Lead with F08 contagion, F04 reverse stress and F02 honest backtest.
 
 | Stage | Build | Merge | Done when |
 |---|---|---|---|
@@ -349,13 +324,13 @@ Build list (removed 2026-11-24): 7 batches, 42 items. Order: Clean the backend, 
 
 ### Step 7: Studio with Chart inside
 
-Spec: `../reviews/product/STUDIO_V2_PRODUCT_REVIEW.md` (written 2026-11-09). Sell Results and Validate first. Proposal: Chart becomes a tab in Studio and `/trade` redirects there, because it is not sold alone and Studio needs it for replay and results.
+Sell Results and Validate first. Proposal: Chart becomes a tab in Studio and `/trade` is gone (2026-12-25), because it is not sold alone and Studio needs it for replay and results.
 
 | Stage | Build | Done when |
 |---|---|---|
 | 7.1 Review | Keep, cut, merge the six modes, and decide Paper | Review committed |
-| 7.2 Market data | Parquet-first data replaces `data_loader.py`, `robust_data_fetcher.py`, `indicators.py` | Those files are deleted |
-| 7.3 Chart | Custom TradingView-grade chart: drawings, indicators, layouts, replay | Chart tab replaces `/trade` |
+| 7.2 Market data | Parquet files replace the live quote fetchers | Done 2026-12-25 |
+| 7.3 Chart | Custom TradingView-grade chart: drawings, indicators, layouts, replay | Done in Studio |
 | 7.4 Develop | T3 Code shell ideas, `@pierre/diffs`, `@pierre/trees` | Strategy changes show as diffs |
 | 7.5 Results and Validate | Same exhibits and Validate as the labs | No second report style |
 | 7.6 Compose | One-click report with Typst | Certified run becomes a PDF |

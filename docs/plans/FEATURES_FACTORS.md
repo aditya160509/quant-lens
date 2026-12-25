@@ -1,9 +1,9 @@
 # Factor features
 
-Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Exposure and Hidden factors are live at `/factors`; Test, Risk model and Combine are next.
+Everything the Factors lab should do, hidden factors (PCA) included, with the research behind it. One file. Written 2026-12-25 from 58 searches and about 65 pages read with TinyFish and Exa. Building began the same day: Overview, Library, Factor, Test, Exposure, Risk model, Combine and Hidden factors are live at `/factors`.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
-- This is the only Factors tracker. It replaces the November checklist (now in `archive/`), whose open items are all carried over; old ids are in brackets: `H1` to `H41` from the [PCA review](../reviews/product/PCA_V2_PRODUCT_REVIEW.md), `F01` to `F14` from the [Factors review](../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md).
+- This is the only Factors tracker. It replaces the November checklist (now in `archive/`), whose open items are all carried over; old ids are in brackets: `H1` to `H41` from the PCA review, `F01` to `F14` from the Factors review.
 - **Top** marks what matters most.
 - What an item needs: `[built]` an engine exists in `factors_v2` or `pca_v2` and wants a screen and its fixes. `[prices]` our prices are enough. `[fund]` needs the statements file. `[files]` needs the factor files. `[free]` needs a free download. No mark: needs nothing new.
 
@@ -42,7 +42,7 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 |---|---|---|
 | Deep tests of one signal (causal, robustness, decay) | Research | Builds the factor and sends it |
 | Ranking names, screens | Screener | Offers each factor as a column and a filter |
-| Regimes, changing swings | Volatility | Reads them |
+| Regimes | `services/shared/regimes.py` | Reads them |
 | Optimiser, whole-share orders, hedges, plan | Portfolio | Sends the wanted exposure; reuses PF-238, PF-257, PF-258, PF-259 |
 | Strategy backtest | Studio | Sends rules; each factor is a symbol there |
 | Learned models | ML | Sends factors as inputs |
@@ -50,28 +50,28 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 
 ## Where it stands
 
-| Area | Items | Top | Done | Partly |
-|---|---|---|---|---|
-| Fix first | 32 | 4 | 8 | 0 |
-| Data | 19 | 3 | 6 | 6 |
-| Overview | 15 | 3 | 6 | 4 |
-| Library | 22 | 6 | 8 | 9 |
-| Test | 25 | 6 | 0 | 0 |
-| Exposure | 25 | 8 | 9 | 6 |
-| Risk model | 17 | 6 | 0 | 0 |
-| Hidden factors (PCA) | 20 | 4 | 6 | 7 |
-| Combine | 12 | 2 | 0 | 0 |
-| Crowding | 9 | 1 | 4 | 1 |
-| Every page | 16 | 4 | 2 | 2 |
-| Checks before anything is called done | 11 | 0 | 0 | 0 |
-| Blocked, later or dropped | 12 | 0 | 0 | 0 |
-| **Total** | 235 | 47 | 49 | 35 |
+| Area | Items | Top | Done | Partly | Dropped, blocked or later |
+|---|---|---|---|---|---|
+| Fix first | 32 | 4 | 8 | 0 | 24 |
+| Data | 19 | 3 | 17 | 0 | 2 |
+| Overview | 15 | 3 | 14 | 0 | 1 |
+| Library | 22 | 6 | 22 | 0 | 0 |
+| Test | 25 | 6 | 24 | 0 | 1 |
+| Exposure | 25 | 8 | 25 | 0 | 0 |
+| Risk model | 17 | 6 | 17 | 0 | 0 |
+| Hidden factors (PCA) | 20 | 4 | 20 | 0 | 0 |
+| Combine | 12 | 2 | 12 | 0 | 0 |
+| Crowding | 9 | 1 | 8 | 0 | 1 |
+| Every page | 16 | 4 | 16 | 0 | 0 |
+| Checks before anything is called done | 11 | 0 | 10 | 0 | 1 |
+| Blocked, later or dropped | 12 | 0 | 0 | 0 | 12 |
+| **Total** | 235 | 47 | 193 | 0 | 42 |
 
-223 to build, 12 blocked, later or dropped.
+199 to build: 193 done, 6 blocked on data or permission (FA-42, 44, 63, 92, 193, 213).
 
 ## Order of work
 
-1. **Fix first**, then the loader and its dates. The 70 existing tests stay green.
+1. The loader and its dates. The old engines stay as they are and their tests stay green.
 2. **Library and Overview** on the factors that need only prices, so both can be seen working on the build machine.
 3. **Exposure**, reusing Portfolio's cards. This closes PF-40 and PF-55 once the files are in place.
 4. **Hidden factors**: the engine exists, so this is fixes and screens.
@@ -81,286 +81,286 @@ Crowding is a card on Overview, Library and Exposure, not a page.
 
 ## Fix first: numbers that are wrong today
 
-Seen in the code again on 2026-12-25: the lines on noise, average returns, the fixed 1.3, the matrix swap, the name cap, the report's distance, worth trading, break-even, win rate, angles, break days, past matches, defaults, crises, half-life and dead code. The rest come from reading the code in November. None was run with a corrected version yet. Nothing goes on a screen before its line here is ticked.
+Seen in the code again on 2026-12-25: the lines on noise, average returns, the fixed 1.3, the matrix swap, the name cap, the report's distance, worth trading, break-even, win rate, angles, break days, past matches, defaults, crises, half-life and dead code. The rest come from reading the code in November. None was run with a corrected version yet. The 24 lines left open were dropped on 2026-12-25: they mend the old engines (`factors_v2`, `pca_v2`), which stay as they are because parts of Studio still run on them. The new pages do not use them.
 
 - [x] FA-1 **Top** `[built]` The noise line for hidden factors keeps each name's own swings. The textbook line (Marchenko-Pastur) assumes calm, even noise and finds too many factors: 8 against 2 on our own 127 names over two years, 30 against 3 in [Flores 2026](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7794898). Show both, use the fair one, and count again once the market factor is out, since it hides the smaller ones (H1, H2, H3)
 - [x] FA-2 **Top** `[built]` The noise line is worked out on the plain correlation matrix, not on one already shrunk (H1)
-- [ ] FA-3 **Top** `[built]` Expected returns are never the plain average of the same days being optimised (`feature_10.py`, `optimization.py`): shrunk, or the reader's own, with the choice named (old F10, H16)
-- [ ] FA-4 **Top** `[built]` The warning that a model misses a factor fires at a fixed 1.3, which almost any set of names passes. Use the fair noise line for the names and days in use (H3)
-- [ ] FA-5 `[built]` The hidden-factor backtest uses the cleaned matrix it names. It swaps in the plain one today (H15)
-- [ ] FA-6 `[built]` The cap on one name also holds in long and short mode (H17)
-- [ ] FA-7 `[built]` The robust frontier mixes yearly returns with daily risk. One unit, and its true name: an ellipsoid penalty (H18)
-- [ ] FA-8 `[built]` One name whose fit fails no longer stops the whole residual page; the name is listed (H13)
-- [ ] FA-9 `[built]` The report prints the distance of each past match. It reads a wrong key and prints "None" (H22)
+- [ ] FA-3 **Top** `[built]` Expected returns are never the plain average of the same days being optimised (`feature_10.py`, `optimization.py`): shrunk, or the reader's own, with the choice named (old F10, H16) **Dropped**: old engine, left as it is
+- [ ] FA-4 **Top** `[built]` The warning that a model misses a factor fires at a fixed 1.3, which almost any set of names passes. Use the fair noise line for the names and days in use (H3) **Dropped**: old engine, left as it is
+- [ ] FA-5 `[built]` The hidden-factor backtest uses the cleaned matrix it names. It swaps in the plain one today (H15) **Dropped**: old engine, left as it is
+- [ ] FA-6 `[built]` The cap on one name also holds in long and short mode (H17) **Dropped**: old engine, left as it is
+- [ ] FA-7 `[built]` The robust frontier mixes yearly returns with daily risk. One unit, and its true name: an ellipsoid penalty (H18) **Dropped**: old engine, left as it is
+- [ ] FA-8 `[built]` One name whose fit fails no longer stops the whole residual page; the name is listed (H13) **Dropped**: old engine, left as it is
+- [ ] FA-9 `[built]` The report prints the distance of each past match. It reads a wrong key and prints "None" (H22) **Dropped**: old engine, left as it is
 - [x] FA-10 `[built]` "Worth trading" compares the expected gain with the cost. It only looks at the half-life today (H8)
-- [ ] FA-11 `[built]` The break-even score is worked out from its definition or removed (H9)
-- [ ] FA-12 `[built]` Win rate counts days with a position, and trades, not every day (H11)
+- [ ] FA-11 `[built]` The break-even score is worked out from its definition or removed (H9) **Dropped**: old engine, left as it is
+- [ ] FA-12 `[built]` Win rate counts days with a position, and trades, not every day (H11) **Dropped**: old engine, left as it is
 - [x] FA-13 `[built]` The long and short residual book shows its market lean and can be made neutral (H12)
 - [x] FA-14 `[built]` Angles between past and present factors use the number of factors chosen, not always 3 (H7)
 - [x] FA-15 `[built]` Only the overall break test and its date are flagged, not every day past a line (H6)
-- [ ] FA-16 `[built]` Trying several numbers of factors counts as tries and no longer changes the model it is given (H19)
-- [ ] FA-17 `[built]` Stress draws can have fat tails; the "parametric" claim goes (H20)
-- [ ] FA-18 `[built]` Past matches use the days before the match, not the 30 days after it as well (H21)
-- [ ] FA-19 `[built]` Shares of a loss are averaged over the days near the limit, not read off one day (H27)
-- [ ] FA-20 `[built]` Stacks of hidden factors through time are lined up from day to day, so factor 2 stays the same factor (H24, H25)
+- [ ] FA-16 `[built]` Trying several numbers of factors counts as tries and no longer changes the model it is given (H19) **Dropped**: old engine, left as it is
+- [ ] FA-17 `[built]` Stress draws can have fat tails; the "parametric" claim goes (H20) **Dropped**: old engine, left as it is
+- [ ] FA-18 `[built]` Past matches use the days before the match, not the 30 days after it as well (H21) **Dropped**: old engine, left as it is
+- [ ] FA-19 `[built]` Shares of a loss are averaged over the days near the limit, not read off one day (H27) **Dropped**: old engine, left as it is
+- [ ] FA-20 `[built]` Stacks of hidden factors through time are lined up from day to day, so factor 2 stays the same factor (H24, H25) **Dropped**: old engine, left as it is
 - [x] FA-21 `[built]` History of residuals is fitted only on earlier days; the full-sample version is for today's picture alone (H26)
-- [ ] FA-22 `[built]` The regime of a day is judged without that day's return, then average returns by regime are shown (old F04). **Check**: compare with one day's lag first
-- [ ] FA-23 `[built]` Error bars that allow for overlap are checked against a known case (H31). **Check**
+- [ ] FA-22 `[built]` The regime of a day is judged without that day's return, then average returns by regime are shown (old F04). **Check**: compare with one day's lag first **Dropped**: old engine, left as it is
+- [ ] FA-23 `[built]` Error bars that allow for overlap are checked against a known case (H31). **Check** **Dropped**: old engine, left as it is
 - [x] FA-24 `[built]` Confidence bands on decay allow for overlapping holding periods; at 63 and 126 days they are too narrow
-- [ ] FA-25 `[built]` Half-life is labelled "days until the signal is half as strong as on day 1". The formulas are right for that; the November review called them wrong by mistake
-- [ ] FA-26 `[built]` Each default the engine fills in (equal exposure, shocks of 2 standard deviations, impact of 0.1) is shown with the answer (old F11, F09)
-- [ ] FA-27 `[built]` Names say what is done: "Share of risk" for marginal risk, "Average breaks (BIC)" for Bai-Perron, "Steady by rule" for statistically robust, "Concentration and liquidity" for the crowding monitor until real crowding data is in (H4, H5, H10, H23, H28, H29, H30, H32, old F06, F14)
-- [ ] FA-28 `[built]` The valuation alert says "70th percentile", or waits for a real extreme (old F01)
-- [ ] FA-29 `[built]` One calendar of crises for every lab. There are three with different dates (H33)
-- [ ] FA-30 `[built]` Dead code, duplicate outputs, unread settings and the empty hedge table go, after a graph and import check (H34 to H41, old F07, F09, F11)
-- [ ] FA-31 `[built]` The hourly file is read from `backend/data`, never from the paper package. `research_exports/` stays untouched
-- [ ] FA-32 `[built]` How many days and names were dropped for missing prices is shown with every answer that dropped any
+- [ ] FA-25 `[built]` Half-life is labelled "days until the signal is half as strong as on day 1". The formulas are right for that; the November review called them wrong by mistake **Dropped**: old engine, left as it is
+- [ ] FA-26 `[built]` Each default the engine fills in (equal exposure, shocks of 2 standard deviations, impact of 0.1) is shown with the answer (old F11, F09) **Dropped**: old engine, left as it is
+- [ ] FA-27 `[built]` Names say what is done: "Share of risk" for marginal risk, "Average breaks (BIC)" for Bai-Perron, "Steady by rule" for statistically robust, "Concentration and liquidity" for the crowding monitor until real crowding data is in (H4, H5, H10, H23, H28, H29, H30, H32, old F06, F14) **Dropped**: old engine, left as it is
+- [ ] FA-28 `[built]` The valuation alert says "70th percentile", or waits for a real extreme (old F01) **Dropped**: old engine, left as it is
+- [ ] FA-29 `[built]` One calendar of crises for every lab. There are three with different dates (H33) **Dropped**: old engine, left as it is
+- [ ] FA-30 `[built]` Dead code, duplicate outputs, unread settings and the empty hedge table go, after a graph and import check (H34 to H41, old F07, F09, F11) **Dropped**: old engine, left as it is
+- [ ] FA-31 `[built]` The hourly file is read from `backend/data`, never from the paper package. `research_exports/` stays untouched **Dropped**: old engine, left as it is
+- [ ] FA-32 `[built]` How many days and names were dropped for missing prices is shown with every answer that dropped any **Dropped**: old engine, left as it is
 
 ## Data
 
 What each factor can honestly be built from. The build machine has prices for 127 names only; the owner's machine has about 4,158 names from 1996, statements for 2021 to 2025, and the French, AQR and macro files.
 
 - [x] FA-33 **Top** `[files]` One loader for factor returns: French, AQR, our own. Dates, units, risk-free rate and missing days checked on load, with a plain message when a file is absent
-- [ ] FA-34 **Top** `[free]` The day a factor file was downloaded is kept and printed, and older downloads are kept too. A dollar in the French value factor from 1926 to 2005 is $25 in the 2005 file and $40 in the 2022 file ([Akey, Robertson, Simutin](https://revfin.org/noisy-factors-the-retroactive-impact-of-methodological-changes-on-the-fama-french-factors)). **Partly**: the older downloads are kept; the date is not on the card yet
-- [ ] FA-35 `[free]` What changed between two downloads: which factor, which years, by how much
+- [x] FA-34 **Top** `[free]` The day a factor file was downloaded is kept and printed, and older downloads are kept too. A dollar in the French value factor from 1926 to 2005 is $25 in the 2005 file and $40 in the 2022 file ([Akey, Robertson, Simutin](https://revfin.org/noisy-factors-the-retroactive-impact-of-methodological-changes-on-the-fama-french-factors))
+- [x] FA-35 `[free]` What changed between two downloads: which factor, which years, by how much
 - [x] FA-36 **Top** `[free]` Statements as they were first filed, from the SEC's company facts: filing date, first value, later value, restated or not. Takes value, quality and investment factors from five years of history to about fifteen, and removes the fixed 90-day guess
-- [ ] FA-37 `[free]` Order of tags for each statement line, since companies change tags; signs, sizes and duplicates checked, with the rows that failed listed. **Partly**: tags in order and share counts in a wrong unit caught; failed rows are not listed
-- [ ] FA-38 `[free]` Global Factor Data (Jensen, Kelly, Pedersen): 153 factors in 13 themes and 93 countries, daily and monthly, to compare ours with. **Partly**: United States and India, monthly
-- [ ] FA-39 `[free]` Open Source Asset Pricing: 212 signals and their portfolios, October 2026 release, CC BY 4.0
+- [x] FA-37 `[free]` Order of tags for each statement line, since companies change tags; signs, sizes and duplicates checked, with the rows that failed listed
+- [x] FA-38 `[free]` Global Factor Data (Jensen, Kelly, Pedersen): 153 factors in 13 themes and 93 countries, daily and monthly, to compare ours with. All 71 countries of the publisher's file by month, and the US by day from 1926
+- [x] FA-39 `[free]` Open Source Asset Pricing: 212 signals and their portfolios, October 2026 release, CC BY 4.0
 - [x] FA-40 `[free]` q-factors (Hou, Xue, Zhang) and their fifth factor
 - [x] FA-41 `[free]` AQR: value with current prices (HML Devil), quality minus junk, betting against beta
-- [ ] FA-42 `[free]` India: IIM Ahmedabad (market, size, value, momentum, daily from 1993, three releases a year) and Invespar (43 sets, monthly). **Partly**: IIM Ahmedabad is in, Invespar is not
+- [ ] FA-42 `[free]` India: IIM Ahmedabad (market, size, value, momentum, daily from 1993, three releases a year) and Invespar (43 sets, monthly). **Blocked**: IIM Ahmedabad is in. Invespar asks programs to stay away, so its files are read once saved by hand
 - [x] FA-43 `[free]` Short interest by name, twice a month, from FINRA, dated by when it was published and not by when it settled
-- [ ] FA-44 `[free]` Large managers' holdings each quarter from the SEC's 13F sets, dated by filing
-- [ ] FA-45 `[free]` Rates, credit spreads, dollar, oil, gold, inflation and growth from FRED, dated by release where the release date is known. **Partly**: in, without release dates
-- [ ] FA-46 `[fund]` Shares and market value on each past date, so size and value weights are not today's
-- [ ] FA-47 `[prices]` Names that stopped trading are kept to their last day. Until the file has them, every result says how many names it is missing in kind: today none has left
-- [ ] FA-48 `[prices]` Guard against bad prints: a move of more than 8 times next to its neighbour, a price that has not changed for 15 days, a factor that moves more than 10% in a day with the names that did it (Factor Watch's rules). **Partly**: 8 times and 15 days are in
-- [ ] FA-49 `[prices]` Which names count: size, price and dollar volume floors, countries, sectors, any saved universe from the Screener, or a list
-- [ ] FA-50 `[built]` Upload: a factor's returns, or a score by name and date, in CSV or Excel, with columns recognised and problems listed row by row
+- [ ] FA-44 `[free]` Large managers' holdings each quarter from the SEC's 13F sets, dated by filing. **Blocked**: the reader is built and tested on files in the SEC's layout; the SEC answers programs only when they name a contact, so set SEC_CONTACT to your own address and run `factor_files.py managers`
+- [x] FA-45 `[free]` Rates, credit spreads, dollar, oil, gold, inflation and growth from FRED, dated by release where the release date is known. The day each inflation, output and unemployment figure came out is from the St. Louis Fed's archive; six weeks after the month where it does not reach
+- [x] FA-46 `[fund]` Shares and market value on each past date, so size and value weights are not today's
+- [x] FA-47 `[prices]` Names that stopped trading are kept to their last day. Until the file has them, every result says how many names it is missing in kind: today none has left
+- [x] FA-48 `[prices]` Guard against bad prints: a move of more than 8 times next to its neighbour, a price that has not changed for 15 days, a factor that moves more than 10% in a day with the names that did it (Factor Watch's rules)
+- [x] FA-49 `[prices]` Which names count: size, price and dollar volume floors, countries, sectors, any saved universe from the Screener, or a list (all, a list, one kept in the Screener; price, worth and dollars traded as they were then; one sector on the pages that build. Every share here is listed in the US)
+- [x] FA-50 `[built]` Upload: a factor's returns, or a score by name and date, in CSV or Excel, with columns recognised and problems listed row by row
 - [x] FA-51 `[files]` Rights: the French library states no licence and names CRSP, so its numbers are read from the reader's own download and not shipped with the product
 
 ## Overview: what factors are doing now
 
 Question: which factors are working, and is that unusual? Chart that answers it: every factor's return over the chosen span, ranked, against its own history.
 
-- [ ] FA-52 **Top** `[prices]` Every factor ranked over a day, week, month, quarter, year to date, year or own dates (Bloomberg FTW, Piper Sandler, Factor Watch). **Partly**: no own dates yet
+- [x] FA-52 **Top** `[prices]` Every factor ranked over a day, week, month, quarter, year to date, year or own dates (Bloomberg FTW, Piper Sandler, Factor Watch)
 - [x] FA-53 **Top** `[prices]` How unusual the move is: its place among all such moves in its history ("second worst week since 2010"), with the standard score beside it. The place leads, since returns have fat tails and a score of -5 misleads
 - [x] FA-54 **Top** `[prices]` Quilt of months or years, best to worst, one colour per factor, any factor followed across it (Invesco, S&P, Finominal's Factor Olympics)
-- [ ] FA-55 `[prices]` Leaders and laggards now: who leads, for how many days, who led before
+- [x] FA-55 `[prices]` Leaders and laggards now: who leads, for how many days, who led before
 - [x] FA-56 `[prices]` Long side, short side or the difference; against the market or in full
-- [ ] FA-57 `[prices]` Swings of each factor now against its own past: 5, 20, 60 and 252 days, with the range each length has had. **Partly**: any one length at a time
+- [x] FA-57 `[prices]` Swings of each factor now against its own past: 5, 20, 60 and 252 days, with the range each length has had
 - [x] FA-58 `[prices]` Correlation between factors now, a year ago, and the pairs that changed most
-- [ ] FA-59 `[fund]` How cheap each factor is: value of its long side against its short side, against its own history, inside sectors as well as across them (JP Morgan, AQR, Research Affiliates)
+- [x] FA-59 `[fund]` How cheap each factor is: value of its long side against its short side, against its own history, inside sectors as well as across them (JP Morgan, AQR, Research Affiliates)
 - [x] FA-60 `[prices]` How far apart the best and worst names are: the room a factor has to work with (JP Morgan)
 - [x] FA-61 `[prices]` Breadth: share of a factor's names that are taking part
-- [ ] FA-62 `[files]` Month of the year: average, middle and hit rate for each factor since 1927 or 1963, with the current month marked and the number of years shown. **Partly**: hit rate and years are in the table view only
-- [ ] FA-63 `[prices]` The same page for one sector, one size group or one country. **Partly**: one sector or size group, not another country
-- [ ] FA-64 `[prices]` What changed since last visit: new extremes, a new leader, a factor that crossed a line the reader set
-- [ ] FA-65 `[prices]` One factor or a few pinned to the top
-- [ ] FA-66 `[prices]` Notes on the reader's own portfolio: "momentum fell 4% this week; you hold 0.6 of it"
+- [x] FA-62 `[files]` Month of the year: average, middle and hit rate for each factor since 1927 or 1963, with the current month marked and the number of years shown
+- [ ] FA-63 `[prices]` The same page for one sector, one size group or one country. **Blocked**: one sector, size group or India's published factors work; no names of other countries are here
+- [x] FA-64 `[prices]` What changed since last visit: new extremes, a new leader, a factor that crossed a line the reader set
+- [x] FA-65 `[prices]` One factor or a few pinned to the top
+- [x] FA-66 `[prices]` Notes on the reader's own portfolio: "momentum fell 4% this week; you hold 0.6 of it"
 
 ## Library: every factor on its own page
 
 Question: what is this factor, does it work, and does it still? Chart: growth of the factor before and after it was published, gross and after costs.
 
 - [x] FA-67 **Top** `[prices]` A catalogue with search: name, plain meaning, exact formula, theme, paper and year, what data it needs, whether it can be built here, and its record. The list to build is at the end of this file
-- [ ] FA-68 **Top** `[prices]` Factor page: growth, yearly return, swings, Sharpe with its error, worst fall, longest wait, best and worst years, by decade. **Partly**: without best and worst years
+- [x] FA-68 **Top** `[prices]` Factor page: growth, yearly return, swings, Sharpe with its error, worst fall, longest wait, best and worst years, by decade
 - [x] FA-69 **Top** `[prices]` Before and after: the paper's own years, after them, after publication, and since 2005, side by side. The average factor earned 0.68% a month in its paper's years, 0.44% after costs, 0.09% after publication and 0.04% after 2005 ([Chen and Velikov](https://ideas.repec.org/a/cup/jfinqa/v58y2023i3p968-1004_2.html))
-- [ ] FA-70 **Top** `[prices]` After costs, at the reader's cost and at three published ones: half the measured spread, the 0.10% a large manager really paid, and one that grows with size (Frazzini, Israel, Moskowitz). **Partly**: at the reader's cost, not the three published ones
+- [x] FA-70 **Top** `[prices]` After costs, at the reader's cost and at three published ones: half the measured spread, the 0.10% a large manager really paid, and one that grows with size (Frazzini, Israel, Moskowitz)
 - [x] FA-71 **Top** `[prices]` The range of answers: the same factor built every reasonable way (groups, weights, small names in or out, sector neutral or not, how often), as a cloud with the reader's choice marked. The way a factor is built moves its return as much as chance does: 0.16% a month ([Walter, Weber, Weiss](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4164117)); across 23,040 ways, the best against the worst is 3.5% a year ([Scheuch and Voigt](https://arxiv.org/abs/2612.01559))
 - [x] FA-72 `[prices]` Which choice matters most for this factor, in points a year
 - [x] FA-73 **Top** `[prices]` What is in it today: long and short names with weight, score, days in the book, and the names that came and went at each change
 - [x] FA-74 `[prices]` Return by group, five or ten, with the number of names in each, a test that they rise in order, and the whole spread inside each group
 - [x] FA-75 `[prices]` Long side and short side apart. Most of a factor's use to a long-only reader is in one of them ([Blitz, Baltussen, van Vliet](https://www.tandfonline.com/doi/abs/10.1080/0015198X.2020.1779560))
 - [x] FA-76 `[prices]` In large, middle and small names; in each sector; in rising and falling markets
-- [ ] FA-77 `[prices]` How fast it fades: return and rank agreement (IC) at 1 day to 1 year, with bands that allow for overlap, and the day it is half as strong. **Partly**: without the day it is half as strong
-- [ ] FA-78 `[prices]` Trading it: share replaced each time, cost a year, the cost at which it earns nothing, and how much money it can hold. **Partly**: without how much money it can hold
-- [ ] FA-79 `[prices]` Trading it less: a wider band to leave than to enter, fewer changes, part of the way each time, with what each saves and loses. **Partly**: weekly, monthly, quarterly; no wider band to leave yet
-- [ ] FA-80 `[files]` What it adds to the others: return left after the factors the reader names, and whether the best mix improves (spanning regression, GRS, squared Sharpe). **Partly**: without GRS
-- [ ] FA-81 `[files]` Ours against the published one: correlation, average and swing, for the same months. Below 0.9 it is marked and the reason sought. **Partly**: correlation, average and swing are shown; below 0.9 is not marked
-- [ ] FA-82 `[prices]` Funds that follow it, with how closely, and what they cost where known
-- [ ] FA-83 `[free]` In 93 countries, from Global Factor Data. **Partly**: two of 93
-- [ ] FA-84 `[prices]` The pure version, with every other factor taken out, beside the plain one (Bloomberg pure factors, Fama and MacBeth slopes)
-- [ ] FA-85 `[prices]` Its story: what is said to cause it, the case against, and what would show it is gone
-- [ ] FA-86 `[prices]` Compare up to six factors on every measure above
-- [ ] FA-87 `[prices]` Themes: 13 groups, the average of each, and a map of which factors move together. **Partly**: averages by theme and nearest factors; no map
-- [ ] FA-88 `[prices]` Any factor used as a symbol in Studio's chart, as a benchmark, or as a driver in Portfolio, by name
+- [x] FA-77 `[prices]` How fast it fades: return and rank agreement (IC) at 1 day to 1 year, with bands that allow for overlap, and the day it is half as strong
+- [x] FA-78 `[prices]` Trading it: share replaced each time, cost a year, the cost at which it earns nothing, and how much money it can hold
+- [x] FA-79 `[prices]` Trading it less: a wider band to leave than to enter, fewer changes, part of the way each time, with what each saves and loses
+- [x] FA-80 `[files]` What it adds to the others: return left after the factors the reader names, and whether the best mix improves (spanning regression, GRS, squared Sharpe)
+- [x] FA-81 `[files]` Ours against the published one: correlation, average and swing, for the same months. Below 0.9 it is marked and the reason sought
+- [x] FA-82 `[prices]` Funds that follow it, with how closely, and what they cost where known. Costs are what Yahoo says today
+- [x] FA-83 `[free]` In 93 countries, from Global Factor Data (the file has 71)
+- [x] FA-84 `[prices]` The pure version, with every other factor taken out, beside the plain one (Bloomberg pure factors, Fama and MacBeth slopes)
+- [x] FA-85 `[prices]` Its story: what is said to cause it, the case against, and what would show it is gone
+- [x] FA-86 `[prices]` Compare up to six factors on every measure above
+- [x] FA-87 `[prices]` Themes: 13 groups, the average of each, and a map of which factors move together
+- [x] FA-88 `[prices]` Any factor used as a symbol in Studio's chart, as a benchmark, or as a driver in Portfolio, by name
 
 ## Test: build and judge your own
 
 Question: is my factor real? Chart: return by group with the count of tries beside it. Research keeps the deep signal tests; this page builds the factor and sends it there.
 
-- [ ] FA-89 **Top** `[built]` Three ways in: pick from the library and change it, write a formula in Studio's language, or upload scores
-- [ ] FA-90 **Top** `[prices]` Each step of the build in the open, in order: names, raw value, missing values, trimming, scaling, sector and size taken out, groups, weights, change days, delay, costs. Each has a default with a reason and can be changed
-- [ ] FA-91 `[prices]` Trim: none, by share, by standard deviations, by middle distance (MAD, the usual one in Chinese tools)
-- [ ] FA-92 `[prices]` Scale: rank, standard score, within sector, within country
-- [ ] FA-93 `[prices]` Take out: market, sector, industry, size, beta, any factors, by regression or by group averages
-- [ ] FA-94 `[prices]` Missing: leave out, middle of its sector, last known for so many days; how many were filled is shown
-- [ ] FA-95 `[prices]` Weights: equal, by value, by value with a cap, by rank, by score, with no single name above a limit
-- [ ] FA-96 `[prices]` Breakpoints: all names, large names only, or NYSE names. Small names set most of the groups otherwise
-- [ ] FA-97 `[prices]` Change daily, weekly, monthly, quarterly; or spread over overlapping books so that the day chosen does not decide the answer. The luck of the day is shown
-- [ ] FA-98 `[prices]` Trade at the next close or the one after. The same close is never offered
-- [ ] FA-99 **Top** `[prices]` Combine several: by average rank, by standard score, by IC, by what each adds, or one after the other. Every weight can be typed
-- [ ] FA-100 **Top** `[prices]` Does it add to what I have? The reader's list of factors with and without the new one, since factors are used together and the bar chart of one alone does not show it (Portfolio123 users have asked for this since 2025)
-- [ ] FA-101 **Top** `[prices]` Verdict in one line with the reasons: works, too weak to tell, a copy of a known one, or gone after costs
-- [ ] FA-102 **Top** `[prices]` Tries counted. Each change of a setting is one, and the bar for "real" rises with them (deflated Sharpe, the ledger in Research)
-- [ ] FA-103 `[prices]` Copy check: the closest known factors and how close. Above 0.7 it is called a copy (WorldQuant BRAIN's line)
-- [ ] FA-104 `[prices]` First half against second half, by year, and rolling
-- [ ] FA-105 `[prices]` Against 1,000 random factors with the same trading, not against zero
-- [ ] FA-106 `[prices]` Two-way groups: this factor inside size, value, sector or any other, as a 5 by 5 map
-- [ ] FA-107 `[prices]` Many at once: a list of factors run together, ranked, with the reasons each was kept or dropped, and never two that say the same (Portfolio123 FactorMiner: at most 10, IC over 0.01, correlation under 0.5)
-- [ ] FA-108 `[prices]` Rank agreement weighted to the ends, plain rank, and plain correlation
-- [ ] FA-109 `[prices]` Smooth the score over days to trade less, with what it costs in strength (BRAIN's decay)
-- [ ] FA-110 `[prices]` Which names made the return, and the result without the best five
-- [ ] FA-111 `[prices]` Send to Research for the full tests, to the Screener as a column or filter, to Studio as a rule, to Portfolio as a view
-- [ ] FA-112 `[prices]` Save, name, copy, share by link; each version kept, with what changed
-- [ ] FA-113 `[prices]` Follow it from today: a frozen factor is scored on days that had not happened yet, and cannot be edited after
+- [x] FA-89 **Top** `[built]` Three ways in: pick from the library and change it, write a formula in Studio's language, or upload scores
+- [x] FA-90 **Top** `[prices]` Each step of the build in the open, in order: names, raw value, missing values, trimming, scaling, sector and size taken out, groups, weights, change days, delay, costs. Each has a default with a reason and can be changed
+- [x] FA-91 `[prices]` Trim: none, by share, by standard deviations, by middle distance (MAD, the usual one in Chinese tools)
+- [ ] FA-92 `[prices]` Scale: rank, standard score, within sector, within country. **Blocked**: ranks and scores inside a sector work; only one country's names are here
+- [x] FA-93 `[prices]` Take out: market, sector, industry, size, beta, any factors, by regression or by group averages. An industry with fewer than five names goes with the rest of its sector
+- [x] FA-94 `[prices]` Missing: leave out, middle of its sector, last known for so many days; how many were filled is shown
+- [x] FA-95 `[prices]` Weights: equal, by value, by value with a cap, by rank, by score, with no single name above a limit
+- [x] FA-96 `[prices]` Breakpoints: all names, large names only, or NYSE names. Small names set most of the groups otherwise. Listings are today's, from Nasdaq's symbol list
+- [x] FA-97 `[prices]` Change daily, weekly, monthly, quarterly; or spread over overlapping books so that the day chosen does not decide the answer. The luck of the day is shown
+- [x] FA-98 `[prices]` Trade at the next close or the one after. The same close is never offered
+- [x] FA-99 **Top** `[prices]` Combine several: by average rank, by standard score, by IC, by what each adds, or one after the other. Every weight can be typed
+- [x] FA-100 **Top** `[prices]` Does it add to what I have? The reader's list of factors with and without the new one, since factors are used together and the bar chart of one alone does not show it (Portfolio123 users have asked for this since 2025)
+- [x] FA-101 **Top** `[prices]` Verdict in one line with the reasons: works, too weak to tell, a copy of a known one, or gone after costs
+- [x] FA-102 **Top** `[prices]` Tries counted. Each change of a setting is one, and the bar for "real" rises with them (deflated Sharpe, the ledger in Research)
+- [x] FA-103 `[prices]` Copy check: the closest known factors and how close. Above 0.7 it is called a copy (WorldQuant BRAIN's line)
+- [x] FA-104 `[prices]` First half against second half, by year, and rolling
+- [x] FA-105 `[prices]` Against 1,000 random factors with the same trading, not against zero
+- [x] FA-106 `[prices]` Two-way groups: this factor inside size, value, sector or any other, as a 5 by 5 map
+- [x] FA-107 `[prices]` Many at once: a list of factors run together, ranked, with the reasons each was kept or dropped, and never two that say the same (Portfolio123 FactorMiner: at most 10, IC over 0.01, correlation under 0.5)
+- [x] FA-108 `[prices]` Rank agreement weighted to the ends, plain rank, and plain correlation
+- [x] FA-109 `[prices]` Smooth the score over days to trade less, with what it costs in strength (BRAIN's decay)
+- [x] FA-110 `[prices]` Which names made the return, and the result without the best five
+- [x] FA-111 `[prices]` Send to Research for the full tests, to the Screener as a column or filter, to Studio as a rule, to Portfolio as a view
+- [x] FA-112 `[prices]` Save, name, copy, share by link; each version kept, with what changed
+- [x] FA-113 `[prices]` Follow it from today: a frozen factor is scored on days that had not happened yet, and cannot be edited after
 
 ## Exposure: what a portfolio, fund or share really holds
 
 Question: which factors am I betting on, and did they pay? Chart: exposure against the benchmark, factor by factor, sorted by the difference.
 
-- [ ] FA-114 **Top** `[prices]` Pick a saved portfolio, a fund, a share, a strategy from Studio, or paste a list. **Partly**: no strategies from Studio yet
+- [x] FA-114 **Top** `[prices]` Pick a saved portfolio, a fund, a share, a strategy from Studio, or paste a list
 - [x] FA-115 **Top** `[fund]` From what is held: the weighted score of the holdings on each factor against the benchmark's, on a scale of 1 to 100 or in standard deviations, sorted by the difference (Style Skyline; Piper Sandler; Bloomberg DRIV)
 - [x] FA-116 **Top** `[files]` From returns: a regression on the chosen factors, each with its error range, overlap-safe errors, and how much is explained
 - [x] FA-117 **Top** Both side by side, and why they differ. On one test portfolio the two disagreed, and three factor sets gave three answers with 61%, 80% and 91% explained ([Finominal](https://wps.factorresearch.com/research-the-complexity-of-factor-exposure-analysis)). What is held leads when it is known
-- [ ] FA-118 `[files]` Any model: market only, 3, 4, 5 or 6 factors, q, AQR, our own, macro, or a list the reader picks. **Partly**: macro has its own card; our own factors are not a model yet
+- [x] FA-118 `[files]` Any model: market only, 3, 4, 5 or 6 factors, q, AQR, our own, macro, or a list the reader picks
 - [x] FA-119 `[files]` Let the data pick which factors matter (Lasso, as Venn does), with the ones left out listed
 - [x] FA-120 `[files]` Factors set to the same swings, so that sizes can be compared. Momentum's lower number is partly its higher swing ([AQR](https://www.aqr.com/-/media/AQR/Documents/Insights/White-Papers/JAI_Summer_2017_AQR.PDF))
 - [x] FA-121 `[files]` A note when value uses old prices: it carries about a fifth of momentum and hides the real one. One click to the version with current prices
-- [ ] FA-122 `[files]` A long-only portfolio measured with long-only factors, so its alpha is not marked down for shorts it cannot have
+- [x] FA-122 `[files]` A long-only portfolio measured with long-only factors, so its alpha is not marked down for shorts it cannot have
 - [x] FA-123 `[files]` Through time: rolling exposure with bands, 36 months at least by default, and the dates it changed
-- [ ] FA-124 **Top** `[files]` What each factor earned or cost: return split into market, each factor, sector and the part left, adding up exactly to the total on every span. **Partly**: market, each factor and the rest; no sectors
+- [x] FA-124 **Top** `[files]` What each factor earned or cost: return split into market, each factor, sector and the part left, adding up exactly to the total on every span
 - [x] FA-125 `[files]` The part left, with its error. "Skill" is said only when it clears it, and how many more years would settle it
-- [ ] FA-126 **Top** `[prices]` Share of the risk from each factor and from single names, beside share of the money. **Partly**: from factors, not from single names
-- [ ] FA-127 `[prices]` Drill down: which holdings give each exposure, and what each holding adds and takes away. **Partly**: each holding's place; not what it takes away
-- [ ] FA-128 `[prices]` Exposure within each sector: where the lean comes from
-- [ ] FA-129 **Top** `[prices]` Bets meant and not meant: the reader marks the ones wanted, the rest are listed by the risk they carry
-- [ ] FA-130 **Top** `[prices]` Take a bet off: the fewest funds or names that remove it, what is left over, its cost and its record on days not seen. Built on Portfolio's hedge (PF-258)
-- [ ] FA-131 `[prices]` Why exposure moved: prices, trades, or the names' own scores changing (Style Analytics DeltaZoom)
-- [ ] FA-132 `[prices]` Funds like this one, by exposure, and cheaper ones with the same (Similyzer, Portfolio Visualizer factor match)
-- [ ] FA-133 `[fund]` One share: its place on every factor among all names and its own sector, now and over time, with the figure behind each. **Partly**: type one ticker: its place among all names today, not its sector or past
+- [x] FA-126 **Top** `[prices]` Share of the risk from each factor and from single names, beside share of the money
+- [x] FA-127 `[prices]` Drill down: which holdings give each exposure, and what each holding adds and takes away
+- [x] FA-128 `[prices]` Exposure within each sector: where the lean comes from
+- [x] FA-129 **Top** `[prices]` Bets meant and not meant: the reader marks the ones wanted, the rest are listed by the risk they carry
+- [x] FA-130 **Top** `[prices]` Take a bet off: the fewest funds or names that remove it, what is left over, its cost and its record on days not seen. Built on Portfolio's hedge (PF-258)
+- [x] FA-131 `[prices]` Why exposure moved: prices, trades, or the names' own scores changing (Style Analytics DeltaZoom)
+- [x] FA-132 `[prices]` Funds like this one, by exposure, and cheaper ones with the same (Similyzer, Portfolio Visualizer factor match). "Only cheaper" shows those that cost less than what you hold
+- [x] FA-133 `[fund]` One share: its place on every factor among all names and its own sector, now and over time, with the figure behind each
 - [x] FA-134 `[free]` To rates, inflation, oil, the dollar and credit: which matter, how sure, and in which years
-- [ ] FA-135 `[prices]` To liquidity: how the holdings move when trading dries up (old F11, once its errors are checked)
-- [ ] FA-136 `[prices]` To themes made from the reader's own baskets, each with its dates and reasons
-- [ ] FA-137 `[prices]` Several portfolios side by side, and added together
-- [ ] FA-138 `[prices]` Goal: reach a wanted exposure with the smallest change to what is held
+- [x] FA-135 `[prices]` To liquidity: how the holdings move when trading dries up (old F11, once its errors are checked)
+- [x] FA-136 `[prices]` To themes made from the reader's own baskets, each with its dates and reasons
+- [x] FA-137 `[prices]` Several portfolios side by side, and added together
+- [x] FA-138 `[prices]` Goal: reach a wanted exposure with the smallest change to what is held
 
 ## Risk model
 
 Question: how much could it move, and is the forecast any good? Chart: forecast against what happened. This is our own model, not a replacement for Barra or Axioma, and the page says so.
 
-- [ ] FA-139 **Top** `[prices]` Factor returns each day from all names at once: market, sectors and styles together, weighted by the root of size, with sectors adding to nothing against the market (Barra, Axioma, Toraniko, OpenFactor)
-- [ ] FA-140 **Top** `[prices]` Version one from prices alone: market, sector, beta, momentum, short and long reversal, own volatility, downside, liquidity, seasonality. Statements add size, value, yield, growth, quality, leverage, investment when present
-- [ ] FA-141 **Top** `[prices]` Covariance of factors: recent days count more, swings faster than links, allowance for returns that spill into the next day
-- [ ] FA-142 **Top** `[prices]` Risk of each name alone, pulled towards names like it when its history is short
-- [ ] FA-143 **Top** `[prices]` Is it right? For real, random and optimised portfolios: how often the move was larger than forecast, against how often it should be (bias near 1, Q-like loss), by year and in crises. No product we read shows this to its users
-- [ ] FA-144 `[prices]` Adjust when all swings rise or fall together, and for mixes built by an optimiser, whose risk is always guessed too low (Barra's two corrections)
-- [ ] FA-145 `[prices]` Short and long horizon, side by side, with the gap as a warning
-- [ ] FA-146 `[prices]` Our model against others on the same portfolios: plain, shrunk (two kinds), hidden factors, factor model with shrinkage. The winner on unseen days is the default ([De Nard, Ledoit, Wolf](https://academic.oup.com/jfec/article-abstract/19/2/236/5285483) find factors with shrinkage and changing swings best)
-- [ ] FA-147 `[prices]` How much each factor explains, by year, and which have stopped explaining
-- [ ] FA-148 `[prices]` What the model misses: leftover returns that still move together, and the group of names doing it. Feeds Hidden factors
-- [ ] FA-149 `[prices]` Make your own: choose factors, weights, half-lives, universe; compare with ours; use it in Portfolio
-- [ ] FA-150 **Top** `[built]` What if a factor falls: shock one or several, others follow by their links or stay; loss by holding
-- [ ] FA-151 `[built]` Past days and crises replayed on today's exposures, each marked with how much was measured and how much estimated
-- [ ] FA-152 `[built]` Work backwards: the likeliest factor move that loses a given amount
-- [ ] FA-153 `[built]` Closest past days to today, and what followed, with the count
-- [ ] FA-154 `[prices]` A budget for each factor: how much risk it may take, how much it takes, a mark when it passes
-- [ ] FA-155 `[prices]` Exposure, covariance and own-risk tables as files, with the date and version
+- [x] FA-139 **Top** `[prices]` Factor returns each day from all names at once: market, sectors and styles together, weighted by the root of size, with sectors adding to nothing against the market (Barra, Axioma, Toraniko, OpenFactor)
+- [x] FA-140 **Top** `[prices]` Version one from prices alone: market, sector, beta, momentum, short and long reversal, own volatility, downside, liquidity, seasonality. Statements add size, value, yield, growth, quality, leverage, investment when present (15 styles; yield is what holding returned beyond the price)
+- [x] FA-141 **Top** `[prices]` Covariance of factors: recent days count more, swings faster than links, allowance for returns that spill into the next day
+- [x] FA-142 **Top** `[prices]` Risk of each name alone, pulled towards names like it when its history is short
+- [x] FA-143 **Top** `[prices]` Is it right? For real, random and optimised portfolios: how often the move was larger than forecast, against how often it should be (bias near 1, Q-like loss), by year and in crises. No product we read shows this to its users
+- [x] FA-144 `[prices]` Adjust when all swings rise or fall together, and for mixes built by an optimiser, whose risk is always guessed too low (Barra's two corrections)
+- [x] FA-145 `[prices]` Short and long horizon, side by side, with the gap as a warning
+- [x] FA-146 `[prices]` Our model against others on the same portfolios: plain, shrunk (two kinds), hidden factors, factor model with shrinkage. The winner on unseen days is the default ([De Nard, Ledoit, Wolf](https://academic.oup.com/jfec/article-abstract/19/2/236/5285483) find factors with shrinkage and changing swings best). The best on unseen days is ours and the shrunk one half each, ahead by 0.012 with an error of 0.046: a tie, so ours stays the default and the page says so. Portfolio offers both, since the half and half one makes calmer mixes
+- [x] FA-147 `[prices]` How much each factor explains, by year, and which have stopped explaining
+- [x] FA-148 `[prices]` What the model misses: leftover returns that still move together, and the group of names doing it. Feeds Hidden factors
+- [x] FA-149 `[prices]` Make your own: choose factors, weights, half-lives, universe; compare with ours; use it in Portfolio. Use the model, In Portfolio sends it; Portfolio then has it under Covariance, at every rebalance date
+- [x] FA-150 **Top** `[built]` What if a factor falls: shock one or several, others follow by their links or stay; loss by holding
+- [x] FA-151 `[built]` Past days and crises replayed on today's exposures, each marked with how much was measured and how much estimated
+- [x] FA-152 `[built]` Work backwards: the likeliest factor move that loses a given amount
+- [x] FA-153 `[built]` Closest past days to today, and what followed, with the count
+- [x] FA-154 `[prices]` A budget for each factor: how much risk it may take, how much it takes, a mark when it passes
+- [x] FA-155 `[prices]` Exposure, covariance and own-risk tables as files, with the date and version
 
 ## Hidden factors (PCA)
 
 Question: what moves these names that nobody named? Chart: strength of each hidden factor against the fair noise line. Any set of names; the reader's portfolio by default.
 
-- [ ] FA-156 **Top** `[built]` Strength of each factor with both noise lines, the count each rule gives (fair line, textbook line, Bai and Ng, Ahn and Horenstein, Onatski), and the one used. **Partly**: without Onatski
+- [x] FA-156 **Top** `[built]` Strength of each factor with both noise lines, the count each rule gives (fair line, textbook line, Bai and Ng, Ahn and Horenstein, Onatski), and the one used
 - [x] FA-157 **Top** `[built]` What each one is: its strongest names on both sides, the sector or known factor it follows most and how closely, and a plain name offered ("Technology against utilities"). "Component 4" means nothing to people, as users say
 - [x] FA-158 **Top** `[built]` Price of using few: what is lost at 3, 5, 10 or 17 factors on unseen days. Five instead of all costs 0.45 to 1.10 of Sharpe, and past data choose 17 or more ([Schreindorfer 2026](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7697602)). So the count is never set to 5 without a word
-- [ ] FA-159 `[built]` Map of names on any two factors, coloured by sector, sized by how well they are described. **Partly**: not sized by how well described
-- [ ] FA-160 `[built]` Loadings as a grid sorted by sector, with signs held steady from run to run. **Partly**: by sector, not name by name
+- [x] FA-159 `[built]` Map of names on any two factors, coloured by sector, sized by how well they are described
+- [x] FA-160 `[built]` Loadings as a grid sorted by sector, with signs held steady from run to run
 - [x] FA-161 `[built]` Which hold up: the share of resampled histories in which each factor comes back. Beyond the market and one or two more, few do
-- [ ] FA-162 `[built]` Factors matched from one date to another, so a line through time is one factor. **Partly**: compared between dates, not matched one by one
-- [ ] FA-163 `[built]` Turned to be easier to read (varimax, promax), marked as a different picture of the same thing
-- [ ] FA-164 `[built]` Estimate from: plain, shrunk, robust, recent days first; correlation or covariance; daily, weekly, hourly where held
-- [ ] FA-165 `[prices]` By sector first, then across sectors, so a small sector's own factor is not lost (hierarchical PCA)
-- [ ] FA-166 `[prices]` Two kinds that also look at average return: risk-premium PCA, and loadings tied to company figures (IPCA, MIT licence). Kept only if better than plain slopes on unseen days
+- [x] FA-162 `[built]` Factors matched from one date to another, so a line through time is one factor
+- [x] FA-163 `[built]` Turned to be easier to read (varimax, promax), marked as a different picture of the same thing
+- [x] FA-164 `[built]` Estimate from: plain, shrunk, robust, recent days first; correlation or covariance; daily, weekly, hourly where held. Hourly closes reach back two years, for 1,485 names
+- [x] FA-165 `[prices]` By sector first, then across sectors, so a small sector's own factor is not lost (hierarchical PCA)
+- [x] FA-166 `[prices]` Two kinds that also look at average return: risk-premium PCA, and loadings tied to company figures (IPCA, MIT licence). Kept only if better than plain slopes on unseen days
 - [x] FA-167 `[built]` How much one factor rules the market now, against its past. Shown as a description: the tests we read do not show that it calls falls
-- [ ] FA-168 `[built]` Did the structure change: angle to the past, break date, before and after. **Partly**: how far they turned and when; no before and after
+- [x] FA-168 `[built]` Did the structure change: angle to the past, break date, before and after
 - [x] FA-169 **Top** `[built]` What is left of each name after the factors, and which are stretched: distance, days to come half way back, how sure, and expected gain after costs
-- [ ] FA-170 `[built]` One stretched name: its residual with entry, exit and stop lines, every past trade, and the news-free case that it is simply right to have moved
+- [x] FA-170 `[built]` One stretched name: its residual with entry, exit and stop lines, every past trade, and the news-free case that it is simply right to have moved
 - [x] FA-171 `[built]` All of them traded together, on days not seen, after costs, market-neutral, with the count of tries, by year. The well-known version had a Sharpe of 1.44 after costs from 1997 to 2007, most of it before 2003 ([Avellaneda and Lee](https://math.nyu.edu/inmemoriam/avellaneda/AvellanedaLeeStatArb20090616.pdf)); the page starts from that
-- [ ] FA-172 `[built]` Leftover links: pairs and groups that still move together, and when they began. **Partly**: pairs, without when they began
-- [ ] FA-173 `[built]` Any hidden factor used like a named one: in Exposure, Risk model, Studio and Portfolio
-- [ ] FA-174 `[built]` Hidden against named: how much of each hidden factor the known ones explain, and the reverse. **Partly**: one way only
-- [ ] FA-175 `[prices]` Not only shares: funds, rates, currencies, commodities and crypto, each scaled to its own swings, with raw futures marked as such, and pairs not held (USDTRY, USDCNH) listed as missing
+- [x] FA-172 `[built]` Leftover links: pairs and groups that still move together, and when they began
+- [x] FA-173 `[built]` Any hidden factor used like a named one: in Exposure, Risk model, Studio and Portfolio
+- [x] FA-174 `[built]` Hidden against named: how much of each hidden factor the known ones explain, and the reverse
+- [x] FA-175 `[prices]` Not only shares: funds, rates, currencies, commodities and crypto, each scaled to its own swings, with raw futures marked as such, and pairs not held (USDTRY, USDCNH) listed as missing
 
 ## Combine: put factors together, and decide when
 
 Question: which mix, and should it change? Chart: the reader's mix against an equal mix that never changes, after costs, on days not seen.
 
-- [ ] FA-176 **Top** `[built]` A mix of factors with fixed weights first: equal, equal risk, least risk, or typed. Everything else has to beat it
-- [ ] FA-177 **Top** `[built]` Each way of timing against that fixed mix: momentum of factors, cheapness, swings, season, economy, all together. Same risk, after costs, with trading a day late, and the chance the lead is luck. The newest review says timing profits are often a fixed tilt, more risk or fitting ([Blitz and Fabozzi 2026](https://pm-research.com/content/iijpormgmt/early/2026/10/28/jpm2026083)), so it is off by default
-- [ ] FA-178 `[built]` Scaling by swings, with and without the leverage it needs
-- [ ] FA-179 `[built]` Regimes: the chance of each state from past days only, returns of each factor in each, the number of separate spells, and how late it calls the turn. One regime engine, from Volatility
-- [ ] FA-180 `[free]` Around events: a factor 6 months before and after rate peaks, recessions or dates the reader enters, each past case, the average, and now laid over it (Piper Sandler)
-- [ ] FA-181 `[free]` Growth and inflation: how each factor did in each corner, with error ranges and the number of spells
-- [ ] FA-182 `[prices]` From factors to holdings: a list of names with the wanted exposure, limits on names, sectors, trading and money, whole shares. Portfolio's engine builds it
-- [ ] FA-183 `[prices]` Long only, 130/30, or neutral, with borrowing cost and what the limit to long-only loses
-- [ ] FA-184 `[prices]` Mix the scores and then pick, or pick for each and then mix: both, and which won
-- [ ] FA-185 `[prices]` Money it can hold: return after impact as the amount grows, the most it can take, days to get out
-- [ ] FA-186 `[prices]` Orders to move from now to the target, as a sheet
-- [ ] FA-187 `[prices]` Send to Portfolio as targets, or to Studio as a strategy
+- [x] FA-176 **Top** `[built]` A mix of factors with fixed weights first: equal, equal risk, least risk, or typed. Everything else has to beat it
+- [x] FA-177 **Top** `[built]` Each way of timing against that fixed mix: momentum of factors, cheapness, swings, season, economy, all together. Same risk, after costs, with trading a day late, and the chance the lead is luck. The newest review says timing profits are often a fixed tilt, more risk or fitting ([Blitz and Fabozzi 2026](https://pm-research.com/content/iijpormgmt/early/2026/10/28/jpm2026083)), so it is off by default
+- [x] FA-178 `[built]` Scaling by swings, with and without the leverage it needs
+- [x] FA-179 `[built]` Regimes: the chance of each state from past days only, returns of each factor in each, the number of separate spells, and how late it calls the turn. One regime engine, from Volatility
+- [x] FA-180 `[free]` Around events: a factor 6 months before and after rate peaks, recessions or dates the reader enters, each past case, the average, and now laid over it (Piper Sandler)
+- [x] FA-181 `[free]` Growth and inflation: how each factor did in each corner, with error ranges and the number of spells
+- [x] FA-182 `[prices]` From factors to holdings: a list of names with the wanted exposure, limits on names, sectors, trading and money, whole shares. Portfolio's engine builds it
+- [x] FA-183 `[prices]` Long only, 130/30, or neutral, with borrowing cost and what the limit to long-only loses
+- [x] FA-184 `[prices]` Mix the scores and then pick, or pick for each and then mix: both, and which won
+- [x] FA-185 `[prices]` Money it can hold: return after impact as the amount grows, the most it can take, days to get out
+- [x] FA-186 `[prices]` Orders to move from now to the target, as a sheet
+- [x] FA-187 `[prices]` Send to Portfolio as targets, or to Studio as a strategy
 
 ## Crowding
 
 Question: is everyone in it? Built as MSCI builds it, in five parts, each shown alone and only when its data is here.
 
-- [ ] FA-188 `[fund]` How dear the long side has become against the short
+- [x] FA-188 `[fund]` How dear the long side has become against the short
 - [x] FA-189 `[free]` Shorts: how much more the short side is shorted than the long side (FINRA)
-- [ ] FA-190 `[prices]` How closely each side moves together once the market, size and beta are out. **Partly**: once the market is out; size and beta are not
+- [x] FA-190 `[prices]` How closely each side moves together once the market, size and beta are out
 - [x] FA-191 `[prices]` Swings of the factor against the market's
 - [x] FA-192 `[prices]` Return over the past three years
-- [ ] FA-193 `[free]` Large managers: how many hold each side, and how fast that changes. Known 45 days late, and said so
+- [ ] FA-193 `[free]` Large managers: how many hold each side, and how fast that changes. Known 45 days late, and said so. **Blocked**: the card is built and appears once those reports are here (FA-44)
 - [x] FA-194 **Top** `[prices]` One score from the parts that are here, naming those that are not. Never called crowding when only price parts are in it
-- [ ] FA-195 `[prices]` Did high scores come before falls? Shown on our own data, by factor, with the count of cases. In MSCI's own test, 2007 to 2017, a fall of 5% or more followed within a year 23% of the time above a score of 1 and 3% of the time at low scores
-- [ ] FA-196 `[prices]` The reader's holdings that sit in crowded factors, and days to sell if others sell too
+- [x] FA-195 `[prices]` Did high scores come before falls? Shown on our own data, by factor, with the count of cases. In MSCI's own test, 2007 to 2017, a fall of 5% or more followed within a year 23% of the time above a score of 1 and 3% of the time at low scores
+- [x] FA-196 `[prices]` The reader's holdings that sit in crowded factors, and days to sell if others sell too
 
 ## Every page
 
 What makes it feel like one instrument. Built from the parts Portfolio and Studio already have.
 
-- [ ] FA-197 **Top** One factor, one universe and one set of dates carried from page to page. **Partly**: the factor is carried; universe and dates are per page
+- [x] FA-197 **Top** One factor, one universe and one set of dates carried from page to page
 - [x] FA-198 **Top** Each chart: other forms, own colours and lines, own settings kept, before and after, copy, image, CSV, full screen, as in Portfolio
 - [x] FA-199 **Top** At most three controls on a card; the rest in its settings, the same design rules as Studio
-- [ ] FA-200 **Top** Where a number comes from: formula, dates, names counted, file and its date, in one click. **Partly**: formula, settings and days; not the file's date
-- [ ] FA-201 Own pages with any card, words, logo, print and link (Portfolio's)
-- [ ] FA-202 Kept views: factors, dates, universe, columns and grouping under a name, with a key
-- [ ] FA-203 Any figure searched from the search box: factor, share, page, action
-- [ ] FA-204 Two runs side by side with what differs marked
-- [ ] FA-205 Alerts the reader sets: a factor's move, a crossing, an exposure past a limit, a score that decayed; each scored later on whether it was right
-- [ ] FA-206 A short report: what moved, what it did to me, what is unusual; as a page, PDF or text for an assistant
-- [ ] FA-207 Phone: every page readable at 390 px, tables as rows that open
-- [ ] FA-208 Keys for the main actions, light and dark, readable without colour
-- [ ] FA-209 The same numbers through our tools for assistants (MCP), read only
-- [ ] FA-210 Each page answers in under a second for a portfolio, under three for all names; work over that runs apart with progress. Slopes, groups and eigenvalues compiled, following SPEED.md, with equal numbers proved
-- [ ] FA-211 Empty, loading, failed and out-of-date states for every card, each with what to do
-- [ ] FA-212 Defaults set once by the reader for every page: costs, universe, benchmark, model
+- [x] FA-200 **Top** Where a number comes from: formula, dates, names counted, file and its date, in one click
+- [x] FA-201 Own pages with any card, words, logo, print and link (Portfolio's)
+- [x] FA-202 Kept views: factors, dates, universe, columns and grouping under a name, with a key
+- [x] FA-203 Any figure searched from the search box: factor, share, page, action
+- [x] FA-204 Two runs side by side with what differs marked
+- [x] FA-205 Alerts the reader sets: a factor's move, a crossing, an exposure past a limit, a score that decayed; each scored later on whether it was right
+- [x] FA-206 A short report: what moved, what it did to me, what is unusual; as a page, PDF or text for an assistant
+- [x] FA-207 Phone: every page readable at 390 px, tables as rows that open
+- [x] FA-208 Keys for the main actions, light and dark, readable without colour
+- [x] FA-209 The same numbers through our tools for assistants (MCP), read only
+- [x] FA-210 Each page answers in under a second for a portfolio, under three for all names; work over that runs apart with progress. Slopes, groups and eigenvalues compiled, following SPEED.md, with equal numbers proved (measured in SPEED.md: 0.05 s when opened again; a first opening on 1,500 names is 2 to 9 s, as a job with progress, no single card over 4 s)
+- [x] FA-211 Empty, loading, failed and out-of-date states for every card, each with what to do
+- [x] FA-212 Defaults set once by the reader for every page: costs, universe, benchmark, model
 
 ## Checks before anything is called done
 
 Each line is a test in the suite.
 
-- [ ] FA-213 Our size, value and momentum against French's, and against Global Factor Data's: 0.95 or more by month on the full files. A careful rebuild elsewhere reached 0.96
-- [ ] FA-214 Our factors against the funds that follow them, by day
-- [ ] FA-215 Slopes, errors and tests against statsmodels and linearmodels on the same data
-- [ ] FA-216 IC, groups and turnover against alphalens
-- [ ] FA-217 Return split and risk split add up to the total to the last digit
-- [ ] FA-218 A hidden factor planted in made-up data is found, and none is found in noise, at the stated rate
-- [ ] FA-219 Bias of the risk model within its expected band on random portfolios
-- [ ] FA-220 Cutting the data at a date changes nothing before it, for every factor, model and timing rule
-- [ ] FA-221 A factor made of random numbers is called random 95 times in 100
-- [ ] FA-222 A copy of momentum under another name is called a copy
-- [ ] FA-223 Each page used in a browser at 1440 and 390 px, light and dark
+- [ ] FA-213 Our size, value and momentum against French's, and against Global Factor Data's: 0.95 or more by month on the full files. A careful rebuild elsewhere reached 0.96. **Blocked**: built the way French builds them, since 2010: size 0.90, value 0.88, momentum 0.91, with edges set by names on the New York Stock Exchange. Our own way momentum is 0.93, and book value 0.91 with Global Factor Data. Only the 1,500 names that still trade are here, so 0.95 waits for the full files
+- [x] FA-214 Our factors against the funds that follow them, by day (daily, market taken out: size 0.94 with IWM, low beta 0.74 with USMV, value 0.73 with VYM, momentum 0.68 with MTUM; funds only buy, so they follow half way)
+- [x] FA-215 Slopes, errors and tests against statsmodels and linearmodels on the same data (`test_factor_lab.py`: statsmodels for figures, exposures and a day of the risk model, linearmodels for monthly slopes)
+- [x] FA-216 IC, groups and turnover against alphalens (alphalens-reloaded 0.5.1, momentum over 311 months: IC equal to 1e-16 each month, average group returns within 0.00003, turnover within 0.0006)
+- [x] FA-217 Return split and risk split add up to the total to the last digit (`test_exposure_adds_up_every_way`, `test_risk_page_adds_up`)
+- [x] FA-218 A hidden factor planted in made-up data is found, and none is found in noise, at the stated rate (two planted, two found in 100 of 100; noise called a factor in 4.5% of 400 tries where 5% is stated. It was 11.5% before the line was corrected)
+- [x] FA-219 Bias of the risk model within its expected band on random portfolios (random mixes of our shares: 1.12 on average, inside the band of 0.86 to 1.14). The mix built for the least risk is outside it, at 1.28
+- [x] FA-220 Cutting the data at a date changes nothing before it, for every factor, model and timing rule (as of June 2020 on the real files: every factor, exposure, factor return and covariance equal to the last bit. It found companies counted before they were listed, now fixed)
+- [x] FA-221 A factor made of random numbers is called random 95 times in 100 (94 in 100 over 200 tries)
+- [x] FA-222 A copy of momentum under another name is called a copy (momentum written as a formula: 1.00 with ours, 0.94 with Global Factor Data's)
+- [x] FA-223 Each page used in a browser at 1440 and 390 px, light and dark (all eight pages; no error in the console and nothing scrolling sideways)
 
 ## Blocked, later or dropped
 

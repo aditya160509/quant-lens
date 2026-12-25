@@ -11,11 +11,20 @@ import numpy as np
 import pandas as pd
 
 from .library import ALL
-from .market import FILES
+from .market import FILES, view
 
 HOW = "Run scripts/factor_files.py on this computer to download them"
-SETS = {"french": "Kenneth French", "aqr": "AQR", "q5": "Hou, Xue and Zhang", "jkp_usa": "Global Factor Data", "jkp_ind": "Global Factor Data, India", "india": "IIM Ahmedabad"}
+SETS = {"french": "Kenneth French", "aqr": "AQR", "q5": "Hou, Xue and Zhang", "jkp_usa": "Global Factor Data", "jkp_ind": "Global Factor Data, India", "india": "IIM Ahmedabad", "osap": "Open Source Asset Pricing", "invespar": "Invespar", "world": "Global Factor Data"}
+MONTHLY = ("jkp_usa", "jkp_ind", "osap", "invespar")
 THEMES = {"Short-Term Reversal": "Reversal", "Low Leverage": "Leverage"}  # the other themes keep their names, in sentence case
+OSAP = {  # themes of Open Source Asset Pricing by the names used here
+    "valuation": "Value", "momentum": "Momentum", "accruals": "Accruals", "profitability": "Profitability", "profitability alt": "Profitability", "investment": "Investment", "investment alt": "Investment", "investment growth": "Investment", "asset composition": "Quality", "leverage": "Leverage", "liquidity": "Liquidity", "volume": "Liquidity", "volatility": "Low risk", "risk": "Low risk", "cash flow risk": "Low risk", "size": "Size", "short-term reversal": "Reversal", "long term reversal": "Reversal",
+    "external financing": "Debt issuance", "sales growth": "Investment", "earnings forecast": "Analysts", "earnings event": "Earnings", "earnings growth": "Profit growth", "recommendation": "Analysts", "lead lag": "Momentum", "R&D": "Research and development", "ownership": "Holders", "short sale constraints": "Shorts", "optionrisk": "Options", "informed trading": "Options", "composite accounting": "Quality", "delayed processing": "Earnings", "default risk": "Leverage", "payout indicator": "Payout", "info proxy": "Holders", "other": "Other",
+}
+INVESPAR = {
+    "SMB5": ("India, size (Invespar)", "Size", "Small Indian companies less large ones.", "Invespar", 2020, (0, 0)), "HML": ("India, value (Invespar)", "Value", "Cheap Indian companies less dear ones.", "Invespar", 2020, (0, 0)), "RMW": ("India, profitability", "Profitability", "Profitable Indian companies less the rest.", "Invespar", 2020, (0, 0)), "CMA": ("India, investment", "Investment", "Indian companies that expand little less those that expand much.", "Invespar", 2020, (0, 0)),
+    "WML": ("India, momentum (Invespar)", "Momentum", "The past year's Indian winners less its losers.", "Invespar", 2020, (0, 0)), "MF": ("India, market (Invespar)", "Market", "All Indian shares less treasury bills.", "Invespar", 2020, (0, 0)), "CMS": ("India, conservative less speculative", "Low risk", "Calm Indian shares with payouts and momentum less the reverse.", "Blitz and van Vliet", 2018, (1929, 2016)),
+}
 NAMED = {  # name, theme, what it does, paper, year published, the years it looked at
     "french:Mkt-RF": ("Market", "Market", "All US shares less treasury bills.", "Sharpe", 1964, (0, 0)),
     "french:SMB": ("Size (SMB)", "Size", "Small companies less large ones.", "Fama and French", 1993, (1963, 1991)),
@@ -80,6 +89,11 @@ def log() -> dict[str, dict]:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def version() -> tuple:
+    """What kept answers about the files go by: the day of each download, and the last day looked at."""
+    return (*sorted((k, v.get("downloaded", "")) for k, v in log().items()), view().end)
+
+
 @lru_cache(maxsize=2)
 def _details(path: str, stamp: int) -> dict[str, tuple]:
     return {r.key: (r.name, r.theme, r.paper, int(r.first), int(r.last)) for r in pd.read_parquet(path).itertuples(index=False)}
@@ -90,10 +104,37 @@ def details() -> dict[str, tuple]:
     return _details(str(path), path.stat().st_mtime_ns) if path.exists() else {}
 
 
+@lru_cache(maxsize=2)
+def _signals(path: str, stamp: int) -> dict[str, tuple]:
+    return {r.key: (str(r.name), OSAP.get(str(r.theme), str(r.theme).capitalize()), str(r.paper), int(r.year), (int(r.first), int(r.last))) for r in pd.read_parquet(path).itertuples(index=False) if pd.notna(r.year) and pd.notna(r.first) and pd.notna(r.last)}
+
+
+def signals() -> dict[str, tuple]:
+    path = FILES / "osap_names.parquet"
+    return _signals(str(path), path.stat().st_mtime_ns) if path.exists() else {}
+
+
+@lru_cache(maxsize=16)
+def _world(path: str, stamp: int, name: str) -> pd.DataFrame:
+    t = pd.read_parquet(path, filters=[("name", "==", name)])
+    return t.assign(location=t["location"].astype(str)).pivot_table(index="date", columns="location", values="ret").sort_index()
+
+
+def world(name: str) -> pd.DataFrame | None:
+    """One factor of Global Factor Data in every country and region, by month."""
+    path = FILES / "world.parquet"
+    return _world(str(path), path.stat().st_mtime_ns, name) if path.exists() else None
+
+
 def _about(key: str) -> tuple[str, str, str, str, int, tuple[int, int]]:
     group, _, column = key.partition(":")
     if key in NAMED:
         return NAMED[key]
+    if group == "osap":
+        name, theme, paper, year, sample = signals().get(column, (column, "Other", "", 2000, (1963, 2000)))
+        return name, theme, "", paper, year, sample
+    if group == "invespar":
+        return INVESPAR.get(column, (f"India, {column.replace('_', ' ')}", "Other", "", "Invespar", 2020, (0, 0)))
     name, theme, paper, first, last = details().get(column, (column, "Other", "", 1963, 2000))
     year = next((int(w.strip("(),;.")) for w in reversed(paper.replace("(", " ").split()) if w.strip("(),;.")[:4].isdigit() and len(w.strip("(),;.")) == 4), last + 3)
     return f"{name}{', India' if group == 'jkp_ind' else ''}", THEMES.get(theme, theme.capitalize()), "", paper.split("(")[0].strip(), year, (first, last)
@@ -101,23 +142,35 @@ def _about(key: str) -> tuple[str, str, str, str, int, tuple[int, int]]:
 
 def factors(where: str = "usa") -> list[str]:
     """Every published factor on this computer for a country."""
-    wanted = ("french", "aqr", "q5", "jkp_usa") if where == "usa" else ("india", "jkp_ind")
+    wanted = ("french", "aqr", "q5", "jkp_usa", "osap") if where == "usa" else ("india", "jkp_ind", "invespar")
     out = [k for k in NAMED if k.split(":")[0] in wanted and (t := table(k.split(":")[0])) is not None and k.split(":", 1)[1] in t]
-    group = wanted[-1]
-    t = table(group)
-    return out + ([f"{group}:{c}" for c in t.columns] if t is not None else [])
+    for group in wanted:
+        if group in MONTHLY and (t := table(group)) is not None:
+            out += [f"{group}:{c}" for c in t.columns]
+    return out
 
 
 def series(key: str) -> Series:
     group, _, column = key.partition(":")
+    if group in ("file", "hidden"):  # the reader's own
+        from . import mine
+
+        return mine.series(key)
     if group not in SETS:
         raise KeyError(f"No factor called {key}")
     if (t := table(group)) is None:
         raise ValueError(f"The factor files are not on this computer. {HOW}")
     if column not in t:
         raise KeyError(f"No factor called {key}")
+    daily = table("jkp_daily") if group == "jkp_usa" else None
+    if daily is not None and column in daily:  # the same factor by day, where that file is here
+        t = daily
     x = t[column].dropna()
-    return Series(key, *_about(key), x.index, x.to_numpy(float), 12 if group.startswith("jkp") else 252, SETS[group], log().get(group, {}).get("downloaded", ""))
+    if end := view().end:
+        x = x[:end]
+        if len(x) < 24:
+            raise ValueError(f"{_about(key)[0]} has no record up to {end}")
+    return Series(key, *_about(key), x.index, x.to_numpy(float), 12 if group in MONTHLY and t is not daily else 252, SETS[group], log().get(group, {}).get("downloaded", ""))
 
 
 def twin(key: str) -> Series | None:
@@ -127,8 +180,3 @@ def twin(key: str) -> Series | None:
     return series(f"{group}:{column}") if t is not None and column in t else None
 
 
-def risk_free(dates: pd.DatetimeIndex) -> np.ndarray:
-    """Return of treasury bills each day, zero where it is not known."""
-    if (t := table("french")) is None:
-        return np.zeros(len(dates))
-    return t["RF"].reindex(dates).ffill(limit=5).fillna(0).to_numpy()

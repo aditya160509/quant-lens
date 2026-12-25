@@ -95,3 +95,9 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Factors: one factor built 216 ways (from day by day to change by change, prices gathered once) | 40 s | 1.3 s | Equal to the daily one to 1e-6, `test_quick_way_agrees_with_the_days` |
 | Factors: crowding of 21 factors over 26 years (Python loops to Numba) | 3.0 s | 0.3 s | Every pair by hand, `test_average_link_holds_every_pair` |
 | Factors pages, warm: Overview 0.8 s, Library 0.2 s, Factor 4.5 s, Exposure 2.2 s, Hidden factors 4.6 s | not there | | |
+| Factors: one factor inside each of 11 sectors, and any other recipe (scores of a calendar worked out once for every recipe) | 5.5 s | 0.4 s | Equal |
+| Factors: six risk models over 92 quarters (no inverse nobody reads, a Cholesky root in place of eigenvalues to see that a matrix is sound) | 16.8 s | 1.8 s | Equal, and every Portfolio estimate goes the same way |
+| Factors: calm and wild states over 56 years (the filter to Numba; Volatility uses it too) | 9.4 s | 2.3 s | Within 1e-10 |
+| Factors: loads tied to company figures (sums over months as one matrix product, each year from where the last ended) | 24 s | 0.4 s | Within 1e-5 |
+| Factors pages, first opening on 1,500 names, prices warm: Overview, Library, Factor, Test, Exposure, Risk model, Combine, Hidden factors | 8.9, 1.8, 18.1, 5.0, 4.6, 21.3, 18.3, 6.6 s | 6.9, 1.9, 8.6, 4.6, 4.1, 6.9, 9.2, 7.0 s | From the lines above |
+| The same pages opened again with nothing changed (answers kept until prices, files, settings or what the reader saved change) | 2.3, 0.5, 3.6, 2.7, 3.6, 17.5, 9.1, 2.4 s | Under 0.05 s | The same answer |

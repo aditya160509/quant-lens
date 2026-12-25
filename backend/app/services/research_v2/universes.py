@@ -27,7 +27,6 @@ SUFFIX_MARKETS = {
     "SR": ("Saudi Arabia", "Middle East & Africa"), "TA": ("Israel", "Middle East & Africa"), "JO": ("South Africa", "Middle East & Africa"), "QA": ("Qatar", "Middle East & Africa"), "CA": ("Egypt", "Middle East & Africa"),
 }
 CRYPTO_QUOTES = {"USD", "USDT", "EUR", "GBP", "BTC", "ETH", "USDC", "JPY"}
-ASSET_TYPES = ["equity", "etf", "crypto", "fx", "index", "future"]
 
 
 def classify(ticker: str, has_sector: bool) -> tuple[str, str, str]:

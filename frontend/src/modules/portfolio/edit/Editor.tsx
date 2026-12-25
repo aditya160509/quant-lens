@@ -4,14 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { X } from "@/kit/icons";
 import { STUDIO_BASE } from "@/modules/studio/base";
-import { EMPTY, useCards, useDo, useOverview, usePanel, useSaved, useSeries, type Doc, type Guard, type Holding, type Saved } from "../api";
+import { EMPTY, searchTickers, useCards, useDo, useOverview, usePanel, useSaved, useSeries, type Doc, type Guard, type Holding, type Saved } from "../api";
 import { Pick, pct } from "../views/parts";
 import { Dialog } from "./Dialog";
 import { useMeasures } from "./Measures";
 import { Record } from "./Record";
 import { TickerField } from "./TickerField";
 
-const name = (ref: string) => ref.replace(/_/g, "-"), plain = (h: Holding) => !/^[spx]:/.test(h.ref);
+const name = (ref: string) => ref.replace(/_/g, "-"), plain = (h: Holding) => !/^[spxF]:/.test(h.ref);
 /** A number as it is typed. It is read when the field is left, so half a number is never saved. */
 function Num({ value, times = 1, label, onChange, placeholder = "", unit }: { value: number | null | undefined; times?: number; label: string; onChange: (v: number | null) => void; placeholder?: string; unit?: string }) {
   const shown = value === null || value === undefined ? "" : String(Number((value * times).toFixed(times === 1 ? 6 : 2))), [text, setText] = useState<string | null>(null);
@@ -28,14 +28,14 @@ export function Editor() {
 }
 
 function Form({ id, start, onClose }: { id: string | null; start?: Partial<Doc>; onClose: () => void }) {
-  const saved = useSaved(id), look = useOverview(id), cards = useCards().data ?? [], series = useSeries().data ?? [], mine = useMeasures(), act = useDo();
+  const saved = useSaved(id), look = useOverview(id), cards = useCards().data ?? [], series = useSeries().data ?? [], mine = useMeasures(), act = useDo(), factors = useQuery({ queryKey: ["portfolio-tickers", "F:"], queryFn: () => searchTickers("F:", 100), staleTime: Infinity }).data ?? [];
   const strategies = useQuery({ queryKey: ["portfolio-strategies"], staleTime: 60_000, retry: false, queryFn: () => fetch(`${STUDIO_BASE}/strategies`).then((r) => (r.ok ? r.json() : { strategies: [] })).then((d: { strategies?: { id: string; name: string }[] }) => d.strategies ?? []) }).data ?? [];
   const [doc, setDoc] = useState<Doc | null>(id ? null : { ...EMPTY, ...start }), [busy, setBusy] = useState(false), [tab, setTab] = useState<"holdings" | "limits" | "trades">("holdings");
   useEffect(() => { if (saved.data && !doc) setDoc(structuredClone(saved.data)); }, [saved.data, doc]);
   const worth = useMemo(() => new Map(((look.data?.tables.holdings ?? []) as { ref: string; value: number; weight: number; name: string }[]).map((r) => [r.ref, r])), [look.data]);
   if (!doc) return <Dialog title="Edit portfolio" onClose={onClose} foot={null}><div className="skel" style={{ height: 240 }} /></Dialog>;
   const byWeight = doc.holdings.some((h) => h.weight !== null && h.weight !== undefined), names = saved.data?.names ?? {};
-  const label = (h: Holding) => names[h.ref] ?? worth.get(h.ref)?.name ?? (h.ref.startsWith("s:") ? strategies.find((s) => s.id === h.ref.slice(2))?.name : h.ref.startsWith("p:") ? cards.find((c) => c.id === h.ref.slice(2))?.name : h.ref.startsWith("x:") ? series.find((s) => s.id === h.ref.slice(2))?.name : null) ?? name(h.ref);
+  const label = (h: Holding) => names[h.ref] ?? worth.get(h.ref)?.name ?? (h.ref.startsWith("s:") ? strategies.find((s) => s.id === h.ref.slice(2))?.name : h.ref.startsWith("p:") ? cards.find((c) => c.id === h.ref.slice(2))?.name : h.ref.startsWith("x:") ? series.find((s) => s.id === h.ref.slice(2))?.name : factors.find((f) => f.symbol === h.ref)?.name) ?? name(h.ref);
   const set = (i: number, part: Partial<Holding>) => setDoc({ ...doc, holdings: doc.holdings.map((h, j) => (j === i ? { ...h, ...part } : h)) });
   const add = (ref: string) => { if (!doc.holdings.some((h) => h.ref === ref)) setDoc({ ...doc, holdings: [...doc.holdings, { ref, group: "", account: "", ...(byWeight ? { weight: 0 } : ref.includes(":") ? { amount: 10_000 } : { shares: 0 }) }] }); };
   const basis = (to: string) => {
@@ -58,7 +58,7 @@ function Form({ id, start, onClose }: { id: string | null; start?: Partial<Doc>;
     <Dialog wide title={id ? "Edit portfolio" : "New portfolio"} onClose={onClose} foot={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || !doc.holdings.length} onClick={() => void save()}>{busy ? "Saving" : "Save"}</button></>}>
       <div className="pf-form">
         <label className="field"><span>Name</span><input className="input" autoFocus={!id} maxLength={80} value={doc.name} onChange={(e) => setDoc({ ...doc, name: e.target.value })} /></label>
-        <label className="field"><span>Compare with</span><select className="input" value={doc.benchmark} onChange={(e) => setDoc({ ...doc, benchmark: e.target.value })}>{[...new Set([doc.benchmark, "SPY", "VTI", "QQQ", "AGG", "EFA"])].filter((b) => !b.startsWith("p:")).map((b) => <option key={b} value={b}>{name(b)}</option>)}{cards.filter((c) => c.id !== id).map((c) => <option key={c.id} value={`p:${c.id}`}>{c.name}</option>)}</select></label>
+        <label className="field"><span>Compare with</span><select className="input" value={doc.benchmark} onChange={(e) => setDoc({ ...doc, benchmark: e.target.value })}>{[...new Set([doc.benchmark, "SPY", "VTI", "QQQ", "AGG", "EFA"])].filter((b) => !/^[pF]:/.test(b)).map((b) => <option key={b} value={b}>{name(b)}</option>)}{cards.filter((c) => c.id !== id).map((c) => <option key={c.id} value={`p:${c.id}`}>{c.name}</option>)}{factors.length ? <optgroup label="Factors">{factors.map((f) => <option key={f.symbol} value={f.symbol}>{f.name}</option>)}</optgroup> : null}</select></label>
       </div>
       <Pick<"holdings" | "limits" | "trades"> label="Part" value={tab} options={[["holdings", "Holdings"], ["limits", "Limits"], ...(doc.trades.length ? [["trades", "Trades"] as ["trades", string]] : [])]} onChange={setTab} />
       {tab === "limits" ? <div className="pf-form pf-limits">{LIMITS.map(([k, text, unit]) => <label key={k} className="field"><span>{text}</span><Num label={text} value={doc.limits[k]} times={unit ? 100 : 1} unit={unit} placeholder="Off" onChange={(v) => setDoc({ ...doc, limits: { ...doc.limits, [k]: v } })} /></label>)}

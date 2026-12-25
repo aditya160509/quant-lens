@@ -97,7 +97,6 @@ def news_impact_curve(fit: Any, model_name: str, dist: str) -> list[dict[str, An
 
 MAX_WATCHLIST = 50
 LEVELS = (0.95, 0.99)
-BASELINES = ("HAR-RV", "EWMA", "GJR-GARCH", "Regime-switch")
 
 
 def diebold_mariano(loss_model: np.ndarray, loss_reference: np.ndarray, horizon: int) -> tuple[float | None, float | None]:

@@ -1,12 +1,12 @@
 # Portfolio features
 
-Every Portfolio feature worth having, in one list, with what is built. The research behind it, with sources and prices, is in [PORTFOLIO_RESEARCH.md](PORTFOLIO_RESEARCH.md). Last checked 2026-12-25.
+Every Portfolio feature worth having, in one list, with what is built. Last checked 2026-12-25.
 
 - `[x]` works for the reader and was seen working in a browser. `[ ]` is not finished, with its reason:
 - **Partly**: some of it works; "Left" says what does not. **Blocked**: waits on data. **Later** and **Dropped**: decided, with the reason. A backend without a screen is not done.
 - This is the only Portfolio tracker. Tick items here and nowhere else.
 - **Top** marks what matters most: ten in the first pass, 24 in the second.
-- Old ids are in brackets: `P-` and `OD-` from Studio's list, `A1` to `G6`, `P1` to `P23` and ideas `i1` to `i8` from the [November review](../reviews/product/PORTFOLIO_V2_PRODUCT_REVIEW.md).
+- Old ids are in brackets: `P-` and `OD-` from Studio's list, `A1` to `G6`, `P1` to `P23` and ideas `i1` to `i8` from the November review.
 
 ## Rules
 
@@ -245,7 +245,7 @@ The first pass is built. What is left of it needs the owner's full data:
 
 ## Second pass (researched 2026-12-25)
 
-What the paid tools sell, what shipped in 2026 and what people ask for that the list above does not have. Sources and prices are in [PORTFOLIO_RESEARCH.md](PORTFOLIO_RESEARCH.md), section 13. An item that adds to an older one says what is there now.
+What the paid tools sell, what shipped in 2026 and what people ask for that the list above does not have. An item that adds to an older one says what is there now.
 
 ### Yours to shape
 

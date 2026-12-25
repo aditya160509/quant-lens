@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import astuple, dataclass, field, replace
-from functools import cached_property
+from functools import cached_property, lru_cache
 from threading import RLock
 
 import numpy as np
@@ -27,12 +27,13 @@ class Recipe:
     dollars: float = 1e6  # least traded a day, on average
     sector: str = ""  # only this sector
     groups: int = 5
-    weight: str = "equal"  # equal, rank, traded
+    weight: str = "equal"  # equal, rank, traded, score, value
     cap: float = 1.0  # most of a side in one name
-    neutral: str = "none"  # none, sector, beta, size, all
-    every: str = "month"  # week, month, quarter
+    neutral: str = "none"  # none, sector, industry, beta, size, all
+    every: str = "month"  # day, week, month, quarter
     delay: int = 1  # days from the score to the trade
     cost: float = 0.0005  # of every dollar traded
+    breaks: str = "all"  # whose scores set the edges of the groups: all, the half that trades most (large), or those on the New York Stock Exchange (nyse)
 
 
 @dataclass
@@ -118,19 +119,21 @@ def _hold(level, start, group, weight, k):
 
 def changes(dates: pd.DatetimeIndex, every: str) -> np.ndarray:
     """Places of the last trading day of each week, month or quarter, without the one that is still running."""
+    if every == "day":
+        return np.arange(len(dates) - 1)
     period = dates.to_period({"week": "W-FRI", "month": "M", "quarter": "Q"}[every])
     return np.flatnonzero(period[1:] != period[:-1])
 
 
 def neutral(x: np.ndarray, how: str, s: Scores) -> np.ndarray:
-    """Scores with a lean taken out: each sector ranked by itself, or what a straight line on beta or size explains removed."""
+    """Scores with a lean taken out: each sector or industry ranked by itself, or what a straight line on beta or size explains removed."""
     if how == "none":
         return x
     m, out = s.m, ranks(x)
-    if how in ("sector", "all"):
-        inside = np.full_like(out, np.nan)
-        for k in range(-1, len(m.sector_names)):
-            its = m.sectors == k
+    if how in ("sector", "industry", "all"):
+        inside, kinds = np.full_like(out, np.nan), m.industries if how == "industry" else m.sectors
+        for k in range(-1, kinds.max() + 1):
+            its = kinds == k
             if its.any():
                 inside[:, its] = ranks(x[:, its])
         out = inside
@@ -153,6 +156,11 @@ def counted(m: Market, at: np.ndarray, r: Recipe) -> np.ndarray:
     """Which names count on each day: they trade, enough of them, and in the sector asked for."""
     traded = m.traded[at]
     ok = np.isfinite(m.level[at]) & ~m.stale[at] & (np.nan_to_num(traded) >= r.dollars)
+    if m.price or m.size:  # as they were then, not as they are now
+        then = Statements(m, at)
+        with np.errstate(invalid="ignore"):
+            ok &= (then.paper_price >= m.price) if m.price else True
+            ok &= (then.value >= m.size) if m.size else True
     if r.sector:
         if r.sector not in m.sector_names:
             raise ValueError(f"No names are known to be in {r.sector}")
@@ -162,10 +170,27 @@ def counted(m: Market, at: np.ndarray, r: Recipe) -> np.ndarray:
     return ok
 
 
-def weigh(group: np.ndarray, place: np.ndarray, traded: np.ndarray, r: Recipe) -> np.ndarray:
+def edges(x: np.ndarray, traded: np.ndarray, k: int, who: np.ndarray | None = None) -> np.ndarray:
+    """Groups whose edges are set by `who`, or by the half of the names that trades most, so that small names do not decide them."""
+    out = np.full(x.shape, -1, np.int8)
+    for a in range(len(x)):
+        ok = np.isfinite(x[a])
+        if ok.sum() < k:
+            continue
+        big = ok & (np.nan_to_num(traded[a]) >= np.median(np.nan_to_num(traded[a][ok])) if who is None else who)
+        if big.sum() < k:
+            continue
+        out[a][ok] = np.searchsorted(np.quantile(x[a][big], np.arange(1, k) / k), x[a][ok], side="right")
+    return out
+
+
+def weigh(group: np.ndarray, place: np.ndarray, traded: np.ndarray, r: Recipe, score: np.ndarray | None = None) -> np.ndarray:
     """What share of its group each name gets."""
     k = r.groups
-    w = np.ones_like(place) if r.weight == "equal" else np.abs(place - 0.5) + 1e-6 if r.weight == "rank" else np.nan_to_num(traded)
+    if r.weight == "score" and score is not None:  # by how far the score is from the middle one
+        with np.errstate(invalid="ignore"):
+            place = 0.5 + np.nan_to_num(score - np.nanmedian(np.where(np.isfinite(score).any(1, keepdims=True), score, 0), axis=1, keepdims=True))
+    w = np.ones_like(place) if r.weight == "equal" else np.abs(place - 0.5) + 1e-6 if r.weight in ("rank", "score") else np.nan_to_num(traded)
     w = np.where(group >= 0, w, 0.0)
     out = np.zeros_like(w)
     for g in range(k):
@@ -195,8 +220,8 @@ def _ic(place: np.ndarray, made: np.ndarray) -> np.ndarray:
         return np.where(n >= LEAST, (a * b).sum(1) / np.sqrt((a * a).sum(1) * (b * b).sum(1)), np.nan)
 
 
-def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores | None = None) -> Built:
-    """Groups made of a score on each day of `at`, and what they returned."""
+def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores | None = None, value: np.ndarray | None = None) -> Built:
+    """Groups made of a score on each day of `at`, and what they returned. `value` is each name's market value then, for weights by value."""
     s = s or Scores(m, at)
     kept = ("counted", r.most, r.dollars, r.sector)
     if kept not in s._kept:
@@ -212,7 +237,9 @@ def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores |
     start = at + r.delay
     live = start < len(m.dates) - 1
     group = np.where(np.isfinite(place) & np.isfinite(m.level[np.minimum(start, len(m.dates) - 1)]), np.minimum((np.nan_to_num(place) * r.groups).astype(int), r.groups - 1), -1).astype(np.int8)
-    weight = weigh(group, np.nan_to_num(place, nan=0.5), m.traded[at], r)
+    if r.breaks != "all":
+        group = np.where(group >= 0, edges(x, m.traded[at], r.groups, m.nyse if r.breaks == "nyse" else None), -1).astype(np.int8)
+    weight = weigh(group, np.nan_to_num(place, nan=0.5), m.traded[at] if value is None else value[first:], r, x)
     returns, traded, made = _hold(m.level, start[live], group[live], weight[live], r.groups)
     begin = int(start[0])
     ic = _ic(place[live], made)
@@ -269,6 +296,28 @@ _BUILT: OrderedDict[tuple, Built] = OrderedDict()
 _LOCK = RLock()
 
 
+@lru_cache(maxsize=4)
+def _made(v: tuple, every: str, at: bytes) -> tuple[Scores, dict[str, np.ndarray]]:
+    m, days = market(), np.frombuffer(at, np.int64)
+    return Scores(m, days), {"_figures": Statements(m, days)}
+
+
+def _scores(v: tuple, m: Market, every: str, at: np.ndarray):
+    """Scores on the days of one calendar, worked out once: how names are grouped, weighted and traded does not change them."""
+    s, kept = _made(v, every, at.astype(np.int64).tobytes())
+    if s.m is not m:  # the prices were read again under the same name
+        _made.cache_clear()
+        s, kept = _made(v, every, at.astype(np.int64).tobytes())
+
+    def raw(k: str) -> np.ndarray:
+        if k not in kept:
+            with np.errstate(all="ignore"):
+                kept[k] = library.ALL[k].make(s, kept["_figures"])
+        return kept[k]
+
+    return s, raw
+
+
 def build(keys: list[str], r: Recipe) -> dict[str, Built]:
     """Several factors by one recipe. What they share is worked out once, and each is kept."""
     m, v = market(), version()
@@ -276,12 +325,11 @@ def build(keys: list[str], r: Recipe) -> dict[str, Built]:
         missing = [k for k in keys if (v, k, astuple(r)) not in _BUILT]
         if missing:
             at = changes(m.dates, r.every)
-            at = at[at >= 60]
-            s, f = Scores(m, at), Statements(m, at)
+            at = at[at >= max(60, m.begin)]
+            s, raw = _scores(v, m, r.every, at)
             for k in missing:
                 try:
-                    with np.errstate(all="ignore"):
-                        got = grouped(library.ALL[k].make(s, f), m, at, r, s)
+                    got = grouped(raw(k), m, at, r, s)
                 except ValueError as why:
                     got = why
                 _BUILT[v, k, astuple(r)] = got

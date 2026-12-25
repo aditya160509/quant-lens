@@ -1,6 +1,6 @@
 # Portfolio backend
 
-Saved portfolios and the eight pages about them, served at `/api/labs/portfolio/v2` (`app/api/portfolio_v2.py`). What is built and what is not is in [FEATURES_PORTFOLIO.md](../../../../docs/plans/FEATURES_PORTFOLIO.md). [docs/portfolio features.md](docs/portfolio%20features.md) is the first specification, kept as history.
+Saved portfolios and the eight pages about them, served at `/api/labs/portfolio/v2` (`app/api/portfolio_v2.py`). What is built and what is not is in [FEATURES_PORTFOLIO.md](../../../../docs/plans/FEATURES_PORTFOLIO.md). docs/portfolio features.md is the first specification, kept as history.
 
 | Where | What |
 |---|---|

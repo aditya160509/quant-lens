@@ -12,7 +12,7 @@ const when = (t: number) => new Date(t).toLocaleString(undefined, { month: "shor
 /** The figures two runs are compared on: the headline cards, or those a page names for this alone. */
 const figures = (r: FeatureResult) => (r.summary_cards?.length ? r.summary_cards : ((r.meta as { figures?: FeatureResult["summary_cards"] }).figures ?? []));
 const main = (r: Row) => (isNum(r.strategy) ? r.strategy : r.portfolio);
-const show = (v: unknown) => (isNum(v) ? (Math.abs(v) < 10 && !Number.isInteger(v) ? num(v, 3) : num(v, Number.isInteger(v) ? 0 : 1)) : v === null || v === undefined ? "–" : String(v));
+const show = (v: unknown) => (isNum(v) ? (Math.abs(v) < 10 && !Number.isInteger(v) ? num(v, 3) : num(v, Number.isInteger(v) ? 0 : 1)) : v === null || v === undefined ? "–" : typeof v === "object" ? Object.entries(v).map(([k, x]) => `${label(k).toLowerCase()} ${String(x)}`).join(", ") : String(v));
 
 /** X4: this run against an earlier run of the same page: settings changed, headline numbers, names in and out, curves on one axis. */
 export function RunCompare({ feature, result, jobId, againstId, onClose }: { feature: FeatureSpec; result: FeatureResult; jobId?: string | null; againstId: string; onClose: () => void }) {
@@ -20,9 +20,9 @@ export function RunCompare({ feature, result, jobId, againstId, onClose }: { fea
   const mine = runs.find((r) => r.jobId === jobId), theirs = runs.find((r) => r.jobId === againstId);
   const other = useJob(againstId).data?.result;
   const settings = useMemo(() => {
-    const a = mine?.payload ?? {}, b = theirs?.payload ?? {};
+    const sent = (r?: FeatureResult) => (r?.meta as { run?: { payload?: Record<string, unknown> } } | undefined)?.run?.payload, a = sent(result) ?? mine?.payload ?? {}, b = sent(other) ?? theirs?.payload ?? {};
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k] ?? "") !== JSON.stringify(b[k] ?? "")).map((k) => ({ k, was: b[k], now: a[k] }));
-  }, [mine, theirs]);
+  }, [mine, theirs, result, other]);
   // The first output listing names, and the first with a dated strategy curve.
   const nameKey = feature.outputs.find((o) => out(result, o.key).some((r) => typeof r.ticker === "string"))?.key;
   const curveKey = feature.outputs.find((o) => out(result, o.key).some((r) => typeof r.date === "string" && isNum(main(r)) && main(r) !== 0))?.key;
