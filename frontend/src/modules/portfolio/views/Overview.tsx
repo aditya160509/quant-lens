@@ -10,9 +10,9 @@ import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { usePanel } from "../api";
 import { metaOf, useOptions } from "../card";
-import { Card, day, dollars, found, gained, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, tone, type Row } from "./parts";
+import { Card, day, dollars, found, gained, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, tone, Unrecorded, type Row } from "./parts";
 
-type Value = { own: boolean; gain: number; apart: number; benchmark: string; return: number; yearly: number | null; own_rate: number | null; from: string };
+type Value = { own: boolean; gain: number; apart: number; benchmark: string; return: number; yearly: number | null; own_rate: number | null; from: string; unrecorded?: number };
 const SPANS: [string, string][] = [["1m", "1M"], ["6m", "6M"], ["ytd", "YTD"], ["1y", "1Y"], ["3y", "3Y"], ["5y", "5Y"], ["all", "All"]];
 
 export function ValueLine({ rows, result }: ViewProps) {
@@ -21,6 +21,7 @@ export function ValueLine({ rows, result }: ViewProps) {
     <div className="pf-top"><Leads items={[[gained(d.gain), d.own ? "Gain" : "Change in value", tone(d.gain)], [signed(d.return, 1), "Return"], [gained(d.apart), `Against ${d.benchmark}`, tone(d.apart)]]} />
       <Pick label="Period" value={String(o.period)} options={SPANS} onChange={(period) => set({ period })} /></div>
     <TimeSeries data={rows} height={332} format={dollars} directLabels series={[{ key: "value", label: "Portfolio", color: "var(--s1)", width: 2 }, { key: "benchmark", label: d.benchmark, color: "var(--text-3)" }]} />
+    <Unrecorded cash={d.unrecorded} />
   </> : null}</Card>;
 }
 

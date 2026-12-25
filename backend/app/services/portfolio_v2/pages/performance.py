@@ -32,7 +32,16 @@ from .base import (
     out,
 )
 from .risk import by_factors, known_factors
-from .track import PERIODS, Track, added, first_day, own_rate, track, yearly
+from .track import (
+    PERIODS,
+    Track,
+    added,
+    first_day,
+    own_rate,
+    track,
+    unrecorded,
+    yearly,
+)
 
 INPUTS["performance"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""), inp("Period", "period", "Period", "all", kind="choice", choices=PERIODS))
 
@@ -56,7 +65,7 @@ def earned(c: Ctx, o: dict) -> Answer:
     days = (t.dates[first:] - t.dates[first]).days.to_numpy().astype(float)
     a.detail = {"own": t.own, "gain": float(t.value[-1] - t.flows.sum()), "paid": float(t.flows.sum()), "same_gain": float(same[-1] - t.flows.sum()), "own_rate": own_rate(t) if t.own else None, "same_rate": ledger.money_weighted(t.flows[first:], float(same[-1]), days) if t.own and len(days) > 30 else None,
                 "total": float(np.prod(1 + t.returns) - 1), "yearly": yearly(t.returns, t.dates), "benchmark_total": float(np.prod(1 + t.against) - 1), "benchmark_yearly": yearly(t.against, t.dates), "benchmark": c.benchmark_name,
-                "from": str(t.dates[0].date()), "to": str(t.dates[-1].date()), "guessed": bool(t.replay and not t.replay.own_dividends), "short_sold": [panel.label(r) for r in t.replay.short_sold] if t.replay else []}
+                "from": str(t.dates[0].date()), "to": str(t.dates[-1].date()), "guessed": bool(t.replay and not t.replay.own_dividends), "unrecorded": unrecorded(c, t), "short_sold": [panel.label(r) for r in t.replay.short_sold] if t.replay else []}
     return a
 
 

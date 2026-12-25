@@ -108,6 +108,25 @@ def from_trades(doc: Portfolio) -> Portfolio:
     return doc
 
 
+def _already_held(doc: Portfolio, trades: list[Trade]) -> list[Trade]:
+    """What a portfolio held that its first trades do not explain, as shares already there when the record opens. Nothing typed in by hand is lost."""
+    explained: dict[str, float] = {}
+    for (ref, _), (n, _paid) in _held(trades)[0].items():
+        explained[ref] = explained.get(ref, 0.0) + n
+    first, out = pd.Timestamp(min(t.date for t in trades)), []
+    for h in doc.holdings:
+        n = h.shares or 0.0
+        used = min(explained.get(h.ref, 0.0), n) if n > 0 else 0.0
+        explained[h.ref] = explained.get(h.ref, 0.0) - used
+        if panel.kind(h.ref) != "asset" or n - used <= 1e-6:
+            continue
+        close = panel.prices([h.ref])[h.ref].dropna()
+        day = max(first, close.index[0])
+        price = float(close.asof(day))
+        out.append(Trade(id=_id("held", h.ref, h.account, n - used), date=day.date(), kind="open", ref=h.ref, shares=n - used, price=price, amount=(n - used) * price, cost=h.cost, account=h.account))
+    return out
+
+
 def add_trades(pid: str, trades: list[Trade]) -> dict[str, Any]:
     """Add trades that are not there yet. Importing the same file twice adds nothing."""
     saved = store.get(pid)
@@ -116,6 +135,8 @@ def add_trades(pid: str, trades: list[Trade]) -> dict[str, Any]:
         raise ValueError("This portfolio is kept by weights. Import the trades as a new one.")
     have = {t.id for t in doc.trades}
     new = [t for t in trades if t.id not in have]
+    if new and not doc.trades:
+        doc.trades = _already_held(doc, new)
     doc.trades = sorted([*doc.trades, *new], key=lambda t: t.date)
     if new:
         doc = from_trades(doc)

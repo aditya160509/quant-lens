@@ -57,6 +57,7 @@ class Trade(_Model):
     amount: float = Field(0, ge=0, le=1e13)
     fee: float = Field(0, ge=0, le=1e9)
     split: float = Field(1, gt=0, le=1000)  # shares today for each share then
+    cost: float | None = Field(None, ge=0, le=1e9)  # paid for each share that was already held when the record opens
     account: str = Field("", max_length=60)
 
 

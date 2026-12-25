@@ -104,4 +104,6 @@ export function TakeOrders({ rows }: { rows: { side: string; name: string; share
   return <span className="pf-take"><button type="button" className="icon-btn" aria-label="Copy orders" title="Copy" onClick={copy}><Copy size={14} /></button><button type="button" className="icon-btn" aria-label="Download orders" title="Download CSV" onClick={() => downloadCsv(rows.map((r) => ({ Side: r.side, Symbol: r.name, Shares: r.shares, "Last price": r.price, Money: r.money })), "orders")}><Download size={14} /></button></span>;
 }
 export const shares = (v: unknown) => (isNum(v) ? v.toLocaleString("en-US", { maximumFractionDigits: Number.isInteger(v) ? 0 : 4 }) : "–");
+/** Cash the trades say nothing about is not in their record. */
+export const Unrecorded = ({ cash }: { cash?: number }) => (cash ? <Say>{`Without the ${dollars(cash)} in cash: the trades do not say when it came.`}</Say> : null);
 export const Say = ({ children }: { children: ReactNode }) => <p className="pf-say">{children}</p>;

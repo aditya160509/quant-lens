@@ -72,8 +72,9 @@ export function useDo() {
       toast((t) => <span className="pf-toast">{name} deleted<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void wrap(call("POST", `/portfolios/${id}/restore`)).then(() => setActive(id)); }}>Undo</button></span>, { duration: 8000 });
     },
     trades: async (id: string, trades: Trade[]) => {
-      const got = await wrap(call<{ added: number; known: number }>("POST", `/portfolios/${id}/trades`, { trades })), n = (k: number) => `${k} trade${k === 1 ? "" : "s"}`;
-      if (got) toast.success(!got.added ? "Nothing new. These trades were there already." : `${n(got.added)} added${got.known ? `. ${n(got.known)} ${got.known === 1 ? "was" : "were"} there already` : ""}`);
+      const was = await wrap(call<Saved>("GET", `/portfolios/${id}`)), got = was && await wrap(call<{ added: number; known: number }>("POST", `/portfolios/${id}/trades`, { trades })), n = (k: number) => `${k} trade${k === 1 ? "" : "s"}`;
+      if (got && !got.added) toast("Nothing new. These trades were there already.");
+      else if (got) toast((t) => <span className="pf-toast">{`${n(got.added)} added${got.known ? `, ${got.known} there already` : ""}`}<button type="button" className="btn sm" onClick={() => { toast.dismiss(t.id); void save(id, was, undefined, "Undone"); }}>Undo</button></span>, { duration: 8000 });
       return got;
     },
     targets: async (id: string, targets: Record<string, number>, cash: number | undefined, orders?: () => void) => {

@@ -26,7 +26,7 @@ from .base import (
     lines,
     out,
 )
-from .track import PERIODS, first_day, own_rate, track, yearly
+from .track import PERIODS, first_day, own_rate, track, unrecorded, yearly
 
 INPUTS["overview"] = (inp("Portfolio", "portfolio_id", "Portfolio", ""),)
 VISIT = 6 * 3600
@@ -41,7 +41,7 @@ def value(c: Ctx, o: dict) -> Answer:
     a = Answer()
     a.tables["value_line"] = lines(t.dates, 800, value=t.value, benchmark=same)
     a.detail = {"own": t.own, "gain": float(t.value[-1] - t.flows.sum()), "apart": float(t.value[-1] - same[-1]), "benchmark": c.benchmark_name, "return": float(np.prod(1 + t.returns) - 1), "yearly": yearly(t.returns, t.dates), "own_rate": own_rate(t) if t.own else None,
-                "fall": _fall(t.returns), "from": str(t.dates[0].date())}
+                "fall": _fall(t.returns), "from": str(t.dates[0].date()), "unrecorded": unrecorded(c, t)}
     return a
 
 
@@ -207,21 +207,19 @@ def changes(c: Ctx, o: dict) -> Answer:
     n = {"day": 1, "week": 5, "month": 21}.get(o["since"], 1)
     edits: list[str] = []
     if o["since"] == "visit":
-        if seen:
-            n = max(int((b.dates > pd.Timestamp(seen["day"])).sum()), 0)
-            now = dict(zip(b.refs, c.w))
-            for r in sorted({*now, *seen["weights"]}, key=lambda r: -abs(now.get(r, 0) - seen["weights"].get(r, 0))):
-                a_, z = seen["weights"].get(r, 0.0), now.get(r, 0.0)
-                if abs(z - a_) > 0.01:
-                    edits.append(f"{panel.label(r)} from {a_:.0%} to {z:.0%}")
-        else:
-            n = 0
+        n = max(int((b.dates > pd.Timestamp(seen["day"])).sum()), 0) if seen else 0
     r = np.nan_to_num(b.returns[len(b.returns) - n :]) if n else np.zeros((1, len(b.refs)))
     move = np.prod(1 + r, axis=0) - 1
     now = c.w * b.value
     money = now - now / (1 + move)
     idle = np.prod(1 + b.cash[len(b.cash) - n :]) - 1 if n else 0.0
     bench = float(np.prod(1 + b.benchmark[len(b.benchmark) - n :]) - 1) if n else 0.0
+    if o["since"] == "visit" and seen:  # what the market made of the weights seen then; the rest of the change is the reader's
+        then = {r: x * (1 + dict(zip(b.refs, move)).get(r, 0.0)) for r, x in seen["weights"].items()}
+        whole = sum(then.values()) + (1 - sum(seen["weights"].values())) * (1 + idle)
+        have = dict(zip(b.refs, c.w))
+        apart = {r: (then.get(r, 0.0) / whole, have.get(r, 0.0)) for r in {*then, *have}}
+        edits = [f"{panel.label(r)} from {a_:.0%} to {z:.0%}" for r, (a_, z) in sorted(apart.items(), key=lambda x: -abs(x[1][1] - x[1][0])) if abs(z - a_) > 0.01]
     earned = float(money.sum() + b.cash_weight * b.value * idle / (1 + idle))
     a = Answer()
     a.tables["changes"] = sorted(({"name": x, "money": m, "move": v} for x, m, v in zip(b.names, money, move)), key=lambda q: -abs(q["money"]))

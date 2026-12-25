@@ -106,6 +106,12 @@ def _as_held(c: Ctx) -> Track:
     return Track(dates, value, returns, np.zeros(len(dates)), base, profit, held, b.refs, b.names, b.groups, bench, cash).since(0)
 
 
+def unrecorded(c: Ctx, t: Track) -> float:
+    """Cash held today that the trades say nothing about, so the record is worth that much less than the portfolio."""
+    cash = c.book.doc.cash
+    return float(cash) if t.replay and not t.replay.own_cash and abs(cash) > 0.005 * c.book.value else 0.0
+
+
 def added(t: Track) -> np.ndarray:
     """What each holding added to the return of the whole stretch. With what cash and fees did, the parts add up to it exactly."""
     before = np.r_[1.0, np.cumprod(1 + t.returns)[:-1]]

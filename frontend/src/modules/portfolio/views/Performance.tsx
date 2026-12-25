@@ -7,11 +7,11 @@ import { DatePick } from "@/kit/DatePick";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { usePanel } from "../api";
 import { metaOf, useOptions } from "../card";
-import { Card, day, dollars, f2, found, gained, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, tone, type Row } from "./parts";
+import { Card, day, dollars, f2, found, gained, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, tone, Unrecorded, type Row } from "./parts";
 
 const TWO = (name: string) => [{ key: "portfolio", label: "Portfolio", color: "var(--s1)", width: 2 }, { key: "benchmark", label: name, color: "var(--text-3)" }];
 
-type Earned = { own: boolean; gain: number; paid: number; same_gain: number; own_rate: number | null; same_rate: number | null; total: number; yearly: number | null; benchmark_total: number; benchmark_yearly: number | null; benchmark: string; from: string; to: string; guessed: boolean; short_sold: string[] };
+type Earned = { own: boolean; gain: number; paid: number; same_gain: number; own_rate: number | null; same_rate: number | null; total: number; yearly: number | null; benchmark_total: number; benchmark_yearly: number | null; benchmark: string; from: string; to: string; guessed: boolean; short_sold: string[]; unrecorded?: number };
 /** The three returns, each beside what the benchmark did with the same money on the same days. */
 export function EarnedView({ rows, result }: ViewProps) {
   const d = found<Earned>(result, "earned"), open = usePanel((s) => s.open), id = metaOf(result).portfolio.id;
@@ -22,6 +22,7 @@ export function EarnedView({ rows, result }: ViewProps) {
       <tr><th scope="row">{d.yearly === null ? "Return of the holdings" : "Return a year of the holdings"}</th><td>{signed(d.yearly ?? d.total, 1)}</td><td>{signed(d.benchmark_yearly ?? d.benchmark_total, 1)}</td></tr>
     </tbody></table>
     <TimeSeries data={rows} height={350} format={dollars} directLabels series={[{ key: "value", label: "Portfolio", color: "var(--s1)", width: 2 }, { key: "benchmark", label: d.benchmark, color: "var(--text-3)" }, ...(d.own ? [{ key: "paid", label: "Paid in", color: "var(--text-4)", kind: "step" as const, dash: true }] : [])]} />
+    <Unrecorded cash={d.unrecorded} />
     {d.own ? d.short_sold.length ? <Say>{`More ${d.short_sold.join(", ")} was sold than bought. Some trades are missing.`}</Say> : null
       : <div className="pf-none"><Say>Today&apos;s shares, as if always held.</Say><button type="button" className="btn sm" onClick={() => open({ kind: "import", into: id })}>Add your trades</button></div>}
   </> : null}</Card>;

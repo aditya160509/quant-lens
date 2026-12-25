@@ -117,6 +117,14 @@ def test_overview_says_what_to_do_and_what_changed(client):
     assert sum(r["value"] for r in held) == pytest.approx(next(s["value"] for s in got["summary_cards"] if s["key"] == "value"))
     assert sum(r["risk"] for r in held) == pytest.approx(1)
     assert any("YOUNG has prices from" in n for n in got["meta"]["research_caveats"])
+    # weights the market moved since the last visit are not the reader's doing; a change of shares is
+    b = panel.book(p["id"])
+    before = b.weights * b.value / np.prod(1 + b.returns[-400:], axis=0)
+    store.kv(f"seen:{p['id']}", {"day": str(b.dates[-401].date()), "weights": dict(zip(b.refs, (before / (before.sum() + 1000 / np.prod(1 + b.cash[-400:]))).tolist()))})
+    ask = lambda: client.post(f"{BASE}/ask/changes", json={"page": "overview", "payload": {"portfolio_id": p["id"]}, "options": {"since": "visit"}}).json()["detail"]["changes"]["edits"]
+    assert ask() == []
+    client.put(f"{BASE}/portfolios/{p['id']}", json=p | {"holdings": [h | {"shares": h["shares"] * (2 if h["ref"] == "BBB" else 1)} for h in p["holdings"]]})
+    assert ask()[0].startswith("BBB from")
 
 
 def test_an_account_can_be_looked_at_alone(client):
@@ -251,6 +259,21 @@ def test_import_trades_twice_adds_nothing_and_edits_join_the_record(client):
     assert d["gain"] == pytest.approx(sum(r["money"] for r in result["tables"]["added"]), rel=1e-6)
     assert sum(r["added"] for r in result["tables"]["added"]) == pytest.approx(d["total"], rel=1e-9)
     assert sum(r["money"] for r in result["tables"]["sources"]) == pytest.approx(d["gain"], rel=1e-6)
+
+
+def test_trades_added_to_a_typed_portfolio_lose_nothing_it_held(client):
+    p = _make(client)  # AAA 10 at 300, BBB 8, YOUNG 5, AGG 40
+    close = panel.prices(["AAA"])["AAA"]
+    seen = client.post(f"{BASE}/import/text", json={"text": f"Date,Action,Symbol,Quantity,Price\n2021-03-04,Buy,AAA,4,{close['2021-03-04']:.4f}\n"}).json()
+    got = client.post(f"{BASE}/portfolios/{p['id']}/trades", json={"trades": seen["rows"]}).json()
+    held = {h["ref"]: h for h in got["portfolio"]["holdings"]}
+    assert {r: h["shares"] for r, h in held.items()} == pytest.approx({"AAA": 10, "BBB": 8, "YOUNG": 5, "AGG": 40})
+    assert held["AAA"]["cost"] == pytest.approx((6 * 300 + 4 * close["2021-03-04"]) / 10, abs=0.01)
+    assert (got["added"], got["portfolio"]["cash"]) == (1, 1000)
+    assert client.post(f"{BASE}/portfolios/{p['id']}/trades", json={"trades": seen["rows"]}).json()["added"] == 0
+    r = pages.run("performance", {"portfolio_id": p["id"]})
+    assert r["meta"]["detail"]["earned"]["unrecorded"] == 1000  # the trades do not say when the cash came
+    assert r["meta"]["portfolio"]["value"] == pytest.approx(r["tables"]["earned"][-1]["value"] + 1000, rel=1e-6)
 
 
 def test_attribution_adds_up_and_a_group_on_one_side_has_no_pick(client):
