@@ -369,6 +369,14 @@ def _cells_main(job: dict, sources: dict, builtins: dict, guarded_import, pyrunn
     if job.get("tables") is not None:
         namespace.update(tables={k: pd.DataFrame(v) for k, v in job["tables"].items()}, pd=pd, np=np)
     real_stdout = sys.stdout
+    if job.get("chart"):  # a script for the chart: its words come from the chart's kit, and what it drew goes out after it ran
+        spec = importlib.util.spec_from_file_location("kit", job["chart"]["kit"])
+        kit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(kit)
+        sheet = kit.fill_in(namespace, job["chart"])
+        _run_parts(job, sources, namespace, plots, pyrunner, real_stdout)
+        real_stdout.write(json.dumps(kit.answer(sheet)) + "\n")
+        return
     if job.get("kernel"):  # stay alive: each stdin line runs some cells in the same namespace, then prints {"done": true}
         for raw in sys.stdin:
             req = json.loads(raw)

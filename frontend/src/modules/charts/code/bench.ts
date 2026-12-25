@@ -3,7 +3,7 @@ import { runJob } from "@/pine/client";
 import { about, forScripts, getBars } from "../api";
 import { parse } from "../bricks";
 import { desk } from "../desk";
-import { answers, fetches } from "../engine";
+import { answers, fetches, runPython } from "../engine";
 import { ours } from "../provider";
 import { onChart } from "../scripts";
 
@@ -20,7 +20,7 @@ export async function job(source: string, on?: string, at?: { symbol?: string; t
 }
 /** The answer the chart holds for a script, or a run of its own when it is not on the chart. */
 export const held = (on?: string): Answer | null => (on ? answers.get(on)?.answer ?? null : null);
-export const run = (j: Job) => runJob(j, fetches);
+export const run = (j: Job, lang?: "python") => (lang ? runPython(j) : runJob(j, fetches));
 
 export type Goal = "net" | "factor" | "sharpe" | "sortino" | "share" | "drawdown" | "average" | "return_dd";
 export const GOALS: [Goal, string][] = [["net", "Net profit"], ["return_dd", "Profit over drawdown"], ["sharpe", "Sharpe"], ["sortino", "Sortino"], ["factor", "Profit factor"], ["share", "Winning trades"], ["average", "Average trade"], ["drawdown", "Smallest drawdown"]];
@@ -35,6 +35,6 @@ export async function optimise(source: string, on: string | undefined, ranges: {
 }
 export type Seen = { symbol: string; error?: string; values: Record<string, number | null>; hits: string[]; net?: number; trades?: number };
 /** One script over many symbols: the last value of each line, which of its conditions hold now, and what a strategy made. */
-export async function across(source: string, on: string | undefined, symbols: string[], tf: string, tell: (rows: Seen[]) => void, stop: { on: boolean }) {
-  const rows: Seen[] = []; let i = 0; const lane = async () => { while (i < symbols.length && !stop.on) { const symbol = symbols[i++]!; try { const j = await job(source, on, { symbol, tf }), a = await run(j); if (a.ok === true) { const n = j.bars.length - 1; rows.push({ symbol, values: Object.fromEntries(a.drawn.series.filter((s) => s.points && s.visible !== false && !String(s.title).endsWith(" joined")).map((s) => [String(s.title), (s.points as { value: number | null }[])[n]?.value ?? null])), hits: a.offers.filter((o) => o.hits.includes(n)).map((o) => o.title), net: a.report ? a.report.all.netShare + a.report.open / a.report.capital : undefined, trades: a.report?.all.trades }); } else rows.push({ symbol, error: a.ok === false ? a.error?.message : "", values: {}, hits: [] }); } catch (e) { rows.push({ symbol, error: (e as Error).message, values: {}, hits: [] }); } tell([...rows]); } }; await Promise.all([lane(), lane(), lane()]);
+export async function across(source: string, on: string | undefined, symbols: string[], tf: string, tell: (rows: Seen[]) => void, stop: { on: boolean }, lang?: "python") {
+  const rows: Seen[] = []; let i = 0; const lane = async () => { while (i < symbols.length && !stop.on) { const symbol = symbols[i++]!; try { const j = await job(source, on, { symbol, tf }), a = await run(j, lang); if (a.ok === true) { const n = j.bars.length - 1; rows.push({ symbol, values: Object.fromEntries(a.drawn.series.filter((s) => s.points && s.visible !== false && !String(s.title).endsWith(" joined")).map((s) => [String(s.title), (s.points as { value: number | null }[])[n]?.value ?? null])), hits: a.offers.filter((o) => o.hits.includes(n)).map((o) => o.title), net: a.report ? a.report.all.netShare + a.report.open / a.report.capital : undefined, trades: a.report?.all.trades }); } else rows.push({ symbol, error: a.ok === false ? a.error?.message : "", values: {}, hits: [] }); } catch (e) { rows.push({ symbol, error: (e as Error).message, values: {}, hits: [] }); } tell([...rows]); } }; await Promise.all([lane(), lane(), lane()]);
 }

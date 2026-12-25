@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from app.services.charts import alerts, bars, facts, keep, names, yahoo
+from app.services.charts import alerts, bars, facts, keep, names, python, yahoo
 
 router = APIRouter(prefix="/charts/v1", tags=["charts"])
 
@@ -109,6 +109,28 @@ async def figure(symbol: str = Query(max_length=60), what: str = Query(max_lengt
 @router.get("/figures")
 def figures() -> dict[str, Any]:
     return {"figures": facts.COMPANY | facts.RATIOS}
+
+
+class Script(BaseModel):
+    source: str = Field(max_length=200_000)
+    symbol: str = Field(max_length=120)
+    tf: str = Field("D", max_length=8)
+    session: str = Field("regular", pattern="^(regular|extended|all)$")
+    adjusted: bool = True
+    inputs: dict[str, bool | int | float | str] = Field(default_factory=dict)
+    limit: int = Field(5000, ge=2, le=20_000)
+    end: int | None = None
+
+
+@router.post("/python")
+async def python_script(body: Script) -> dict[str, Any]:
+    """Runs a Python script on a symbol's bars and says what it drew."""
+    return await _do(python.run, body.source, body.symbol, body.tf, body.session, body.adjusted, body.inputs, body.limit, body.end)
+
+
+@router.post("/python/check")
+def python_check(body: Script) -> dict[str, Any]:
+    return python.wrong(body.source) or {"ok": True}
 
 
 # --- what is saved ------------------------------------------------------------
