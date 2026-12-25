@@ -63,7 +63,7 @@ One search everywhere, at the level of TradingView's. It replaces the current we
 | Factors | Done | Removed; rebuild | `../reviews/product/FACTORS_V2_PRODUCT_REVIEW.md` |
 | Volatility | Done | Removed; rebuild | `../reviews/product/VOLATILITY_V2_PRODUCT_REVIEW.md` |
 | PCA | Done | Removed; rebuild | `../reviews/product/PCA_V2_PRODUCT_REVIEW.md` |
-| Portfolio | Done | Removed; rebuild | `../reviews/product/PORTFOLIO_V2_PRODUCT_REVIEW.md` |
+| Portfolio | Rebuilt | Done, 2026-12-25 | [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md) |
 | Studio | Working | Working | `../reviews/product/STUDIO_V2_PRODUCT_REVIEW.md` |
 | Chart | On legacy data files | Working; moving into Studio | Part of the Studio review |
 | Widget workspace | None | Removed with Sovereign | Plan missing |
@@ -74,7 +74,7 @@ One search everywhere, at the level of TradingView's. It replaces the current we
 - Build only with data we have. Print data limits on results.
 - Open source first. Check licence, maintenance and bundle size, then adopt. Hand-write only what is our product.
 - Each module moves to `LabConfig` and the shared kit. No new per-module primitives.
-- Old v2 frontends were removed on 2026-11-06 (tag `pre-v2-frontend-removal`). Screener, Factors, PCA, Volatility and Portfolio have backends but no UI until rebuilt.
+- Old v2 frontends were removed on 2026-11-06 (tag `pre-v2-frontend-removal`). Screener, Factors, PCA and Volatility have backends but no UI until rebuilt.
 - Commit and push to `main` after each verified step.
 
 ## 4. Quality bar and research
@@ -323,6 +323,8 @@ Build list (removed 2026-11-24): 8 batches, 71 items. Batches 1 and 2 are the 33
 - **Shares with Portfolio:** HRP (PCA Later, via skfolio) is one spike for both modules.
 
 ### Step 6: Portfolio
+
+**Done 2026-12-25.** What was built, what was dropped and why is in [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md). The table below is the first plan, kept as history.
 
 Spec: `../reviews/product/PORTFOLIO_V2_PRODUCT_REVIEW.md` (written 2026-11-09); 13 engines become fewer pages. Lead with F08 contagion, F04 reverse stress and F02 honest backtest.
 

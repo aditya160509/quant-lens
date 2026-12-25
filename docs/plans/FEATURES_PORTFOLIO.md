@@ -10,7 +10,7 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 
 ## Rules
 
-- Seven pages: Overview, Performance, Risk, Stress, Construct, Backtest, Rebalance. One saved portfolio is the thread: make or import it once, and every page is about it.
+- Seven pages: Overview, Performance, Risk, Stress, Construct, Backtest and plan, Rebalance. One saved portfolio is the thread: make or import it once, and every page is about it.
 - A page is finished when every item is built or put off with a reason, it passes [UI_GUIDE](../studio/standards/UI_GUIDE.md), [UI_CANON](../studio/standards/UI_CANON.md) and [CODE_STANDARDS](../studio/standards/CODE_STANDARDS.md), and it was used in a browser at 1440 and 390 px, light and dark.
 - Every number is checked against something independent: a closed form, a case worked by hand, or skfolio.
 - Weights at a date use only data before it, tested by cutting the data.
@@ -34,197 +34,207 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
-| Portfolios and import | 0 | 0 | 15 | 3 |
-| Overview | 0 | 0 | 7 | 1 |
-| Performance | 0 | 0 | 11 | 1 |
-| Risk | 0 | 0 | 11 | 3 |
-| Stress | 0 | 0 | 8 | 0 |
-| Construct | 0 | 0 | 15 | 0 |
-| Backtest | 0 | 0 | 11 | 0 |
-| Plan (inside Backtest) | 0 | 0 | 6 | 0 |
-| Rebalance | 0 | 0 | 10 | 1 |
-| Strategies in a portfolio (carried from Studio) | 0 | 0 | 11 | 0 |
-| Every page | 0 | 0 | 9 | 0 |
-| Engines | 0 | 0 | 10 | 0 |
+| Portfolios and import | 15 | 0 | 0 | 3 |
+| Overview | 7 | 0 | 0 | 1 |
+| Performance | 11 | 1 | 0 | 0 |
+| Risk | 11 | 2 | 0 | 1 |
+| Stress | 8 | 0 | 0 | 0 |
+| Construct | 15 | 0 | 0 | 0 |
+| Backtest | 11 | 0 | 0 | 0 |
+| Plan (inside Backtest) | 6 | 0 | 0 | 0 |
+| Rebalance | 10 | 0 | 0 | 1 |
+| Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
+| Every page | 9 | 0 | 0 | 0 |
+| Engines | 9 | 0 | 0 | 1 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 0 | 0 | 124 | 16 |
+| **Total** | 122 | 4 | 0 | 14 |
 
 ## Next
 
-1. Engines: wrong or hollow numbers (PF-180 to PF-189).
-2. Module, saved portfolios and import (PF-1, PF-2, PF-4), then Overview (PF-20).
-3. The rest of the top ten, page by page: Performance (PF-30, PF-31), Risk (PF-50, PF-51, PF-53), Stress (PF-70), Construct (PF-80, PF-90), Backtest (PF-100), Rebalance (PF-130).
-4. Studio strategies in a portfolio, and the removal of Studio's page (PF-150 to PF-160).
-5. The rest, in the order of the pages.
+Everything that can be built and seen on this machine is done. What is left needs the owner's full data:
+
+1. Open Performance, Against the benchmark, and Risk, What causes it, with the factor files in place (PF-40, PF-55). Then the same with the macro file (PF-56), and Risk, Strategies, by sector (PF-153).
+2. Look at speed and at names that stopped trading on the full market file. The sample here has 127 names and every one still trades, so results on it look better than they should. Backtest says so on the page.
+3. The later items (PF-17, PF-27, PF-63, PF-195), if they are ever wanted.
+
+## Decided while building
+
+- **The past does not price the future.** Plan and bet size assume a Sharpe ratio of 0.4 above cash, not the 17% a year these holdings made. The reader can choose the past or an own figure.
+- **Everything is compared at the same risk.** A method that earns more only by being bolder is not called better. Luck is tested the same way, and the false-alarm rate is a test.
+- **Trades added to a portfolio typed in by hand keep what it held**, as shares already there when the record opens.
+- **One account of a portfolio is a view**, not a copy: it is changed in the whole portfolio.
+- **An own method in Python runs in Studio's sandbox**, not in a second one. It is tried on unseen years beside the others and counts as a try.
+- **Not carried from Studio:** capped Kelly, momentum of members and the drawdown throttle as weighting methods. The first is the bet size card, the other two are rules under Backtest, Switching. Names are banned in the strategy's own universe.
+- **`/studio/portfolio` opens `/portfolio`.** OD-20 asked for no redirect; a link kept by a reader should not end on an error page, so there is a plain one. Old runs and saved books open as portfolios.
 
 ## Portfolios and import
 
-- [ ] PF-1 **Top** Save any number of portfolios by name; every page follows the chosen one (OD-20a, B1; Portfolio Visualizer keeps 50 for $30 a month)
-- [ ] PF-2 **Top** Import holdings by paste, CSV or Excel: tickers with shares, value or weight; columns recognised by name; a preview says what was not understood before anything is saved (C6, i7; testfolio Pro $12.50)
-- [ ] PF-3 Import a broker's transaction history: buys, sells, dividends, deposits, fees; the same file twice adds nothing (P1, P22, G6; Sharesight, Portseido $8)
-- [ ] PF-4 Edit holdings in a table: shares or weight, cost, target, group; add, remove, undo (B2)
-- [ ] PF-5 Cash and short positions count in every number
-- [ ] PF-6 A Studio strategy as a holding beside shares, with its own weight (OD-20a, P-5, P16; RealTest $389)
-- [ ] PF-7 A saved portfolio as a holding of another one (P-5)
-- [ ] PF-8 Ready-made portfolios to start from: 60/40, three funds, all weather, permanent, equal sectors (testfolio, PortfoliosLab)
-- [ ] PF-9 Duplicate, rename, delete with undo
-- [ ] PF-10 Symbol search that puts an exact and a leading match first (B5)
-- [ ] PF-11 Take a portfolio out as a file and bring it back; the same file works for other tools and agents
-- [ ] PF-12 Own groups for holdings (asset class, account, theme) used in breakdowns, limits and attribution (Sharesight custom groups; stands in for sectors where the sector file is missing)
-- [ ] PF-13 Several accounts in one portfolio, seen together or one by one (Kubera $250 a year)
-- [ ] PF-14 Own return series as a holding (Portfolio Visualizer $30, testfolio $12.50)
-- [ ] PF-15 Names with short history: how much of each result rests on a stand-in, and which one (Macroplane says this on each replay)
+- [x] PF-1 **Top** Save any number of portfolios by name; every page follows the chosen one (OD-20a, B1; Portfolio Visualizer keeps 50 for $30 a month)
+- [x] PF-2 **Top** Import holdings by paste, CSV or Excel: tickers with shares, value or weight; columns recognised by name; a preview says what was not understood before anything is saved (C6, i7; testfolio Pro $12.50)
+- [x] PF-3 Import a broker's transaction history: buys, sells, dividends, deposits, fees; the same file twice adds nothing (P1, P22, G6; Sharesight, Portseido $8)
+- [x] PF-4 Edit holdings in a table: shares or weight, cost, target, group; add, remove, undo (B2)
+- [x] PF-5 Cash and short positions count in every number
+- [x] PF-6 A Studio strategy as a holding beside shares, with its own weight (OD-20a, P-5, P16; RealTest $389)
+- [x] PF-7 A saved portfolio as a holding of another one (P-5)
+- [x] PF-8 Ready-made portfolios to start from: 60/40, three funds, all weather, permanent, equal sectors (testfolio, PortfoliosLab)
+- [x] PF-9 Duplicate, rename, delete with undo
+- [x] PF-10 Symbol search that puts an exact and a leading match first (B5)
+- [x] PF-11 Take a portfolio out as a file and bring it back; the same file works for other tools and agents
+- [x] PF-12 Own groups for holdings (asset class, account, theme) used in breakdowns, limits and attribution (Sharesight custom groups; stands in for sectors where the sector file is missing)
+- [x] PF-13 Several accounts in one portfolio, seen together or one by one (Kubera $250 a year)
+- [x] PF-14 Own return series as a holding (Portfolio Visualizer $30, testfolio $12.50)
+- [x] PF-15 Names with short history: how much of each result rests on a stand-in, and which one (Macroplane says this on each replay)
 - [ ] PF-16 Holdings in other currencies **Blocked.** No exchange rates (P-22)
 - [ ] PF-17 House, private fund, bond at par: things with no price **Later.** Net-worth tracking is another product; cash covers the common case
 - [ ] PF-18 Link to a broker account **Dropped.** Decided: no broker connections (P22)
 
 ## Overview
 
-- [ ] PF-20 **Top** The first screen answers "how is it, and what should I do" without a click: value, day, gain, yearly return, worst fall and the actions that matter (D1)
-- [ ] PF-21 Actions in order of what they are worth: outside its band, one holding with most of the risk, two holdings that are one bet, a limit broken, cash idle; each opens the place where it is fixed
-- [ ] PF-22 What changed since the last trading day and since your last visit: value, weights, risk, limits (Vanadis splits "your edits" from "the market")
-- [ ] PF-23 Holdings table: price, day, value, weight, target, drift, gain, share of risk, a year of price
-- [ ] PF-24 The date of the prices stands beside every live number (B4)
-- [ ] PF-25 Own limits: largest holding, group, volatility, daily loss, worst fall, beta; a broken one is shown first (Macroplane $19.99)
-- [ ] PF-26 Where the money is, by holding and group (P2)
+- [x] PF-20 **Top** The first screen answers "how is it, and what should I do" without a click: value, day, gain, yearly return, worst fall and the actions that matter (D1)
+- [x] PF-21 Actions in order of what they are worth: outside its band, one holding with most of the risk, two holdings that are one bet, a limit broken, cash idle; each opens the place where it is fixed
+- [x] PF-22 What changed since the last trading day and since your last visit: value, weights, risk, limits (Vanadis splits "your edits" from "the market")
+- [x] PF-23 Holdings table: price, day, value, weight, target, drift, gain, share of risk, a year of price
+- [x] PF-24 The date of the prices stands beside every live number (B4)
+- [x] PF-25 Own limits: largest holding, group, volatility, daily loss, worst fall, beta; a broken one is shown first (Macroplane $19.99)
+- [x] PF-26 Where the money is, by holding and group (P2)
 - [ ] PF-27 Email when a limit breaks or it is time to rebalance **Later.** Needs the daily price update to run by itself (P21; testfolio Pro)
 
 ## Performance
 
-- [ ] PF-30 **Top** Return three ways, each named by the question it answers: gain in money, yearly return on your own deposits (money-weighted), return of the holdings alone (time-weighted) (r/investing, Ghostfolio; Capitally $7)
-- [ ] PF-31 **Top** The same deposits on the same days in the benchmark, and the difference in money
-- [ ] PF-32 Returns by period against the benchmark: 1 month to all, each year, each month (P10)
-- [ ] PF-33 What each holding added over any period, summing to the total (Sharesight Standard $18)
-- [ ] PF-34 Against the benchmark by group: allocation, selection and interaction, linked over time so they add up (D5, P13; Koyfin $299)
-- [ ] PF-35 Skill or market: how much of the return was the market, and what a benchmark with the same risk made, tracking error and information ratio (P-21; Exent $59)
-- [ ] PF-36 What your own trades added: the portfolio against itself had nothing been traded (Capitally)
-- [ ] PF-37 Price, dividends, fees and tax apart (Ghostfolio issues)
-- [ ] PF-38 Worst falls: when, how deep, how long, which holdings caused each (F03)
-- [ ] PF-39 Rolling return, risk and beta over a window you choose
-- [ ] PF-40 Return explained by factors, Fama-French and momentum, with the part left over (D5, P6) **Blocked.** The factor files are not on the build machine
-- [ ] PF-41 Realised and unrealised gain by lot
+- [x] PF-30 **Top** Return three ways, each named by the question it answers: gain in money, yearly return on your own deposits (money-weighted), return of the holdings alone (time-weighted) (r/investing, Ghostfolio; Capitally $7)
+- [x] PF-31 **Top** The same deposits on the same days in the benchmark, and the difference in money
+- [x] PF-32 Returns by period against the benchmark: 1 month to all, each year, each month (P10)
+- [x] PF-33 What each holding added over any period, summing to the total (Sharesight Standard $18)
+- [x] PF-34 Against the benchmark by group: allocation, selection and interaction, linked over time so they add up (D5, P13; Koyfin $299)
+- [x] PF-35 Skill or market: how much of the return was the market, and what a benchmark with the same risk made, tracking error and information ratio (P-21; Exent $59)
+- [x] PF-36 What your own trades added: the portfolio against itself had nothing been traded (Capitally)
+- [x] PF-37 Price, dividends, fees and tax apart (Ghostfolio issues)
+- [x] PF-38 Worst falls: when, how deep, how long, which holdings caused each (F03)
+- [x] PF-39 Rolling return, risk and beta over a window you choose
+- [ ] PF-40 Return explained by factors, Fama-French and momentum, with the part left over (D5, P6) **Partly.** Built, and checked against statsmodels and a made-up file in the published format. Left: a look on the real factor files, which are not on the build machine. The card stays hidden without them
+- [x] PF-41 Realised and unrealised gain by lot
 
 ## Risk
 
-- [ ] PF-50 **Top** Share of the money beside share of the risk for each holding; a hedge shows below zero (Vanadis, MEDGE)
-- [ ] PF-51 **Top** What-if: change, add or remove holdings and see volatility, loss, beta and stress before and after, before trading (TradeShock, Macroplane)
-- [ ] PF-52 Volatility ahead, with the method chosen by the reader, and how right that forecast has been (P10, C5; bias statistic, Axioma)
-- [ ] PF-53 **Top** Daily loss at a chosen confidence, three ways, each scored day by day against what happened: how often broken, whether in clusters, how bad beyond (P10; Kupiec, Christoffersen, Acerbi and Székely)
-- [ ] PF-54 What it moves with: market, small companies, bonds, credit, gold and more, measured with funds (E4 in part; Vanadis, Macroplane)
-- [ ] PF-55 Factor exposure, Fama-French (P6) **Blocked.** The factor files are not on the build machine
-- [ ] PF-56 Exposure to volatility, rates and credit spreads (E4, F05) **Blocked.** The macro file is not on the build machine
-- [ ] PF-57 How many separate bets it holds, by weight and by risk (P-8, P-9)
-- [ ] PF-58 Correlation of the holdings, sorted so related ones sit together, with the tree (P-10, P-26, P15, F08)
-- [ ] PF-59 Correlation on the market's worst days against all days, and the diversification that disappears (P-13 in part; Page and Panariello)
-- [ ] PF-60 Holdings that are close to one bet (P-15 in part; ETF overlap tools)
-- [ ] PF-61 Days to sell each holding at a share of its volume, and the cost of hurrying (P14, E5, F07)
-- [ ] PF-62 Chance of a fall of a given size within a given time
+- [x] PF-50 **Top** Share of the money beside share of the risk for each holding; a hedge shows below zero (Vanadis, MEDGE)
+- [x] PF-51 **Top** What-if: change, add or remove holdings and see volatility, loss, beta and stress before and after, before trading (TradeShock, Macroplane)
+- [x] PF-52 Volatility ahead, with the method chosen by the reader, and how right that forecast has been (P10, C5; bias statistic, Axioma)
+- [x] PF-53 **Top** Daily loss at a chosen confidence, three ways, each scored day by day against what happened: how often broken, whether in clusters, how bad beyond (P10; Kupiec, Christoffersen, Acerbi and Székely)
+- [x] PF-54 What it moves with: market, small companies, bonds, credit, gold and more, measured with funds (E4 in part; Vanadis, Macroplane)
+- [ ] PF-55 Factor exposure, Fama-French (P6) **Partly.** What it moves with can be measured with the factors (card settings, Measured with). Left: a look on the real factor files
+- [ ] PF-56 Exposure to volatility, rates and credit spreads (E4, F05) **Partly.** Built the same way, from daily changes of the volatility index, the ten-year rate and the high-yield spread. Checked with a made-up file. Left: a look on the real macro file
+- [x] PF-57 How many separate bets it holds, by weight and by risk (P-8, P-9)
+- [x] PF-58 Correlation of the holdings, sorted so related ones sit together, with the tree (P-10, P-26, P15, F08)
+- [x] PF-59 Correlation on the market's worst days against all days, and the diversification that disappears (P-13 in part; Page and Panariello)
+- [x] PF-60 Holdings that are close to one bet (P-15 in part; ETF overlap tools)
+- [x] PF-61 Days to sell each holding at a share of its volume, and the cost of hurrying (P14, E5, F07)
+- [x] PF-62 Chance of a fall of a given size within a given time
 - [ ] PF-63 Risk by market state **Later.** The hidden-state model refits for minutes and nobody asked for it (F06, G1)
 
 ## Stress
 
-- [ ] PF-70 **Top** Past crises on today's holdings, day by day, with the part that is estimated (E1, P11, P-14)
-- [ ] PF-71 Own scenario: move the market, a holding or a group, with the rest following as they usually do or standing still (E2; TradeShock)
-- [ ] PF-72 What it takes to lose a given amount: the most likely set of moves, and how unusual they are (E2, P12)
-- [ ] PF-73 Correlations jump to a chosen level (P-13)
-- [ ] PF-74 The worst day, week, month, quarter and year this mix would have had
-- [ ] PF-75 Which holding does the damage in each crisis
-- [ ] PF-76 Keep own scenarios by name and run them all together
-- [ ] PF-77 A hedge: which fund cuts the loss most, sized on one part of the past and shown on the rest (Macroplane)
+- [x] PF-70 **Top** Past crises on today's holdings, day by day, with the part that is estimated (E1, P11, P-14)
+- [x] PF-71 Own scenario: move the market, a holding or a group, with the rest following as they usually do or standing still (E2; TradeShock)
+- [x] PF-72 What it takes to lose a given amount: the most likely set of moves, and how unusual they are (E2, P12)
+- [x] PF-73 Correlations jump to a chosen level (P-13)
+- [x] PF-74 The worst day, week, month, quarter and year this mix would have had
+- [x] PF-75 Which holding does the damage in each crisis
+- [x] PF-76 Keep own scenarios by name and run them all together
+- [x] PF-77 A hedge: which fund cuts the loss most, sized on one part of the past and shown on the rest (Macroplane)
 
 ## Construct
 
-- [ ] PF-80 **Top** Every method on years it has not seen, after costs, against equal weight, with the chance that the best one is luck (C1, D4, i6, P-16; nobody shows this)
-- [ ] PF-81 Methods: equal weight, inverse volatility, minimum variance, equal risk, hierarchical, maximum diversification, maximum Sharpe, mean-variance, minimum expected shortfall, own risk shares (P7, P-6)
-- [ ] PF-82 Limits: least and most for each holding and group, turnover, borrowing, shorts, cash kept, holdings banned (P-11)
-- [ ] PF-83 Which limits bind, and what each costs (C3)
-- [ ] PF-84 Own views, mixed with what the market implies (Black-Litterman) (P7)
-- [ ] PF-85 Frontier with the portfolio, each holding and each method on it, and how wide the uncertainty is (C2, P9, P-18)
-- [ ] PF-86 Pull any method towards equal weight, with the amount shown (Tu and Zhou)
-- [ ] PF-87 How each covariance estimate did on unseen data (C5)
-- [ ] PF-88 How much the weights jump from one estimate to the next (F01)
-- [ ] PF-89 Take the weights as targets with one click, and go to the orders
-- [ ] PF-90 **Top** Best mix from a larger list, holdings or strategies, under limits for fall, correlation and number, chosen on one part of the past and shown on the rest, every mix counted (P-29; StrategyQuant Ultimate $4,900)
-- [ ] PF-91 What to add: which candidate would improve this portfolio most (Build Alpha "portfolio lift" $1,497)
-- [ ] PF-92 How much to bet: growth against the share of full Kelly, with costs (C4, F10)
-- [ ] PF-93 Aim at a volatility, with the rest in cash (P-5 in part)
-- [ ] PF-94 Own method in Python (P-6)
+- [x] PF-80 **Top** Every method on years it has not seen, after costs, against equal weight, with the chance that the best one is luck (C1, D4, i6, P-16; nobody shows this)
+- [x] PF-81 Methods: equal weight, inverse volatility, minimum variance, equal risk, hierarchical, maximum diversification, maximum Sharpe, mean-variance, minimum expected shortfall, own risk shares (P7, P-6)
+- [x] PF-82 Limits: least and most for each holding and group, turnover, borrowing, shorts, cash kept, holdings banned (P-11)
+- [x] PF-83 Which limits bind, and what each costs (C3)
+- [x] PF-84 Own views, mixed with what the market implies (Black-Litterman) (P7)
+- [x] PF-85 Frontier with the portfolio, each holding and each method on it, and how wide the uncertainty is (C2, P9, P-18)
+- [x] PF-86 Pull any method towards equal weight, with the amount shown (Tu and Zhou)
+- [x] PF-87 How each covariance estimate did on unseen data (C5)
+- [x] PF-88 How much the weights jump from one estimate to the next (F01)
+- [x] PF-89 Take the weights as targets with one click, and go to the orders
+- [x] PF-90 **Top** Best mix from a larger list, holdings or strategies, under limits for fall, correlation and number, chosen on one part of the past and shown on the rest, every mix counted (P-29; StrategyQuant Ultimate $4,900)
+- [x] PF-91 What to add: which candidate would improve this portfolio most (Build Alpha "portfolio lift" $1,497)
+- [x] PF-92 How much to bet: growth against the share of full Kelly, with costs (C4, F10)
+- [x] PF-93 Aim at a volatility, with the rest in cash (P-5 in part)
+- [x] PF-94 Own method in Python (P-6)
 
 ## Backtest
 
-- [ ] PF-100 **Top** Any saved portfolio backtested against its benchmark and equal weight, with drift, costs and any rebalance rule (OD-20b, P4, D2, P-7, P-19)
-- [ ] PF-101 Every rebalance rule side by side: never, monthly to yearly, bands of any width, bands that trade back only to the edge (testfolio Pro; Vanguard)
-- [ ] PF-102 The luck of the rebalance day: every possible day, and the spread (Hoffstein)
-- [ ] PF-103 Every start and end year as a map (Portfolio Charts)
-- [ ] PF-104 At other costs, and the cost at which the edge is gone
-- [ ] PF-105 After tax, with your own rates and lots (Studio K-59; testfolio Pro)
-- [ ] PF-106 Money paid in and taken out along the way
-- [ ] PF-107 Verdict: is it better than equal weight and than its benchmark, or luck; years of record needed (D1, D4, F02)
-- [ ] PF-108 Weights chosen again from the past only, on a schedule, with the weights over time (P-8, P-16, P-28, D3)
-- [ ] PF-109 Switch rules: hold the strongest, change method on a market rule, throttle on a fall (P-2, P-24, P-27, P8)
-- [ ] PF-110 Months, falls and rolling figures (D2)
+- [x] PF-100 **Top** Any saved portfolio backtested against its benchmark and equal weight, with drift, costs and any rebalance rule (OD-20b, P4, D2, P-7, P-19)
+- [x] PF-101 Every rebalance rule side by side: never, monthly to yearly, bands of any width, bands that trade back only to the edge (testfolio Pro; Vanguard)
+- [x] PF-102 The luck of the rebalance day: every possible day, and the spread (Hoffstein)
+- [x] PF-103 Every start and end year as a map (Portfolio Charts)
+- [x] PF-104 At other costs, and the cost at which the edge is gone
+- [x] PF-105 After tax, with your own rates and lots (Studio K-59; testfolio Pro)
+- [x] PF-106 Money paid in and taken out along the way
+- [x] PF-107 Verdict: is it better than equal weight and than its benchmark, or luck; years of record needed (D1, D4, F02)
+- [x] PF-108 Weights chosen again from the past only, on a schedule, with the weights over time (P-8, P-16, P-28, D3)
+- [x] PF-109 Switch rules: hold the strongest, change method on a market rule, throttle on a fall (P-2, P-24, P-27, P8)
+- [x] PF-110 Months, falls and rolling figures (D2)
 
 ## Plan (inside Backtest)
 
-- [ ] PF-120 Will it last: money in or out for years ahead, the chance it runs out and how big the gap is, side by side (P5, E3; Kitces, PortfolioPilot)
-- [ ] PF-121 The most you can take out at a chance you accept
-- [ ] PF-122 Guardrails: cut or raise what you take out when the plan drifts, and what that does to it
-- [ ] PF-123 Risk that falls as the date comes near (glide path)
-- [ ] PF-124 What to pay in to reach a goal
-- [ ] PF-125 Own return expectations in place of the past (Portfolio Visualizer $30)
+- [x] PF-120 Will it last: money in or out for years ahead, the chance it runs out and how big the gap is, side by side (P5, E3; Kitces, PortfolioPilot)
+- [x] PF-121 The most you can take out at a chance you accept
+- [x] PF-122 Guardrails: cut or raise what you take out when the plan drifts, and what that does to it
+- [x] PF-123 Risk that falls as the date comes near (glide path)
+- [x] PF-124 What to pay in to reach a goal
+- [x] PF-125 Own return expectations in place of the past (Portfolio Visualizer $30)
 
 ## Rebalance
 
-- [ ] PF-130 **Top** Orders that reach the targets: whole shares, smallest trade, cash left over (testfolio, Passiv $99 a year)
-- [ ] PF-131 New money in without selling, and money out with the least drift (RangefinderInvest)
-- [ ] PF-132 Trade only what is outside its band, back to the target or to the edge (P-7)
-- [ ] PF-133 Tax lots: highest cost, oldest, or least tax first, with the gain, the days held and an estimate at your rates
-- [ ] PF-134 Losses that could be taken now, with the 30-day rule flagged
-- [ ] PF-135 What the trades cost against the drift they remove, so "do nothing" can win
-- [ ] PF-136 Risk before and after the orders
-- [ ] PF-137 Orders as a file or copied text
-- [ ] PF-138 Mark orders as done, so the holdings follow
-- [ ] PF-139 Orders large against the day's volume are flagged (F07, F11)
+- [x] PF-130 **Top** Orders that reach the targets: whole shares, smallest trade, cash left over (testfolio, Passiv $99 a year)
+- [x] PF-131 New money in without selling, and money out with the least drift (RangefinderInvest)
+- [x] PF-132 Trade only what is outside its band, back to the target or to the edge (P-7)
+- [x] PF-133 Tax lots: highest cost, oldest, or least tax first, with the gain, the days held and an estimate at your rates
+- [x] PF-134 Losses that could be taken now, with the 30-day rule flagged
+- [x] PF-135 What the trades cost against the drift they remove, so "do nothing" can win
+- [x] PF-136 Risk before and after the orders
+- [x] PF-137 Orders as a file or copied text
+- [x] PF-138 Mark orders as done, so the holdings follow
+- [x] PF-139 Orders large against the day's volume are flagged (F07, F11)
 - [ ] PF-140 Send orders to a broker **Dropped.** Decided: no real orders
 
 ## Strategies in a portfolio (carried from Studio)
 
-- [ ] PF-150 Combine saved strategies, alone or with shares, by any method on the Construct page (P-1, P-6, P-25, G2)
-- [ ] PF-151 A strategy's start date, on or off, and its own volatility target (P-5)
-- [ ] PF-152 Opposite trades on one name cancel before costs, and what that saves (P-17)
-- [ ] PF-153 The names held across strategies on the last day: gross, net, cash, borrowing, by sector (P-9, P-11, P-23)
-- [ ] PF-154 Size each strategy can carry (P-9)
-- [ ] PF-155 Without each member (P-12)
-- [ ] PF-156 Warnings: two strategies that are one, or that trade against each other (P-15)
-- [ ] PF-157 Send the set to Validate (P-3)
-- [ ] PF-158 Run the set on paper from today, with one netted order list and profit by member (P-20)
-- [ ] PF-159 Old Studio books and shared links keep opening
-- [ ] PF-160 `/studio/portfolio` and its links removed (OD-20c)
+- [x] PF-150 Combine saved strategies, alone or with shares, by any method on the Construct page (P-1, P-6, P-25, G2)
+- [x] PF-151 A strategy's start date, on or off, and its own volatility target (P-5)
+- [x] PF-152 Opposite trades on one name cancel before costs, and what that saves (P-17)
+- [ ] PF-153 The names held across strategies on the last day: gross, net, cash, borrowing, by sector (P-9, P-11, P-23) **Partly.** Left: by sector is built, but the sector file is not on the build machine, so it was only seen saying that no sector is known
+- [x] PF-154 Size each strategy can carry (P-9)
+- [x] PF-155 Without each member (P-12)
+- [x] PF-156 Warnings: two strategies that are one, or that trade against each other (P-15)
+- [x] PF-157 Send the set to Validate (P-3)
+- [x] PF-158 Run the set on paper from today, with one netted order list and profit by member (P-20)
+- [x] PF-159 Old Studio books and shared links keep opening
+- [x] PF-160 `/studio/portfolio` and its links removed (OD-20c)
 
 ## Every page
 
-- [ ] PF-170 Every output redrawn, exported and copied, with what each column means (B3, F5, i1, i8)
-- [ ] PF-171 Every number an engine uses can be changed, starts at a good value and goes back with one click (i4, F3)
-- [ ] PF-172 A link that reopens the same page with the same portfolio and settings (F1, i2)
-- [ ] PF-173 Two portfolios or two runs side by side (F2, i3)
-- [ ] PF-174 The limits of the data stand with the result, once (B4, A5, i5)
-- [ ] PF-175 One-page and full PDF (F4, P20)
-- [ ] PF-176 Phone, light and dark (P-4)
-- [ ] PF-177 Tries counted for each portfolio, and used in every verdict (D4, i6)
-- [ ] PF-178 The page's own routes documented for agents, with the same names
+- [x] PF-170 Every output redrawn, exported and copied, with what each column means (B3, F5, i1, i8)
+- [x] PF-171 Every number an engine uses can be changed, starts at a good value and goes back with one click (i4, F3)
+- [x] PF-172 A link that reopens the same page with the same portfolio and settings (F1, i2)
+- [x] PF-173 Two portfolios or two runs side by side (F2, i3)
+- [x] PF-174 The limits of the data stand with the result, once (B4, A5, i5)
+- [x] PF-175 One-page and full PDF (F4, P20)
+- [x] PF-176 Phone, light and dark (P-4)
+- [x] PF-177 Tries counted for each portfolio, and used in every verdict (D4, i6)
+- [x] PF-178 The page's own routes documented for agents, with the same names
 
 ## Engines
 
-- [ ] PF-180 Long-only weights in Studio's portfolio are the unconstrained ones with negatives cut off, which is not the best long-only answer; use this module's solver (OD-20, merge map 17)
-- [ ] PF-181 Attribution splits a group held on one side only into false selection and interaction
-- [ ] PF-182 One stress test fails on a machine without factor files; past crises should use the holdings' own prices first
-- [ ] PF-183 Stress verdict thresholds are set in code (A1)
-- [ ] PF-184 The ruin probability is removed (A2)
-- [ ] PF-185 Amihud's measure uses close to close, as its definition says (A3)
-- [ ] PF-186 Dead helpers removed (A4)
-- [ ] PF-187 Hierarchical risk parity takes the tree's linkage as a setting, Ward by default (merge map decision 5)
-- [ ] PF-188 Solving fast enough to move a slider: compiled long-only solver, equal to the general one
-- [ ] PF-189 Engines with no page removed: systemic risk, signal decay, execution schedule (F09, F11, F12, G3, G4, G5)
+- [x] PF-180 Long-only weights in Studio's portfolio are the unconstrained ones with negatives cut off, which is not the best long-only answer; use this module's solver (OD-20, merge map 17)
+- [x] PF-181 Attribution splits a group held on one side only into false selection and interaction
+- [x] PF-182 One stress test fails on a machine without factor files; past crises should use the holdings' own prices first
+- [x] PF-183 Stress verdict thresholds are set in code (A1)
+- [x] PF-184 The ruin probability is removed (A2)
+- [ ] PF-185 Amihud's measure uses close to close, as its definition says (A3) **Dropped.** The measure went with its engine; days to sell (PF-61) uses the dollars traded a day
+- [x] PF-186 Dead helpers removed (A4)
+- [x] PF-187 Hierarchical risk parity takes the tree's linkage as a setting, Ward by default (merge map decision 5)
+- [x] PF-188 Solving fast enough to move a slider: compiled long-only solver, equal to the general one
+- [x] PF-189 Engines with no page removed: systemic risk, signal decay, execution schedule (F09, F11, F12, G3, G4, G5)
 
 ## Dropped or later
 

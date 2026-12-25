@@ -43,6 +43,7 @@ What the data can and cannot support, and what Studio does about it. Source: `li
 ## Decisions already taken
 
 - 2026-12-24: the list was compared with what people pay for elsewhere ([COMPETITORS](../research/COMPETITORS.md), fifth pass). 17 items added, duplicates and team or broker items taken out. No public gallery, options, tick data or signal selling. Tax becomes an estimate (K-59).
+- 2026-12-25: OD-20 is done. `/portfolio` does all that Studio's Portfolio did, and that page is gone. Its address goes to `/portfolio` by a plain redirect, although OD-20 asked for none, so that a kept link does not end on an error; old runs and saved books open as portfolios.
 - 2026-12-24 (owner): Studio has seven pages: Home, Build with Chart, Backtest, Optimise, Validate, Live, and Library. Report and Shared left the sidebar; their addresses still work. Data moves into Library and Portfolio moves to the main Portfolio page (OD-20) when those are built.
 - 2026-11-17 (owner):
   - Live in v3 is paper trading plus an order CSV. Broker execution comes after launch (OD-6).

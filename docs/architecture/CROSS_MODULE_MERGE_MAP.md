@@ -21,6 +21,22 @@ Still true:
 - Row 1 misses a fifth covariance copy: `services/pca_v2/core/cross_asset.py`.
 - Studio keeps `services/studio/` and `studio_v2/`, so rows that name them are live.
 
+### Portfolio after its rebuild (2026-12-25)
+
+The rows below still name files of the first Portfolio backend. These are gone: `core/stats.py`, `attribution.py`, `correlation.py`, `performance.py`, `backtest.py`, `allocation.py`, `regimes.py`, `uploads.py`, `common.py` and every `feature_*.py`. What a later merge should call now:
+
+| Row | Use |
+|---|---|
+| 1 Covariance | `portfolio_v2/core/covariance.py` (`covariance`, `expected`, `implied`, `black_litterman`), golden values against skfolio |
+| 2 Loss limits | `core/risk.py` (`loss_now`, `loss_record`) |
+| 7 Attribution | `pages/performance.py` (`by_group`), `core/risk.py` (`shares`, `drivers`) |
+| 9 Trees | `core/construction.py` (`tree`) |
+| 10 Simulation | `core/simulate.py` (compiled) |
+| 12 Deflated Sharpe | `core/evidence.py` (`deflated`), with the real count of tries |
+| 17, 19, 21 Weights, HRP, risk budgets | `core/construction.py`; Studio's Validate uses it already. HRP takes the linkage as a setting, Ward by default (decision 5) |
+| 20 Black-Litterman | `core/covariance.py` |
+| 22 Kelly | `core/compare.py` (`bet_size`) |
+
 ### Merges the Screener carries
 
 Screener is the first module rebuilt, so it pays for these shared pieces. Later modules (Factors, Volatility, PCA, Portfolio, Studio) bring their own merges.

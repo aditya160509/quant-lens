@@ -93,9 +93,10 @@ Tick items here only. The plan is in [PLAN.md](PLAN.md).
 Merged into Factors as a section (2026-11-17). See Step 3.
 
 ## Step 6: Portfolio
-- [ ] Product review (written 2026-11-09)
-- [ ] One NAV key; no fake sparklines (PLAN 6.2; not in the review)
-- [ ] Build: see [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md); ship and tag `portfolio-v1`
+- [x] Product review (written 2026-11-09)
+- [x] One NAV key; no fake sparklines (PLAN 6.2; not in the review)
+- [x] Build: see [FEATURES_PORTFOLIO.md](FEATURES_PORTFOLIO.md)
+- [ ] Look at it on the full market data, then tag `portfolio-v1`
 
 ## Step 7: Studio and Chart
 - [ ] Product review (written 2026-11-09); decide Paper

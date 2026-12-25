@@ -178,7 +178,17 @@ def test_factors_from_a_file_as_ken_french_gives_it(client, tmp_path, monkeypatc
     assert d["behind"] > 30
     again = ask("risk", "drivers", by="factors").json()
     assert {x["driver"] for x in again["tables"]["drivers"]} == {"Market", "Size (SMB)"}
+    # a volatility index that rises a point when the market falls by 0.5%, and rates that move by themselves
+    assert "not on this computer" in ask("risk", "drivers", by="macro").json()["detail"]
+    noise = np.random.default_rng(3).normal(0, 0.05, len(r))
+    pd.DataFrame({"date": r.index, "vixcls": 20 - np.cumsum(r.SPY.to_numpy()) * 200, "dgs10": 3 + np.cumsum(noise)}).to_parquet(tmp_path / "macro.parquet")
+    monkeypatch.setattr(research, "CATEGORY7_MACRO", tmp_path / "macro.parquet")
+    research.load_macro.cache_clear()
+    moves = {x["driver"]: x for x in ask("risk", "drivers", by="macro").json()["tables"]["drivers"]}
+    assert set(moves) == {"Volatility index (VIX)", "Ten-year rate"}
+    assert moves["Volatility index (VIX)"]["beta"] == pytest.approx(-0.5 * (0.8 + 0.2 * np.cov(r.IWM, r.SPY)[0, 1] / r.SPY.var()), abs=0.03)
     research.load_factor_returns.cache_clear()
+    research.load_macro.cache_clear()
 
 
 def test_an_own_method_in_python_is_tried_like_the_others(client):

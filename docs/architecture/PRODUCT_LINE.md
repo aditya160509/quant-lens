@@ -9,25 +9,15 @@ Decided 2026-11-17 (owner). One job per section; shared engines underneath.
 | Factors (includes PCA) | Understand what drives returns | Investors, quants |
 | Volatility | Understand risk regimes | Investors, traders |
 | Studio | Build, prove and run a strategy | System builders |
-| Portfolio | Manage what you own | Every investor |
+| Portfolio | Manage what you own, strategies included | Every investor |
 
-## Portfolio vs Studio › Portfolio
+## One Portfolio
 
-| | Studio › Portfolio | Portfolio (its own section) |
-|---|---|---|
-| Question | "How do I combine my strategies?" | "What do I own, how risky is it, what should I change?" |
-| Inputs | Backtested strategy equity curves | Holdings: tickers, shares, cost basis, CSV or broker import |
-| User | Someone who builds systems | Every investor, including people who never write a rule |
-| Outputs | Allocation across strategies, combined grade, send to Validate | Risk contribution, factor exposure, stress, drawdowns, rebalance trades, what-if, attribution vs benchmark |
+Since 2026-12-25 there is one Portfolio section, at `/portfolio` (owner decision OD-20). It answers "what do I own, how risky is it, what should I change?", and it also combines strategies: a Studio strategy, another portfolio or an own return series is a holding like any other. Studio's own Portfolio page is gone; its address opens the new one, and old runs and saved books open as portfolios.
 
-Decisions:
-- **Portfolio is its own full section.** It is the bigger audience and the main front door. Inside Studio it would be hidden behind a name that means "build strategies".
-- **Studio › Portfolio stays scoped** to combining strategies: finish the combined grade and P-3 (send to Validate), nothing more.
-- **One engine.** Covariance, risk parity, HRP, max Sharpe, risk contribution and stress are built once as a shared module (from `studio_v3/core/portfolio.py`). Both front ends use it; `portfolio_v2` moves onto it. Its 42-item checklist is re-cut against the shared engine before building.
-- **The links between them:**
-  - A strategy running live in Studio appears in Portfolio as a holding.
-  - "Test a rule on these holdings" opens Studio with the holdings as the universe.
-  - Factor exposure in Portfolio comes from the Factors lab.
+- **One engine.** Covariance, weights, simulation, risk and stress live in `services/portfolio_v2/core`. Studio's Validate uses the same solver.
+- **Links between them:** Home and Compare in Studio open chosen strategies as a portfolio. Risk, Strategies in Portfolio sends the set to Validate. Strategies can be followed on paper from Rebalance.
+- What is built is in [FEATURES_PORTFOLIO.md](../plans/FEATURES_PORTFOLIO.md).
 
 ## Other decisions on 2026-11-17
 

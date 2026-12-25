@@ -25,14 +25,14 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Backtest | 95 | 1 | 0 | 3 |
 | Optimise | 149 | 1 | 0 | 7 |
 | Validate | 80 | 0 | 0 | 2 |
-| Portfolio | 20 | 3 | 4 | 1 |
+| Portfolio | 27 | 0 | 0 | 1 |
 | Live | 10 | 8 | 10 | 14 |
 | Library | 3 | 7 | 13 | 10 |
 | Every page | 8 | 25 | 6 | 12 |
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 731 | 70 | 66 | 109 |
+| **Total** | 738 | 67 | 62 | 109 |
 
 ## Next
 
@@ -41,7 +41,7 @@ Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
 2. Live: order sheet (L-47), health (L-48), live against test (L-10), sealed record (L-50).
 3. The Build items marked "What people pay for" (B-164, B-165).
-4. Portfolio merge (OD-20), Library screens, Home.
+4. Library screens, Home.
 5. Every page: phone, keyboard, themes. Then LEAN checks for fills, costs and statistics.
 
 Waiting on files from the owner: `backend/data/fundamentals/master_fundamentals.parquet` and the US factor files. Factor and sector cards are only checked on made-up data until then.
@@ -989,18 +989,18 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 
 ## Portfolio
 
-Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main Portfolio page takes over. Carry the ticked items across so nothing is lost. The main page's tracker is [FEATURES_PORTFOLIO.md](../../plans/FEATURES_PORTFOLIO.md); it names every item below by its old id.
+Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main Portfolio page takes over. Done 2026-12-25: every item below works on `/portfolio`. The main page's tracker is [FEATURES_PORTFOLIO.md](../../plans/FEATURES_PORTFOLIO.md); it names every item below by its old id.
 
 ### The merge (OD-20)
 
-- [ ] OD-20a Save portfolios of stocks or Studio strategies on the main Portfolio page
-- [ ] OD-20b Backtest a saved portfolio from there
-- [ ] OD-20c Remove `/studio/portfolio` and its links in the nav, Home and Compare
+- [x] OD-20a Save portfolios of stocks or Studio strategies on the main Portfolio page
+- [x] OD-20b Backtest a saved portfolio from there
+- [x] OD-20c Remove `/studio/portfolio` and its links in the nav, Home and Compare
 
 ### Mixing strategies
 
-- [ ] P-5 Sleeves carry weight, capital, start date, enable toggle and scaling (vol target, leverage cap); a sleeve can be a portfolio **Partly.** Left: page controls for scaling; enabled, start and vol target are typed as JSON today
-- [ ] P-6 More allocation methods: minimum variance, max diversification, mean-variance with shrinkage, capped Kelly, momentum of members, drawdown throttle, custom Python function **Partly.** Left: custom Python function as a method
+- [x] P-5 Sleeves carry weight, capital, start date, enable toggle and scaling (vol target, leverage cap); a sleeve can be a portfolio (PF-6, PF-7, PF-151)
+- [x] P-6 More allocation methods: minimum variance, max diversification, mean-variance with shrinkage, capped Kelly, momentum of members, drawdown throttle, custom Python function (PF-81, PF-92, PF-94, PF-109). Capped Kelly became the bet size card; momentum and the throttle became switch rules
 - [x] P-7 Rebalance on a calendar or a threshold corridor, with a minimum trade size to cut churn
 - [x] P-11 Constraints: max weight per member, per symbol and per sector; gross and net limits; leverage; cash reserve; minimum member count; ban list; max correlation between members
 - [x] P-24 Meta rule: weight by regime; rotate to the strongest by trailing N months
@@ -1023,7 +1023,7 @@ Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main P
 - [x] P-18 Efficient frontier of the members with the chosen mix marked
 - [x] P-21 Alpha, beta, tracking error and information ratio against the chosen benchmark
 - [x] P-26 Cluster tree of members
-- [ ] P-23 Portfolio view during a run: exposure by symbol, sector and asset class, cash, margin, beta to benchmark **Partly.** Left: cash, margin and gross, net and beta are computed but have no card; all assets are US equity
+- [x] P-23 Portfolio view during a run: exposure by symbol, sector and asset class, cash, margin, beta to benchmark (PF-153)
 
 ### Running it
 
@@ -1032,7 +1032,7 @@ Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main P
 
 ### What people pay for (prices read 2026-12-24)
 
-- [ ] P-29 Best mix found among the saved strategies under limits for fall, correlation and number of members, chosen on one part of the past and shown on the rest, with every mix counted as a try (StrategyQuant Ultimate, $4,900, on sale at $2,290; Build Alpha, $1,497)
+- [x] P-29 Best mix found among the saved strategies under limits for fall, correlation and number of members, chosen on one part of the past and shown on the rest, with every mix counted as a try (StrategyQuant Ultimate, $4,900, on sale at $2,290; Build Alpha, $1,497) (PF-90)
 
 ## Live (`/studio/live`)
 
