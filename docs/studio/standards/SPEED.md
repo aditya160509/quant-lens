@@ -91,3 +91,7 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | The same with group, borrowing or turnover limits (cvxpy to Clarabel called directly) | 7.0 ms | 0.38 ms | Same goal as cvxpy to 1e-5, for four sets of limits |
 | Construct page with a group limit, every method on 14 unseen years | 15.4 s | 2.3 s | From the line above |
 | Every page after the second pass, 115 cards, 11 holdings, 16 years | not there | 0.05 s (Rebalance) to 3.0 s (Backtest) | Backtest: rules for switching 0.8 s, random portfolios 0.6 s, luck 0.5 s |
+| Factors: opening 1,500 names, 26 years of daily bars (read from parquet, then a ready copy as arrays) | 5.4 s | 0.1 s | `test_prices_are_kept_ready` |
+| Factors: one factor built 216 ways (from day by day to change by change, prices gathered once) | 40 s | 1.3 s | Equal to the daily one to 1e-6, `test_quick_way_agrees_with_the_days` |
+| Factors: crowding of 21 factors over 26 years (Python loops to Numba) | 3.0 s | 0.3 s | Every pair by hand, `test_average_link_holds_every_pair` |
+| Factors pages, warm: Overview 0.8 s, Library 0.2 s, Factor 4.5 s, Exposure 2.2 s, Hidden factors 4.6 s | not there | | |

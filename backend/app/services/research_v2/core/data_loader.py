@@ -480,7 +480,7 @@ def _parse_ken_french_csv(path: Path) -> pd.DataFrame:
     lines = text.splitlines()
     header_idx = None
     for i, line in enumerate(lines):
-        if re.match(r"^\s*,?\s*Mkt-RF|^\s*Date\s*,", line):
+        if re.match(r"^\s*,?\s*(Mkt-RF|Mom)\b|^\s*Date\s*,", line):
             header_idx = i
             break
     if header_idx is None:

@@ -76,7 +76,7 @@ function HeatmapImpl({ rows, cols, values, format = (v) => v.toFixed(3), centere
                 return (
                   <td key={`${c}-${j}`} onClick={onCell ? () => onCell(i, j) : undefined} onPointerEnter={() => setHover([i, j])} onPointerLeave={() => setHover(null)} title={`${rows[i]} · ${c}: ${v === null || !Number.isFinite(v) ? "No observation" : format(v)}`}
                     style={{
-                      height: 34, minWidth: cols.length > 14 ? 40 : 58, textAlign: "center", borderRadius: 6, background: fill(v), color: v === null || !Number.isFinite(v) ? "var(--text-4)" : inkOn(centered ? v / maxAbs : (v - min) / (max - min || 1)),
+                      height: 34, minWidth: cols.length > 14 ? 40 : cols.length > 6 ? 46 : 58, textAlign: "center", borderRadius: 6, background: fill(v), color: v === null || !Number.isFinite(v) ? "var(--text-4)" : inkOn(centered ? v / maxAbs : (v - min) / (max - min || 1)),
                       boxShadow: active ? "inset 0 0 0 1.5px var(--text)" : outline?.(i, j) ? "inset 0 0 0 1.5px var(--warn)" : undefined,
                       transition: "box-shadow .12s", cursor: onCell ? "pointer" : undefined,
                     }}>

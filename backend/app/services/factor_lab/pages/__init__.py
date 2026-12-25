@@ -6,12 +6,14 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from . import now, shelf
+from . import bets, now, shelf, unnamed
 from .base import CARDS, INPUTS, Ctx, about, answer, clean, library, published
 
 PAGES: dict[str, tuple[str, str, Callable[[Ctx, dict], str]]] = {
     "now": ("Overview", "Which factors are working now, and is that unusual?", now.headline),
     "library": ("Library", "Which factors are there, and which still work?", shelf.listed),
+    "exposure": ("Exposure", "Which factors am I betting on, and did they pay?", bets.headline),
+    "hidden": ("Hidden factors", "What moves these names that nobody named?", unnamed.headline),
     "factor": ("Factor", "What is this factor, and does it still work?", shelf.headline),
 }
 

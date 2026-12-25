@@ -39,6 +39,8 @@ def get(url: str, name: str, group: str) -> bytes:
             break
         except OSError as exc:
             why = str(exc)
+            if getattr(exc, "code", 0) in (403, 404):  # not there: asking again will not help
+                raise
     else:
         raise OSError(f"{name}: {why}")
     path = HOME / "raw" / group / TODAY / name

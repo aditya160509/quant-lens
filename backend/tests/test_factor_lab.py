@@ -60,6 +60,9 @@ def client(world, monkeypatch, tmp_path):
     monkeypatch.setattr(published, "details", lambda: {"be_me": ("Book to market", "Value", "Rosenberg (1985)", 1973, 1984)})
     monkeypatch.setattr(published, "log", lambda: {"french": {"downloaded": "2020-12-31"}})
     monkeypatch.setattr(api, "RESULTS", tmp_path)
+    monkeypatch.setattr(statements, "source", lambda: None)
+    monkeypatch.setattr(market, "FILES", tmp_path)
+    monkeypatch.setattr("app.services.factor_lab.pages.now.FILES", tmp_path)
     build._BUILT.clear()
     app = FastAPI()
     app.include_router(api.router)
@@ -206,15 +209,26 @@ def test_statements_as_known(world, monkeypatch):
     f = statements.Statements(world, at)
     assert np.allclose(f("assets")[:, 0], [np.nan, 100, 120, 90, 180], equal_nan=True)  # as first filed, then as corrected
     assert f.growth("assets")[2, 0] == pytest.approx(0.2) and f.growth("assets")[4, 0] == pytest.approx(1.0) and np.isnan(f("assets")[:, 1]).all()
+    monkeypatch.setattr(statements, "quoted", lambda: None)
     assert f.value[4, 0] == pytest.approx(9 * world.close[at[4], 0], rel=1e-5)
+    months = world.dates.to_period("M").unique().to_timestamp()
+    monkeypatch.setattr(statements, "quoted", lambda: pd.DataFrame({"N000": 50.0}, index=months))  # quoted at 50 at every month's end
+    end = np.flatnonzero(world.dates < world.dates[at[4]].to_period("M").to_timestamp())[-1]
+    assert f.value[4, 0] == pytest.approx(9 * 50 * world.close[at[4], 0] / world.close[end, 0], rel=1e-4)
+
+
+def test_counts_filed_in_the_wrong_unit():
+    x = pd.Series([100.0, 101, 102_000, 103, 104, 30, 31, 32, 33, 34])
+    got = statements.honest(x, pd.Series(["A"] * 5 + ["B"] * 5))
+    assert np.isnan(got[2]) and got.drop(2).tolist() == x.drop(2).tolist()
 
 
 def test_every_card_answers(client):
     got = client.get(f"{BASE}/features").json()["features"]
-    assert [f["id"] for f in got] == ["fanow", "falibrary", "fafactor"]
+    assert [f["id"] for f in got] == ["fanow", "falibrary", "faexposure", "fahidden", "fafactor"]
     keys = [o["key"] for f in got for o in f["outputs"]]
     assert len(keys) == len(set(keys)) and all(len(o["how"]) > 20 and o["how"].endswith(".") for f in got for o in f["outputs"])
-    for f in got:
+    for f in (x for x in got if x["id"] not in ("faexposure", "fahidden")):  # these have their own tests
         for key in ("mom_12", "jkp_usa:be_me") if f["id"] == "fafactor" else ("mom_12",):
             job = client.post(f"{BASE}/feature/{f['id']}/jobs", json={"payload": {"factor": key, "dollars": 0}}).json()
             for _ in range(200):
@@ -271,3 +285,118 @@ def test_indian_factors_are_judged_by_indian_ones(client):
         got = {r["driver"]: r["beta"] for r in ask("fl_adds")["tables"]["fl_adds"]}
         assert got["India, momentum"] == pytest.approx(0.5) and abs(got["India, market"]) < 1e-9 and len(got) == 4
         assert ask("fl_where")["detail"]["fl_where"]["by"] == "years" and len(ask("fl_where", by="market")["tables"]["fl_where"]) >= 2
+
+
+def walk(days: int = 1200, names: int = 60, factors: int = 3, seed: int = 21) -> tuple[np.ndarray, np.ndarray]:
+    """Names moved by so many hidden factors, each stronger than the next, and by themselves."""
+    rng = np.random.default_rng(seed)
+    b = np.zeros((names, factors))
+    b[:, 0] = rng.uniform(0.7, 1.3, names)
+    for k in range(1, factors):
+        b[(k - 1) * 20 : k * 20, k] = 1.0
+    f = rng.normal(0, 0.01, (days, factors))
+    return f @ b.T + rng.normal(0, 0.012, (days, names)), f
+
+
+def test_hidden_factors_are_counted_and_found():
+    from app.services.factor_lab.core import hidden as H
+
+    r, f = walk()
+    m = H.fit(r)
+    n = H.count(m, 20)
+    assert n.fair == n.bai_ng == 3 and n.textbook >= 3 and m.value.sum() == pytest.approx(60)
+    left = f - m.moves[:, :3] @ np.linalg.lstsq(m.moves[:, :3], f, rcond=None)[0]
+    assert (left.var(0) / f.var(0) < 0.15).all() and m.moves.std(0)[:3] == pytest.approx([1, 1, 1])
+    assert np.abs(np.corrcoef(m.left(3).T)[np.triu_indices(60, 1)]).mean() < 0.05
+    wide = H.fit(r[:40])  # fewer days than names gives the same factors by the shorter way
+    direct = np.linalg.eigvalsh(np.cov(wide.x.T, bias=True))[::-1]
+    assert wide.value[:10] == pytest.approx(direct[:10]) and H.repeated(r, m, 3, 20).min() > 0.9
+
+
+def test_noise_with_wild_days_fools_only_the_textbook():
+    from app.services.factor_lab.core import hidden as H
+
+    rng = np.random.default_rng(5)
+    wild = np.exp(np.cumsum(rng.normal(0, 0.12, 504)) * 0.5)
+    r = rng.standard_t(4, (504, 120)) * (0.01 * wild / wild.mean())[:, None]  # no links at all, but calm and wild months
+    n = H.count(H.fit(r), 20)
+    assert n.fair <= 1 < n.textbook
+
+
+def test_stretched_names_come_back():
+    from app.services.factor_lab.core import hidden as H
+
+    rng = np.random.default_rng(9)
+    x = np.zeros((400, 30))
+    for i in range(1, 400):
+        x[i] = 0.9 * x[i - 1] + rng.normal(0, 0.01, 30)
+    f = rng.normal(0, 0.01, 399)
+    r = np.diff(x, axis=0) + f[:, None]
+    s = H.stretch(r, f[:, None])
+    assert np.nanmedian(s.half) == pytest.approx(-math.log(2) / math.log(0.9), rel=0.35)
+    assert np.corrcoef(s.score, x[-1])[0, 1] > 0.8 and np.corrcoef(s.gap, -x[-1])[0, 1] > 0.8 and s.beta[0] == pytest.approx(np.ones(30), abs=0.15)
+    good = H.trade(np.tile(r, (3, 1))[:1100], 1, 252, cost=0.0)
+    noise = H.trade(rng.normal(0, 0.01, (1100, 30)), 1, 252, cost=0.0)
+    assert record.figures(good.returns)["sharpe"] > 3 and abs(record.figures(noise.returns)["sharpe"]) < 1.6
+
+
+def test_trading_sees_only_the_past():
+    from app.services.factor_lab.core import hidden as H
+
+    r = walk(500, 40, 2)[0]
+    whole, cut = H.trade(r, 2, 252), H.trade(r[:420], 2, 252)
+    assert np.allclose(whole.returns[: len(cut.returns)], cut.returns)
+
+
+@pytest.fixture
+def mine(client, world, monkeypatch):
+    """A mix of two names of the made world, read as Portfolio reads prices."""
+    from app.services.portfolio_v2.core import panel
+
+    p = pd.DataFrame(world.close.astype(float), index=world.dates, columns=list(world.names))
+    monkeypatch.setattr(panel, "prices", lambda refs, inside=(): p[refs])
+    monkeypatch.setattr(panel, "known", lambda: set(world.names))
+    monkeypatch.setattr(panel, "cash_returns", lambda days: np.zeros(len(days)))
+    monkeypatch.setattr(panel, "label", lambda r: r)
+    r = p.pct_change()
+    french = pd.DataFrame({"Mkt-RF": r.mean(axis=1), "SMB": np.random.default_rng(1).normal(0, 0.004, len(r)), "Mom": r["N100"] - r["N003"], "RF": 0.0}).dropna()
+    monkeypatch.setattr(published, "table", {"french": french}.get)
+    return client, french, r
+
+
+def test_exposure_by_hand(mine):
+    import statsmodels.api as sm
+
+    client, french, r = mine
+    ask = lambda card, **o: client.post(f"{BASE}/ask/{card}", json={"page": "exposure", "payload": {"list": "N100 60, N003 40", "model": "own", "factors": "french:Mkt-RF, french:SMB, french:Mom", "days": 1000}, "options": o}).json()
+    got = ask("fe_returns")
+    y = (0.6 * r["N100"] + 0.4 * r["N003"]).iloc[-1000:]
+    x = french.iloc[-1000:][["Mkt-RF", "SMB", "Mom"]]
+    f = sm.OLS(y.to_numpy(), sm.add_constant(x.to_numpy())).fit()
+    rows, d = {q["key"]: q for q in got["tables"]["fe_returns"]}, got["detail"]["fe_returns"]
+    assert [rows[f"french:{k}"]["beta"] for k in x] == pytest.approx(f.params[1:], rel=1e-3) and d["explained"] == pytest.approx(f.rsquared, rel=1e-3)
+    assert d["left"] + sum(q["made"] for q in rows.values()) == pytest.approx(d["total"]) and sum(q["risk"] for q in rows.values()) + d["own_risk"] == pytest.approx(1)
+    assert "Size (SMB)" in ask("fe_returns", choose=True)["detail"]["fe_returns"]["dropped"]
+    parts = ask("fe_split", span="1")["tables"]["fe_split"]
+    assert parts[-1]["made"] == pytest.approx(np.prod(1 + y.iloc[-252:]) - 1, rel=1e-3) and sum(q["made"] for q in parts[:-1]) == pytest.approx(parts[-1]["made"])
+    styles = {q["key"]: q for q in ask("fe_styles", by="factor")["tables"]["fe_styles"]}
+    holds = {(q["name"], q["key"]): q["place"] for q in ask("fe_styles", by="factor")["tables"]["fe_holds"]}
+    by_theme = {q["key"]: q["mine"] for q in ask("fe_styles")["tables"]["fe_styles"]}
+    assert by_theme["Reversal"] == pytest.approx((styles["rev_1m"]["mine"] + styles["rev_long"]["mine"]) / 2)
+    assert styles["low_beta"]["mine"] == pytest.approx(0.6 * holds["N100", "low_beta"] + 0.4 * holds["N003", "low_beta"]) and holds["N100", "low_beta"] < 40 < holds["N003", "low_beta"]
+    assert ask("fe_both")["detail"]["fe_both"]["of"] >= 15 and len(ask("fe_time", window=252)["tables"]["fe_time"]) > 100
+    assert "Could not read" in client.post(f"{BASE}/ask/fe_returns", json={"page": "exposure", "payload": {"list": "N1 a b"}}).json()["detail"]
+
+
+def test_hidden_page_answers(client):
+    got = client.post(f"{BASE}/feature/fahidden/jobs", json={"payload": {"many": 100, "days": 504}}).json()
+    import time
+
+    for _ in range(300):
+        now = client.get(f"{BASE}/jobs/{got['job_id']}").json()
+        if now["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.1)
+    r = now["result"]
+    assert now["status"] == "completed" and r["meta"]["refused"] == {} and r["meta"]["detail"]["fh_strength"]["fair"] == 1  # the made world has a market and nothing else
+    assert r["tables"]["fh_what"][0]["name"] == "The market" and "stand above noise" in r["meta"]["headline"]

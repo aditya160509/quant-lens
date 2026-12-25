@@ -13,6 +13,7 @@ from app.services.portfolio_v2.core.data_loader import FUNDAMENTALS, normalize_s
 from .market import FILES, Market
 
 FILED = FILES / "statements.parquet"
+QUOTED = FILES / "actions.parquet"
 LAG = 90  # days after a period ends before a figure without a filing date is used
 FIELDS = {  # what each figure is called in the fundamentals file, best first
     "equity": ("Common Stock Equity", "Stockholders Equity"), "assets": ("Total Assets",), "net_income": ("Net Income", "Net Income Common Stockholders"), "revenue": ("Total Revenue", "Operating Revenue"),
@@ -20,10 +21,20 @@ FIELDS = {  # what each figure is called in the fundamentals file, best first
 }
 
 
+def honest(shares: pd.Series, who: pd.Series) -> pd.Series:
+    """Counts without those filed in the wrong unit: more than thirty times off the company's own middle, or five times off its neighbours, is taken as not known."""
+    middle = shares.groupby(who).transform("median")
+    near = shares.groupby(who).transform(lambda x: x.rolling(5, center=True, min_periods=1).median())
+    with np.errstate(divide="ignore", invalid="ignore"):
+        off, step = np.abs(np.log(shares / middle)), np.abs(np.log(shares / near))
+    return shares.where((off < np.log(30)) & (step < np.log(5)))
+
+
 @lru_cache(maxsize=1)
 def _table(path: str, stamp: int) -> pd.DataFrame:
     if path == str(FILED):
         t = pd.read_parquet(path)
+        t["shares"] = honest(t["shares"], t["ticker"])
     else:
         raw = pd.read_parquet(path)
         if "periodType" in raw:
@@ -37,6 +48,17 @@ def _table(path: str, stamp: int) -> pd.DataFrame:
                 got = got.fillna(more)
             t[name] = got
     return t.dropna(subset=["known", "end"]).drop_duplicates(["ticker", "end", "known"], keep="last").sort_values(["ticker", "known", "end"]).reset_index(drop=True)
+
+
+@lru_cache(maxsize=1)
+def _quoted(path: str, stamp: int) -> pd.DataFrame:
+    t = pd.read_parquet(path)
+    return t[t["split"].eq(1)].pivot_table(index="date", columns="ticker", values="close", aggfunc="last").sort_index()
+
+
+def quoted() -> pd.DataFrame | None:
+    """Prices at the end of each month as they were quoted, by the first day of the month."""
+    return _quoted(str(QUOTED), QUOTED.stat().st_mtime_ns) if QUOTED.exists() else None
 
 
 def source() -> str | None:
@@ -96,11 +118,28 @@ class Statements:
 
     @property
     def value(self) -> np.ndarray:
-        """Market value: shares last reported times the price. Prices are adjusted for later splits and dividends, so the split between the filing and today is put back by the ratio of adjusted to raw where the file gives it."""
+        """Market value: shares last reported times the price that was quoted. Our prices have later dividends taken off, so the quoted price is that of the last month's end moved by our own returns since. Without the file of quoted prices ours are used as they are, which makes past values of dividend payers too small."""
         shares = self("shares")
         with np.errstate(invalid="ignore"):
-            v = shares * self.m.close[self.at]
+            v = shares * self.price
         return np.where(v > 0, v, np.nan)
+
+    @property
+    def price(self) -> np.ndarray:
+        now = np.asarray(self.m.close)[self.at].astype(float)
+        if (t := quoted()) is None:
+            return now
+        t = t.reindex(columns=list(self.m.names))
+        month = np.searchsorted(t.index.to_numpy(), self.m.dates[self.at].to_period("M").to_timestamp().to_numpy()) - 1  # the month before
+        end = np.searchsorted(self.m.dates.to_numpy(), self.m.dates[self.at].to_period("M").to_timestamp().to_numpy()) - 1  # its last day of trading
+        ok = (month >= 0) & (end >= 0)
+        out = now.copy()
+        level = np.asarray(self.m.level)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            exact = t.to_numpy()[np.maximum(month, 0)] * level[self.at] / level[np.maximum(end, 0)]
+        use = ok[:, None] & np.isfinite(exact)
+        out[use] = exact[use]
+        return out
 
     def positive(self, field: str) -> np.ndarray:
         x = self(field)

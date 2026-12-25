@@ -233,7 +233,7 @@ def crowd(c: Ctx, o: dict) -> Answer:
     return a
 
 
-@njit(cache=True, parallel=True, fastmath=True)
+@njit(cache=True, parallel=True)
 def _together(own, at, group, last):
     """Average correlation of the names on each side with one another over the 63 days to each change, the two sides averaged. The square of their summed standard scores holds every pair at once."""
     out = np.full(len(at), np.nan)

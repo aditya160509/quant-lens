@@ -118,7 +118,7 @@ The first pass is built. What is left of it needs the owner's full data:
 - [x] PF-37 Price, dividends, fees and tax apart (Ghostfolio issues)
 - [x] PF-38 Worst falls: when, how deep, how long, which holdings caused each (F03)
 - [x] PF-39 Rolling return, risk and beta over a window you choose
-- [ ] PF-40 Return explained by factors, Fama-French and momentum, with the part left over (D5, P6) **Partly.** Built, and checked against statsmodels and a made-up file in the published format. Left: a look on the real factor files, which are not on the build machine. The card stays hidden without them
+- [x] PF-40 Return explained by factors, Fama-French and momentum, with the part left over (D5, P6). Seen on the real files on 25 December 2026
 - [x] PF-41 Realised and unrealised gain by lot
 
 ## Risk
@@ -128,8 +128,8 @@ The first pass is built. What is left of it needs the owner's full data:
 - [x] PF-52 Volatility ahead, with the method chosen by the reader, and how right that forecast has been (P10, C5; bias statistic, Axioma)
 - [x] PF-53 **Top** Daily loss at a chosen confidence, three ways, each scored day by day against what happened: how often broken, whether in clusters, how bad beyond (P10; Kupiec, Christoffersen, Acerbi and Székely)
 - [x] PF-54 What it moves with: market, small companies, bonds, credit, gold and more, measured with funds (E4 in part; Vanadis, Macroplane)
-- [ ] PF-55 Factor exposure, Fama-French (P6) **Partly.** What it moves with can be measured with the factors (card settings, Measured with). Left: a look on the real factor files
-- [ ] PF-56 Exposure to volatility, rates and credit spreads (E4, F05) **Partly.** Built the same way, from daily changes of the volatility index, the ten-year rate and the high-yield spread. Checked with a made-up file. Left: a look on the real macro file
+- [x] PF-55 Factor exposure, Fama-French (P6). Seen on the real files on 25 December 2026
+- [x] PF-56 Exposure to volatility, rates and credit spreads (E4, F05). Seen on the real files on 25 December 2026
 - [x] PF-57 How many separate bets it holds, by weight and by risk (P-8, P-9)
 - [x] PF-58 Correlation of the holdings, sorted so related ones sit together, with the tree (P-10, P-26, P15, F08)
 - [x] PF-59 Correlation on the market's worst days against all days, and the diversification that disappears (P-13 in part; Page and Panariello)

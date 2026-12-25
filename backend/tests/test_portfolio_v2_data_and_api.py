@@ -177,7 +177,8 @@ def test_factors_from_a_file_as_ken_french_gives_it(client, tmp_path, monkeypatc
     lines = ["This file was made by hand", "", ",Mkt-RF,SMB,RF", *(f"{d:%Y%m%d},{100 * (x.SPY - x.BIL):.6f},{100 * (x.IWM - x.SPY):.6f},{100 * x.BIL:.6f}" for d, x in r.iterrows())]
     (tmp_path / "ff.csv").write_text("\n".join(lines))
     monkeypatch.setattr(research, "FF5_DAILY", tmp_path / "ff.csv")
-    monkeypatch.setattr(research, "MOM_DAILY", tmp_path / "none.csv")
+    (tmp_path / "mom.csv").write_text("\n".join(["Made by hand", "", ",Mom   ", *(f"{d:%Y%m%d},{0.1 * (i % 7 - 3):.2f}" for i, d in enumerate(r.index))]))
+    monkeypatch.setattr(research, "MOM_DAILY", tmp_path / "mom.csv")
     research.load_factor_returns.cache_clear()
     got = ask("performance", "factors").json()
     rows, d = {x["driver"]: x for x in got["tables"]["factors"]}, got["detail"]["factors"]
@@ -186,7 +187,7 @@ def test_factors_from_a_file_as_ken_french_gives_it(client, tmp_path, monkeypatc
     assert d["left"] + sum(x["made"] for x in rows.values()) == pytest.approx(d["total"])
     assert d["behind"] > 30
     again = ask("risk", "drivers", by="factors").json()
-    assert {x["driver"] for x in again["tables"]["drivers"]} == {"Market", "Size (SMB)"}
+    assert {x["driver"] for x in again["tables"]["drivers"]} == {"Market", "Size (SMB)", "Momentum (UMD)"}
     # a volatility index that rises a point when the market falls by 0.5%, and rates that move by themselves
     assert "not on this computer" in ask("risk", "drivers", by="macro").json()["detail"]
     noise = np.random.default_rng(3).normal(0, 0.05, len(r))

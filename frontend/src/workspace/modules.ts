@@ -17,7 +17,8 @@ export const MODULES: ModuleLink[] = [
     { label: "Performance", href: "/portfolio/performance" }, { label: "Risk", href: "/portfolio/risk" }, { label: "Stress", href: "/portfolio/stress" },
     { label: "Construct", href: "/portfolio/construct" }, { label: "Backtest", href: "/portfolio/backtest" }, { label: "Plan", href: "/portfolio/plan" }, { label: "Rebalance", href: "/portfolio/rebalance" }] },
   { id: "factors", blurb: "What moves returns, and what still works", label: "Factors", href: "/factors", icon: Layers, pages: [
-    { label: "Overview", href: "/factors" }, { label: "Library", href: "/factors/library" }, { label: "Factor", href: "/factors/factor" }] },
+    { label: "Overview", href: "/factors" }, { label: "Library", href: "/factors/library" }, { label: "Factor", href: "/factors/factor" },
+    { label: "Exposure", href: "/factors/exposure" }, { label: "Hidden factors", href: "/factors/hidden" }] },
   { id: "ml", blurb: "Models, risk and allocation", label: "ML", href: "/ml", icon: BrainCircuit, pages: [
     { label: "Overview", href: "/ml" },
     { label: "Validate", href: "/ml/validate" }, { label: "Alpha", href: "/ml/alpha" }, { label: "Volatility & risk", href: "/ml/volatility" },

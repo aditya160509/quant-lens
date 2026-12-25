@@ -37,7 +37,7 @@ def add(*given) -> None:
     ALL[f.key] = f
 
 
-MOM, REV, RISK, LIQ, SEASON, SIZE, VALUE, PROFIT, QUALITY, INVEST, DEBT = "Momentum", "Reversal", "Low risk", "Liquidity", "Seasonality", "Size", "Value", "Profitability", "Quality", "Investment", "Debt"
+MOM, REV, RISK, LIQ, SEASON, SIZE, VALUE, PROFIT, QUALITY, INVEST, DEBT, MARKET_RISK = "Momentum", "Reversal", "Low risk", "Liquidity", "Seasonality", "Size", "Value", "Profitability", "Quality", "Investment", "Debt", "Market risk"
 
 add("mom_12", "Momentum, 12 months", MOM, "Buys what rose most over the past year, leaving out the last month.", "price 21 days ago / price 252 days ago - 1", "Jegadeesh and Titman", 1993, (1964, 1989), lambda s, f: s.past(252, 21), "prices", ("french", "Mom"))
 add("mom_6", "Momentum, 6 months", MOM, "Buys what rose most over the past half year, leaving out the last month.", "price 21 days ago / price 126 days ago - 1", "Jegadeesh and Titman", 1993, (1964, 1989), lambda s, f: s.past(126, 21), "prices", ("jkp_usa", "ret_6_1"))
@@ -53,7 +53,7 @@ add("low_own", "Low idiosyncratic volatility", RISK, "Buys what swings least onc
 add("no_lottery", "Low maximum return", RISK, "Avoids names with a few very large up days.", "-average of the five best days of the last 21", "Bali, Cakici and Whitelaw", 2011, (1962, 2005), lambda s, f: -s.window(21, TOP5), "prices", ("jkp_usa", "rmax5_21d"))
 add("low_skew", "Low skewness", RISK, "Avoids names whose days lean to rare large gains.", "-skewness of daily returns over 21 days", "Bali, Engle and Murray", 2015, (1963, 2012), lambda s, f: -s.window(21, SKEW), "prices", ("jkp_usa", "rskew_21d"))
 add("low_coskew", "Low coskewness", RISK, "Buys names that do badly when the market moves a lot, which should pay for that.", "-coskewness with the market over 252 days", "Harvey and Siddique", 2000, (1964, 1993), lambda s, f: -s.window(252, COSKEW), "prices", ("jkp_usa", "coskew_21d"))
-add("down_beta", "High downside beta", RISK, "Buys names that fall most when the market falls, which should pay for that.", "beta on days the market is below its average, over 252 days", "Ang, Chen and Xing", 2006, (1963, 2001), lambda s, f: s.window(252, DOWN), "prices", ("jkp_usa", "betadown_252d"))
+add("down_beta", "High downside beta", MARKET_RISK, "Buys names that fall most when the market falls, which should pay for that.", "beta on days the market is below its average, over 252 days", "Ang, Chen and Xing", 2006, (1963, 2001), lambda s, f: s.window(252, DOWN), "prices", ("jkp_usa", "betadown_252d"))
 add("little_traded", "Low dollar volume", LIQ, "Buys names with few dollars traded.", "-log of average dollars traded a day over 126 days", "Brennan, Chordia and Subrahmanyam", 1998, (1966, 1995), lambda s, f: -s.dollars(), "prices", ("jkp_usa", "dolvol_126d"))
 add("illiquid", "Illiquidity", LIQ, "Buys names whose price moves far for each dollar traded.", "log of average (size of the day's return / dollars traded) over 252 days", "Amihud", 2002, (1964, 1997), lambda s, f: s.illiquid(), "prices", ("jkp_usa", "ami_126d"))
 add("wide_spread", "Wide bid-ask spread", LIQ, "Buys names that cost most to trade.", "spread implied by daily highs and lows, 21-day average", "Amihud and Mendelson", 1986, (1961, 1980), lambda s, f: s.spread(), "prices", ("jkp_usa", "bidaskhl_21d"))
