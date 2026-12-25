@@ -16,7 +16,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   return json as T;
 }
 
-export type Holding = { ref: string; shares?: number | null; amount?: number | null; weight?: number | null; cost?: number | null; target?: number | null; group: string; account: string; start?: string | null; off?: boolean; vol?: number | null };
+export type Holding = { ref: string; shares?: number | null; amount?: number | null; weight?: number | null; cost?: number | null; target?: number | null; group: string; account: string; tags?: string[]; start?: string | null; off?: boolean; vol?: number | null };
 export type Trade = { id: string; date: string; kind: string; ref: string; shares: number; price: number; amount: number; fee: number; split: number; account: string };
 export type Guard = { holding?: number | null; group?: number | null; vol?: number | null; loss?: number | null; fall?: number | null; beta?: number | null; band: number; own?: Record<string, number> };
 export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard; paper?: unknown; views?: Record<string, View>; decisions?: unknown[] };
@@ -42,10 +42,11 @@ export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()
   open: (p) => set({ panel: p?.kind === "edit" ? { ...p, id: p.id && wholeOf(p.id) } : p?.kind === "import" ? { ...p, into: p.into && wholeOf(p.into) } : p }),
 }));
 
+const NO_EXTRA: Record<string, string> = {};
 export const KEY = "portfolio-saved";
 export const useCards = () => useQuery({ queryKey: [KEY, "cards"], queryFn: () => call<{ portfolios: Card[] }>("GET", "/portfolios").then((d) => d.portfolios), staleTime: 60_000 });
 export const useSaved = (id: string | null) => useQuery({ queryKey: [KEY, "one", id], enabled: Boolean(id), queryFn: () => call<Saved>("GET", `/portfolios/${id}`), staleTime: 60_000, retry: false });
-export const useOverview = (id: string | null, draft = "") => useQuery({ queryKey: [KEY, "overview", id, draft], enabled: Boolean(id), queryFn: () => call<FeatureResult>("GET", `/portfolios/${id}/overview${draft ? `?draft=${encodeURIComponent(draft)}` : ""}`), staleTime: 60_000, retry: false });
+export const useOverview = (id: string | null, extra: Record<string, string> = NO_EXTRA) => useQuery({ queryKey: [KEY, "overview", id, extra], enabled: Boolean(id), queryFn: () => call<FeatureResult>("GET", `/portfolios/${id}/overview${Object.keys(extra).length ? `?${new URLSearchParams(extra)}` : ""}`), staleTime: 60_000, retry: false });
 export const useTemplates = () => useQuery({ queryKey: [KEY, "templates"], queryFn: () => call<{ templates: Template[] }>("GET", "/templates").then((d) => d.templates), staleTime: Infinity });
 export const useSeries = () => useQuery({ queryKey: [KEY, "series"], queryFn: () => call<{ series: { id: string; name: string }[] }>("GET", "/series").then((d) => d.series), staleTime: 60_000 });
 export const searchTickers = (q: string) => call<{ symbols: { symbol: string; name: string }[] }>("GET", `/symbols?q=${encodeURIComponent(q)}&limit=8`).then((d) => d.symbols);

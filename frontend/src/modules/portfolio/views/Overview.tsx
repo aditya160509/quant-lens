@@ -40,14 +40,24 @@ export function Actions({ rows, result }: ViewProps) {
 }
 
 const H = ["name", "value", "weight", "target", "drift", "day", "gain", "gain_share", "risk", "year"];
+type Held = { spark: Record<string, number[]>; targets: boolean; costs: boolean; groups: string[]; accounts?: boolean; tags?: boolean; own?: { key: string; label: string; unit: string }[] };
+/** Holdings added up by one or two things. A day's move is weighted by what each was worth the day before. */
+export function addUp(rows: Row[], by: string[]): Row[] {
+  const out = new Map<string, Row[]>(), sum = (rs: Row[], k: string) => (rs.some((r) => isNum(r[k])) ? rs.reduce((s, r) => s + (isNum(r[k]) ? (r[k] as number) : 0), 0) : null);
+  for (const r of rows) { const key = by.map((k) => String(r[k] || (r.ref ? "None" : "Cash"))).filter((v, i, a) => a.indexOf(v) === i).join(", "); out.set(key, [...(out.get(key) ?? []), r]); }
+  return [...out.entries()].map(([name, rs]) => { const value = sum(rs, "value") ?? 0, was = rs.reduce((s, r) => s + Number(r.value) / (1 + (Number(r.day) || 0)), 0), gain = sum(rs, "gain"), paid = rs.reduce((s, r) => s + (isNum(r.gain) ? Number(r.value) - r.gain : 0), 0); return { name, value, weight: sum(rs, "weight"), target: sum(rs, "target"), drift: sum(rs, "drift"), day: was ? value / was - 1 : 0, gain, gain_share: gain !== null && paid > 0 ? gain / paid : null, risk: sum(rs, "risk") }; }).sort((a, b) => b.value - a.value);
+}
 export function Holdings({ rows, result, spec }: ViewProps) {
-  const d = found<{ spark: Record<string, number[]>; targets: boolean; costs: boolean; groups: string[]; own?: { key: string; label: string; unit: string }[] }>(result, "holdings");
-  const [group, setGroup] = useState("");
-  const cols = H.filter((k) => (d?.targets || !["target", "drift"].includes(k)) && (d?.costs || !["gain", "gain_share"].includes(k)));
-  const shown = group ? rows.filter((r) => r.group === group) : rows;
+  const [o, set] = useOptions("holdings", result), d = found<Held>(result, "holdings"), by = String(o.by ?? ""), then = String(o.then ?? ""), [open, setOpen] = useState<string | null>(null);
+  const ways: [string, string][] = [["", "Each holding"], ...((d?.groups.length ?? 0) > 1 ? [["group", "Group"] as [string, string]] : []), ...(d?.accounts ? [["account", "Account"] as [string, string]] : []), ...(d?.tags ? [["tags", "Tags"] as [string, string]] : [])], known = (k: string) => (ways.some(([w]) => w === k) ? k : "");
+  const keys = [known(by), known(then)].filter((k, i, a) => k && a.indexOf(k) === i), groups = keys.length ? addUp(rows, keys) : [], inside = open !== null ? rows.filter((r) => addUp([r], keys)[0].name === open) : [];
+  const cols = (each: boolean) => H.filter((k) => (d?.targets || !["target", "drift"].includes(k)) && (d?.costs || !["gain", "gain_share"].includes(k)) && (each || k !== "year")).map((k) => k === "drift" ? { key: k, write: (v: unknown) => pts(v) } : k === "day" || k === "gain_share" || k === "year" ? { key: k, tone: true, write: (v: unknown, r: Row) => (k === "year" && d?.spark[String(r.ref)] ? <span className="pf-spark"><Spark values={d.spark[String(r.ref)]} width={64} height={20} />{signed(v)}</span> : signed(v, 1)) } : k === "gain" ? { key: k, tone: true, write: (v: unknown) => gained(v) } : k);
+  const own = (d?.own ?? []).map((m) => ({ key: m.key, label: m.label, write: (v: unknown) => (isNum(v) ? said(m.unit, v) : "") }));
   return <Card result={result} card="holdings">{() => <>
-    {(d?.groups.length ?? 0) > 1 ? <Pick label="Group" value={group} options={[["", "All"], ...d!.groups.map((g) => [g, g] as [string, string])]} onChange={setGroup} /> : null}
-    <Grid label="Holdings" rows={shown} fields={spec?.fields} cols={cols.map((k) => k === "drift" ? { key: k, write: (v) => pts(v) } : k === "day" || k === "gain_share" || k === "year" ? { key: k, tone: true, write: (v, r) => (k === "year" && d?.spark[String(r.ref)] ? <span className="pf-spark"><Spark values={d.spark[String(r.ref)]} width={64} height={20} />{signed(v)}</span> : signed(v, 1)) } : k === "gain" ? { key: k, tone: true, write: (v) => gained(v) } : k).concat((d?.own ?? []).map((m) => ({ key: m.key, label: m.label, write: (v) => (isNum(v) ? said(m.unit, v) : "") })))} />
+    {ways.length > 2 ? <div className="pf-foot"><Pick label="Add up by" value={known(by)} options={ways} onChange={(v) => { set({ by: v, then: "" }); setOpen(null); }} />
+      {keys.length && ways.length > 3 ? <select className="input sm pf-self" aria-label="Then by" value={known(then)} onChange={(e) => { set({ then: e.target.value }); setOpen(null); }}><option value="">and nothing else</option>{ways.filter(([k]) => k && k !== by).map(([k, l]) => <option key={k} value={k}>and {l.toLowerCase()}</option>)}</select> : null}</div> : null}
+    {keys.length ? <Grid label="Holdings added up" rows={groups} fields={spec?.fields} cols={cols(false)} on={(r) => r.name === open} onRow={(r) => setOpen(r.name === open ? null : String(r.name))} /> : null}
+    {!keys.length || open !== null ? <Grid label="Holdings" rows={keys.length ? inside : rows} fields={spec?.fields} cols={[...cols(true), ...own]} /> : null}
   </>}</Card>;
 }
 

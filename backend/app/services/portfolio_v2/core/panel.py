@@ -285,6 +285,56 @@ def typed_weights(text: str) -> dict[str, float]:
     return got
 
 
+SLICES = ("group", "account", "tag", "ref", "age")
+
+
+def sliced(b: Book, text: str) -> Book:
+    """The part of a portfolio that passes a filter: any of the values given for each of group, account, tag and holding, and lots held over a year or not. It is looked at alone, with its own trades and no cash."""
+    try:
+        asked = {k: [str(x) for x in v] for k, v in json.loads(text).items() if v}
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Could not read the filter") from None
+    if strange := set(asked) - set(SLICES):
+        raise ValueError(f"A filter goes by {', '.join(SLICES)}, not {', '.join(sorted(strange))}")
+    if not asked:
+        return b
+    key = ("slice", b.id, b.updated, data_loader.source_version(), b.dates[-1], text, b.doc.benchmark, tuple(b.weights))
+    if key in _BOOKS:
+        return _BOOKS[key]
+    group = dict(zip(b.refs, b.groups, strict=True))
+    fits = lambda h: (
+        ("group" not in asked or (h.group or group.get(h.ref, "")) in asked["group"]) and ("account" not in asked or h.account in asked["account"]) and ("tag" not in asked or bool(set(h.tags) & set(asked["tag"]))) and ("ref" not in asked or h.ref in asked["ref"])
+    )
+    kept = [h for h in b.doc.holdings if not h.off and fits(h)]
+    pairs = {(h.ref, h.account) for h in kept}
+    trades = [t for t in b.doc.trades if t.ref and (t.ref, t.account) in pairs]
+    if "age" in asked and len(asked["age"]) == 1:
+        if not b.doc.trades:
+            raise ValueError("Add your trades to tell old lots from new ones")
+        lots = ledger.replay(b.doc.trades, prices(list(dict.fromkeys(t.ref for t in b.doc.trades if t.ref)))).open_lots
+        old: dict[tuple[str, str], float] = {}
+        for x in lots:
+            if ((b.dates[-1] - x.bought).days > 365) == (asked["age"][0] == "long"):
+                old[x.ref, x.account] = old.get((x.ref, x.account), 0.0) + x.shares
+        kept = [h.model_copy(update={"shares": old[h.ref, h.account]}) for h in kept if old.get((h.ref, h.account), 0) > 0]
+        trades = []
+    if not kept:
+        raise ValueError("Nothing in this portfolio passes the filter")
+    more: dict[str, Any] = {"holdings": kept, "trades": trades, "cash": 0.0, "cash_target": None, "paper": None}
+    if b.doc.by_weight:
+        part = sum(h.weight or 0 for h in kept)
+        if part <= 0:
+            raise ValueError("What passes the filter is worth nothing")
+        more |= {"value": b.value * part, "holdings": [h.model_copy(update={"weight": (h.weight or 0) / part}) for h in kept]}
+    aims = [h.target for h in kept if h.target is not None]
+    if aims and sum(aims) > 0:
+        more["holdings"] = [h.model_copy(update={"target": None if h.target is None else h.target / sum(aims)}) for h in more["holdings"]]
+    _BOOKS[key] = build(store.Portfolio(**b.doc.model_copy(update=more).model_dump()), b.id, b.updated)
+    while len(_BOOKS) > 128:
+        _BOOKS.popitem(last=False)
+    return _BOOKS[key]
+
+
 def beside(b: Book, benchmark: str) -> Book:
     """The same portfolio measured against something else."""
     if benchmark == b.doc.benchmark:

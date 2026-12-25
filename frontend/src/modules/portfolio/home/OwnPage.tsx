@@ -14,8 +14,9 @@ import { OutputCard } from "@/modules/research/OutputCard";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { call, KEY } from "../api";
-import { CardPlace, draftOf, useSettings, useTrial } from "../card";
+import { CardPlace, extraOf, useSettings, useSlices, useTrial } from "../card";
 import { Dialog } from "../edit/Dialog";
+import { Filter } from "../Filter";
 import { useChosen } from "../Picker";
 import { NAME, placesOf } from "../portfolioLab";
 import { Say } from "../views/parts";
@@ -27,14 +28,14 @@ const AGAINST = ["SPY", "VTI", "QQQ", "AGG", "EFA"];
 /** A page the reader put together. Each card is asked for its own portfolio; those that share a page and a portfolio are answered together. */
 export function OwnPage({ page, features }: { page: Own; features: FeatureSpec[] }) {
   const { id: open, cards: books } = useChosen(), { change, cards: edit, drop, add, back } = usePages(), router = useRouter(), [adding, setAdding] = useState(!page.cards.length), [menu, setMenu] = useState<MenuAt | null>(null), [big, setBig] = useState<string | null>(null), [name, setName] = useState<string | null>(null);
-  const on = useTrial((s) => s.on), mine = useSettings((s) => s.mine);
+  const on = useTrial((s) => s.on), mine = useSettings((s) => s.mine), slices = useSlices((s) => s.now);
   useCardSync();
   const known = (x?: string) => (x && books.some((b) => b.id === x) ? x : undefined), whole = known(page.pid) ?? open;
   const items = useMemo(() => Object.fromEntries(features.map((f) => [f.id, new Map(placesOf(f.id).map((i) => [i.keys[0], i]))])), [features]);
   const shown = page.cards.flatMap((c) => { const item = items[c.feature]?.get(c.card), feature = features.find((f) => f.id === c.feature); return item && feature ? [{ put: c, item, feature, pid: known(c.pid) ?? whole }] : []; });
   const groups = useMemo(() => { const g = new Map<string, { feature: string; pid: string; cards: Set<string> }>(); for (const s of shown) { if (!s.pid) continue; const k = `${s.feature.id}|${s.pid}`; if (!g.has(k)) g.set(k, { feature: s.feature.id, pid: s.pid, cards: new Set() }); g.get(k)!.cards.add(String(s.item.opts?.card)); } return [...g.entries()]; }, [shown]);
   const answers = useQueries({ queries: groups.map(([, g]) => {
-    const draft = g.feature === "pftry" ? "" : draftOf(g.pid, on, mine), payload = { portfolio_id: g.pid, ...(page.period ? { period: page.period } : {}), ...(page.benchmark ? { against_all: page.benchmark } : {}), ...(draft ? { draft } : {}) }, asked = [...g.cards].sort(), updated = books.find((b) => b.id === g.pid)?.updated;
+    const payload = { portfolio_id: g.pid, ...extraOf(g.pid, g.feature, on, mine, slices), ...(page.period ? { period: page.period } : {}), ...(page.benchmark ? { against_all: page.benchmark } : {}), }, asked = [...g.cards].sort(), updated = books.find((b) => b.id === g.pid)?.updated;
     return { queryKey: [KEY, "look", g.feature, payload, asked, updated], staleTime: 300_000, retry: false, placeholderData: keepPreviousData, queryFn: () => call<FeatureResult>("POST", "/look", { page: g.feature.slice(2), payload, cards: asked }) };
   }) });
   const of = (feature: string, pid: string | null) => answers[groups.findIndex(([k]) => k === `${feature}|${pid}`)];
@@ -48,6 +49,7 @@ export function OwnPage({ page, features }: { page: Own; features: FeatureSpec[]
       <header className="pf-head">
         <input className="pf-title" aria-label="Name of this page" maxLength={60} value={name ?? page.name} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name?.trim()) change(page.id, { name: name.trim() }); setName(null); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
         <span className="pf-btns pf-page-set">
+          {whole ? <Filter id={whole} /> : null}
           <select className="input sm" aria-label="Portfolio of this page" value={known(page.pid) ?? ""} onChange={(e) => change(page.id, { pid: e.target.value || undefined })}><option value="">The open portfolio</option>{books.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <select className="input sm" aria-label="Period" value={page.period ?? ""} onChange={(e) => change(page.id, { period: e.target.value || undefined })}>{PERIODS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
           <select className="input sm" aria-label="Benchmark" value={page.benchmark ?? ""} onChange={(e) => change(page.id, { benchmark: e.target.value || undefined })}><option value="">Its own benchmark</option>{[...new Set([...AGAINST, ...(page.benchmark && !page.benchmark.startsWith("p:") ? [page.benchmark] : [])])].map((b) => <option key={b} value={b}>{b}</option>)}{books.filter((b) => !b.parent && b.id !== whole).map((b) => <option key={b.id} value={`p:${b.id}`}>{b.name}</option>)}</select>

@@ -398,6 +398,25 @@ def test_an_own_measure_is_a_headline_a_column_a_limit_and_an_aim(client):  # PF
     assert client.get(f"{BASE}/measures").json()["measures"] == []
 
 
+def test_one_filter_for_every_page(client):  # PF-202
+    held = [{"ref": "AAA", "shares": 10, "group": "Shares", "account": "Broker", "tags": ["core"]}, {"ref": "SPY", "shares": 2, "group": "Shares", "account": "Pension"}, {"ref": "AGG", "shares": 5, "group": "Bonds", "account": "Pension", "tags": ["core", "safe"]}]
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Parts", "benchmark": "SPY", "cash": 500, "holdings": held}).json()["id"]
+    look = lambda f, **p: client.get(f"{BASE}/portfolios/{pid}/overview", params={"slice": json.dumps(f), **p})
+    refs = lambda f: {r["ref"] for r in look(f).json()["tables"]["holdings"] if r["ref"]}
+    assert refs({"group": ["Shares"]}) == {"AAA", "SPY"} and refs({"group": ["Shares"], "account": ["Pension"]}) == {"SPY"} and refs({"tag": ["safe"]}) == {"AGG"} and refs({"ref": ["AAA", "AGG"]}) == {"AAA", "AGG"}
+    price = panel.prices(["AAA", "SPY", "AGG"]).iloc[-1]
+    value = lambda x: next(c["value"] for c in x["summary_cards"] if c["key"] == "value")
+    assert value(look({"group": ["Shares"]}).json()) == pytest.approx(10 * price["AAA"] + 2 * price["SPY"])  # no cash
+    assert look({"group": ["Gold"]}).status_code == 422 and look({"colour": ["red"]}).status_code == 422 and look({"age": ["long"]}).status_code == 422
+    other = look({"group": ["Shares"]}, against_all="AGG").json()
+    assert other["meta"]["portfolio"]["benchmark"] == "AGG"
+    p = panel.prices(["AAA"])["AAA"]
+    trades = [{"date": d, "kind": "buy", "ref": "AAA", "shares": n, "price": float(p.loc[d]), "amount": n * float(p.loc[d])} for d, n in (("2019-03-01", 7), (str(p.index[-20].date()), 3))]
+    pid = client.post(f"{BASE}/portfolios", json={"name": "Lots", "benchmark": "SPY", "trades": trades}).json()["id"]
+    assert value(look({"age": ["long"]}).json()) == pytest.approx(7 * p.iloc[-1]) and value(look({"age": ["short"]}).json()) == pytest.approx(3 * p.iloc[-1])
+    assert client.get(f"{BASE}/portfolios/{pid}").json()["trades"].__len__() == 2
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]

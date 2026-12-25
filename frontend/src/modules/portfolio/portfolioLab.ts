@@ -6,7 +6,7 @@ import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
 import { useActive } from "./api";
 import { PORTFOLIO_BASE } from "./base";
-import { draftNow, SETTINGS, usePortfolioCard } from "./card";
+import { extraNow, SETTINGS, usePortfolioCard } from "./card";
 import { ContextBar } from "./ContextBar";
 import { MeasureSelect } from "./edit/Measures";
 import { Home } from "./home/Home";
@@ -127,7 +127,7 @@ export const PORTFOLIO_LAB: LabConfig = {
   layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { ...v, verdict: empty }])),
   // The portfolio is chosen once for every page, so no page has it among its settings.
   manifest: (raw) => (raw as { features: Raw[] }).features.map((f) => { Object.assign(SETTINGS, f.settings); return { ...f, inputs: f.inputs.filter((i) => i.key !== "portfolio_id") }; }),
-  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: { ...payload, portfolio_id: useActive.getState().id, ...(id !== "pftry" && draftNow(useActive.getState().id) ? { draft: draftNow(useActive.getState().id) } : {}) } } }),
+  submit: (id, payload) => ({ path: `/feature/${id}/jobs`, body: { payload: { ...payload, portfolio_id: useActive.getState().id, ...extraNow(useActive.getState().id, id) } } }),
   contextBar: ContextBar,
   navExtra: PortfolioNav,
   fullWidth: ["home"],

@@ -102,7 +102,7 @@ def from_trades(doc: Portfolio) -> Portfolio:
     rows = []
     for (ref, account), (n, cost) in held.items():
         was = old.get((ref, account)) or old.get((ref, ""))
-        rows.append(Holding(ref=ref, shares=n, cost=cost, account=account, group=was.group if was else "", target=was.target if was else None))
+        rows.append(Holding(ref=ref, shares=n, cost=cost, account=account, group=was.group if was else "", tags=was.tags if was else [], target=was.target if was else None))
     doc.holdings = [*rows, *(h for h in kept if (h.ref, h.account) not in held)]
     if got.own_cash:
         doc.cash = float(got.cash[-1])

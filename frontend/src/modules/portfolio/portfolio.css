@@ -273,3 +273,16 @@ h1.pf-name:hover { background: none; }
 .pf-say[data-tone="down"] { color: var(--down); }
 .pf-home .kpis:has(> :nth-child(7)) .v { font-size: 22px; }
 .pf-home .kpis:has(> :nth-child(7)) .kpi { padding-inline: 16px; }
+.pf-filter { display: inline-flex; align-items: center; border-radius: var(--r-sm); }
+.pf-filter[data-on] { background: var(--accent-soft); }
+.pf-filter[data-on] .btn { color: var(--text); }
+.pf-slice { display: grid; gap: 14px; padding: 10px; max-height: min(70vh, 620px); overflow-y: auto; }
+.pf-slice h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--text-3); }
+.pf-slice section > div:not(.pf-keptrow) { display: flex; flex-wrap: wrap; gap: 4px; }
+.pf-slice section > .input { width: 100%; margin-bottom: 6px; }
+.pf-many { max-height: 150px; overflow-y: auto; }
+.pf-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 26px; padding: 3px 9px; border: 0; border-radius: var(--r-sm); background: var(--hover); color: var(--text-2); font-size: 12.5px; cursor: pointer; }
+.pf-tick:hover { color: var(--text); }
+.pf-tick[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); }
+.pf-tick kbd { margin-inline-start: auto; font: inherit; font-size: 11px; color: var(--text-4); }
+.pf-keptrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; margin-bottom: 4px; }

@@ -92,8 +92,14 @@ def holdings(c: Ctx, o: dict) -> Answer:
     first = year.bfill().iloc[0].to_numpy(float)
     rows, spark = [], {}
     mine = [(f"own_{i}", m, of_each(c, m, np.where(paid > 0, paid, np.nan))) for i, m in enumerate(kept()) if m.column and "each" not in fits(m)]
+    held_in: dict[str, str] = {}
+    tagged: dict[str, list[str]] = {}
+    for h in b.doc.holdings:
+        if not h.off:
+            held_in[h.ref] = h.account if held_in.get(h.ref, h.account) == h.account else "Several accounts"
+            tagged[h.ref] = list(dict.fromkeys([*tagged.get(h.ref, []), *h.tags]))
     for j, ref in enumerate(b.refs):
-        rows.append({**{k: v[j] for k, _, v in mine}, "ref": ref, "name": b.names[j], "group": b.groups[j], "price": last[j] if panel.kind(ref) == "asset" else None, "day": day[j], "value": money[j], "weight": c.w[j], "target": None if target is None else target[j],
+        rows.append({**{k: v[j] for k, _, v in mine}, "ref": ref, "name": b.names[j], "group": b.groups[j], "account": held_in.get(ref, ""), "tags": ", ".join(tagged.get(ref, [])), "price": last[j] if panel.kind(ref) == "asset" else None, "day": day[j], "value": money[j], "weight": c.w[j], "target": None if target is None else target[j],
                      "drift": None if target is None else c.w[j] - target[j], "gain": money[j] - paid[j], "gain_share": money[j] / paid[j] - 1 if paid[j] > 0 else None, "risk": share[j], "year": last[j] / first[j] - 1})
         spark[ref] = [round(float(v), 4) for v in year.iloc[:: max(1, len(year) // 40), j].dropna()]
     rows.sort(key=lambda r: -abs(r["value"]))
@@ -103,7 +109,7 @@ def holdings(c: Ctx, o: dict) -> Answer:
         rows.append({"ref": "", "name": "Cash" if idle > 0 else "Borrowed", "group": "Cash", "price": None, "day": float(b.cash[-1]), "value": idle * b.value, "weight": idle, "target": t, "drift": None if t is None else idle - t, "gain": None, "gain_share": None, "risk": 0.0, "year": float(np.prod(1 + b.cash[-252:]) - 1)})
     a = Answer()
     a.tables["holdings"] = rows
-    a.detail = {"own": [{"key": k, "label": m.name, "unit": m.unit} for k, m, _ in mine], "spark": spark, "targets": target is not None, "costs": bool(np.isfinite(paid).any()), "groups": sorted({g for g in b.groups if g})}
+    a.detail = {"own": [{"key": k, "label": m.name, "unit": m.unit} for k, m, _ in mine], "spark": spark, "targets": target is not None, "costs": bool(np.isfinite(paid).any()), "groups": sorted({g for g in b.groups if g}), "accounts": len({h.account for h in b.doc.holdings if not h.off}) > 1, "tags": any(h.tags for h in b.doc.holdings)}
     return a
 
 
@@ -206,7 +212,7 @@ def todo(c: Ctx, o: dict) -> list[dict[str, Any]]:
         add(1, f"{', '.join(old[:3])} no longer trades here", "Its last price is used. Check what became of it", None, "edit")
     if target is None and len(w) > 1:
         add(6, "Set a target for each holding", "Then drift and orders can be shown", None, "edit")
-    if not b.doc.trades and not b.doc.by_weight:
+    if not b.doc.trades and not b.doc.by_weight and not c.payload.get("slice"):
         add(7, "Add your trades", "Then the returns shown are your own", None, "import")
     today = b.dates[-1].date()
     held = {r: j for j, r in enumerate(b.refs)}

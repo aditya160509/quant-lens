@@ -1,3 +1,4 @@
+import { addUp } from "../views/Overview";
 import { giveWay } from "../views/Try";
 import { describe, expect, it } from "vitest";
 import { change, dollars, gained, odds, pct, pts, signed } from "../views/parts";
@@ -34,5 +35,13 @@ describe("Portfolio numbers", () => {
     expect(two.A + two.B + two.C).toBeCloseTo(0.9, 9);
     expect(giveWay(at, "A", 1, ["C"]).B).toBe(0);
     expect(giveWay(at, "D", 0.09, []).A).toBeCloseTo(0.36, 9);
+  });
+  it("adds holdings up by one or two things", () => {
+    const rows = [{ ref: "A", name: "A", group: "Shares", account: "X", value: 110, weight: 0.55, day: 0.1, gain: 10, risk: 0.7 }, { ref: "B", name: "B", group: "Shares", account: "Y", value: 50, weight: 0.25, day: 0, gain: null, risk: 0.3 }, { ref: "", name: "Cash", group: "Cash", value: 40, weight: 0.2, day: 0 }];
+    const [shares, cash] = addUp(rows, ["group"]);
+    expect(shares).toMatchObject({ name: "Shares", value: 160, gain: 10, gain_share: 0.1 });
+    expect(shares.day).toBeCloseTo(160 / 150 - 1, 12);
+    expect(cash.name).toBe("Cash");
+    expect(addUp(rows, ["group", "account"]).map((r) => r.name)).toEqual(["Shares, X", "Shares, Y", "Cash"]);
   });
 });

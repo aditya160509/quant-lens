@@ -42,6 +42,7 @@ class Holding(_Model):
     target: float | None = Field(None, ge=-10, le=10)
     group: str = Field("", max_length=60)
     account: str = Field("", max_length=60)
+    tags: list[str] = Field(default_factory=list, max_length=20)  # any words of the reader's own
     start: date | None = None  # counts from this day on; for a strategy
     off: bool = False
     vol: float | None = Field(None, ge=0, le=2)  # own volatility target; for a strategy
