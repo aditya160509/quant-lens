@@ -49,7 +49,7 @@ export function Home() {
             <Papers papers={answers.papers} />
           </section>
           <section>
-            <h2>Six labs, one set of numbers.</h2>
+            <h2>A lab for every question.</h2>
             <div className="hm-labs">{LABS.map((l) => { const m = MODULES.find((x) => x.id === l.id)!; return <Link key={l.id} href={m.href}>{l.shot ? <Image src={l.shot} alt="" sizes="(max-width: 960px) 92vw, 660px" quality={90} /> : null}<span><b>{m.label}</b>{l.says}</span></Link>; })}</div>
           </section>
         </div>

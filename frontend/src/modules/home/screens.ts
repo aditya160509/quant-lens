@@ -23,5 +23,6 @@ export const LABS: { id: string; says: string; shot?: StaticImageData }[] = [
   { id: "portfolio", says: "Find the holding that carries the risk, and what to change.", shot: portfolio },
   { id: "research", says: "Load a published anomaly and put it through a referee's tests.", shot: research },
   { id: "screener", says: "Filter, rank and score the market, then test the rule you used." },
+  { id: "volatility", says: "See how much a price moves, and how much it will." },
   { id: "ml", says: "Train a model, then find out if it learned anything." },
 ];
