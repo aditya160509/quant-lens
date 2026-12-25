@@ -157,9 +157,10 @@ from app.api import volatility_v2
 app.include_router(volatility_v2.router, prefix="/api")
 
 # Portfolio V2 institutional portfolio engines
-from app.api import portfolio_v2
+from app.api import factor_lab, portfolio_v2
 
 app.include_router(portfolio_v2.router, prefix="/api")
+app.include_router(factor_lab.router, prefix="/api")
 
 
 

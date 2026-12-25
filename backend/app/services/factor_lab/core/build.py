@@ -1,0 +1,298 @@
+"""From a score to a factor: which names, which groups, what weights, when to trade, what it costs. Scores of a day are traded at a later close, never the same one."""
+
+from __future__ import annotations
+
+from collections import OrderedDict
+from dataclasses import astuple, dataclass, field, replace
+from functools import cached_property
+from threading import RLock
+
+import numpy as np
+import pandas as pd
+from numba import njit, prange
+
+from . import library
+from .market import Market, market, version
+from .scores import BETA, Scores
+from .statements import Statements, ranks
+
+LEAST = 30  # names with a score before groups are made
+
+
+@dataclass(frozen=True)
+class Recipe:
+    """How a factor is built. Every field is something the reader can set."""
+
+    most: int = 0  # only the names that trade most, 0 for all
+    dollars: float = 1e6  # least traded a day, on average
+    sector: str = ""  # only this sector
+    groups: int = 5
+    weight: str = "equal"  # equal, rank, traded
+    cap: float = 1.0  # most of a side in one name
+    neutral: str = "none"  # none, sector, beta, size, all
+    every: str = "month"  # week, month, quarter
+    delay: int = 1  # days from the score to the trade
+    cost: float = 0.0005  # of every dollar traded
+
+
+@dataclass
+class Built:
+    """A factor through time. Group 0 is what the factor sells and the last one what it buys."""
+
+    dates: pd.DatetimeIndex
+    returns: np.ndarray  # days by groups
+    traded: np.ndarray  # changes by groups: dollars bought and sold for each dollar held
+    starts: np.ndarray  # the day each change is traded, as a place in `dates`
+    ic: np.ndarray  # rank agreement of each score with the return until the next change
+    group: np.ndarray  # changes by names: the group, -1 for none
+    score: np.ndarray  # the last scores
+    recipe: Recipe
+    names: tuple[str, ...] = field(default=(), repr=False)
+
+    @cached_property
+    def costs(self) -> np.ndarray:
+        """Each day's cost of the groups, as a share."""
+        out = np.zeros_like(self.returns)
+        at = np.minimum(self.starts + 1, len(out) - 1)
+        np.add.at(out, at, self.traded * self.recipe.cost)
+        return out
+
+    def side(self, which: str = "both", net: bool = False) -> np.ndarray:
+        """Daily returns: `both` buys the top and sells the bottom, `long` is the top against the average of all groups, `short` the average against the bottom."""
+        r, c = self.returns, self.costs if net else np.zeros_like(self.returns)
+        middle = r.mean(axis=1)
+        if which == "long":
+            return r[:, -1] - middle - c[:, -1]
+        if which == "short":
+            return middle - r[:, 0] - c[:, 0]
+        return r[:, -1] - r[:, 0] - c[:, -1] - c[:, 0]
+
+
+@njit(cache=True, parallel=True)
+def _hold(level, start, group, weight, k):
+    """Buy each group on its day, let it drift until the next. Returns by day, dollars traded at each change, and what each name made."""
+    t, n = level.shape
+    p = len(start)
+    out = np.zeros((t, k))
+    made = np.full((p, n), np.nan)
+    drift = np.zeros((p, n))
+    for a in prange(p):
+        s, e = start[a], start[a + 1] if a + 1 < p else t - 1
+        value = np.zeros((e - s + 1, k))
+        for j in range(n):
+            g = group[a, j]
+            base = level[s, j]
+            if g < 0 or not np.isfinite(base):
+                continue
+            x = 1.0
+            for i in range(e - s + 1):
+                v = level[s + i, j]
+                if np.isfinite(v):
+                    x = v / base
+                value[i, g] += weight[a, j] * x
+            made[a, j] = x - 1
+            drift[a, j] = weight[a, j] * x
+        for g in range(k):
+            for i in range(1, e - s + 1):
+                if value[i - 1, g] > 0:
+                    out[s + i, g] = value[i, g] / value[i - 1, g] - 1
+        for j in range(n):
+            g = group[a, j]
+            if g >= 0 and value[e - s, g] > 0:
+                drift[a, j] /= value[e - s, g]
+    traded = np.zeros((p, k))
+    for a in range(p):
+        for j in range(n):
+            g, was = group[a, j], group[a - 1, j] if a else -1
+            now, had = weight[a, j] if g >= 0 else 0.0, drift[a - 1, j] if a and was >= 0 else 0.0
+            if g == was:
+                if g >= 0:
+                    traded[a, g] += abs(now - had)
+            else:
+                if g >= 0:
+                    traded[a, g] += now
+                if was >= 0:
+                    traded[a, was] += had
+    return out, traded, made
+
+
+def changes(dates: pd.DatetimeIndex, every: str) -> np.ndarray:
+    """Places of the last trading day of each week, month or quarter, without the one that is still running."""
+    period = dates.to_period({"week": "W-FRI", "month": "M", "quarter": "Q"}[every])
+    return np.flatnonzero(period[1:] != period[:-1])
+
+
+def neutral(x: np.ndarray, how: str, s: Scores) -> np.ndarray:
+    """Scores with a lean taken out: each sector ranked by itself, or what a straight line on beta or size explains removed."""
+    if how == "none":
+        return x
+    m, out = s.m, ranks(x)
+    if how in ("sector", "all"):
+        inside = np.full_like(out, np.nan)
+        for k in range(-1, len(m.sector_names)):
+            its = m.sectors == k
+            if its.any():
+                inside[:, its] = ranks(x[:, its])
+        out = inside
+    lean = [ranks(v) for v in ([s.window(252, BETA)] if how == "beta" else [s.dollars()] if how == "size" else [s.window(252, BETA), s.dollars()] if how == "all" else [])]
+    if not lean:
+        return out
+    for a in range(len(out)):
+        ok = np.isfinite(out[a]) & np.all([np.isfinite(v[a]) for v in lean], axis=0)
+        if ok.sum() > 10:
+            z = np.column_stack([np.ones(ok.sum()), *(v[a][ok] for v in lean)])
+            left = out[a][ok] - z @ np.linalg.lstsq(z, out[a][ok], rcond=None)[0]
+            out[a] = np.nan
+            out[a][ok] = left
+        else:
+            out[a] = np.nan
+    return out
+
+
+def counted(m: Market, at: np.ndarray, r: Recipe) -> np.ndarray:
+    """Which names count on each day: they trade, enough of them, and in the sector asked for."""
+    traded = m.traded[at]
+    ok = np.isfinite(m.level[at]) & ~m.stale[at] & (np.nan_to_num(traded) >= r.dollars)
+    if r.sector:
+        if r.sector not in m.sector_names:
+            raise ValueError(f"No names are known to be in {r.sector}")
+        ok &= m.sectors == m.sector_names.index(r.sector)
+    if r.most:
+        ok &= (-np.where(ok, traded, -1)).argsort(axis=1, kind="stable").argsort(axis=1, kind="stable") < r.most
+    return ok
+
+
+def weigh(group: np.ndarray, place: np.ndarray, traded: np.ndarray, r: Recipe) -> np.ndarray:
+    """What share of its group each name gets."""
+    k = r.groups
+    w = np.ones_like(place) if r.weight == "equal" else np.abs(place - 0.5) + 1e-6 if r.weight == "rank" else np.nan_to_num(traded)
+    w = np.where(group >= 0, w, 0.0)
+    out = np.zeros_like(w)
+    for g in range(k):
+        its = group == g
+        x = np.where(its, w, 0.0)
+        size = x.sum(1, keepdims=True)
+        x = np.divide(x, size, out=np.zeros_like(x), where=size > 0)
+        for _ in range(20 if r.cap < 1 else 0):  # what is above the cap goes to the others, by their size
+            cap = np.maximum(r.cap, 1 / np.maximum(its.sum(1, keepdims=True), 1))
+            over = np.where(x > cap, x - cap, 0.0).sum(1, keepdims=True)
+            if over.max() < 1e-9:
+                break
+            x = np.minimum(x, cap)
+            room = np.where(its & (x < cap - 1e-12), x, 0.0)
+            total = room.sum(1, keepdims=True)
+            x += np.divide(room, total, out=np.zeros_like(room), where=total > 0) * over
+        out += x
+    return out
+
+
+def _ic(place: np.ndarray, made: np.ndarray) -> np.ndarray:
+    ok = np.isfinite(place) & np.isfinite(made)
+    a, b = ranks(np.where(ok, place, np.nan)), ranks(np.where(ok, made, np.nan))
+    a, b = np.where(ok, a - 0.5, 0), np.where(ok, b - 0.5, 0)
+    n = ok.sum(1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(n >= LEAST, (a * b).sum(1) / np.sqrt((a * a).sum(1) * (b * b).sum(1)), np.nan)
+
+
+def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores | None = None) -> Built:
+    """Groups made of a score on each day of `at`, and what they returned."""
+    s = s or Scores(m, at)
+    kept = ("counted", r.most, r.dollars, r.sector)
+    if kept not in s._kept:
+        s._kept[kept] = counted(m, at, r)
+    ok = s._kept[kept]
+    x = neutral(np.where(ok & np.isfinite(score), score, np.nan), r.neutral, s)
+    place = ranks(x)
+    enough = np.isfinite(place).sum(1) >= max(LEAST, 3 * r.groups)
+    if not enough.any():
+        raise ValueError(f"Fewer than {max(LEAST, 3 * r.groups)} names have this score")
+    first = int(np.argmax(enough))
+    place, at, x = place[first:], at[first:], x[first:]
+    start = at + r.delay
+    live = start < len(m.dates) - 1
+    group = np.where(np.isfinite(place) & np.isfinite(m.level[np.minimum(start, len(m.dates) - 1)]), np.minimum((np.nan_to_num(place) * r.groups).astype(int), r.groups - 1), -1).astype(np.int8)
+    weight = weigh(group, np.nan_to_num(place, nan=0.5), m.traded[at], r)
+    returns, traded, made = _hold(m.level, start[live], group[live], weight[live], r.groups)
+    begin = int(start[0])
+    ic = _ic(place[live], made)
+    if live.any() and start[live][-1] + 5 > len(m.dates) - 1:
+        ic[-1] = np.nan  # the last one has hardly begun
+    return Built(m.dates[begin:], returns[begin:], traded, start[live] - begin, ic, group, x[-1], r, m.names)
+
+
+@njit(cache=True, parallel=True)
+def _ends(place, traded, made, k, how):
+    """Only what the bought and the sold group made from one change to the next, and what was traded, without the days between."""
+    p, n = place.shape
+    gap, cost = np.zeros(p), np.zeros(p)
+    held = np.zeros((p, n))
+    drift = np.zeros((p, n))
+    for a in prange(p):
+        for side in (0, k - 1):
+            size, got = 0.0, 0.0
+            for j in range(n):
+                if np.isfinite(place[a, j]) and np.isfinite(made[a, j]) and min(int(place[a, j] * k), k - 1) == side:
+                    held[a, j] = 1.0 if how == 0 else abs(place[a, j] - 0.5) + 1e-6 if how == 1 else (traded[a, j] if traded[a, j] > 0 else 0.0)
+                    size += held[a, j]
+            for j in range(n):
+                if held[a, j] > 0 and min(int(place[a, j] * k), k - 1) == side:
+                    held[a, j] /= size
+                    got += held[a, j] * made[a, j]
+            for j in range(n):
+                if held[a, j] > 0 and min(int(place[a, j] * k), k - 1) == side:
+                    held[a, j] *= 1.0 if side else -1.0
+                    drift[a, j] = held[a, j] * (1 + made[a, j]) / (1 + got)
+            gap[a] += got if side else -got
+    for a in range(p):
+        for j in range(n):
+            cost[a] += abs(held[a, j] - (drift[a - 1, j] if a else 0.0))
+    return gap, cost
+
+
+def quick(place: np.ndarray, m: Market, at: np.ndarray, delay: int, groups: int, weight: str) -> tuple[np.ndarray, np.ndarray]:
+    """What a factor made between changes and what it traded, for judging many ways to build one."""
+    start = np.minimum(at + delay, len(m.dates) - 1)
+    end = np.r_[start[1:], len(m.dates) - 1]
+    with np.errstate(invalid="ignore"):
+        made = np.asarray(m.level)[end] / np.asarray(m.level)[start] - 1
+    alive = np.isfinite(m.level[start])
+    made = np.where(alive & ~np.isfinite(made), 0.0, made)  # stopped on the way: counted as flat, as cash would be
+    return _ends(place, m.traded[at].astype(float), made, groups, ("equal", "rank", "traded").index(weight))
+
+
+_BUILT: OrderedDict[tuple, Built] = OrderedDict()
+_LOCK = RLock()
+
+
+def build(keys: list[str], r: Recipe) -> dict[str, Built]:
+    """Several factors by one recipe. What they share is worked out once, and each is kept."""
+    m, v = market(), version()
+    with _LOCK:
+        missing = [k for k in keys if (v, k, astuple(r)) not in _BUILT]
+        if missing:
+            at = changes(m.dates, r.every)
+            at = at[at >= 60]
+            s, f = Scores(m, at), Statements(m, at)
+            for k in missing:
+                try:
+                    with np.errstate(all="ignore"):
+                        got = grouped(library.ALL[k].make(s, f), m, at, r, s)
+                except ValueError as why:
+                    got = why
+                _BUILT[v, k, astuple(r)] = got
+            while len(_BUILT) > 600:
+                _BUILT.popitem(last=False)
+        return {k: _BUILT[v, k, astuple(r)] for k in keys if isinstance(_BUILT[v, k, astuple(r)], Built)}
+
+
+def one(key: str, r: Recipe) -> Built:
+    if key not in library.ALL:
+        raise KeyError(f"No factor called {key}")
+    got = build([key], r)
+    if key not in got:
+        raise _BUILT[version(), key, astuple(r)]
+    return got[key]
+
+
+__all__ = ["Built", "Recipe", "build", "changes", "counted", "grouped", "neutral", "one", "replace"]

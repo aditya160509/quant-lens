@@ -1,6 +1,7 @@
 """Daily prices for about 130 US stocks and funds, for a machine that does not hold the real market file: `.venv/bin/python scripts/sample_prices.py`.
 
-It writes backend/data/market_universe.parquet and refuses to touch one that is there. Every name still trades today, so results on it look better than they should."""
+It writes backend/data/market_universe.parquet and refuses to touch one that is there. Every name still trades today, so results on it look better than they should.
+A file of symbols, a first year and another place to write can be given: `scripts/sample_prices.py names.txt 2000 elsewhere.parquet`."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -20,9 +22,9 @@ STOCKS = """AAPL MSFT NVDA GOOGL AMZN META TSLA AVGO JPM V MA UNH HD PG XOM CVX 
 BAC WFC GS MS C AXP BLK SCHW BRK-B CAT DE GE HON UPS LMT RTX BA MMM UNP MCD SBUX NKE LOW TGT DIS CMCSA T VZ TMUS NEE DUK SO LIN APD FCX NEM NUE COP SLB EOG AMT PLD SPG GILD AMGN BMY CVS MDT ISRG F GM PYPL UBER SHOP PLTR COIN"""
 
 
-def daily(symbol: str) -> pl.DataFrame | str:
-    """Total-return adjusted bars since 2010, or why there are none."""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1=1262304000&period2={int(time.time())}&interval=1d&events=div%2Csplit"
+def daily(symbol: str, since: int = 2010) -> pl.DataFrame | str:
+    """Total-return adjusted bars since a year, or why there are none."""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={int(datetime(since, 1, 1, tzinfo=UTC).timestamp())}&period2={int(time.time())}&interval=1d&events=div%2Csplit"
     reason = ""
     for wait in (0, 2, 4, 8):
         time.sleep(wait)
@@ -41,13 +43,16 @@ def daily(symbol: str) -> pl.DataFrame | str:
 
 
 def main() -> None:
-    if OUT.exists():
-        sys.exit(f"{OUT} is there already")
+    names, since, out = [*FUNDS.split(), *STOCKS.split()], 2010, OUT
+    if len(sys.argv) > 1:
+        names, since, out = Path(sys.argv[1]).read_text().split(), int(sys.argv[2]), Path(sys.argv[3])
+    if out.exists():
+        sys.exit(f"{out} is there already")
     with ThreadPoolExecutor(4) as pool:
-        got = list(pool.map(daily, [*FUNDS.split(), *STOCKS.split()]))
+        got = list(pool.map(lambda s: daily(s, since), names))
     bars = pl.concat([x for x in got if isinstance(x, pl.DataFrame)]).sort("Ticker", "Date")
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    bars.write_parquet(OUT)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bars.write_parquet(out)
     print(f"{bars['Ticker'].n_unique()} names, {bars['Date'].min():%Y-%m-%d} to {bars['Date'].max():%Y-%m-%d}")
     for x in got:
         if isinstance(x, str):

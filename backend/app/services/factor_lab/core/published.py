@@ -1,0 +1,124 @@
+"""Factor returns others publish: French, AQR, the q-factors, Global Factor Data and the Indian library. Read from the files scripts/factor_files.py downloads; nothing is fetched here."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+
+from .library import ALL
+from .market import FILES
+
+HOW = "Run scripts/factor_files.py on this computer to download them"
+SETS = {"french": "Kenneth French", "aqr": "AQR", "q5": "Hou, Xue and Zhang", "jkp_usa": "Global Factor Data", "jkp_ind": "Global Factor Data, India", "india": "IIM Ahmedabad"}
+NAMED = {  # name, theme, what it does, paper, year published, the years it looked at
+    "french:Mkt-RF": ("Market", "Market", "All US shares less treasury bills.", "Sharpe", 1964, (0, 0)),
+    "french:SMB": ("Size (SMB)", "Size", "Small companies less large ones.", "Fama and French", 1993, (1963, 1991)),
+    "french:HML": ("Value (HML)", "Value", "Cheap companies by book value less dear ones.", "Fama and French", 1993, (1963, 1991)),
+    "french:RMW": ("Profitability (RMW)", "Profitability", "Companies with high operating profit less those with low.", "Fama and French", 2015, (1963, 2013)),
+    "french:CMA": ("Investment (CMA)", "Investment", "Companies that expand little less those that expand much.", "Fama and French", 2015, (1963, 2013)),
+    "french:Mom": ("Momentum (UMD)", "Momentum", "The past year's winners less its losers.", "Carhart", 1997, (1963, 1993)),
+    "french:ST_Rev": ("Reversal, 1 month (ST Rev)", "Reversal", "The past month's losers less its winners.", "Jegadeesh", 1990, (1934, 1987)),
+    "french:LT_Rev": ("Reversal, 5 years (LT Rev)", "Reversal", "The losers of one to five years ago less the winners.", "De Bondt and Thaler", 1985, (1929, 1982)),
+    "aqr:QMJ": ("Quality minus junk", "Quality", "Safe, profitable, growing companies less the rest.", "Asness, Frazzini and Pedersen", 2019, (1957, 2016)),
+    "aqr:BAB": ("Betting against beta", "Low risk", "Low-beta shares, borrowed up, less high-beta ones, lent down.", "Frazzini and Pedersen", 2014, (1926, 2012)),
+    "aqr:HML Devil": ("Value at today's prices", "Value", "Book value against the price of now, not of six months ago.", "Asness and Frazzini", 2013, (1950, 2011)),
+    "q5:R_ME": ("Size (q)", "Size", "Small companies less large ones.", "Hou, Xue and Zhang", 2015, (1972, 2012)),
+    "q5:R_IA": ("Investment (q)", "Investment", "Companies that invest little less those that invest much.", "Hou, Xue and Zhang", 2015, (1972, 2012)),
+    "q5:R_ROE": ("Return on equity (q)", "Profitability", "High quarterly return on equity less low.", "Hou, Xue and Zhang", 2015, (1972, 2012)),
+    "q5:R_EG": ("Expected growth (q)", "Investment", "Companies expected to invest more next year less those expected to invest less.", "Hou, Mo, Xue and Zhang", 2021, (1967, 2018)),
+    "india:SMB": ("India, size", "Size", "Small Indian companies less large ones.", "Agarwalla, Jacob and Varma", 2013, (1994, 2012)),
+    "india:HML": ("India, value", "Value", "Cheap Indian companies less dear ones.", "Agarwalla, Jacob and Varma", 2013, (1994, 2012)),
+    "india:WML": ("India, momentum", "Momentum", "The past year's Indian winners less its losers.", "Agarwalla, Jacob and Varma", 2013, (1994, 2012)),
+    "india:MF": ("India, market", "Market", "All Indian shares less treasury bills.", "Agarwalla, Jacob and Varma", 2013, (1994, 2012)),
+}
+
+
+@dataclass(frozen=True)
+class Series:
+    """A published factor: its returns and where they come from."""
+
+    key: str
+    name: str
+    theme: str
+    says: str
+    paper: str
+    year: int
+    sample: tuple[int, int]
+    dates: pd.DatetimeIndex
+    r: np.ndarray
+    per_year: int
+    source: str
+    downloaded: str
+
+
+@lru_cache(maxsize=16)
+def _read(path: str, stamp: int) -> pd.DataFrame:
+    return pd.read_parquet(path).set_index("date").sort_index()
+
+
+def table(name: str) -> pd.DataFrame | None:
+    path = FILES / f"{name}.parquet"
+    return _read(str(path), path.stat().st_mtime_ns) if path.exists() else None
+
+
+def log() -> dict[str, dict]:
+    path = FILES / "log.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+@lru_cache(maxsize=2)
+def _details(path: str, stamp: int) -> dict[str, tuple]:
+    return {r.key: (r.name, r.theme, r.paper, int(r.first), int(r.last)) for r in pd.read_parquet(path).itertuples(index=False)}
+
+
+def details() -> dict[str, tuple]:
+    path = FILES / "jkp_names.parquet"
+    return _details(str(path), path.stat().st_mtime_ns) if path.exists() else {}
+
+
+def _about(key: str) -> tuple[str, str, str, str, int, tuple[int, int]]:
+    group, _, column = key.partition(":")
+    if key in NAMED:
+        return NAMED[key]
+    name, theme, paper, first, last = details().get(column, (column, "Other", "", 1963, 2000))
+    year = next((int(w.strip("(),;.")) for w in reversed(paper.replace("(", " ").split()) if w.strip("(),;.")[:4].isdigit() and len(w.strip("(),;.")) == 4), last + 3)
+    return f"{name}{', India' if group == 'jkp_ind' else ''}", theme, "", paper.split("(")[0].strip(), year, (first, last)
+
+
+def factors(where: str = "usa") -> list[str]:
+    """Every published factor on this computer for a country."""
+    wanted = ("french", "aqr", "q5", "jkp_usa") if where == "usa" else ("india", "jkp_ind")
+    out = [k for k in NAMED if k.split(":")[0] in wanted and (t := table(k.split(":")[0])) is not None and k.split(":", 1)[1] in t]
+    group = wanted[-1]
+    t = table(group)
+    return out + ([f"{group}:{c}" for c in t.columns] if t is not None else [])
+
+
+def series(key: str) -> Series:
+    group, _, column = key.partition(":")
+    if group not in SETS:
+        raise KeyError(f"No factor called {key}")
+    if (t := table(group)) is None:
+        raise ValueError(f"The factor files are not on this computer. {HOW}")
+    if column not in t:
+        raise KeyError(f"No factor called {key}")
+    x = t[column].dropna()
+    return Series(key, *_about(key), x.index, x.to_numpy(float), 12 if group.startswith("jkp") else 252, SETS[group], log().get(group, {}).get("downloaded", ""))
+
+
+def twin(key: str) -> Series | None:
+    """The published series one of ours should move with."""
+    group, column = ALL[key].twin if key in ALL else ("", "")
+    t = table(group) if group else None
+    return series(f"{group}:{column}") if t is not None and column in t else None
+
+
+def risk_free(dates: pd.DatetimeIndex) -> np.ndarray:
+    """Return of treasury bills each day, zero where it is not known."""
+    if (t := table("french")) is None:
+        return np.zeros(len(dates))
+    return t["RF"].reindex(dates).ffill(limit=5).fillna(0).to_numpy()

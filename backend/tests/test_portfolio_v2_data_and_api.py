@@ -44,10 +44,15 @@ def prices(tmp_path_factory):
 @pytest.fixture
 def client(prices, tmp_path, monkeypatch):
     from app.api import portfolio_v2 as api
+    from app.services.research_v2.core import data_loader as research
     from app.services.studio.jobs import JobStore
     from app.services.studio_v3.core import store as studio_store
 
     monkeypatch.setattr(data_loader, "PRICES", (prices,))
+    for name in ("FF5_DAILY", "MOM_DAILY", "CATEGORY7_MACRO", "PARQUET_CACHE"):  # a test that needs a downloaded file makes its own
+        monkeypatch.setattr(research, name, tmp_path / "none")
+    research.load_factor_returns.cache_clear()
+    research.load_macro.cache_clear()
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "portfolios.sqlite")
     monkeypatch.setattr(studio_store, "DB_PATH", tmp_path / "studio.sqlite")
     monkeypatch.setattr(api, "JOBS", JobStore(tmp_path / "jobs.json"))
@@ -56,6 +61,8 @@ def client(prices, tmp_path, monkeypatch):
     app.include_router(api.router, prefix="/api")
     with TestClient(app) as c:
         yield c
+    research.load_factor_returns.cache_clear()
+    research.load_macro.cache_clear()
 
 
 def _make(client, **more):
