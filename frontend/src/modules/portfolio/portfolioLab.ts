@@ -109,6 +109,10 @@ const LAYOUTS: Record<string, FeatureLayout> = {
   ] },
 };
 
+/** Every card of a page with its place, for the reader's own pages. */
+export const placesOf = (id: string): Item[] => LAYOUTS[id]?.sections.flatMap((s) => s.items) ?? [];
+export const NAME = (id: string) => CATALOG[id]?.name ?? id;
+
 type Raw = FeatureSpec & { settings: Record<string, Opt[]> };
 const empty = (r: FeatureResult) => ({ headline: String(r.meta.headline ?? "") || null, tone: null });
 

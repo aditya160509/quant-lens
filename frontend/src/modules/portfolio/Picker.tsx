@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
+import { usePages } from "./home/pages";
 import { call, useActive, useCards, useDo, wholeOf, type Saved } from "./api";
 
 /** The portfolio every page follows. One that was deleted gives way to the newest. */
@@ -37,8 +38,8 @@ export function Follow() {
 }
 
 export function PortfolioSelect({ bare }: { bare?: boolean }) {
-  const { id, set, cards } = useChosen(), router = useRouter();
-  return <select className={bare ? "pf-name" : "input"} aria-label="Portfolio" value={id ?? ""} onChange={(e) => (e.target.value === "all" ? router.push("/portfolio?show=all") : set(e.target.value))}>{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}{cards.filter((c) => !c.parent).length > 1 ? <option value="all">All portfolios</option> : null}</select>;
+  const { id, set, cards } = useChosen(), router = useRouter(), pages = usePages((s) => s.pages);
+  return <select className={bare ? "pf-name" : "input"} aria-label="Portfolio" value={id ?? ""} onChange={(e) => (e.target.value.startsWith("show=") ? router.push(`/portfolio?${e.target.value}`) : set(e.target.value))}>{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}{cards.filter((c) => !c.parent).length > 1 ? <option value="show=all">All portfolios</option> : null}{pages.length ? <optgroup label="Your pages">{pages.map((p) => <option key={p.id} value={`show=${p.id}`}>{p.name}</option>)}</optgroup> : null}</select>;
 }
 
 export function BesideSelect({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { syncPart } from "@/modules/research/cardSync";
@@ -18,7 +18,10 @@ export const metaOf = (r: FeatureResult) => r.meta as unknown as Meta;
 export const SETTINGS: Record<string, Opt[]> = {};
 /** Cards whose settings name holdings, so each portfolio keeps its own. */
 const OWN = new Set(["whatif", "scenario", "by_group", "drivers", "pair", "between", "large"]);
-const keyOf = (card: string, r: FeatureResult) => (OWN.has(card) ? `${metaOf(r).portfolio.id}:${card}` : card);
+const keyOf = (card: string, r: FeatureResult, at = "") => `${at ? `${at}:` : ""}${OWN.has(card) ? `${metaOf(r).portfolio.id}:` : ""}${card}`;
+/** Where a card stands on a page of the reader's own: it keeps its settings there, and starts from what the page was given for all of them. */
+export const CardPlace = createContext<{ at: string; defaults: Values }>({ at: "", defaults: {} });
+const startOf = (opts: Opt[], given: Values) => Object.fromEntries(opts.map((o) => [o.key, given[o.key] ?? o.default]));
 
 /** What the reader set on each card, kept between runs and devices. */
 export const useSettings = create<{ mine: Record<string, Values>; set: (key: string, v: Values | null) => void }>()(persist((set) => ({
@@ -39,8 +42,8 @@ const NONE: Values = {}, same = (a: unknown, b: unknown) => a === b || (typeof a
 
 /** The settings of one card from inside it, for controls that are part of the card itself. */
 export function useOptions(card: string, result: FeatureResult): [Values, (change: Values) => void, (() => void) | null] {
-  const key = keyOf(card, result), mine = useSettings((s) => s.mine[key]) ?? NONE, set = useSettings((s) => s.set), opts = SETTINGS[card] ?? [];
-  const start = Object.fromEntries(opts.map((o) => [o.key, o.default])), now = { ...start, ...mine };
+  const place = useContext(CardPlace), key = keyOf(card, result, place.at), mine = useSettings((s) => s.mine[key]) ?? NONE, set = useSettings((s) => s.set), opts = SETTINGS[card] ?? [];
+  const start: Values = startOf(opts, place.defaults), now = { ...start, ...mine };
   return [now, (change) => { const next = { ...now, ...change }; set(key, Object.fromEntries(Object.entries(next).filter(([k, v]) => !same(v, start[k])))); }, Object.keys(mine).length ? () => set(key, null) : null];
 }
 
@@ -50,9 +53,9 @@ const INSIDE: Record<string, string[]> = { random: ["of"], own_rules: ["rules"],
 
 /** A card answered with the settings on it. The page's own answer is used while they are the ones it started with. */
 export function usePortfolioCard({ item, result }: { item: Item; feature: FeatureSpec; result: FeatureResult }): { result: FeatureResult; tool?: ReactNode; busy?: boolean } {
-  const card = item.opts?.card as string | undefined, opts = card ? SETTINGS[card] : undefined, m = metaOf(result), key = card ? keyOf(card, result) : "";
+  const card = item.opts?.card as string | undefined, opts = card ? SETTINGS[card] : undefined, m = metaOf(result), place = useContext(CardPlace), key = card ? keyOf(card, result, place.at) : "";
   const own = useSettings((s) => (card ? s.mine[key] : undefined)) ?? NONE, set = useSettings((s) => s.set);
-  const start = useMemo(() => Object.fromEntries((opts ?? []).map((o) => [o.key, o.default])), [opts]), now = useMemo(() => ({ ...start, ...own }), [start, own]);
+  const start = useMemo<Values>(() => startOf(opts ?? [], place.defaults), [opts, place.defaults]), now = useMemo(() => ({ ...start, ...own }), [start, own]);
   const other = Boolean(opts?.some((o) => !same(now[o.key], start[o.key]))), wanted = JSON.stringify(now), [asked, setAsked] = useState(wanted);
   const live = LIVE.has(card ?? ""), last = useRef(0);
   useEffect(() => { const t = setTimeout(() => { last.current = Date.now(); setAsked(wanted); }, live ? Math.max(0, 150 - (Date.now() - last.current)) : 180); return () => clearTimeout(t); }, [wanted, live]);

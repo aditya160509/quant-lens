@@ -9,7 +9,7 @@ import json
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -283,6 +283,14 @@ def typed_weights(text: str) -> dict[str, float]:
     if any(not abs(v) <= 10 for v in got.values()):
         raise ValueError("Weights are shares of the portfolio")
     return got
+
+
+def beside(b: Book, benchmark: str) -> Book:
+    """The same portfolio measured against something else."""
+    if benchmark == b.doc.benchmark:
+        return b
+    line = prices([benchmark]).reindex(b.prices.index).ffill()[benchmark].pct_change(fill_method=None).to_numpy()[1:]
+    return replace(b, doc=b.doc.model_copy(update={"benchmark": benchmark}), benchmark=np.nan_to_num(line))
 
 
 _BOOKS: OrderedDict[tuple, Book] = OrderedDict()

@@ -128,6 +128,18 @@ async def ask(card: str, request: Ask) -> dict[str, Any]:
     return await _do(lambda: pages.answer(pages.Ctx(request.page, request.payload), card, request.options))
 
 
+class Look(Ask):
+    cards: list[str] = Field(min_length=1, max_length=40)
+
+
+@router.post("/look")
+async def look_at(request: Look) -> dict[str, Any]:
+    """Some cards of one page, answered together as a run of that page would, for a page the reader put together."""
+    if request.page not in pages.PAGES or any(k not in pages.CARDS or pages.CARDS[k].page != request.page for k in request.cards):
+        raise HTTPException(404, "There is no such card")
+    return await _do(pages.run, request.page, request.payload, None, request.cards)
+
+
 # --- saved portfolios -------------------------------------------------------
 
 

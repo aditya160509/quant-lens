@@ -125,6 +125,8 @@ class Ctx:
         self.p: dict[str, Any] = {i.opt.key: i.read(payload.get(i.opt.key)) for i in INPUTS.get(page, ())}
         pid, draft = str(payload.get("portfolio_id") or ""), str(payload.get("draft") or "")
         self.book = book or (panel.drafted(pid, draft) if draft else panel.book(pid))
+        if (against := str(payload.get("against_all") or "")) and book is None:
+            self.book = panel.beside(self.book, against)
         self.notes: list[str] = ["These are the weights you are trying, not the ones you hold."] if draft else []
 
     @property

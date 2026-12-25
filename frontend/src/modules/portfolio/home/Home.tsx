@@ -17,13 +17,16 @@ import { PortfolioSelect, useChosen } from "../Picker";
 import { OVERVIEW } from "../portfolioLab";
 import { day, dollars, gained, pct, signed, tone } from "../views/parts";
 import { All } from "./All";
+import { OwnPage } from "./OwnPage";
+import { usePages } from "./pages";
 import { Start } from "./Start";
 
 type Figure = SummaryCard & { key: string; share?: number | null };
 const COLOR: Record<string, string> = { up: "var(--up)", down: "var(--down)" };
 
 export function Home({ features }: { features: FeatureSpec[] }) {
-  return useSearchParams()?.get("show") === "all" ? <All /> : <One features={features} />;
+  const show = useSearchParams()?.get("show"), page = usePages((s) => s.pages.find((p) => p.id === show));
+  return show === "all" ? <All /> : page ? <OwnPage key={page.id} page={page} features={features} /> : <One features={features} />;
 }
 
 /** The first screen: what it is worth, how it did, what to do about it, and everything held. */

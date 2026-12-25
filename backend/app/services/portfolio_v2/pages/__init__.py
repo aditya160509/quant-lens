@@ -83,10 +83,13 @@ def manifest() -> list[dict[str, Any]]:
     return out
 
 
-def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], None] | None = None) -> dict[str, Any]:
-    """Every card of a page with the settings it starts with."""
+PAGE_WIDE = ("period",)  # settings a reader gives once for all the cards of a page of their own
+
+
+def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], None] | None = None, only: list[str] | None = None) -> dict[str, Any]:
+    """Every card of a page with the settings it starts with, or `only` some of them. A setting of a card that is also one of the payload, such as its period, starts from there."""
     c = Ctx(page, payload)
-    cards = [k for k in CARDS.values() if k.page == page]
+    cards = [k for k in CARDS.values() if k.page == page and (only is None or k.key in only)]
     tables: dict[str, Any] = {}
     detail: dict[str, Any] = {}
     refused: dict[str, str] = {}
@@ -95,7 +98,7 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
         if progress:
             progress(next(iter(k.outputs.values())).title, 100 * n / len(cards))
         try:
-            got = answer(c, k.key)
+            got = answer(c, k.key, {o.key: payload[o.key] for o in k.opts if o.key in PAGE_WIDE and payload.get(o.key)})
         except ValueError as e:
             refused[k.key] = str(e)
             continue
@@ -105,7 +108,7 @@ def run(page: str, payload: Mapping[str, Any], progress: Callable[[str, float], 
     b = c.book
     return clean({
         "feature_id": feature_id(page), "status": "ok", "summary_cards": overview.strip(c) if page == "overview" else [], "charts": {}, "tables": tables,
-        "meta": {"headline": PAGES[page][2](c, detail), "research_caveats": c.limits(), "detail": detail, "refused": refused, "figures": figures(page, detail), "took": took, "as_of": str(b.dates[-1].date()), "at": time.time(),
+        "meta": {"headline": PAGES[page][2](c, detail) if only is None else "", "research_caveats": c.limits(), "detail": detail, "refused": refused, "figures": figures(page, detail), "took": took, "as_of": str(b.dates[-1].date()), "at": time.time(),
                  "portfolio": {"id": b.id, "name": b.doc.name, "updated": b.updated, "value": b.value, "benchmark": b.doc.benchmark, "benchmark_name": c.benchmark_name}, "run": {"page": page, "payload": dict(payload)}},
     })
 

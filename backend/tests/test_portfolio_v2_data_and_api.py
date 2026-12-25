@@ -354,6 +354,21 @@ def test_a_change_is_tried_on_every_page_and_nothing_is_saved(client):  # PF-207
     assert client.get(f"{BASE}/portfolios/{pid}/overview", params={"draft": "{"}).status_code == 422
 
 
+def test_some_cards_of_a_page_answer_together(client):  # PF-200
+    pid = _make(client)["id"]
+    look = lambda page, cards, **p: client.post(f"{BASE}/look", json={"page": page, "cards": cards, "payload": {"portfolio_id": pid, **p}})
+    got = look("overview", ["value", "allocation"]).json()
+    whole = client.get(f"{BASE}/portfolios/{pid}/overview").json()
+    assert set(got["tables"]) == {"value_line", "allocation"} and got["tables"]["value_line"] == whole["tables"]["value_line"]
+    long = look("overview", ["value"], period="all").json()
+    assert long["tables"]["value_line"][0]["date"] < got["tables"]["value_line"][0]["date"]
+    other = look("risk", ["shares"], against_all="AGG").json()
+    assert other["meta"]["portfolio"]["benchmark"] == "AGG" and got["meta"]["portfolio"]["benchmark"] == "SPY"
+    earned = look("performance", ["earned"], against_all="AGG").json()["meta"]["detail"]["earned"]
+    assert earned != look("performance", ["earned"]).json()["meta"]["detail"]["earned"]
+    assert look("risk", ["value"]).status_code == 404 and look("risk", ["shares"], against_all="NOPE").status_code == 422
+
+
 def test_every_portfolio_on_one_page(client):  # PF-290, PF-291
     a = _make(client, name="Quiet", cash=0)["id"]
     b = client.post(f"{BASE}/portfolios", json={"name": "Loud", "benchmark": "SPY", "holdings": [{"ref": "AAA", "shares": 10}, {"ref": "SPY", "shares": 1}], "limits": {"holding": 0.2, "band": 0.05}}).json()["id"]

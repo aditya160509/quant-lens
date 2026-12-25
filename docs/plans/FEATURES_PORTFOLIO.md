@@ -46,9 +46,9 @@ Every Portfolio feature worth having, in one list, with what is built. The resea
 | Strategies in a portfolio (carried from Studio) | 10 | 1 | 0 | 0 |
 | Every page | 9 | 0 | 0 | 0 |
 | Engines | 9 | 0 | 0 | 1 |
-| Second pass | 32 | 1 | 67 | 7 |
+| Second pass | 33 | 1 | 66 | 7 |
 | Dropped or later | 0 | 0 | 0 | 7 |
-| **Total** | 154 | 5 | 67 | 21 |
+| **Total** | 155 | 5 | 66 | 21 |
 
 ## Next
 
@@ -245,7 +245,7 @@ What the paid tools sell, what shipped in 2026 and what people ask for that the 
 
 ### Yours to shape
 
-- [ ] PF-200 **Top** Own pages: any cards from any page, placed and sized by hand, named, started from a template; one period, portfolio and benchmark for the page, or its own for a card (Portfolio Performance has 48 widgets free; Koyfin; portfolio-lab.net. Reuse Studio's card layouts)
+- [x] PF-200 **Top** Own pages: any cards from any page, placed and sized by hand, named, started from a template; one period, portfolio and benchmark for the page, or its own for a card (Portfolio Performance has 48 widgets free; Koyfin; portfolio-lab.net. Reuse Studio's card layouts)
 - [ ] PF-201 **Top** Own measures: a formula over any figure, then used as a headline, a column, a limit and an aim for Construct (Stock Rover Premium Plus; Koyfin custom formulas, all in Premium $79 a month; testfolio My Metrics, Pro. Reuse Optimise's formula engine)
 - [ ] PF-202 **Top** Slice everything: one filter (holding, account, group, tag, age of the lot) that every card on the page follows, grouped by up to two things (Capitally $7 to $27 a month)
 - [ ] PF-203 Saved views: filter, period, benchmark, columns and grouping under a name in the menu, opened with a key (Capitally bookmarks)
