@@ -143,7 +143,7 @@ def ahead(c: Ctx, o: dict) -> Answer:
                 extra[i] += add
                 what[i] = ", ".join(x for x in (what[i], "Its results, likely") if x)
     rows = [{"date": str(d.date()), "plain": mid * math.sqrt(v), "event": mid * math.sqrt(v * (1 + e)), "what": t} for d, v, e, t in zip(coming, day, extra, what, strict=True)]
-    put(a, "ve_ahead", rows, lines(("event", "Usual day, with what is due", {"kind": "bars"}), said="what", limits=[0, None]))
+    put(a, "ve_ahead", rows, lines(("event", "Usual day, with what is due", {"kind": "bars", "plain": True}), said="what", limits=[0, None]))
     tot, plain = float((day * (1 + extra)).sum()), float(day.sum())
     top = max(rows, key=lambda r: r["event"])
     tell(a, (pc(1 - plain / tot, 0), f"Of the next {o['days']} days' movement comes from what is due"), (f"{pd.Timestamp(top['date']):%-d %b}", f"The largest day, {top['what'] or 'nothing special due'}"), (c.say(math.sqrt(tot / o["days"] * s.per_year), s.per_year), f"Volatility with them, {c.say(math.sqrt(plain / o['days'] * s.per_year), s.per_year)} without"))
@@ -262,7 +262,7 @@ def calendar(c: Ctx, o: dict) -> Answer:
         usual = np.nanmean(np.abs(p.r[-252:, p.at[n]]))
         rows.append({"date": str(d.date()), "what": "Results", "who": p.label(n), "size": float(np.nanmean(m)), "times": float(np.nanmean(m) / usual), "sure": "Likely", "ticker": n})
     rows.sort(key=lambda r: r["date"])
-    put(a, "ve_calendar", rows, table("date", "what", "who", {"key": "size", "fmt": "pct1"}, {"key": "times", "fmt": "f1", "heat": True}, "sure", link="ticker"))
+    put(a, "ve_calendar", rows, table("who", "what", "date", {"key": "size", "fmt": "pct1"}, {"key": "times", "fmt": "f1", "heat": True}, "sure", link="ticker"))
     tell(a, (str(len(rows)), f"Dates within {o['days']} days"))
     return a
 

@@ -22,7 +22,7 @@ import { useOpenName } from "./api";
 import { INSIDE } from "./inside";
 
 /** How a card is drawn, as the server says it. The same few shapes serve every page. */
-type Line = { key: string; label: string; dash?: boolean; kind?: "line" | "area" | "step" | "bars"; muted?: boolean; left?: boolean; fmt?: string; lo?: string; hi?: string; dots?: boolean };
+type Line = { key: string; label: string; dash?: boolean; kind?: "line" | "area" | "step" | "bars"; muted?: boolean; left?: boolean; plain?: boolean; fmt?: string; lo?: string; hi?: string; dots?: boolean };
 type Col = { key: string; label?: string; fmt?: string; tone?: boolean; heat?: boolean; place?: boolean; wide?: boolean };
 type Mark = { y: number; label?: string };
 export type Drawn = {

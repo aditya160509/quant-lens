@@ -2203,14 +2203,15 @@ def library_archive(item_id: str) -> dict[str, Any]:
 # Data browser
 @router.get("/data/symbols")
 def data_symbols(q: str = "", flagged: bool = False, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), own: bool = False) -> dict[str, Any]:
-    """`own` puts the reader's saved portfolios first, as symbols, then factors."""
+    """`own` puts the reader's saved portfolios first, as symbols, then factors and readings of Volatility."""
     from app.services.factor_lab.core import symbols as factor_symbols
     from app.services.studio_v3.core import data_browser
+    from app.services.vol_lab.core import symbols as readings
 
     out = data_browser.listing(q, flagged, offset, limit)
     if own and not offset:
         w = q.strip().upper()
-        out["symbols"] = [{"symbol": s, "name": name} for s, (name, _) in data.own_symbols().items() if w in s or w in name.upper()] + factor_symbols.matching(q) + out["symbols"]
+        out["symbols"] = [{"symbol": s, "name": name} for s, (name, _) in data.own_symbols().items() if w in s or w in name.upper()] + factor_symbols.matching(q) + readings.matching(q) + out["symbols"]
     return out
 
 
