@@ -21,5 +21,5 @@ export async function validateSet(parts: { id: string; weight: number }[]): Prom
   } catch { /* storage blocked: Validate opens with its own choice */ }
   const { forms, setForm } = useStudies.getState();
   if (forms.st03) setForm("st03", (cur) => ({ ...cur, strategy_id: list[0].id }), {});  // one not opened yet starts from the note above
-  return "/studio/validate";
+  return "/studio/validate?tab=compare";
 }

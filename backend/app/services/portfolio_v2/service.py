@@ -282,10 +282,11 @@ def from_run(job: str) -> dict[str, Any]:
 
 
 def cards(trashed: bool = False) -> list[dict[str, Any]]:
-    """Every saved portfolio with what it is worth. One that cannot be priced says why."""
+    """Every saved portfolio with what it is worth, and its accounts after it where it has more than one. One that cannot be priced says why."""
     out = []
-    for p in store.listing(trashed):
-        row: dict[str, Any] = {"id": p["id"], "name": p["name"], "updated": p["updated"], "holdings": len(p["holdings"]), "trades": len(p["trades"]), "value": None, "day": None, "error": None}
+    listed = [q for p in store.listing(trashed) for q in (p, *([] if trashed else (p | {"id": f"{p['id']}@{key}", "name": f"{p['name']}, {name or 'no account'}", "parent": p["id"], "holdings": [h for h in p["holdings"] if h["account"] == name]} for key, name in panel.accounts(p).items())))]
+    for p in listed:
+        row: dict[str, Any] = {"id": p["id"], "name": p["name"], "parent": p.get("parent"), "updated": p["updated"], "holdings": len(p["holdings"]), "trades": len(p["trades"]), "value": None, "day": None, "error": None}
         if p["holdings"] and not trashed:
             try:
                 b = panel.book(p["id"])
@@ -298,8 +299,7 @@ def cards(trashed: bool = False) -> list[dict[str, Any]]:
 
 def exported(pid: str) -> str:
     """The holdings as CSV that this page, and most others, can read back."""
-    doc = Portfolio(**store.get(pid))
-    b = panel.book(pid)
+    doc, b = Portfolio(**panel.saved(pid)), panel.book(pid)
     last = b.prices.ffill().iloc[-1]
     text = io.StringIO()
     w = csv.writer(text)

@@ -8,7 +8,7 @@ import { useCardSync } from "@/modules/research/cardSync";
 import { OutputCard } from "@/modules/research/OutputCard";
 import type { FeatureSpec, SummaryCard } from "@/modules/research/types";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
-import { useDo, useOverview, usePanel } from "../api";
+import { useDo, useOverview, usePanel, wholeOf } from "../api";
 import { PORTFOLIO_BASE } from "../base";
 import { metaOf } from "../card";
 import { PortfolioSelect, useChosen } from "../Picker";
@@ -33,9 +33,9 @@ export function Home({ features }: { features: FeatureSpec[] }) {
         <span className="pf-btns"><button type="button" className="btn" onClick={() => open({ kind: "import", into: id })}><ClipboardPaste size={14} />Import</button><button type="button" className="btn" onClick={() => open({ kind: "edit", id })}><Pencil size={14} />Edit</button>
           <button type="button" className="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 200, y: r.bottom + 6 }); }}><MoreHorizontal size={15} /></button></span></header>
       <PopMenu at={menu} onClose={() => setMenu(null)} width={200}>
-        <MenuItem icon={<Copy size={13} />} onClick={() => { if (id && card) void act.copy(id, `${card.name} copy`.slice(0, 80)); }}>Make a copy</MenuItem>
+        {card?.parent ? null : <MenuItem icon={<Copy size={13} />} onClick={() => { if (id && card) void act.copy(id, `${card.name} copy`.slice(0, 80)); }}>Make a copy</MenuItem>}
         <MenuItem icon={<Download size={13} />} onClick={() => location.assign(`${PORTFOLIO_BASE}/portfolios/${id}/file`)}>Download CSV</MenuItem>
-        <div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => c.id !== id)?.id ?? null); }}>Delete</MenuItem>
+        {card?.parent ? null : <><div className="sep" /><MenuItem icon={<Trash2 size={13} />} danger onClick={() => { if (id && card) void act.remove(id, card.name, cards.find((c) => wholeOf(c.id) !== id)?.id ?? null); }}>Delete</MenuItem></>}
       </PopMenu>
       {overview.error && id ? <div className="pf-none"><p className="pf-why" role="alert">{(overview.error as Error).message}</p><button type="button" className="btn sm" onClick={() => open({ kind: "edit", id })}>Edit holdings</button></div> : null}
       {result ? <KpiStrip items={figures.filter((f) => f.key !== "holdings" && f.value !== null).map((f) => {

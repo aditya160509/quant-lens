@@ -4,16 +4,19 @@ Prices are adjusted for splits and dividends, so a return here is the total retu
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 from collections import OrderedDict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from . import data_loader, store
+from . import data_loader, ledger, store
 from .simulate import Rules, simulate
 
 MARKET = ("SPY", "VTI", "QQQ")
@@ -242,16 +245,45 @@ def market_returns(days: pd.DatetimeIndex) -> np.ndarray:
     return pd.Series(_on(_bars([ref])[ref].close, days)).pct_change(fill_method=None).to_numpy()
 
 
+def accounts(doc: Mapping[str, Any]) -> dict[str, str]:
+    """The accounts of a saved portfolio by a short key, when there is more than one. Each can be looked at alone as `<portfolio id>@<key>`."""
+    names = list(dict.fromkeys(h["account"] for h in doc["holdings"]))
+    return {hashlib.sha256(n.encode()).hexdigest()[:6]: n for n in names} if len(names) > 1 else {}
+
+
+def saved(pid: str) -> dict[str, Any]:
+    """A saved portfolio, or one account of it with its own holdings, trades and cash. Its targets are scaled to add up to the same share as the whole."""
+    whole, _, key = pid.partition("@")
+    doc = store.get(whole)
+    if not key:
+        return doc
+    if key not in (names := accounts(doc)):
+        raise KeyError("No such account in this portfolio")
+    name = names[key]
+    mine, trades = ([x for x in doc[k] if x["account"] == name] for k in ("holdings", "trades"))
+    out = doc | {"id": pid, "name": f"{doc['name']}, {name or 'no account'}", "holdings": mine, "trades": trades, "cash": 0.0, "cash_target": None, "limits": {"band": doc["limits"]["band"]}, "paper": None}
+    if any(h["weight"] is not None for h in mine):
+        part = sum(h["weight"] or 0 for h in mine) or 1.0
+        out |= {"value": abs(doc["value"] * part), "holdings": [h | {"weight": (h["weight"] or 0) / part} for h in mine]}
+    elif trades:
+        got = ledger.replay([store.Trade(**t) for t in trades], prices(list(dict.fromkeys(t["ref"] for t in trades if t["ref"]))))
+        out["cash"] = float(got.cash[-1]) if got.own_cash else 0.0
+    aims, every = ([h["target"] for h in hs if h["target"] is not None] for hs in (mine, doc["holdings"]))
+    if aims and sum(aims):
+        out["holdings"] = [h | {"target": None if h["target"] is None else h["target"] / sum(aims) * min(sum(every), 1)} for h in out["holdings"]]
+    return out
+
+
 _BOOKS: OrderedDict[tuple, Book] = OrderedDict()
 
 
 def book(pid: str) -> Book:
-    saved = store.get(pid)
-    nested = any(h["ref"][:2] in ("p:", "s:") for h in saved["holdings"]) or saved["benchmark"][:2] in ("p:", "s:")
-    key = (pid, saved["updated"], data_loader.source_version(), date.today() if nested else None)
+    doc = saved(pid)
+    nested = any(h["ref"][:2] in ("p:", "s:") for h in doc["holdings"]) or doc["benchmark"][:2] in ("p:", "s:")
+    key = (pid, doc["updated"], data_loader.source_version(), date.today() if nested else None)
     if key not in _BOOKS or nested:
-        _BOOKS[key] = build(store.Portfolio(**saved), pid, saved["updated"])
-        while len(_BOOKS) > 32:
+        _BOOKS[key] = build(store.Portfolio(**doc), pid, doc["updated"])
+        while len(_BOOKS) > 128:
             _BOOKS.popitem(last=False)
     return _BOOKS[key]
 
@@ -261,7 +293,7 @@ def build(doc: store.Portfolio, pid: str = "", updated: float = 0.0) -> Book:
     if not live:
         raise ValueError("Add a holding first")
     refs = list(dict.fromkeys(h.ref for h in live))
-    p = prices([*refs, doc.benchmark], (f"p:{pid}",) if pid else ())
+    p = prices([*refs, doc.benchmark], (f"p:{pid.partition('@')[0]}",) if pid else ())
     each, value = weights_of(doc, p)
     sector = data_loader.sectors()
     w = np.zeros(len(refs))

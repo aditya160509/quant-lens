@@ -133,6 +133,8 @@ def listing(trashed: bool = False) -> list[dict[str, Any]]:
 
 
 def get(pid: str) -> dict[str, Any]:
+    if "@" in pid:
+        raise ValueError("This is one account of a portfolio. Open the whole portfolio to change it.")
     with db() as con:
         r = con.execute("SELECT * FROM portfolios WHERE id = ?", (pid,)).fetchone()
     if r is None:

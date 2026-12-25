@@ -21,7 +21,7 @@ export type Trade = { id: string; date: string; kind: string; ref: string; share
 export type Guard = { holding?: number | null; group?: number | null; vol?: number | null; loss?: number | null; fall?: number | null; beta?: number | null; band: number };
 export type Doc = { name: string; value: number; cash: number; cash_target?: number | null; benchmark: string; holdings: Holding[]; trades: Trade[]; limits: Guard; paper?: unknown };
 export type Saved = Doc & { id: string; updated: number; created: number; names?: Record<string, string>; benchmark_name?: string };
-export type Card = { id: string; name: string; updated: number; holdings: number; trades: number; value: number | null; day: number | null; as_of?: string; error: string | null };
+export type Card = { id: string; name: string; /** Set on one account of a portfolio. */ parent?: string | null; updated: number; holdings: number; trades: number; value: number | null; day: number | null; as_of?: string; error: string | null };
 export type Template = { name: string; holdings: Holding[] };
 
 export const EMPTY: Doc = { name: "", value: 100_000, cash: 0, benchmark: "SPY", holdings: [], trades: [], limits: { band: 0.05 } };
@@ -29,9 +29,16 @@ export const EMPTY: Doc = { name: "", value: 100_000, cash: 0, benchmark: "SPY",
 /** The portfolio every page is about, kept in this browser. */
 export const useActive = create<{ id: string | null; set: (id: string | null) => void }>()(persist((set) => ({ id: null, set: (id) => set({ id }) }), { name: "portfolio-active", storage: createJSONStorage(() => localStorage) }));
 
+/** The portfolio an account belongs to; a whole portfolio is its own. */
+export const wholeOf = (id: string) => id.split("@")[0];
+
 /** What is open over the page: the editor, the import, or nothing. */
 export type Panel = { kind: "edit"; id: string | null; start?: Partial<Doc> } | { kind: "import"; into: string | null } | null;
-export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()((set) => ({ panel: null, open: (panel) => set({ panel }) }));
+export const usePanel = create<{ panel: Panel; open: (panel: Panel) => void }>()((set) => ({
+  panel: null,
+  // An account is changed in the portfolio it belongs to.
+  open: (p) => set({ panel: p?.kind === "edit" ? { ...p, id: p.id && wholeOf(p.id) } : p ? { ...p, into: p.into && wholeOf(p.into) } : null }),
+}));
 
 const KEY = "portfolio-saved";
 export const useCards = () => useQuery({ queryKey: [KEY, "cards"], queryFn: () => call<{ portfolios: Card[] }>("GET", "/portfolios").then((d) => d.portfolios), staleTime: 60_000 });

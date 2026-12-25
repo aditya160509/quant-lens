@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { call, useActive, useCards, useDo, type Saved } from "./api";
+import { call, useActive, useCards, useDo, wholeOf, type Saved } from "./api";
 
 /** The portfolio every page follows. One that was deleted gives way to the newest. */
 export function useChosen() {
@@ -25,7 +25,7 @@ export function Follow() {
     if (!cards) return;
     const known = (x: string | null) => Boolean(x && cards.some((c) => c.id === x));
     if (asked !== seen.current) { seen.current = asked; if (known(asked) && asked !== id) { set(asked); return; } }
-    const now = known(id) ? id : cards[0]?.id ?? null;
+    const now = known(id) ? id : id && known(wholeOf(id)) ? wholeOf(id) : cards[0]?.id ?? null;
     if (now !== id) { set(now); return; }
     if (asked === now) return;
     const u = new URL(location.href);

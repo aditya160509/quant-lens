@@ -80,7 +80,7 @@ async def create_job(feature_id: str, request: dict[str, Any]) -> dict[str, Any]
 
     def start() -> dict[str, Any]:
         page = pages.page_of(feature_id)
-        store.get(str(payload.get("portfolio_id") or ""))
+        panel.saved(str(payload.get("portfolio_id") or ""))
         job = JOBS.create(job_type=feature_id, params={"feature_id": feature_id, "payload": payload})
         done = JOBS.submit(job["job_id"], _execute, job["job_id"], page, payload)
         try:
@@ -150,7 +150,7 @@ async def create(doc: store.Portfolio) -> dict[str, Any]:
 @router.get("/portfolios/{pid}")
 async def get(pid: str) -> dict[str, Any]:
     def named() -> dict[str, Any]:
-        p = store.get(pid)
+        p = panel.saved(pid)
         return p | {"names": {h["ref"]: panel.label(h["ref"]) for h in p["holdings"]}, "benchmark_name": panel.label(p["benchmark"])}
 
     return await _do(named)
@@ -194,7 +194,7 @@ async def overview(pid: str) -> dict[str, Any]:
 
 @router.get("/portfolios/{pid}/file", response_class=PlainTextResponse)
 async def file(pid: str) -> PlainTextResponse:
-    text, name = await _do(service.exported, pid), re.sub(r"[^A-Za-z0-9 _-]+", "", (await _do(store.get, pid))["name"]).strip() or "portfolio"
+    text, name = await _do(service.exported, pid), re.sub(r"[^A-Za-z0-9 _-]+", "", (await _do(panel.saved, pid))["name"]).strip() or "portfolio"
     return PlainTextResponse(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 
 

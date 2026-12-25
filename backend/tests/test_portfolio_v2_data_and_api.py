@@ -119,6 +119,23 @@ def test_overview_says_what_to_do_and_what_changed(client):
     assert any("YOUNG has prices from" in n for n in got["meta"]["research_caveats"])
 
 
+def test_an_account_can_be_looked_at_alone(client):
+    held = [{"ref": "AAA", "shares": 10, "target": 0.3, "account": "Home"}, {"ref": "BBB", "shares": 8, "target": 0.3, "account": "Home"}, {"ref": "AAA", "shares": 4, "target": 0.1, "account": "Pension"}, {"ref": "AGG", "shares": 40, "target": 0.3, "account": "Pension"}]
+    p = _make(client, cash=0, holdings=held)
+    listed = {c["name"]: c for c in client.get(f"{BASE}/portfolios").json()["portfolios"]}
+    assert set(listed) == {"Mine", "Mine, Home", "Mine, Pension"}
+    assert listed["Mine"]["value"] == pytest.approx(listed["Mine, Home"]["value"] + listed["Mine, Pension"]["value"])
+    pid = listed["Mine, Pension"]["id"]
+    b = panel.book(pid)
+    assert b.names == ["AAA", "AGG"]
+    np.testing.assert_allclose(b.targets, [0.25, 0.75])
+    got = client.get(f"{BASE}/portfolios/{pid}/overview").json()
+    assert got["meta"]["portfolio"]["name"] == "Mine, Pension"
+    assert client.post(f"{BASE}/feature/pfrisk/jobs", json={"payload": {"portfolio_id": pid}}).status_code == 200
+    assert client.post(f"{BASE}/portfolios/{pid}/targets", json={"targets": {"AAA": 1}}).status_code == 422  # it is changed in the whole
+    assert client.get(f"{BASE}/portfolios/{p['id']}@nope").status_code == 404
+
+
 def test_a_small_holding_with_much_of_the_risk_is_named_beside_a_larger_fund(client):
     p = _make(client, cash=0, holdings=[{"ref": "SPY", "weight": 0.55}, {"ref": "BBB", "weight": 0.2}, {"ref": "BIL", "weight": 0.25}])
     got = client.post(f"{BASE}/ask/actions", json={"page": "overview", "payload": {"portfolio_id": p["id"]}, "options": {"risky": 0.2}}).json()
