@@ -109,3 +109,4 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Factors: Test, the first idea after a start (the 35 factors it is compared with are kept on disk, by prices, files and code) | 9.6 s, 1,347 MB held | 3.3 s, 970 MB held | Bit for bit, factors and answer |
 | Portfolio: bars of 5 names (asked for as the file writes them, so only their part of it is read) | 0.44 s | 0.03 s | Same rows |
 | ML: bars of 5 names, the same way | 0.68 s | 0.06 s | Same rows |
+| Charts: 78 Pine formulas over 2,000 daily bars (ours, compiled to JavaScript and run in a web worker) | not there | 0.42 s | 77 of 78 equal to PyneCore; one differs on the first bar only |

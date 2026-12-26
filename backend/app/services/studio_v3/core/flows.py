@@ -156,22 +156,33 @@ def _slug(name: str, used: set[str]) -> str:
     return out
 
 
+def _kept(kid: str) -> dict[str, Any] | None:
+    try:
+        return keep.one(kid)
+    except KeyError:
+        return None
+
+
 def pack(kid: str) -> bytes:
     """Plain files with steady names, so that a git client shows what changed."""
     k, buf = keep.one(kid), io.BytesIO()
     doc = k["doc"]
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         put = lambda path, text: z.writestr(zipfile.ZipInfo(path, (2000, 1, 1, 0, 0, 0)), text)
-        put("project.json", json.dumps({"name": k["name"], "kind": "studio project", "version": 1}, indent=2) + "\n")
+        called: dict[str, str] = {}
         if doc.get("notes"):
             put("NOTES.md", doc["notes"].rstrip() + "\n")
         used: set[str] = set()
-        for sid in doc.get("strategies", []):
+        folder_of: dict[str, str] = {}
+        # A workflow brings its strategy along, also one the project does not list.
+        needed = [w["doc"].get("strategy") for one in doc.get("workflows", []) if (w := _kept(one))]
+        for sid in dict.fromkeys([*doc.get("strategies", []), *filter(None, needed)]):
             try:
                 s = store.get(sid)
             except KeyError:
                 continue
             spec, d = dict(s["spec"]), _slug(s["name"], used)
+            folder_of[sid] = d
             files = Strategy(**spec).project_files()
             put(f"strategies/{d}/strategy.json", json.dumps({x: v for x, v in spec.items() if x not in ("code", "files")}, indent=2, sort_keys=True) + "\n")
             for name, text in sorted(files.items()):
@@ -184,15 +195,19 @@ def pack(kid: str) -> bytes:
                 except KeyError:
                     continue
                 body = x["doc"]
+                file = _slug(x["name"], used)
+                called[f"{folder}/{file}"] = x["name"]
                 if kind == "scripts":
-                    put(f"{folder}/{_slug(x['name'], used)}.{'py' if body.get('lang') == 'python' else 'pine'}", body.get("source", ""))
+                    put(f"{folder}/{file}.{'py' if body.get('lang') == 'python' else 'pine'}", body.get("source", ""))
                 else:
-                    put(f"{folder}/{_slug(x['name'], used)}.json", json.dumps({a: b for a, b in body.items() if a not in ("history", "strategy")}, indent=2, sort_keys=True) + "\n")
+                    out = {a: b for a, b in body.items() if a not in ("history", "strategy")} | ({"strategy": folder_of.get(body.get("strategy"), "")} if kind == "workflows" else {})
+                    put(f"{folder}/{file}.json", json.dumps(out, indent=2, sort_keys=True) + "\n")
+        put("project.json", json.dumps({"name": k["name"], "kind": "studio project", "version": 1, "names": called}, indent=2, sort_keys=True) + "\n")
     return buf.getvalue()
 
 
 def unpack(data: bytes, actor: str = "human") -> dict[str, Any]:
-    """Makes a project from such files: new strategies, scripts and layouts, nothing here replaced."""
+    """Makes a project from such files: new strategies, scripts, layouts and workflows, nothing here replaced. Workflows that start by themselves come in paused."""
     if len(data) > 20_000_000:
         raise ValueError("This file is over 20 MB")
     try:
@@ -208,20 +223,29 @@ def unpack(data: bytes, actor: str = "human") -> dict[str, Any]:
     read = lambda n: z.read(n).decode("utf-8")
     inside = [n[len(top):] for n in names if n.startswith(top)]
     doc: dict[str, Any] = {"strategies": [], "scripts": [], "layouts": [], "workflows": [], "notes": read(top + "NOTES.md") if "NOTES.md" in inside else ""}
+    head = json.loads(read(top + "project.json"))
+    called, ids = head.get("names") or {}, {}
     for d in sorted({n.split("/")[1] for n in inside if n.startswith("strategies/") and n.count("/") >= 2}):
         root = f"strategies/{d}/"
         files = {n[len(root):]: read(top + n) for n in inside if n.startswith(root) and not n.endswith("strategy.json")}
         spec = json.loads(read(top + root + "strategy.json")) if root + "strategy.json" in inside else {"name": d}
-        doc["strategies"].append(store.create(Strategy(**{**spec, "code": files.pop("main.py", ""), "files": files}), actor)["id"])
+        made = store.create(Strategy(**{**spec, "code": files.pop("main.py", ""), "files": files}), actor)
+        doc["strategies"].append(made["id"])
+        ids[d] = made["id"]
     for n in sorted(inside):
-        m = re.fullmatch(r"(scripts|layouts)/([^/]+)\.(pine|py|json)", n)
+        m = re.fullmatch(r"(scripts|layouts|workflows)/([^/]+)\.(pine|py|json)", n)
         if not m:
             continue
-        kind, name, end = m.groups()
+        kind, file, end = m.groups()
+        name = str(called.get(f"{kind}/{file}") or file)
         text = read(top + n)
         if kind == "scripts" and end != "json":
             body = {"source": text, "title": name, "type": "strategy" if re.search(r"^\s*strategy\s*\(", text, re.MULTILINE) else "indicator", "lines": text.count("\n") + 1} | ({"lang": "python"} if end == "py" else {})
             doc["scripts"].append(keep.save("script", name, body)["id"])
         elif kind == "layouts" and end == "json":
             doc["layouts"].append(keep.save("layout", name, json.loads(text))["id"])
-    return keep.save("project", json.loads(read(top + "project.json")).get("name") or "Project", doc)
+        elif kind == "workflows" and end == "json" and (w := json.loads(text)).get("strategy") in ids:
+            when = w.get("trigger") or {"kind": "hand"}
+            w |= {"strategy": ids[w["strategy"]], "trigger": when | ({"from": 1} if when.get("kind") == "save" else {}), "on": when.get("kind", "hand") == "hand"}
+            doc["workflows"].append(keep.save("workflow", name, w)["id"])
+    return keep.save("project", head.get("name") or "Project", doc)

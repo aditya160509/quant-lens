@@ -1,6 +1,6 @@
 # Studio features
 
-Every Studio feature written down so far, in one list, with what is built. Last checked 2026-12-24.
+Every Studio feature written down so far, in one list, with what is built. Last checked 2026-12-26.
 
 - `[x]` built. `[ ]` not finished.
 - **Partly**: some of it works; "Left" says what does not. **Backend only**: works on the server with no screen (counted as Partly). **Blocked**: waits on data. **Later** and **Dropped**: owner decisions.
@@ -19,8 +19,8 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Area | Done | Partly | Open | Blocked, later or dropped |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 216 | 0 | 2 | 23 |
-| Chart | 79 | 2 | 4 | 19 |
+| Build | 220 | 2 | 2 | 23 |
+| Chart | 129 | 4 | 4 | 19 |
 | Backtest | 124 | 1 | 0 | 4 |
 | Optimise | 149 | 1 | 0 | 7 |
 | Validate | 80 | 0 | 0 | 2 |
@@ -31,11 +31,11 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Engine and data | 12 | 2 | 7 | 8 |
 | Review fixes | 17 | 0 | 6 | 4 |
 | Checks | 32 | 11 | 14 | 6 |
-| **Total** | 767 | 67 | 62 | 110 |
+| **Total** | 821 | 71 | 62 | 110 |
 
 ## Next
 
-**Marked by the owner on 2026-12-25 as what is left of Studio: Chart and Live.** Chart has 4 items open and 2 partly done (CH-, EX- in its section). Live has 10 open and 8 partly done (L-). Live comes after the daily price job, DR-3. The Factors rebuild goes first; its list is [FEATURES_FACTORS.md](../../plans/FEATURES_FACTORS.md).
+**Marked by the owner on 2026-12-25 as what is left of Studio: Chart and Live.** Chart has 4 items open and 2 partly done (CH-, EX- in its section). Live has 10 open and 8 partly done (L-). Live comes after the daily price job, DR-3. The Factors rebuild goes first; its list is [FEATURES_FACTORS.md](../../plans/FEATURES_FACTORS.md). The second pass of Charts and Build (CX-) was built by 2026-12-26; four of its items keep a small rest.
 
 Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in order of what people pay for:
 
@@ -512,82 +512,82 @@ Two facts shaped it. Vela, our chart library, already has a chart workspace, 70 
 
 ### Data
 
-- [ ] CX-1 Every interval: 1, 2, 3, 5, 10, 15, 30, 45 minutes, 1 to 4 hours, day, week, month, quarter, year, and any typed one
-- [ ] CX-2 Minutes for any name on request, kept on disk, with hours before and after the session; files the owner already has are read first
-- [ ] CX-3 Regular and extended sessions, shaded
-- [ ] CX-4 Prices as traded or adjusted for splits and dividends
-- [ ] CX-5 Shares, funds, world indices, currencies, commodities, coins, Indian shares, our factors, portfolios and volatility readings in one search, by kind
-- [ ] CX-6 Spreads typed as formulas: `AAPL/MSFT`, `2*GLD-SLV`
-- [ ] CX-7 New bars while the page is open, with their age shown
+- [x] CX-1 Every interval: 1, 2, 3, 5, 10, 15, 30, 45 minutes, 1 to 4 hours, day, week, month, quarter, year, and any typed one
+- [x] CX-2 Minutes for any name on request, kept on disk, with hours before and after the session; files the owner already has are read first
+- [x] CX-3 Regular and extended sessions, shaded
+- [ ] CX-4 Prices as traded or adjusted for splits and dividends. **Partly**: with or without dividends. Left: prices before splits, which our files do not hold.
+- [x] CX-5 Shares, funds, world indices, currencies, commodities, coins, Indian shares, our factors, portfolios and volatility readings in one search, by kind
+- [x] CX-6 Spreads typed as formulas: `AAPL/MSFT`, `2*GLD-SLV`
+- [x] CX-7 New bars while the page is open, with their age shown
 
 ### Chart types
 
-- [ ] CX-8 Volume footprint: buy and sell, delta, total, ladder; cells or profile; imbalances, stacked imbalances, unfinished auctions, value area, summary under each bar, bar table
-- [ ] CX-9 Time price opportunity: letters or blocks, block size, period, value area, point of control, single prints, initial balance, open and close marks, volume profile beside it, split and merge
-- [ ] CX-10 Session volume profile: total, up and down, delta; value area; developing lines; levels extended until crossed
-- [ ] CX-11 Volume candles, HLC area, high-low, HLC bars
-- [ ] CX-12 Renko, line break, Kagi, point and figure, range bars with their own settings (box by ATR, amount or percent; reversal)
-- [ ] CX-13 The usual ones: bars, candles, hollow, Heikin-Ashi, line, markers, step, area, baseline, columns
+- [x] CX-8 Volume footprint: buy and sell, delta, total, ladder; cells or profile; imbalances, stacked imbalances, unfinished auctions, value area, summary under each bar, bar table
+- [ ] CX-9 Time price opportunity: letters or blocks, block size, period, value area, point of control, single prints, initial balance, open and close marks, volume profile beside it, split and merge. **Partly**: all of it, with days, weeks, months or years each as one. Left: joining or cutting one single day by a click.
+- [x] CX-10 Session volume profile: total, up and down, delta; value area; developing lines; levels extended until crossed
+- [x] CX-11 Volume candles, HLC area, high-low, HLC bars
+- [x] CX-12 Renko, line break, Kagi, point and figure, range bars with their own settings (box by ATR, amount or percent; reversal)
+- [x] CX-13 The usual ones: bars, candles, hollow, Heikin-Ashi, line, markers, step, area, baseline, columns
 
 ### Indicators
 
-- [ ] CX-14 The indicators window: search, favourites, my scripts, technicals, volume and order flow, patterns, fundamentals, our labs, strategies; several added without closing it
-- [ ] CX-15 100 or more technical studies, each with inputs, style, visibility, templates, a legend row and a price tag
-- [ ] CX-16 Volume profiles as studies: visible range, session, periodic, anchored, fixed range
-- [ ] CX-17 Volume delta and cumulative volume delta from smaller bars
-- [ ] CX-18 Candlestick patterns, chart patterns, automatic trend lines, key levels, Fibonacci and pitchfork
-- [ ] CX-19 Technical rating, performance table, seasonality
-- [ ] CX-20 Company figures as studies: revenue, profit, margins, cash flow, debt, valuation, as known on each day
-- [ ] CX-21 Our labs on the chart: volatility forecast with its range, market state, factor lines, results days
-- [ ] CX-22 A study of a study, another symbol or another interval as its source
+- [x] CX-14 The indicators window: search, favourites, my scripts, technicals, volume and order flow, patterns, fundamentals, our labs, strategies; several added without closing it
+- [x] CX-15 100 or more technical studies, each with inputs, style, visibility, templates, a legend row and a price tag
+- [x] CX-16 Volume profiles as studies: visible range, session, periodic, anchored, fixed range
+- [x] CX-17 Volume delta and cumulative volume delta from smaller bars
+- [x] CX-18 Candlestick patterns, chart patterns, automatic trend lines, key levels, Fibonacci and pitchfork
+- [x] CX-19 Technical rating, performance table, seasonality
+- [x] CX-20 Company figures as studies: revenue, profit, margins, cash flow, debt, valuation, as known on each day
+- [x] CX-21 Our labs on the chart: volatility forecast with its range, market state, factor lines, results days
+- [x] CX-22 A study of a study, another symbol or another interval as its source
 
 ### Drawing
 
-- [ ] CX-23 Every line, channel, pitchfork, Gann, Fibonacci, shape, arrow, text, pattern, Elliott, cycle, forecast and measure tool, by group, with favourites
-- [ ] CX-24 Styles saved by name, coordinates, visibility by interval, price labels, magnet to prices and studies, stay in drawing mode, lock, hide, copy between charts
-- [ ] CX-25 Object tree with groups, order and visibility; data window
+- [x] CX-23 Every line, channel, pitchfork, Gann, Fibonacci, shape, arrow, text, pattern, Elliott, cycle, forecast and measure tool, by group, with favourites
+- [x] CX-24 Styles saved by name, coordinates, visibility by interval, price labels, magnet to prices and studies, stay in drawing mode, lock, hide, copy between charts
+- [x] CX-25 Object tree with groups, order and visibility; data window
 
 ### The page
 
-- [ ] CX-26 1 to 16 charts in any grid, synced by symbol, interval, crosshair, dates, drawings and style
-- [ ] CX-27 Layouts saved by name, opened, copied, renamed, shared by link
-- [ ] CX-28 Settings: symbol, status line, scales, canvas, events, alerts; templates
-- [ ] CX-29 Replay of every chart at once: pick a bar, step, play, speeds, jump to a date or a random one
-- [ ] CX-30 Watchlists: several, sections, colours, columns, sort, sparkline, import and export, keyboard
-- [ ] CX-31 Details of the symbol: price, day and year range, volume, returns, seasonals, rating, company figures, next results
-- [ ] CX-32 Events on the chart: results, dividends, splits, Fed, inflation, jobs
-- [ ] CX-33 Calendar beside the chart
-- [ ] CX-34 Alerts on price, a line drawn, a study or a script, with expiry, message, log; seen in the bell and in the browser
-- [ ] CX-35 Compare on the same or a new scale, spreads, percent, indexed, log, inverted, locked ratio
-- [ ] CX-36 Time zones, clock, countdown, ranges, go to a date
-- [ ] CX-37 Table of the chart's numbers, CSV, picture, copy link
-- [ ] CX-38 Everything from the keyboard and from one search
-- [ ] CX-39 Phone layout
+- [x] CX-26 1 to 16 charts in any grid, synced by symbol, interval, crosshair, dates, drawings and style
+- [x] CX-27 Layouts saved by name, opened, copied, renamed, shared by link
+- [x] CX-28 Settings: symbol, status line, scales, canvas, events, alerts; templates
+- [x] CX-29 Replay of every chart at once: pick a bar, step, play, speeds, jump to a date or a random one
+- [x] CX-30 Watchlists: several, sections, colours, columns, sort, sparkline, import and export, keyboard
+- [x] CX-31 Details of the symbol: price, day and year range, volume, returns, seasonals, rating, company figures, next results
+- [x] CX-32 Events on the chart: results, dividends, splits, Fed, inflation, jobs
+- [x] CX-33 Calendar beside the chart
+- [x] CX-34 Alerts on price, a line drawn, a study or a script, with expiry, message, log; seen in the bell and in the browser
+- [x] CX-35 Compare on the same or a new scale, spreads, percent, indexed, log, inverted, locked ratio
+- [x] CX-36 Time zones, clock, countdown, ranges, go to a date
+- [x] CX-37 Table of the chart's numbers, CSV, picture, copy link
+- [x] CX-38 Everything from the keyboard and from one search
+- [x] CX-39 Phone layout
 
 ### Pine Script
 
-- [ ] CX-40 Pine v5 and v6 on our own engine: series, history, var and varip, if, for, while, switch, functions, tuples, types, methods, enums, arrays, maps, matrices
-- [ ] CX-41 `ta`, `math`, `str`, `color`, `input`, `request.security`, `timeframe`, `ticker`, `syminfo`, `barstate`, `session`, `time`
-- [ ] CX-42 plot, hline, fill with gradients, plotshape, plotchar, plotarrow, plotbar, plotcandle, bgcolor, barcolor, lines, labels, boxes, polylines, tables
-- [ ] CX-43 Strategies: market, limit, stop, brackets, trailing, OCA, pyramiding, sizes, commission, slippage, close and tick rules
-- [ ] CX-44 Editor: colours, completion, hover help, signatures, problems as typed, format, versions, templates
-- [ ] CX-45 Debugger: breakpoints with conditions, step a line or a bar, variables, watches, jump to a bar
-- [ ] CX-46 Profiler beside the lines; logs with search that jump to the bar
-- [ ] CX-47 Strategy tester: summary, equity, drawdown, buy and hold, by side, trade list on the chart, monthly returns, settings, export
-- [ ] CX-48 A library of ready scripts, all in readable Pine
-- [ ] CX-49 Python indicators on the same chart
-- [ ] CX-50 Run a script over a watchlist and list the names where it is true
-- [ ] CX-51 Checked: against the studies of the library, a second implementation and TradingView's own rules
-- [ ] CX-52 A Pine strategy sent to Backtest and Validate
+- [x] CX-40 Pine v5 and v6 on our own engine: series, history, var and varip, if, for, while, switch, functions, tuples, types, methods, enums, arrays, maps, matrices
+- [x] CX-41 `ta`, `math`, `str`, `color`, `input`, `request.security`, `timeframe`, `ticker`, `syminfo`, `barstate`, `session`, `time`
+- [x] CX-42 plot, hline, fill with gradients, plotshape, plotchar, plotarrow, plotbar, plotcandle, bgcolor, barcolor, lines, labels, boxes, polylines, tables
+- [x] CX-43 Strategies: market, limit, stop, brackets, trailing, OCA, pyramiding, sizes, commission, slippage, close and tick rules
+- [x] CX-44 Editor: colours, completion, hover help, signatures, problems as typed, format, versions, templates
+- [x] CX-45 Debugger: breakpoints with conditions, step a line or a bar, variables, watches, jump to a bar
+- [x] CX-46 Profiler beside the lines; logs with search that jump to the bar
+- [x] CX-47 Strategy tester: summary, equity, drawdown, buy and hold, by side, trade list on the chart, monthly returns, settings, export
+- [x] CX-48 A library of ready scripts, all in readable Pine
+- [x] CX-49 Python indicators on the same chart. Python runs in the same closed box as strategies.
+- [x] CX-50 Run a script over a watchlist and list the names where it is true
+- [x] CX-51 Checked: against the studies of the library, a second implementation and TradingView's own rules. 77 of 78 formulas and 709 trades equal to PyneCore; TradingView itself was not run beside it.
+- [x] CX-52 A Pine strategy sent to Backtest and Validate
 
 ### Build
 
-- [ ] CX-53 Workflows: steps (check, tests, preview, run, optimise, validate, report, send), gates between them, on save or on a schedule, with history
-- [ ] CX-54 Projects: strategies, scripts, notebooks, layouts and notes together, with a page of their own
-- [ ] CX-55 Pine files in Build beside Python, with the same debugger, runs and versions
-- [ ] CX-56 The chart of this page inside Build, with trades, stops and rule states on it
-- [ ] CX-57 The indicators window in Build: add to the chart only, or to the strategy as code
-- [ ] CX-58 Repository import and export of a project as files a git client can hold
+- [ ] CX-53 Workflows: steps (check, tests, preview, run, optimise, validate, report, send), gates between them, on save or on a schedule, with history. **Partly**: check, tests, backtest, optimise and validate, with conditions, by hand, on save or on weekdays, with history (`/studio/projects`). Left: preview, report and send as steps.
+- [x] CX-54 Projects: strategies, scripts, notebooks, layouts and notes together, with a page of their own. Left out: notebooks, dropped by the owner.
+- [ ] CX-55 Pine files in Build beside Python, with the same debugger, runs and versions. **Partly**: Pine is written, debugged, saved in versions and sent to Backtest or Validate in the editor on the Chart page, which opens from Build and from a project. Left: a Pine file among the Python files of one strategy.
+- [x] CX-56 The chart of this page inside Build, with trades, stops and rule states on it. Build keeps its own chart, with the same library and studies.
+- [x] CX-57 The indicators window in Build: add to the chart only, or to the strategy as code
+- [x] CX-58 Repository import and export of a project as files a git client can hold. As one zip of plain files.
 
 ## Backtest (`/studio/backtest`)
 
