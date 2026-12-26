@@ -16,7 +16,7 @@ from threadpoolctl import threadpool_limits
 
 from . import _rd
 from .base import NUMERIC, Answer, Cannot, Frame, In, num, p_text, study
-from .causal import between, chance, fig
+from .causal import between, chance, fig, more
 from .regression import design
 
 COVARIATES = (*NUMERIC, "group")
@@ -507,8 +507,8 @@ def cause_many(f: Frame, s: dict[str, Any], a: Answer) -> None:
     group = pd.factorize(f.df.loc[d.index, s["cluster"]])[0] if s["cluster"] else np.arange(n)
     if len(np.unique(group)) < 20:
         raise Cannot(f"Rows belong to only {len(np.unique(group))} groups. 20 or more are needed")
-    learners = {"Straight line": None, "Lasso": lambda: make_pipeline(StandardScaler(), LassoCV(cv=5, alphas=30)), "Smooth curves": lambda: make_pipeline(SplineTransformer(n_knots=6, extrapolation="linear"), StandardScaler(), RidgeCV(np.logspace(-2, 4, 13))), "Forest": lambda: RandomForestRegressor(60, min_samples_leaf=3, random_state=1), "Boosting": lambda: HistGradientBoostingRegressor(max_iter=120, learning_rate=0.1, max_leaf_nodes=6, min_samples_leaf=15, random_state=1)}
-    parts = [list((GroupKFold(5, shuffle=True, random_state=r) if s["cluster"] else KFold(5, shuffle=True, random_state=r)).split(z, groups=group)) for r in range(2 if n <= 3000 else 1)]
+    learners = {"Straight line": None, "Lasso": lambda: make_pipeline(StandardScaler(), LassoCV(cv=5, alphas=30)), "Smooth curves": lambda: make_pipeline(SplineTransformer(n_knots=6, extrapolation="linear"), StandardScaler(), RidgeCV(np.logspace(-2, 4, 13))), "Forest": lambda: RandomForestRegressor(40, min_samples_leaf=5, max_samples=0.7, random_state=1), "Boosting": lambda: HistGradientBoostingRegressor(max_iter=80, learning_rate=0.12, max_leaf_nodes=6, min_samples_leaf=15, random_state=1)}
+    parts = [list((GroupKFold(5, shuffle=True, random_state=r) if s["cluster"] else KFold(5, shuffle=True, random_state=r)).split(z, groups=group)) for r in range(2 if n <= 1000 else 1)]
     c = np.column_stack([np.ones(n), z])
     jobs = [(name, k, tr, te) for name in learners for k, split in enumerate(parts) for tr, te in split]
 
@@ -542,7 +542,7 @@ def cause_many(f: Frame, s: dict[str, Any], a: Answer) -> None:
     low, high = min(r["est"] for r in rows), max(r["est"] for r in rows)
     out, cause = f.label(s["y"]), f.label(s["x"])
     near = high - low < 2 * best["se"]
-    a.said = f"With the controls held constant in any shape, one more of {cause} goes with {fig(best['est'])} more of {out}, {between(best['lo'], best['hi'])}. Without them it was {fig(raw)}. {chance(best['p'])} " + ("The learners agree." if near else f"The learners do not agree: they run from {fig(low)} to {fig(high)}.")
+    a.said = f"With the controls held constant in any shape, one more of {cause} goes with {more(best['est'])} of {out}, a change {between(best['lo'], best['hi'])}. Without them it was {fig(raw)}. {chance(best['p'])} " + ("The learners agree." if near else f"The learners do not agree: they run from {fig(low)} to {fig(high)}.")
     a.write = f"Double machine learning with five-fold cross-fitting ({best['way'].lower()}, {len(parts)} random split{'s' if len(parts) > 1 else ''}) gave {fig(best['est'])}, 95% CI [{fig(best['lo'])}, {fig(best['hi'])}], {p_text(best['p'])}, N = {n}. Across five learners the estimate ranged from {fig(low)} to {fig(high)}."
     a.table("ways", "The effect under each learner", [("way", "Learner", "text"), ("est", "Effect", "d3"), ("se", "Error", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("p", "p", "p"), ("ry", "Outcome explained, unseen rows", "pct"), ("rx", "Cause explained, unseen rows", "pct")], rows, "The one that predicts unseen rows best leads. It is chosen by how well it predicts, never by the effect.")
     a.chart("ways", "The effect under each learner", "forest", rows=[{"label": r["way"], "estimate": r["est"], "lo": r["lo"], "hi": r["hi"]} for r in rows], ref=0, xlabel=out)
@@ -561,7 +561,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import KFold, cross_val_predict
 d = pd.read_csv("data.csv")[{[s['y'], s['x'], *s['controls']]!r}].dropna()
 Z = pd.get_dummies(d[{s['controls']!r}], drop_first=True, dtype=float)
-m = RandomForestRegressor(60, min_samples_leaf=3, random_state=1)
+m = RandomForestRegressor(40, min_samples_leaf=5, max_samples=0.7, random_state=1)
 k = KFold(5, shuffle=True, random_state=0)
 ry, rx = (d[v] - cross_val_predict(m, Z, d[v], cv=k) for v in ("{s['y']}", "{s['x']}"))
 b = rx @ ry / (rx @ rx)

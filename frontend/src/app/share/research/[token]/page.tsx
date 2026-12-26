@@ -18,6 +18,7 @@ type Tab = "results" | "comments" | "changed";
 export default function OpenedResearch() {
   const { token } = useParams<{ token: string }>(), client = useQueryClient(), key = ["research-open", token];
   const got = useQuery({ queryKey: key, queryFn: () => call<Opened>("GET", `/open/${token}`), retry: false, refetchOnWindowFocus: false });
+  const pages = useQuery({ queryKey: ["research-open-pages", token], enabled: Boolean(got.data), queryFn: () => call<{ mark: string; pages: number }>("GET", `/open/${token}/pages`), retry: false, refetchOnWindowFocus: false });
   const [tab, setTab] = useState<Tab>("results"), [text, setText] = useState(""), [who, setWho] = useState(""), [place, setPlace] = useState("");
   const d = got.data;
   if (!d) return <div className="ws-tokens is-light rs-open"><div className="rs-nothing"><p>{got.isLoading ? "Opening" : got.error?.message ?? "This link is closed"}</p></div></div>;
@@ -26,8 +27,10 @@ export default function OpenedResearch() {
   };
   return (
     <div className="ws-tokens is-light rs-open">
-      <header><h1>{d.name}</h1><span className="rs-gap" /><Link href="/" className="rs-faint">ATLAS</Link></header>
-      <iframe title="The paper" src={`${BASE}/open/${token}/paper.pdf`} />
+      <header><h1>{d.name}</h1><span className="rs-gap" /><a className="btn sm" href={`${BASE}/open/${token}/paper.pdf`}>Save the PDF</a><Link href="/" className="rs-faint">ATLAS</Link></header>
+      <main>{pages.data ? <div className="rs-pages">{Array.from({ length: pages.data.pages }, (_, i) => (
+        // oxlint-disable-next-line next/no-img-element, react/no-array-index-key -- printed pages, in their order, drawn by our own server
+        <img key={i} alt={`Page ${i + 1}`} loading="lazy" src={`${BASE}/open/${token}/pages/${pages.data.mark}/${i}.png`} />))}</div> : <p className="rs-faint">{pages.error?.message ?? "Setting the pages"}</p>}</main>
       <aside>
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "results", label: "How it was made" }, { id: "comments", label: "Comments" }, { id: "changed", label: "Since last time" }]} />
         {tab === "results" ? <>

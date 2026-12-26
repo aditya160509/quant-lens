@@ -10,6 +10,7 @@ import pandas as pd
 from scipy import stats
 from statsmodels.tsa.api import VAR
 from statsmodels.tsa.stattools import adfuller, coint
+from threadpoolctl import threadpool_limits
 
 from ._did import whole_path
 from ._series import MANY, MINE, PAIR, draw, hac, many, pair, steps, usual_lags
@@ -52,7 +53,7 @@ def ts_together(f: Frame, s: dict[str, Any], a: Answer) -> None:
     if np.linalg.matrix_rank(d - d.mean(0)) < k:
         raise Cannot("One of the series can be worked out from the others exactly")
     y, x = d[:, 0], d[:, 1:]
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(), threadpool_limits(1):  # many small problems: one thread each is far faster
         warnings.simplefilter("ignore")
         level = [_wander_p(v) for v in d.T]
         change = [_wander_p(np.diff(v)) for v in d.T]

@@ -15,10 +15,11 @@ from scipy import stats
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.exponential_smoothing.ets import ETSModel
 from statsmodels.tsa.stattools import acf, adfuller, kpss
+from threadpoolctl import threadpool_limits
 
 from ._series import MINE, ONE, PAIR, best_cuts, clark_west, draw, fit_memory, hac, long_run, mine, one, pair, replay, shake, steps, sup_break, t_p, unseen, usual_lags
 from .base import NUMERIC, Answer, Cannot, Frame, In, num, p_text, study
-from .causal import fig
+from .causal import fig, more
 
 NW = "Newey, W. K., & West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. Econometrica, 55(3), 703-708."
 WELCH = "Welch, I., & Goyal, A. (2008). A comprehensive look at the empirical performance of equity premium prediction. Review of Financial Studies, 21(4), 1455-1508."
@@ -144,7 +145,7 @@ def ts_predict(f: Frame, s: dict[str, Any], a: Answer) -> None:
         end = "So the link on all the data did not turn into a useful forecast." if out <= 0 else "The gain on unseen dates could be chance."
     else:
         end = "Neither gives reason to believe that it predicts." if out <= 0 or cw >= 0.05 else "The gain comes from unseen dates only, so be careful."
-    a.said = f"On all the data, a usual step up in {nx} goes with {fig(step)} more of {ny} one {z.every} later ({p_text(p)}). On {len(late)} unseen dates its forecasts were {abs(out):.1%} {'better' if out > 0 else 'worse'} than the plain average of the past. {end}"
+    a.said = f"On all the data, a usual step up in {nx} goes with {more(step)} of {ny} one {z.every} later ({p_text(p)}). On {len(late)} unseen dates its forecasts were {abs(out):.1%} {'better' if out > 0 else 'worse'} than the plain average of the past. {end}"
     a.write = f"In a predictive regression of {ny} on lagged {nx}, b = {fig(b[1])}, 95% CI [{fig(b[1] - half)}, {fig(b[1] + half)}], Newey-West t({n - 2}) = {num(b[1] / se)}, {p_text(p)}, R2 = {num(r2 * 100)}%. Out of sample, from {z.when(first + 1)}, R2 relative to the historical mean was {num(out * 100)}%, Clark-West {p_text(cw)} (one-sided)."
     a.table("answer", f"Does {nx} predict {ny}?", [("where", "", "text"), ("v", "Value", "d3"), ("p", "p", "p")], [{"where": "Slope, all the data", "v": b[1], "p": p}, {"where": "One usual step of X gives", "v": step, "p": p}, {"where": "R2, all the data (%)", "v": r2 * 100, "p": None}, {"where": "R2, unseen dates against the plain average (%)", "v": out * 100, "p": cw}, {"where": "Slope, first half", "v": hac(y[: n // 2], x[: n // 2], L)[0][1], "p": None}, {"where": "Slope, second half", "v": hac(y[n // 2 :], x[n // 2 :], L)[0][1], "p": None}], f"Newey-West errors with {L} lags. The p for unseen dates is Clark and West's, one-sided.")
     draw(a, "score", "Running score against the plain average", z, {"Gain so far": score}, "Up is better than the average", first + 1)
@@ -196,7 +197,7 @@ def ts_long(f: Frame, s: dict[str, Any], a: Answer) -> None:
         rows.append({"h": h, "b": b[1], "step": b[1] * x.std(ddof=1), "lo": (b[1] - 1.96 * se) * x.std(ddof=1), "hi": (b[1] + 1.96 * se) * x.std(ddof=1), "t": t, "p": float(2 * stats.norm.sf(abs(t))), "nw": nw, "r2": r2 * 100, "apart": n / h})
     best = min(rows, key=lambda r: r["p"])
     last, need = rows[-1], 0.05 / len(rows)
-    a.said = (f"The clearest horizon is {steps(best['h'], z.every)}: a usual step up in {nx} goes with {fig(best['step'])} more of {ny} by then, likely between {fig(best['lo'])} and {fig(best['hi'])}. " + ("That holds even after allowing for the horizons tried." if best["p"] < need else "After allowing for the horizons tried, that could be chance.")) + f" At {steps(last['h'], z.every)} there are only {last['apart']:.0f} separate periods in the data, whatever the number of rows."
+    a.said = (f"The clearest horizon is {steps(best['h'], z.every)}: a usual step up in {nx} goes with {more(best['step'])} of {ny} by then, a change likely between {fig(best['lo'])} and {fig(best['hi'])}. " + ("That holds even after allowing for the horizons tried." if best["p"] < need else "After allowing for the horizons tried, that could be chance.")) + f" At {steps(last['h'], z.every)} there are only {last['apart']:.0f} separate periods in the data, whatever the number of rows."
     a.write = f"Over {best['h']}-{z.every} horizons the slope on {nx} was {fig(best['b'])}, Hodrick (1992) t = {num(best['t'])}, {p_text(best['p'])}, R2 = {num(best['r2'], 1)}%, with {best['apart']:.0f} non-overlapping periods ({len(rows)} horizons examined)."
     a.table("horizons", f"{ny} over longer horizons", [("h", f"{z.every.capitalize()}s ahead", "n"), ("b", "Slope", "d3"), ("step", "One usual step gives", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("t", "t (Hodrick)", "d2"), ("p", "p", "p"), ("nw", "t (Newey-West)", "d2"), ("r2", "R2 (%)", "d1"), ("apart", "Separate periods", "d1")], rows, f"Lead with Hodrick's t. Newey-West's is too large when horizons are long. With {len(rows)} horizons tried, a p below {need:.3f} counts as clear.")
     a.chart("horizons", f"What one usual step of {nx} gives", "path", series=[{"label": ny, "points": [{"x": r["h"], "y": r["step"], "lo": r["lo"], "hi": r["hi"]} for r in rows]}], xlabel=f"{z.every.capitalize()}s ahead", ylabel=ny, ribbon=True)
@@ -609,7 +610,7 @@ def ts_parts(f: Frame, s: dict[str, Any], a: Answer) -> None:
 def ts_forecast(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Picks an ARIMA and a smoothing model by information criterion, makes them forecast the last part of the data without seeing it, beside "same as last time" and "same as last year", and uses the one that missed least. The ranges come from how far it really missed."""
     z, name, v = one(f, s, 40)
-    v, shift = v[-1500:], max(0, len(v) - 1500)
+    v, shift = v[-800:], max(0, len(v) - 800)
     n, h, m = len(v), int(s["ahead"]), z.season
     m = m if 1 < m <= 12 and n >= 6 * m else 1
     test = max(h + 8, min(n // 4, 60 + h))
@@ -619,13 +620,13 @@ def ts_forecast(f: Frame, s: dict[str, Any], a: Answer) -> None:
     train = v[:cut]
     diffs = 0 if kpss_ok(train) else 1
     turn = 1 if m > 1 and _seasonal(np.diff(train) if diffs else train, m) else 0
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(), threadpool_limits(1):  # many small fits: one thread each is far faster
         warnings.simplefilter("ignore")
         best_a, best_e = None, None
-        orders = [(p, q) for p in range(3) for q in range(3) if p + q <= 3] if m == 1 or not turn else [(0, 0), (1, 0), (0, 1), (1, 1)]
+        orders = [(1, 0), (0, 1), (1, 1)] if turn else [(0, 0), (1, 0), (0, 1), (1, 1), (2, 1)]
         for p, q in orders:
             try:
-                r = ARIMA(train, order=(p, diffs, q), seasonal_order=(0, 1, 1, m) if turn else (0, 0, 0, 0), trend="c" if diffs + turn == 0 else "t" if diffs + turn == 1 and not turn else "n").fit(method_kwargs={"maxiter": 60})
+                r = ARIMA(train, order=(p, diffs, q), seasonal_order=(0, 1, 1, m) if turn else (0, 0, 0, 0), trend="c" if diffs + turn == 0 else "t" if diffs + turn == 1 and not turn else "n").fit(method_kwargs={"maxiter": 30})
             except (ValueError, np.linalg.LinAlgError):
                 continue
             if best_a is None or r.aicc < best_a.aicc:
@@ -643,8 +644,9 @@ def ts_forecast(f: Frame, s: dict[str, Any], a: Answer) -> None:
         paths["Same as last year" if m == z.year else "Same as last week"] = v[origins[:, None] - m + np.arange(h) % m]
     order = ""
     if best_a is not None:
-        full = best_a.apply(v)  # the numbers learned before the cut, moved along the data
-        states = [full.get_prediction(start=int(o), end=int(o) + h - 1, dynamic=0).predicted_mean for o in origins]
+        with threadpool_limits(1):
+            full = best_a.apply(v)  # the numbers learned before the cut, moved along the data, never learned again
+            states = [full.get_prediction(start=int(o), end=int(o) + h - 1, dynamic=0).predicted_mean for o in origins]
         o = best_a.model.order
         order = f"ARIMA({o[0]},{o[1]},{o[2]})" + (f"(0,1,1){m}" if turn else "")
         paths[order] = np.array(states)

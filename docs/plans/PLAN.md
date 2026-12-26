@@ -58,7 +58,7 @@ One search everywhere, at the level of TradingView's. It replaces the current we
 | Area | Backend | Frontend | Plan doc |
 |---|---|---|---|
 | ML | Done | Done, tagged `ml-design-v1`; polish open | `ML_CINEMA_PLAN.md` |
-| Research | Old lab deleted 2026-12-26; rebuild | Being rebuilt | [FEATURES_RESEARCH.md](FEATURES_RESEARCH.md) |
+| Research | Rebuilt 2026-12-26; what is left is in its file | Working | [FEATURES_RESEARCH.md](FEATURES_RESEARCH.md) |
 | Screener | Done | Removed; rebuild | |
 | Factors | Done | Removed; rebuild | |
 | PCA | Done | Removed; rebuild | |

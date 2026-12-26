@@ -33,6 +33,7 @@ function ExhibitView({ node, updateAttributes, deleteNode, selected }: NodeViewP
         <input aria-label="Caption" value={a.caption || got?.title || ""} onChange={(e) => updateAttributes({ caption: e.target.value })} />
         {run.data?.stale ? <span className="rs-warn">Old data</span> : null}
         <button type="button" className="btn sm ghost" onClick={() => desk?.openRun(a.run)}>Open</button><button type="button" className="btn icon sm ghost" aria-label="Take out" onClick={deleteNode}><X size={13} /></button></div>
+      {/* oxlint-disable-next-line next/no-img-element -- drawn by our own server, at the size it is shown */}
       <div contentEditable={false}>{table ? <PrintTable table={table} star={a.stars !== false} under={a.under ?? "se"} /> : chart ? <img alt={chart.title} src={`${BASE}/runs/${a.run}/chart/${id}?v=${run.data?.created ?? 0}${run.data?.stale ? "s" : ""}`} loading="lazy" /> : <p className="rs-faint">{run.isLoading ? "Loading" : "This result is no longer in the project"}</p>}</div>
     </NodeViewWrapper>
   );

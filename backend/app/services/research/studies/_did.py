@@ -104,6 +104,8 @@ def panel(f: Frame, s: dict[str, Any]) -> Panel:
 
 def possible(p: Panel) -> None:
     """Refuse what no estimator can answer, and say what would do."""
+    if np.nanmax(p.y) == np.nanmin(p.y):
+        raise Cannot("The outcome has the same value everywhere, so nothing can have moved it")
     if not p.treated.any():
         raise Cannot("No unit is ever treated in these data, so there is nothing to compare. Check which column holds the treatment and what it means")
     if (p.g[p.treated] == 0).all():

@@ -30,6 +30,10 @@ def fig(v: float | None) -> str:
     return num(v, int(np.clip(2 - floor(log10(abs(v))), 0, 6)))
 
 
+def more(v: float) -> str:
+    return f"{fig(abs(v))} {'more' if v >= 0 else 'less'}"
+
+
 def between(lo: float, hi: float) -> str:
     return f"likely between {fig(lo)} and {fig(hi)}"
 
@@ -157,7 +161,7 @@ def cause_did(f: Frame, s: dict[str, Any], a: Answer) -> None:
     if failed:
         a.said = f"The design has failed: the estimators do not even agree on the direction. They run from {fig(min(r['est'] for r in rows))} to {fig(max(r['est'] for r in rows))}. Do not pick the one you like."
     elif few:
-        a.said = f"{y} changed by {fig(main['est'])} more for the treated than for the others. With {n1} treated and {n0} untreated units no error bar means anything, so none is shown. Judge it with fake units and dates."
+        a.said = f"The outcome {y} grew by {more(main['est'])} for the treated than for the others. With {n1} treated and {n0} untreated units no error bar means anything, so none is shown. Judge it with fake units and dates."
     else:
         a.said = f"The change moved {y} by {fig(main['est'])} for those it hit, {between(main['lo'], main['hi'])}, if they would otherwise have moved like the rest. {chance(main['p'])}"
     a.write = f"The average treatment effect on the treated was {fig(main['est'])}" + ("" if few else f", 95% CI [{fig(main['lo'])}, {fig(main['hi'])}], t({num(main['df'], 0)}) = {num(main['t'])}, {p_text(main['p'])}") + f" (Callaway & Sant'Anna, 2021; {n1} treated units in {len(p.starts[p.starts > 0])} cohorts, compared with {'never-treated' if against == 'never' else 'not-yet-treated'} units{', standard errors clustered by unit' if not few else ''})."
@@ -401,7 +405,7 @@ def cause_few(f: Frame, s: dict[str, Any], a: Answer) -> None:
         wild = float((1 + (np.abs(tstat(flips * e0)) >= abs(tstat(both))).sum()) / 5000)
         rows.append({"test": "Wild bootstrap", "p": wild, "tried": 4999, "ways": f"{2 ** min(k, 40):,} for the treated", "why": "Flips the sign of whole units" + (f". With {k} treated units it hardly ever finds anything, so a large p says little" if k < FEW else "")})
     agree = p_unit < 0.05 and (p_date is None or p_date < 0.05)
-    a.said = f"{y} changed by {fig(est)} more for the {'treated unit' if k == 1 else f'{k} treated units'} than for the {m} others. Played by untreated units, an effect as large comes out {(np.abs(fake) >= abs(est)).mean():.0%} of the time" + (f", and at earlier dates {(np.abs(dates) >= abs(real)).mean():.0%} of the time" if p_date is not None else "") + ". " + ("That is rare, so the effect is hard to put down to chance." if agree else "So chance can make an effect like this.")
+    a.said = f"The outcome {y} grew by {more(est)} for the {'treated unit' if k == 1 else f'{k} treated units'} than for the {m} others. Played by untreated units, an effect as large comes out {(np.abs(fake) >= abs(est)).mean():.0%} of the time" + (f", and at earlier dates {(np.abs(dates) >= abs(real)).mean():.0%} of the time" if p_date is not None else "") + ". " + ("That is rare, so the effect is hard to put down to chance." if agree else "So chance can make an effect like this.")
     a.write = f"The effect on the {'treated unit' if k == 1 else f'{k} treated units'} was {fig(est)}, 95% range by inverting the placebo test [{fig(lo)}, {fig(hi)}], randomisation {p_text(p_unit)} over {len(fake):,} placebo assignments among {m} untreated units" + (f", and {p_text(p_date)} over {len(dates)} placebo dates." if p_date is not None else ".")
     a.table("tests", "How often chance does as much", [("test", "Pretend", "text"), ("p", "p", "p"), ("tried", "Tried", "n"), ("ways", "Ways there are", "text"), ("why", "How", "text")], rows, "No clustered error bar is shown. With few treated units it is far too small.")
     a.table("units", "Each treated unit", [("unit", "Unit", "text"), ("start", "First treated time", "text"), ("est", "Effect", "d3"), ("p", "p against untreated units", "p")], [{"unit": str(p.units[i]), "start": p.times[g], "est": e, "p": float((1 + (np.abs(d[g][pool] - mean[g]) >= abs(e)).sum()) / (1 + m))} for (g, i), e in zip(who, single, strict=True)])

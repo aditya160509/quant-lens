@@ -529,6 +529,7 @@ select.input.input { padding-right: 26px; }
 @media (max-width: 760px) {
   .ws { position: static; min-height: 100dvh; display: block; }
   .ws-top { position: sticky; top: 0; z-index: 20; height: 50px; background: var(--bg); }
+  .ws-switch { min-width: 0; } .ws-switch b { overflow: hidden; text-overflow: ellipsis; } .ws-top > :not(.ws-switch) { flex: none; }
   .ws-crumb, .ws-slot, .ws-div, .ws-search .label, .ws-layout-toggles { display: none; }
   .ws-search { width: auto; flex: 1; }
   .ws-body { display: block; padding: 0 var(--gutter) var(--gutter); }

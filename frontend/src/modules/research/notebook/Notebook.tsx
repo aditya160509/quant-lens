@@ -128,6 +128,7 @@ export function Notebook({ project }: { project: Project }) {
 
 function Output({ out: o }: { out: Out }) {
   if (o.kind === "answer") return <AnswerView run={o.run} answer={o.answer} />;
+// oxlint-disable-next-line next/no-img-element -- made by our own server or cell, at the size it is shown
   if (o.kind === "image") return <img alt="Chart made by this cell" src={`data:image/png;base64,${o.png}`} />;
   if (o.kind === "line") return <p className={o.error ? "rs-out-e" : "rs-out-l"}><code>{o.line}</code>{o.error ?? o.did}</p>;
   if (o.kind === "error") return <p className="rs-out-e" role="alert">{o.text}{o.line ? `, line ${o.line}` : ""}</p>;

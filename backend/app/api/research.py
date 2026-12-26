@@ -620,9 +620,21 @@ async def opened(token: str) -> dict[str, Any]:
     return await _do(go)
 
 
+@router.get("/open/{token}/pages")
+async def opened_pages(token: str) -> dict[str, Any]:
+    mark, got = await _do(lambda: work.pages(_open(token)["project"]))
+    return {"mark": mark, "pages": len(got)}
+
+
+@router.get("/open/{token}/pages/{mark}/{n}.png")
+async def opened_page(token: str, mark: str, n: int) -> Response:
+    project = (await _do(_open, token))["project"]
+    return await paper_page(project, mark, n)
+
+
 @router.get("/open/{token}/paper.pdf")
 async def opened_paper(token: str) -> Response:
-    return await _do(lambda: _file(writing.pdf(work.settled(_open(token)["project"])), "application/pdf"))
+    return await _do(lambda: _file(writing.pdf(work.settled(_open(token)["project"])), "application/pdf", "paper.pdf"))
 
 
 class Said(BaseModel):

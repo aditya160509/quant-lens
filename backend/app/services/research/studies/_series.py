@@ -31,6 +31,13 @@ FACTORS = {k.lower(): k for k in ("Mkt-RF", "SMB", "HML", "RMW", "CMA", "Mom")}
 STEP = {"day": (5, 252), "week": (52, 52), "month": (12, 12), "quarter": (4, 4), "year": (1, 1)}  # rows in a season, rows in a year
 
 
+def _still(d: pd.DataFrame) -> None:
+    for c in d:
+        step = np.diff(d[c].to_numpy(float))
+        if np.ptp(step) <= 1e-12 * (np.abs(d[c]).max() + 1):
+            raise Cannot(f"{c} never changes" if not step.any() else f"{c} moves by the same amount every time, like a counter, so there is nothing to learn from it")
+
+
 @dataclass
 class Series:
     d: pd.DataFrame
@@ -120,8 +127,7 @@ def one(f: Frame, s: dict[str, Any], least: int = 40) -> tuple[Series, str, np.n
     v = z.d[name].to_numpy(float)
     if len(v) < least:
         raise Cannot(f"{name} has {len(v)} values. This needs {least} or more")
-    if v.std() == 0:
-        raise Cannot(f"{name} never changes")
+    _still(z.d)
     return z, name, v
 
 
@@ -139,8 +145,7 @@ def pair(f: Frame, s: dict[str, Any], least: int = 60) -> tuple[Series, str, str
     y, x = z.d[a].to_numpy(float), z.d[b].to_numpy(float)
     if len(y) < least:
         raise Cannot(f"There are {len(y)} dates with both. This needs {least} or more")
-    if y.std() == 0 or x.std() == 0:
-        raise Cannot(f"{a if y.std() == 0 else b} never changes")
+    _still(z.d)
     return z, a, b, y, x
 
 
@@ -152,9 +157,7 @@ def many(f: Frame, s: dict[str, Any], take: str, least: int = 60, most: int = 8)
         raise Cannot(f"Choose 2 to {most} series. You chose {k}")
     if len(z.d) < least:
         raise Cannot(f"There are {len(z.d)} dates on which all have a value. This needs {least} or more")
-    flat = [c for c in z.d if z.d[c].std() == 0]
-    if flat:
-        raise Cannot(f"{flat[0]} never changes")
+    _still(z.d)
     return z
 
 

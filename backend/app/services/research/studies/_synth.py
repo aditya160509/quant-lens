@@ -10,7 +10,7 @@ from numba import njit
 
 @njit(cache=True, nogil=True)
 def weights(a: np.ndarray, b: np.ndarray, ridge: float) -> np.ndarray:
-    """Shares that are never negative and sum to one, with the smallest |a w - b|^2 + ridge |w|^2. Accelerated projected gradient, stopped when no other mix could do better by more than one part in a billion."""
+    """Shares that are never negative and sum to one, with the smallest |a w - b|^2 + ridge |w|^2. Accelerated projected gradient, stopped when no other mix could do better by more than one part in ten million."""
     n = a.shape[1]
     v = np.ones(n) / np.sqrt(n)
     top = 0.0
@@ -40,7 +40,7 @@ def weights(a: np.ndarray, b: np.ndarray, ridge: float) -> np.ndarray:
         w, t = new, t2
         if k % 25 == 24:
             g = a.T @ (a @ w - b) + ridge * w
-            if (g * w).sum() - g.min() < 1e-9 * scale:
+            if (g * w).sum() - g.min() < 1e-7 * scale:
                 break
     return w
 
@@ -75,7 +75,7 @@ def complete(y: np.ndarray, hidden: int, cut: float, start: np.ndarray, rounds: 
         new = _shrink(base, cut)
         moved = np.abs(new - low).max()
         low = new
-        if moved < 1e-7 * (np.abs(y).max() + 1e-300):
+        if moved < 1e-5 * (np.abs(y).max() + 1e-300):
             break
     out = np.empty(t)
     for r in range(t):

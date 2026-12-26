@@ -114,6 +114,7 @@ function Pages({ project, at }: { project: string; at: number }) {
   const got = useQuery({ queryKey: ["research", "pages", project, at], queryFn: () => call<{ mark: string; pages: number }>("GET", `/projects/${project}/paper/pages`), staleTime: Infinity, placeholderData: (old) => old, retry: false });
   if (got.isError) return <p className="rs-warn" role="alert">{got.error.message}</p>;
   if (!got.data) return <Busy said="Setting the pages" />;
+    // oxlint-disable-next-line next/no-img-element -- made by our own server or cell, at the size it is shown
   return <div className="rs-pages">{Array.from({ length: got.data.pages }, (_, i) => <img key={i} alt={`Page ${i + 1}`} loading="lazy" src={`${BASE}/projects/${project}/paper/pages/${got.data.mark}/${i}.png`} />)}</div>;
 }
 
