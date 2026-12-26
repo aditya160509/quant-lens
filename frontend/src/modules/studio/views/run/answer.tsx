@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { isNum, pct } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
-import type { FeatureResult } from "@/modules/research/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { money } from "../../leads";
 import { Skipped } from "../BacktestViews";
 import type { Asked } from "../validate/card";

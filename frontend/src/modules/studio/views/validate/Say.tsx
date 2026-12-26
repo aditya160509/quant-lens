@@ -1,4 +1,4 @@
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { Skipped } from "../BacktestViews";
 import { Mark } from "./Mark";
 import { testOf } from "./shared";

@@ -3,8 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
-import { get } from "@/modules/research/api";
-import type { InputSpec } from "@/modules/research/types";
+import { get } from "@/modules/lab/api";
+import type { InputSpec } from "@/modules/lab/types";
 
 export type Facets = Record<string, { name: string; count: number }[]>;
 export const useFacets = () => useQuery({ queryKey: ["screener", "facets"], queryFn: () => get<Facets>("/facets"), staleTime: 300_000, retry: false });

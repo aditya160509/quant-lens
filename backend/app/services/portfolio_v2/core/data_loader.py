@@ -74,7 +74,7 @@ def factor_returns() -> pd.DataFrame | None:
         if MOMENTUM.exists():
             out = out.merge(pd.read_parquet(MOMENTUM), on="date", how="left", validate="one_to_one")
     else:
-        from app.services.research_v2.core.data_loader import load_factor_returns
+        from app.services.research.data_loader import load_factor_returns
 
         out = load_factor_returns()
     out = out.rename(columns=lambda c: {"mom": "umd"}.get(c.strip().lower().replace("-", "_"), c.strip().lower().replace("-", "_")))
@@ -83,7 +83,7 @@ def factor_returns() -> pd.DataFrame | None:
 
 def macro_moves() -> pd.DataFrame | None:
     """Daily changes of the volatility index, the ten-year rate and the high-yield spread, one point as 0.01, or None without the macro file."""
-    from app.services.research_v2.core.data_loader import load_macro
+    from app.services.research.data_loader import load_macro
 
     got = _dated(load_macro().rename(columns=str.lower), MACRO_NAMES)
     return None if got is None else got.dropna(how="all").ffill(limit=5).diff() / 100

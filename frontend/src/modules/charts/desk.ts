@@ -2,7 +2,7 @@
 
 import type { VelaWorkspace } from "@luxalgo/vela/workspace";
 import { create } from "zustand";
-import type { FeatureSpec } from "@/modules/research/types";
+import type { FeatureSpec } from "@/modules/lab/types";
 
 /** What the parts of the chart page share: the workspace itself, where its side panels live, and what is open. */
 

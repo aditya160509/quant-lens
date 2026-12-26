@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, X } from "@/kit/icons";
-import type { FeatureRun } from "@/modules/research/ResearchApp";
+import type { FeatureRun } from "@/modules/lab/LabApp";
 import { useFactors } from "./api";
 import { Find } from "./FactorPick";
 import { partsOf, textOf, Weight } from "./OwnFactor";

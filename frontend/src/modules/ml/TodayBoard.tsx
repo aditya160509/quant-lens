@@ -5,10 +5,10 @@ import { CalendarHeatmap } from "@/charts/CalendarHeatmap";
 import { Spark } from "@/charts/RankList";
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { latestRun, useJob } from "@/modules/research/api";
-import { featureHref, metaFor } from "@/modules/research/catalog";
-import { isNum, out } from "@/modules/research/format";
-import type { FeatureResult, FeatureSpec, RunRecord } from "@/modules/research/types";
+import { latestRun, useJob } from "@/modules/lab/api";
+import { featureHref, metaFor } from "@/modules/lab/catalog";
+import { isNum, out } from "@/modules/lab/format";
+import type { FeatureResult, FeatureSpec, RunRecord } from "@/modules/lab/types";
 import { verdictOf } from "./validateViews";
 
 type Row = Record<string, unknown>;

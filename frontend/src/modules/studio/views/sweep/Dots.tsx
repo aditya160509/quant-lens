@@ -3,7 +3,7 @@
 import { scaleLinear } from "d3";
 import { memo, useMemo, useState } from "react";
 import { AxisLabel, AxisX, AxisY, crisp, GridX, GridY, Legend, Svg, useWidth } from "@/charts/core";
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { Peek, usePeeking } from "./Peek";
 import { pickColour, toggled, usePicked } from "./state";
 

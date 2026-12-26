@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Empty } from "@/kit/DataTable";
 import { openQuickLook } from "@/kit/QuickLook";
-import { first, fmtKey, isNum, label } from "@/modules/research/format";
-import type { Row } from "@/modules/research/types";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { first, fmtKey, isNum, label } from "@/modules/lab/format";
+import type { Row } from "@/modules/lab/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import "./valuation.css";
 
 const DIMS: [string, string][] = [["own_history_percentile", "vs own history"], ["sector_percentile", "vs sector"], ["peer_percentile", "vs peers"], ["universe_percentile", "vs universe"]];

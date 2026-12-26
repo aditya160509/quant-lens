@@ -8,11 +8,11 @@ import "../filters/universe.css";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DataTable, Empty } from "@/kit/DataTable";
-import { get, useManifest } from "@/modules/research/api";
-import { fmtKey, label } from "@/modules/research/format";
-import { defaultsFor, toPayload } from "@/modules/research/StudyForm";
-import { useStudies } from "@/modules/research/store";
-import type { FeatureSpec, Row } from "@/modules/research/types";
+import { get, useManifest } from "@/modules/lab/api";
+import { fmtKey, label } from "@/modules/lab/format";
+import { defaultsFor, toPayload } from "@/modules/lab/StudyForm";
+import { useStudies } from "@/modules/lab/store";
+import type { FeatureSpec, Row } from "@/modules/lab/types";
 import { send } from "../api";
 
 type Screen = { screen_id: string; name: string; feature_id: string; payload: Record<string, unknown> };

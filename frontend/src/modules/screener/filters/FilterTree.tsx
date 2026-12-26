@@ -4,7 +4,7 @@ import { add, formatQuery, remove, update, type RuleGroupType, type RuleType } f
 import { parseSQL } from "@react-querybuilder/core/parseSQL";
 import { Eye, EyeOff, Plus, X } from "lucide-react";
 import { useState } from "react";
-import type { InputSpec } from "@/modules/research/types";
+import type { InputSpec } from "@/modules/lab/types";
 import { useFacets } from "./InFilter";
 
 type Node = RuleGroupType | RuleType;

@@ -2,8 +2,8 @@
 
 import { Empty } from "@/kit/DataTable";
 import { openQuickLook } from "@/kit/QuickLook";
-import { first, isNum, out } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { first, isNum, out } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import "./strategy.css";
 
 const HUES = [258, 152, 32, 300, 200, 80, 350];

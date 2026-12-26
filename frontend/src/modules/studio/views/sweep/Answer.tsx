@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { MoreHorizontal, Play, Save } from "@/kit/icons";
-import { isNum, pct } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
-import type { FeatureResult } from "@/modules/research/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { copyText, studio } from "../../api";
 import { Pop } from "../../chart/Pop";
 import { Skipped } from "../BacktestViews";

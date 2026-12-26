@@ -193,7 +193,7 @@ def shock(spec: Strategy, settings: Settings, design: dict, run: Case | None = N
 # --- other markets ------------------------------------------------------------------------------------------------------
 
 def _symbols(raw) -> list[str]:
-    from app.services.research_v2.core import data_loader
+    from app.services.research import data_loader
 
     items = raw.replace(",", " ").split() if isinstance(raw, str) else raw
     out = list(dict.fromkeys(data_loader.normalize_symbol(str(s)) for s in items if str(s).strip()))

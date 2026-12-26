@@ -10,7 +10,7 @@ import toast from "react-hot-toast";
 import { Monogram, openQuickLook, useQuickLook } from "@/kit/QuickLook";
 import { fetchLookup, searchSymbols, usePopular, useSavedScreens, type SymbolHit } from "@/kit/QuickLookData";
 import { sum } from "@/kit/sum";
-import { useStudies } from "@/modules/research/store";
+import { useStudies } from "@/modules/lab/store";
 import { Chip, Tooltip } from "@/workspace/ui";
 import type { PaletteItem } from "@/workspace/WorkspaceShell";
 import { addToScreen, fuzzy, screenSector, useRecent } from "./state";

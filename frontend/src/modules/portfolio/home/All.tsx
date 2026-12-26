@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus } from "@/kit/icons";
 import { KpiStrip } from "@/kit/KpiStrip";
-import { isNum } from "@/modules/research/format";
+import { isNum } from "@/modules/lab/format";
 import { call, KEY, usePanel } from "../api";
 import { useChosen } from "../Picker";
 import { dollars, Grid, pct, purse, signed, type Row } from "../views/parts";

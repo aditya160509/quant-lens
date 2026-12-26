@@ -4,9 +4,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type P
 import { diverging } from "@/charts/core";
 import { Surface } from "@/charts/Surface";
 import { Pause, Play, SlidersHorizontal } from "@/kit/icons";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
-import type { FeatureResult } from "@/modules/research/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { Segmented } from "@/workspace/ui";
 import { Pop } from "../../chart/Pop";
 import { Skipped } from "../BacktestViews";

@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { InputSpec } from "@/modules/research/types";
+import type { InputSpec } from "@/modules/lab/types";
 import { useWatchlists } from "../watchlists";
 
 /** Keep only the names of one watchlist. */

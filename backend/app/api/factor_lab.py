@@ -233,7 +233,7 @@ async def drop_hidden(key: str) -> dict[str, str]:
 
 
 class Send(BaseModel):
-    to: str = Field(pattern="^(portfolio|screener|studio|research|risk)$")
+    to: str = Field(pattern="^(portfolio|screener|studio|risk)$")
     name: str = Field("", max_length=80)
     payload: dict[str, Any] = {}
     mix: bool = False  # the payload is Combine's: its factors, by the ones built here
@@ -257,11 +257,7 @@ async def send_to(body: Send) -> dict[str, Any]:
             return send.to_portfolio(body.payload, name, body.count)
         if body.to == "screener":
             return send.to_screener(body.payload, name)
-        if body.to == "studio":
-            return send.to_studio(body.payload, name)
-        from app.api.research_v2 import UPLOAD_DIR
-
-        return send.to_research(body.payload, UPLOAD_DIR)
+        return send.to_studio(body.payload, name)
 
     return await _do(_within, body.payload, go)
 

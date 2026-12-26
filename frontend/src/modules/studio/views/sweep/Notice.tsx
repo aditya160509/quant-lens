@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { useRuns } from "@/modules/research/api";
+import { useRuns } from "@/modules/lab/api";
 import { studio } from "../../api";
 import type { SweepRow } from "./Sweeps";
 import { paramText } from "./shared";

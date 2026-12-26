@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { openQuickLook } from "@/kit/QuickLook";
 import { usePopular } from "@/kit/QuickLookData";
-import { get } from "@/modules/research/api";
-import { featureHref } from "@/modules/research/catalog";
-import { useStudies } from "@/modules/research/store";
+import { get } from "@/modules/lab/api";
+import { featureHref } from "@/modules/lab/catalog";
+import { useStudies } from "@/modules/lab/store";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 
 type Screen = { screen_id: string; name: string; feature_id: string; payload: Record<string, unknown> };

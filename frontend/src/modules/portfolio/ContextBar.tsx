@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { Pencil, SlidersHorizontal } from "@/kit/icons";
-import type { FeatureRun } from "@/modules/research/ResearchApp";
-import type { FeatureSpec } from "@/modules/research/types";
+import type { FeatureRun } from "@/modules/lab/LabApp";
+import type { FeatureSpec } from "@/modules/lab/types";
 import { useLayout } from "@/workspace/layout";
 import { usePanel } from "./api";
 import { metaOf, useExtra, useTrial } from "./card";

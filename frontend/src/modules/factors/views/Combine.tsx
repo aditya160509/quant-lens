@@ -11,7 +11,7 @@ import { XYPlot } from "@/charts/XYPlot";
 import { call, EMPTY, type Saved } from "@/modules/portfolio/api";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, day, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick, Say, shares, signed, TakeOrders, sure, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { metaFor } from "../api";
 
 type Rows = ViewProps["rows"];

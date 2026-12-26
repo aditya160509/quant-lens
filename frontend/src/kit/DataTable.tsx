@@ -12,9 +12,9 @@ import { downloadCsv, downloadXlsx } from "@/charts/export";
 import { MAX_COMPARE, openCompare, openQuickLook } from "./QuickLook";
 import { Snowflake } from "./Snowflake";
 import { EMPTY_VIEW, reduce, useSavedViews, useTableView, withPercentiles, type Fmt, type NumFmt, type TableView } from "./tableView";
-import { columns, fmtKey, isNum, isPKey, isTKey, label, pTone, toneVar } from "@/modules/research/format";
-import type { Row } from "@/modules/research/types";
-import "@/modules/research/outputs/tables.css";
+import { columns, fmtKey, isNum, isPKey, isTKey, label, pTone, toneVar } from "@/modules/lab/format";
+import type { Row } from "@/modules/lab/types";
+import "@/modules/lab/outputs/tables.css";
 
 export function Empty({ text = "Nothing to show for this configuration." }: { text?: string }) {
   return <div className="empty-state" role="status"><CircleDashed size={18} aria-hidden />{text}</div>;

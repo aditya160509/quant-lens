@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import { Heatmap } from "@/charts/Heatmap";
 import { Radar } from "@/charts/Radar";
 import { TimeSeries } from "@/charts/TimeSeries";
-import { isNum } from "@/modules/research/format";
+import { isNum } from "@/modules/lab/format";
 import { Segmented } from "@/workspace/ui";
 import { MAX_COMPARE, useQuickLook } from "./QuickLook";
 import { Snowflake, shapeOf } from "./Snowflake";

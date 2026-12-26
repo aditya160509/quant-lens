@@ -3,8 +3,8 @@
 import type { CSSProperties } from "react";
 import { openQuickLook } from "@/kit/QuickLook";
 import { Empty } from "@/kit/DataTable";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import "./strategy.css";
 
 const CHECKS: [string, string][] = [

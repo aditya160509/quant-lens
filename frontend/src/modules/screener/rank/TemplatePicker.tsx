@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { get } from "@/modules/research/api";
-import type { InputSpec } from "@/modules/research/types";
+import { get } from "@/modules/lab/api";
+import type { InputSpec } from "@/modules/lab/types";
 
 type Template = { key: string; formula: string; weak_evidence: boolean };
 

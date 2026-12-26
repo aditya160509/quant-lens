@@ -1,7 +1,7 @@
 "use client";
 
-import type { InputSpec } from "@/modules/research/types";
-import { label } from "@/modules/research/format";
+import type { InputSpec } from "@/modules/lab/types";
+import { label } from "@/modules/lab/format";
 
 type Part = { name: string; field: string; weight: number };
 

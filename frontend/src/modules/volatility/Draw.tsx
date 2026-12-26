@@ -15,9 +15,9 @@ import { XYPlot } from "@/charts/XYPlot";
 import { DatePick } from "@/kit/DatePick";
 import { SETTINGS, useOptions } from "@/modules/portfolio/card";
 import { Card, day, found, Grid, Leads, Pairs, Pick, Ranges, Say, tone, type Row } from "@/modules/portfolio/views/parts";
-import { isNum } from "@/modules/research/format";
-import type { Fields } from "@/modules/research/outputs/columns";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { Fields } from "@/modules/lab/outputs/columns";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useOpenName } from "./api";
 import { INSIDE } from "./inside";
 

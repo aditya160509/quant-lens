@@ -3,13 +3,13 @@
 import { ArrowRight, Check, Circle, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useStudies } from "@/modules/research/store";
-import { defaultsFor, toPayload, validate } from "@/modules/research/StudyForm";
-import { verdictFor } from "@/modules/research/layouts";
-import { get, post, metricsOf, useRuns } from "@/modules/research/api";
-import { featureHref, metaFor } from "@/modules/research/catalog";
-import { lab } from "@/modules/research/lab";
-import type { FeatureSpec, RunRecord, Job } from "@/modules/research/types";
+import { useStudies } from "@/modules/lab/store";
+import { defaultsFor, toPayload, validate } from "@/modules/lab/StudyForm";
+import { verdictFor } from "@/modules/lab/layouts";
+import { get, post, metricsOf, useRuns } from "@/modules/lab/api";
+import { featureHref, metaFor } from "@/modules/lab/catalog";
+import { lab } from "@/modules/lab/lab";
+import type { FeatureSpec, RunRecord, Job } from "@/modules/lab/types";
 
 /** The thin strategy studio: the four pages as one pipeline, each step showing its latest run and where it hands off. */
 const STEPS = [

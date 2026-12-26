@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { XYPlot, type XYPoint } from "@/charts/XYPlot";
 import { Empty } from "@/kit/DataTable";
-import { isNum, label, num } from "@/modules/research/format";
-import { useStudies } from "@/modules/research/store";
-import { defaultsFor } from "@/modules/research/StudyForm";
-import type { FeatureResult, FeatureSpec, Row } from "@/modules/research/types";
+import { isNum, label, num } from "@/modules/lab/format";
+import { useStudies } from "@/modules/lab/store";
+import { defaultsFor } from "@/modules/lab/StudyForm";
+import type { FeatureResult, FeatureSpec, Row } from "@/modules/lab/types";
 import { send } from "../api";
 import { runOf } from "./Explain";
 

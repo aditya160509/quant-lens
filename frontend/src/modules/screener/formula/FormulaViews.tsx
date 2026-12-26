@@ -2,8 +2,8 @@
 
 import toast from "react-hot-toast";
 import { Empty } from "@/kit/DataTable";
-import { useStudies } from "@/modules/research/store";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { useStudies } from "@/modules/lab/store";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import "./formula.css";
 
 /** Ready-made formulas as cards; Use puts the expression into the formula box. */

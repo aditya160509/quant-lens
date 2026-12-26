@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { isNum, pct } from "@/modules/research/format";
-import type { Row } from "@/modules/research/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { Row } from "@/modules/lab/types";
 import "./backtest.css";
 
 const Empty = () => <p className="chart-empty">Nothing to show.</p>;

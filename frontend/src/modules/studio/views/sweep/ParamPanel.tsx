@@ -3,7 +3,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
-import { isNum, pct } from "@/modules/research/format";
+import { isNum, pct } from "@/modules/lab/format";
 import { studio } from "../../api";
 import type { Band } from "./calc";
 import { Curve } from "./Curve";

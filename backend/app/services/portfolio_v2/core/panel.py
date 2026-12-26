@@ -248,7 +248,7 @@ class Book:
 
 def price_level(days: pd.DatetimeIndex) -> np.ndarray:
     """Consumer prices on each day, from the macro file, in straight lines between the months."""
-    from app.services.research_v2.core.data_loader import load_macro
+    from app.services.research.data_loader import load_macro
 
     table = load_macro()
     table.columns = [str(c).lower() for c in table.columns]

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { isNum, pct } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { Skipped } from "../BacktestViews";
 import { Use } from "./Choice";
 import { cellsOf, metaOf, paramText, paramsOf, type Cell } from "./shared";

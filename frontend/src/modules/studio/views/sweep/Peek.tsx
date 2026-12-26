@@ -3,8 +3,8 @@
 import { useId, type FocusEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { ReadoutRow } from "@/charts/core";
-import { isNum } from "@/modules/research/format";
-import type { FeatureResult } from "@/modules/research/types";
+import { isNum } from "@/modules/lab/format";
+import type { FeatureResult } from "@/modules/lab/types";
 import { chosenOf, fmt, indexOf, labelOf, metaOf, paramsOf, paramText, presentOf } from "./shared";
 import { useGoal, useMarks, usePeek } from "./state";
 

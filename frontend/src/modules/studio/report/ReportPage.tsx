@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { DataTable } from "@/kit/DataTable";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 import { studio, useHome } from "../api";
 import type { QuickRun } from "../build/devTypes";
 import { DevRobust } from "../build/DevRobust";

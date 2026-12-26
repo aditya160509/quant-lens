@@ -2,8 +2,8 @@
 
 import { XYPlot } from "@/charts/XYPlot";
 import { Plus, X } from "@/kit/icons";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useOptions } from "../card";
 import { Box } from "./Moves";
 import { Card, dollars, found, Leads, odds, pct, tone } from "./parts";

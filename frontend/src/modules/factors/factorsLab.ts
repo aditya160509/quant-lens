@@ -1,10 +1,10 @@
 import { createElement } from "react";
 import { Blend, BookOpen, FlaskConical, Layers, LayoutGrid, PieChart, ShieldCheck, Sigma } from "@/kit/icons";
 import { About, ASK, INSIDE, SETTINGS, usePortfolioCard, useSettings } from "@/modules/portfolio/card";
-import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
-import type { FeatureLayout, Item } from "@/modules/research/layouts";
-import { group, registerAlternates, registerViews } from "@/modules/research/outputs/registry";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import type { FeatureMeta, LabConfig, Page } from "@/modules/lab/lab";
+import type { FeatureLayout, Item } from "@/modules/lab/layouts";
+import { group, registerAlternates, registerViews } from "@/modules/lab/outputs/registry";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
 import { ask, FACTORS_BASE, useFactor, useOwn } from "./api";
 import { FEATURES, useCommon, viewNow, type View } from "./shared";
@@ -163,5 +163,4 @@ export const FACTORS_LAB: LabConfig = {
   runLabel: () => "Run",
   useCard: usePortfolioCard,
   about: (card) => createElement(About, card),
-  signal: false,
 };

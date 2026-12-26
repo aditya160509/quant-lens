@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { get, uploadFile } from "@/modules/research/api";
+import { get, uploadFile } from "@/modules/lab/api";
 import { send } from "../api";
 import { useWatchlists } from "../watchlists";
 

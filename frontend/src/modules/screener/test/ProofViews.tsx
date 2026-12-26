@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { API_BASE_URL } from "@/lib/apiBase";
-import { isNum, out, pct } from "@/modules/research/format";
-import { useStudies } from "@/modules/research/store";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, out, pct } from "@/modules/lab/format";
+import { useStudies } from "@/modules/lab/store";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { SCREENER_BASE } from "../base";
 
 type Ledger = { trials: number; deflated_sharpe_hurdle: number | null; pbo?: number | null; haircut_sharpe?: { observed: number | null; haircut: number | null } };

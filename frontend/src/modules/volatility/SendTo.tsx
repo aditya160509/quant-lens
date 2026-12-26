@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createElement, useState } from "react";
 import toast from "react-hot-toast";
 import { ListFilter, PieChart, Share2, SquareTerminal } from "@/kit/icons";
-import type { FeatureRun } from "@/modules/research/ResearchApp";
+import type { FeatureRun } from "@/modules/lab/LabApp";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { ask, payloadOf } from "./api";
 

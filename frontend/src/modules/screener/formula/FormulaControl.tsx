@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { num } from "@/modules/research/format";
+import { num } from "@/modules/lab/format";
 import { send } from "../api";
 import { FormulaBar } from "./FormulaBar";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { isNum } from "@/modules/research/format";
+import { isNum } from "@/modules/lab/format";
 import { studio } from "../api";
 
 export type Kept = { job_id: string; setting: Record<string, number>; rule: string; goal: string; score: number | null; unseen_sharpe: number | null; tries: number; at: number };

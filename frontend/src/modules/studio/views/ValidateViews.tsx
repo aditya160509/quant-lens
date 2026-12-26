@@ -1,6 +1,6 @@
 "use client";
 
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 
 type Tile = { test: string; name: string; status: "pass" | "fail" | "skipped"; value: number | null; threshold: string; finding: string; reason: string; weight: number };
 const TONE = { pass: "var(--up)", fail: "var(--down)", skipped: "var(--text-4)" };

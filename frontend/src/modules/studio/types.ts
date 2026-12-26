@@ -1,4 +1,4 @@
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import type { Freshness, Ledger } from "./api";
 
 export type LimitRow = { limit: string; value: number | null; bound: number; pass: boolean | null; room: number | null; format: "pct" | "num" | "int" };

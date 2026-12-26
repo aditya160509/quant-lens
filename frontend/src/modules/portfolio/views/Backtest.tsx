@@ -6,8 +6,8 @@ import { Forest } from "@/charts/Forest";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useOptions } from "../card";
 import { Amount, Card, day, dollars, f2, found, Grid, Leads, odds, pct, Pick, pts, Say, signed, type Row } from "./parts";
 

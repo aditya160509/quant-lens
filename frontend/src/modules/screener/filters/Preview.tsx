@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { get } from "@/modules/research/api";
-import { fmtKey } from "@/modules/research/format";
+import { get } from "@/modules/lab/api";
+import { fmtKey } from "@/modules/lab/format";
 import { send } from "../api";
 
 export type Dist = { lo?: number; hi?: number; bins?: number[]; kept?: number[]; known: number; total: number; median?: number; min?: number; max?: number };

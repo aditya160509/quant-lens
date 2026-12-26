@@ -1,6 +1,6 @@
 "use client";
 
-import { ResearchApp } from "@/modules/research/ResearchApp";
+import { LabApp } from "@/modules/lab/LabApp";
 import "@/modules/studio/studio.css";
 import "@/modules/studio/chart/chart.css";
 import "@/modules/portfolio/portfolio.css";
@@ -9,4 +9,4 @@ import { FACTORS_LAB } from "./factorsLab";
 import { Palette } from "./Palette";
 import "./factors.css";
 
-export const FactorsApp = () => <><ResearchApp config={FACTORS_LAB} /><Common /><Palette /></>;
+export const FactorsApp = () => <><LabApp config={FACTORS_LAB} /><Common /><Palette /></>;

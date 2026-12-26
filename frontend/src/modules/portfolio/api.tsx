@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { caller } from "@/lib/request";
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { PORTFOLIO_BASE } from "./base";
 
 export const call = caller(PORTFOLIO_BASE);

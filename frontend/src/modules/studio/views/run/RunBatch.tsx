@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { downloadCsv } from "@/charts/export";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { studio } from "../../api";
 import { metaOf } from "../../types";
 import { formatStat, savedStats, STAT, toneOf } from "./stats";

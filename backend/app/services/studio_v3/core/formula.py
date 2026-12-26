@@ -400,7 +400,7 @@ RESEARCH = {
 
 
 def research_signals() -> list[dict[str, str]]:
-    from app.services.research_v2.core.signal_library import BY_ID
+    from app.services.research.signal_library import BY_ID
 
     return [{"name": BY_ID[k]["name"], "doc": f"{BY_ID[k]['citation']}; higher is better", "example": text} for k, text in RESEARCH.items()]
 

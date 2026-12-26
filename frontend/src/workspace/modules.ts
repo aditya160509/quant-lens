@@ -26,8 +26,5 @@ export const MODULES: ModuleLink[] = [
     { label: "Overview", href: "/ml" },
     { label: "Validate", href: "/ml/validate" }, { label: "Alpha", href: "/ml/alpha" }, { label: "Volatility & risk", href: "/ml/volatility" },
     { label: "Allocation", href: "/ml/allocation" }, { label: "Strategy studio", href: "/ml/studio" }] },
-  { id: "research", blurb: "Test a signal like a referee", label: "Research", href: "/research", icon: FlaskConical, pages: [
-    { label: "Overview", href: "/research" },
-    { label: "Signal", href: "/research/signal" }, { label: "Report card", href: "/research/report" }, { label: "Pricing tests", href: "/research/canonical" },
-    { label: "Robustness", href: "/research/robustness" }, { label: "Causal", href: "/research/causal" }, { label: "Decay & novelty", href: "/research/decay" }] },
+  { id: "research", blurb: "Being rebuilt", label: "Research", href: "/research", icon: FlaskConical, pages: [{ label: "Overview", href: "/research" }] },
 ];

@@ -2,11 +2,11 @@ import dynamic from "next/dynamic";
 import { FolderKanban, ListTree, Sparkles, ChartCandlestick, Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
 import { STUDIO_BASE } from "./base";
 import { StudioContext, StrategiesPicker, StrategyPicker } from "./RunHeader";
-import {  pct } from "@/modules/research/format";
-import type { HeroSpec } from "@/modules/research/Hero";
-import { group, registerAlternates, registerLive, registerViews } from "@/modules/research/outputs/registry";
-import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
-import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec, RunRecord } from "@/modules/research/types";
+import {  pct } from "@/modules/lab/format";
+import type { HeroSpec } from "@/modules/lab/Hero";
+import { group, registerAlternates, registerLive, registerViews } from "@/modules/lab/outputs/registry";
+import type { FeatureMeta, LabConfig, Page } from "@/modules/lab/lab";
+import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec, RunRecord } from "@/modules/lab/types";
 import type { StudioMeta } from "./types";
 import { studio } from "./api";
 import { lead } from "./leads";
@@ -364,7 +364,6 @@ export const STUDIO_LAB: LabConfig = {
     if (!sid) { try { sid = localStorage.getItem("studio:strategy"); } catch { /* storage blocked */ } }
     return { path: `/feature/${featureId}/jobs`, body: { payload: { ...payload, strategy_id: sid || undefined } } };
   },
-  signal: false,
   contextBar: StudioContext,
   useCard: useStudioCard,
   report: (jobId) => `/studio/report/${jobId}`,

@@ -2,7 +2,7 @@
 
 import { Plus, Star, X } from "@/kit/icons";
 import { useState } from "react";
-import type { InputSpec } from "@/modules/research/types";
+import type { InputSpec } from "@/modules/lab/types";
 import { Pop } from "../../chart/Pop";
 import "./setup.css";
 

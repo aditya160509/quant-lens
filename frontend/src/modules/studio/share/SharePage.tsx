@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 import { studio } from "../api";
 import type { QuickRun } from "../build/devTypes";
 import { RunSummary } from "../build/RunSummary";

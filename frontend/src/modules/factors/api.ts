@@ -8,7 +8,7 @@ import { download } from "@/charts/export";
 import { API_BASE_URL } from "@/lib/apiBase";
 import { caller, request } from "@/lib/request";
 import { metaOf, type Meta } from "@/modules/portfolio/card";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 
 export const FACTORS_BASE = `${API_BASE_URL}/labs/factors/v3`;
 export const ask = caller(FACTORS_BASE);

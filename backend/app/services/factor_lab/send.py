@@ -1,4 +1,4 @@
-"""A factor of the reader's own handed to the other labs: its scores to Research, what it buys to Portfolio and the Screener, its rule to Studio."""
+"""A factor of the reader's own handed to the other labs: what it buys to Portfolio and the Screener, its rule to Studio."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def rule(d: Design) -> str:
     for p in d.parts:
         text = SPELLED.get(p.what) if p.kind == "lib" else p.what.strip() if p.kind == "formula" else None
         if text is None:
-            raise ValueError(f"{p.name} cannot be written in Studio's language. Send it to Portfolio or Research")
+            raise ValueError(f"{p.name} cannot be written in Studio's language. Send it to Portfolio")
         if "\n" in text or "=" in text.replace("==", "").replace(">=", "").replace("<=", ""):
             raise ValueError("A formula of several lines cannot be sent to Studio yet. Write it on one line")
         parts.append((p.weight, text))
@@ -106,16 +106,6 @@ def to_studio(payload: dict[str, Any], name: str) -> dict[str, Any]:
     # held until it is well out of the group, so that a name on the edge is not bought and sold in turn
     s = studio.create(Strategy(name=name, entry_long=f"rank({text}) > {1 - 1 / k:.4g}", exit_long=f"rank({text}) < {max(1 - 1.5 / k, 0):.4g}", score=text, frequency=frequency, hypothesis=f"From Factors. Not carried over: {', '.join(left)}."))
     return {"href": "/studio/build", "strategy": s["id"], "said": f"Without {', '.join(left)}"}
-
-
-def to_research(payload: dict[str, Any], folder) -> dict[str, Any]:
-    d = trial.design(settings(payload))
-    m, got = market.market(), own.make(d, ideas.file)
-    a, j = np.nonzero(np.isfinite(got.score))
-    folder.mkdir(parents=True, exist_ok=True)
-    fid = f"signal_{uuid.uuid4().hex[:12]}.parquet"
-    pd.DataFrame({"date": m.dates[got.at[a]], "ticker": np.array(m.names)[j], "signal": got.score[a, j]}).to_parquet(folder / fid, index=False)
-    return {"href": "/research/canonical", "upload": fid, "said": f"Scores of {len(np.unique(j))} names on {len(got.at)} days"}
 
 
 def scores_csv(payload: dict[str, Any], days: int = 120) -> str:

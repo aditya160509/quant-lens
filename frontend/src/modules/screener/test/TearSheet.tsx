@@ -8,9 +8,9 @@ import { DrawdownStrip, HoldingsTimeline } from "@/charts/Backtest";
 import { Heatmap } from "@/charts/Heatmap";
 import { Empty } from "@/kit/DataTable";
 import { openQuickLook } from "@/kit/QuickLook";
-import { isNum, pct } from "@/modules/research/format";
-import type { Row } from "@/modules/research/types";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { Row } from "@/modules/lab/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import "./tearsheet.css";
 
 

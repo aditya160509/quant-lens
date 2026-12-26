@@ -6,14 +6,14 @@ import { useState, type ReactNode } from "react";
 import { Distribution } from "@/charts/Distribution";
 import { Bars } from "@/charts/Bars";
 import { Heatmap } from "@/charts/Heatmap";
-import { post, useRuns } from "@/modules/research/api";
-import { isNum, label, pct } from "@/modules/research/format";
-import { lab } from "@/modules/research/lab";
-import { useStudies } from "@/modules/research/store";
+import { post, useRuns } from "@/modules/lab/api";
+import { isNum, label, pct } from "@/modules/lab/format";
+import { lab } from "@/modules/lab/lab";
+import { useStudies } from "@/modules/lab/store";
 import { Empty } from "@/kit/DataTable";
 import { KpiStrip } from "@/kit/KpiStrip";
-import type { ViewProps } from "@/modules/research/outputs/types";
-import type { FeatureResult, Row } from "@/modules/research/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
+import type { FeatureResult, Row } from "@/modules/lab/types";
 
 /* ---------------------------------------------------------------- helpers */
 

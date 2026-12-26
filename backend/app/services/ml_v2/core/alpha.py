@@ -82,7 +82,7 @@ def _formula_features(ctx, formulas) -> dict[str, pd.DataFrame]:
     """Evaluate user formulas with the Research signal language (ast whitelist, no eval) on daily frames."""
     if not isinstance(formulas, list) or len(formulas) > MAX_FORMULAS:
         raise ValueError(f"formulas must be a list of at most {MAX_FORMULAS} objects with name and expr")
-    from app.services.research_v2.core import signal_lang as sl
+    from app.services.research import signal_lang as sl
     dates, symbols = ctx.returns.index, list(ctx.symbols)
     close, volume = ctx.closes.reindex(dates), ctx.volumes.reindex(dates)
     wide = {f: ctx.ohlcv.pivot(index="Date", columns="Ticker", values=f.capitalize()).reindex(index=dates, columns=symbols) for f in ("open", "high", "low")}

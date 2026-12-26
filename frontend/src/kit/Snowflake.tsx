@@ -1,6 +1,6 @@
 "use client";
 
-import { isNum } from "@/modules/research/format";
+import { isNum } from "@/modules/lab/format";
 
 /** Scores the shape is drawn from, clockwise from the top, each 0 to 100. */
 export const SHAPE_KEYS = ["valuation_percentile", "quality_percentile", "momentum_percentile", "low_vol_percentile", "core_quant_score"] as const;

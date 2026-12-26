@@ -10,7 +10,7 @@ import { XYPlot } from "@/charts/XYPlot";
 import { Plus, X } from "@/kit/icons";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, day, f2, found, Grid, Leads, Pairs, pct, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { Find, useOpenFactor } from "../FactorPick";
 
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), p2 = (v: unknown) => (v === null ? "–" : pct(v, 2)), s1 = (v: unknown) => signed(v, 1);

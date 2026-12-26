@@ -7,8 +7,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { API_BASE_URL } from "@/lib/apiBase";
 import { caller } from "@/lib/request";
 import { metaOf, type Meta } from "@/modules/portfolio/card";
-import { syncPart } from "@/modules/research/cardSync";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import { syncPart } from "@/modules/lab/cardSync";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 
 export const VOL_BASE = `${API_BASE_URL}/labs/volatility/v3`;
 export const ask = caller(VOL_BASE);

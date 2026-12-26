@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { SERIES } from "@/charts/core";
 import { XYPlot } from "@/charts/XYPlot";
-import { featureHref } from "@/modules/research/catalog";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { featureHref } from "@/modules/lab/catalog";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useDo, useOverview, usePanel } from "../api";
 import { metaOf, useOptions } from "../card";
 import { Card, dollars, f2, found, gained, Grid, Leads, Pairs, pct, pts, Say, shares, TakeOrders, type Row } from "./parts";

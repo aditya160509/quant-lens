@@ -4,7 +4,7 @@ import { useWidth } from "@/charts/core";
 import { CalendarHeatmap } from "@/charts/CalendarHeatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DatePick } from "@/kit/DatePick";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { usePanel } from "../api";
 import { metaOf, useOptions } from "../card";
 import { Card, day, dollars, f2, found, gained, Grid, Leads, Pairs, pct, Pick, pts, Say, signed, tone, Unrecorded, type Row } from "./parts";

@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Waterfall } from "@/charts/Waterfall";
 import { DataTable, Empty } from "@/kit/DataTable";
-import { useRuns } from "@/modules/research/api";
-import { isNum, num, out } from "@/modules/research/format";
-import { useStudies } from "@/modules/research/store";
-import type { ViewProps } from "@/modules/research/outputs/types";
-import type { FeatureResult } from "@/modules/research/types";
+import { useRuns } from "@/modules/lab/api";
+import { isNum, num, out } from "@/modules/lab/format";
+import { useStudies } from "@/modules/lab/store";
+import type { ViewProps } from "@/modules/lab/outputs/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { API_BASE_URL } from "@/lib/apiBase";
 
 /** One name's composite as a waterfall: each factor's weighted share of the score. */

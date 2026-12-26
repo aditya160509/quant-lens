@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Search, X } from "@/kit/icons";
-import type { FeatureSpec } from "@/modules/research/types";
+import type { FeatureSpec } from "@/modules/lab/types";
 import { Segmented } from "@/workspace/ui";
 import { studio } from "../api";
 import { Tables } from "./Tables";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import type { FeatureSpec } from "@/modules/research/types";
+import type { FeatureSpec } from "@/modules/lab/types";
 import { seal } from "./api";
 import { Chart } from "./Chart";
 import { goTo } from "./code/Results";

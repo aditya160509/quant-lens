@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ResearchApp } from "@/modules/research/ResearchApp";
+import { LabApp } from "@/modules/lab/LabApp";
 import "@/modules/studio/studio.css";
 import { Editor } from "./edit/Editor";
 import { DropAnywhere, Import } from "./edit/Import";
@@ -19,7 +19,7 @@ import "./portfolio.css";
 export function PortfolioApp() {
   const hide = useSlices((s) => s.hide);
   purse.hidden = hide;
-  return <><Keys /><Follow /><ResearchApp key={hide ? "shares" : "money"} config={PORTFOLIO_LAB} /><Editor /><Import /><Measures /><MakeLine /><Presets /><Palette /><DropAnywhere /></>;
+  return <><Keys /><Follow /><LabApp key={hide ? "shares" : "money"} config={PORTFOLIO_LAB} /><Editor /><Import /><Measures /><MakeLine /><Presets /><Palette /><DropAnywhere /></>;
 }
 
 /** Ctrl Z takes back the last change to the open portfolio and Ctrl Shift Z brings it back, unless the reader is typing. */

@@ -4,8 +4,8 @@ import { Exhibit } from "@/kit/Exhibit";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Copy } from "lucide-react";
 import { useState } from "react";
-import { get } from "@/modules/research/api";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import { get } from "@/modules/lab/api";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 import { takeaway } from "./takeaways";
 import { ValAutopsy, ValControls, ValCostCurve, ValCpcv, ValLeakage, ValMonteCarlo, ValOverfit, ValPlateau, ValReceipt, ValTransfer, ValVerdict, verdictOf } from "./validateViews";
 

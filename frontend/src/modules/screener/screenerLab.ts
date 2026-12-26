@@ -12,11 +12,11 @@ import { TemplatePicker } from "./rank/TemplatePicker";
 import { BulkActions, RowActions } from "./RowActions";
 import { UniverseBar } from "./filters/UniverseBar";
 import { ScreenerHome } from "./home/ScreenerHome";
-import { isNum, out, pct } from "@/modules/research/format";
-import type { HeroSpec } from "@/modules/research/Hero";
-import { group, registerAlternates, registerViews } from "@/modules/research/outputs/registry";
-import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
-import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec } from "@/modules/research/types";
+import { isNum, out, pct } from "@/modules/lab/format";
+import type { HeroSpec } from "@/modules/lab/Hero";
+import { group, registerAlternates, registerViews } from "@/modules/lab/outputs/registry";
+import type { FeatureMeta, LabConfig, Page } from "@/modules/lab/lab";
+import type { FeatureResult, FeatureSpec, InputSpec, OutputSpec } from "@/modules/lab/types";
 
 /** Screener features carry an "sc" prefix so their runs and settings never collide with other labs. */
 const ID = (raw: string) => `sc${raw}`;
@@ -250,7 +250,6 @@ export const SCREENER_LAB: LabConfig = {
   },
   manifest: (raw) => (raw as { features: RawFeature[] }).features.filter((f) => ID(f.id) in CATALOG).map(toSpec),
   submit: (featureId, payload) => ({ path: `/feature/${RAW(featureId)}/jobs`, body: { payload } }),
-  signal: false,
   specials: { saved: SavedPage, more: MorePage },
   inspectorClosed: ["sc01"],
   save: (name, feature, payload) => send("PUT", `/screens/s${Date.now().toString(36)}`, { name, feature_id: feature.id.replace(/^sc/, ""), payload }),

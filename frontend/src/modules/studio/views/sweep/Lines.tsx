@@ -1,8 +1,8 @@
 "use client";
 
 import { memo, useMemo, useState } from "react";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { Skipped } from "../BacktestViews";
 import { Peek, usePeeking } from "./Peek";
 import { GoalSelect, Picked } from "./Picked";

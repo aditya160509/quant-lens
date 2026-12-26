@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
 import { Plus, X } from "@/kit/icons";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useOptions } from "../card";
 import { Card, day, f2, found, Grid, Leads, odds, pct, pts, Say, signed } from "./parts";
 

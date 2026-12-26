@@ -2,8 +2,8 @@
 
 import { Empty } from "@/kit/DataTable";
 import { openQuickLook } from "@/kit/QuickLook";
-import { isNum, label } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, label } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import "./monitor.css";
 
 const SEV: Record<string, number> = { high: 0, medium: 1, low: 2 };

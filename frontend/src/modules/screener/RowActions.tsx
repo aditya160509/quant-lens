@@ -3,11 +3,11 @@
 import toast from "react-hot-toast";
 import { BookOpen, Bell, Copy, Globe2, FlaskConical, LineChart, Sigma, Star } from "lucide-react";
 import { downloadCsv, downloadJson, downloadTickers } from "@/charts/export";
-import type { Row } from "@/modules/research/types";
+import type { Row } from "@/modules/lab/types";
 import { useRouter } from "next/navigation";
 import { openQuickLook } from "@/kit/QuickLook";
-import { featureHref } from "@/modules/research/catalog";
-import { useStudies } from "@/modules/research/store";
+import { featureHref } from "@/modules/lab/catalog";
+import { useStudies } from "@/modules/lab/store";
 import { DEFAULT_LIST, useWatchlists } from "./watchlists";
 
 const split = (v: unknown) => (Array.isArray(v) ? v.map(String) : String(v ?? "").split(/[\s,]+/)).filter(Boolean);

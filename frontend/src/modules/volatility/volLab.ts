@@ -1,10 +1,10 @@
 import { createElement } from "react";
 import { CalendarDays, Gauge, Layers, LayoutGrid, ListFilter, Scale, Share2, Waves } from "@/kit/icons";
 import { About, ASK, INSIDE as TOLD, SETTINGS, usePortfolioCard, useSettings } from "@/modules/portfolio/card";
-import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
-import type { FeatureLayout, Item } from "@/modules/research/layouts";
-import { group, registerViews } from "@/modules/research/outputs/registry";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import type { FeatureMeta, LabConfig, Page } from "@/modules/lab/lab";
+import type { FeatureLayout, Item } from "@/modules/lab/layouts";
+import { group, registerViews } from "@/modules/lab/outputs/registry";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
 import { ask, CHOICES, payloadOf, useVol, VOL_BASE, type Common } from "./api";
 import { ContextBar } from "./ContextBar";
@@ -123,5 +123,4 @@ export const VOL_LAB: LabConfig = {
   runLabel: () => "Run",
   useCard: usePortfolioCard,
   about: (card) => createElement(About, card),
-  signal: false,
 };

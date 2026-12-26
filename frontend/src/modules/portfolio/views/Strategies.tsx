@@ -2,8 +2,8 @@
 
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DatePick } from "@/kit/DatePick";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

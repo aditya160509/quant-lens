@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { isNum } from "@/modules/research/format";
-import type { FeatureResult, Row } from "@/modules/research/types";
+import { isNum } from "@/modules/lab/format";
+import type { FeatureResult, Row } from "@/modules/lab/types";
 import { RunWarnings } from "../run/RunStats";
 import { AnswerText, AnswerTiles } from "./Answer";
 import { gridOf } from "./calc";

@@ -8,7 +8,7 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { Plus, X } from "@/kit/icons";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, day, f2, found, Grid, Leads, odds, Pairs, pct, Say, signed, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: unknown) => signed(v, 1);
 /** 1 is right. Far from it is marked, by the width chance alone would give. */

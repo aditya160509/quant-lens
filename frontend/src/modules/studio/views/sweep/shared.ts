@@ -1,6 +1,6 @@
 import toast from "react-hot-toast";
-import type { FeatureResult } from "@/modules/research/types";
-import { useRuns } from "@/modules/research/api";
+import type { FeatureResult } from "@/modules/lab/types";
+import { useRuns } from "@/modules/lab/api";
 import { studio } from "../../api";
 import { STUDIO_BASE } from "../../base";
 

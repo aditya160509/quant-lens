@@ -2,9 +2,9 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { syncPart } from "@/modules/research/cardSync";
-import { useStudies } from "@/modules/research/store";
-import type { FeatureSpec } from "@/modules/research/types";
+import { syncPart } from "@/modules/lab/cardSync";
+import { useStudies } from "@/modules/lab/store";
+import type { FeatureSpec } from "@/modules/lab/types";
 
 /** Which names and days every page looks at. Nothing set: all of them. */
 export type View = { start?: string; end?: string; names?: "list" | "screen"; list?: string; screen?: string; price?: number; size?: number };

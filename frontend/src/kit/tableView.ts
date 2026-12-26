@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Row } from "@/modules/research/types";
+import type { Row } from "@/modules/lab/types";
 
 export type Fn = "mean" | "median" | "sum" | "count";
 export type Fmt = { mode: "bar" | "heat" | "sign" | "rule" | "rank"; op?: ">" | "<"; value?: number };

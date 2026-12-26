@@ -4,7 +4,7 @@ import { Search, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { InputSpec } from "@/modules/research/types";
+import type { InputSpec } from "@/modules/lab/types";
 
 /** Metric prefix to the group it is listed under, in the order screeners show them. */
 const GROUPS: [string, RegExp][] = [

@@ -3,7 +3,7 @@
 import { scaleLinear, scaleTime } from "d3";
 import { memo, useMemo } from "react";
 import { crisp, GridY, nearest, parseDate, Svg, useWidth } from "@/charts/core";
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import { indexOf, metaOf, type Cell } from "./shared";
 import { toggled, usePicked } from "./state";
 import { Peek, usePeeking } from "./Peek";

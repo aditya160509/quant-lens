@@ -6,7 +6,7 @@ import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, day, dollars, f2, found, Grid, Leads, Pairs, pct, Pick, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useOpenFactor } from "../FactorPick";
 
 type Rows = ViewProps["rows"];

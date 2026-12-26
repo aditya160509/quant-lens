@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useDo } from "../api";
 import { useOptions } from "../card";
 import { Box } from "./Moves";

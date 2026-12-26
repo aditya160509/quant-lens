@@ -1,8 +1,8 @@
 "use client";
 
 import { XYPlot } from "@/charts/XYPlot";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useOptions } from "../card";
 import { Card, day, dollars, f2, found, Grid, Leads, odds, pct, Pick, Say, signed, tone } from "./parts";
 

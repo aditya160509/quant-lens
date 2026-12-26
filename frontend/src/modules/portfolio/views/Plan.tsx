@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { SERIES } from "@/charts/core";
 import { XYPlot } from "@/charts/XYPlot";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useOptions } from "../card";
 import { Amount, Card, dollars, found, Grid, Leads, odds, pct, Pick, Say } from "./parts";

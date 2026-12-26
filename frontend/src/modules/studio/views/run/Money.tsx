@@ -5,8 +5,8 @@ import { Distribution } from "@/charts/Distribution";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
-import { isNum, pct } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { Accounts, Answer, Beside, Leads, cash, f2, found, n, share, table, whole, type Measured, type Rows } from "./answer";
 
 export const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLocaleString("en-US")}`;

@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { CalendarHeatmap } from "@/charts/CalendarHeatmap";
-import { useSelection } from "@/modules/research/selection";
+import { useSelection } from "@/modules/lab/selection";
 import { Bars } from "@/charts/Bars";
 import { Beeswarm } from "@/charts/Beeswarm";
 import { Spark } from "@/charts/RankList";
@@ -17,11 +17,11 @@ import { Waterfall } from "@/charts/Waterfall";
 import { XYPlot, type XYPoint } from "@/charts/XYPlot";
 import { parseDate } from "@/charts/core";
 import { Segmented } from "@/workspace/ui";
-import { isNum, label, out, pct } from "@/modules/research/format";
+import { isNum, label, out, pct } from "@/modules/lab/format";
 import { DataTable, Empty } from "@/kit/DataTable";
 import { KpiStrip } from "@/kit/KpiStrip";
-import type { ViewProps } from "@/modules/research/outputs/types";
-import type { Row } from "@/modules/research/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
+import type { Row } from "@/modules/lab/types";
 
 /* ---------------------------------------------------------------- helpers */
 

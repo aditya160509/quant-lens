@@ -8,7 +8,7 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { SERIES } from "@/charts/core";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, day, f2, found, Grid, Leads, odds, Pairs, pct, Pick, Say, signed, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 
 const p0 = (v: unknown) => pct(v, 0), s1 = (v: unknown) => signed(v, 1), s2 = (v: unknown) => signed(v, 2);
 

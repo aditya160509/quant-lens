@@ -10,7 +10,7 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, day, f2, found, Grid, Leads, odds, Pairs, pct, Pick, rowsOf, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { metaFor } from "../api";
 import { useOpenFactor } from "../FactorPick";
 

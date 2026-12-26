@@ -1,6 +1,6 @@
 /** What a finished sweep is asked, as plain functions of its settings: no React, no colours. */
 import { quantileSorted } from "d3";
-import { isNum } from "@/modules/research/format";
+import { isNum } from "@/modules/lab/format";
 import { fromFormula } from "../../build/blocks";
 import type { Cell } from "./shared";
 

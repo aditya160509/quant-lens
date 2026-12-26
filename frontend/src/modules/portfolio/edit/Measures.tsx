@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Plus, Trash2 } from "@/kit/icons";
-import { isNum } from "@/modules/research/format";
+import { isNum } from "@/modules/lab/format";
 import { call, KEY, useActive, usePanel } from "../api";
 import { dollars, pct, Pick, Say } from "../views/parts";
 import { Dialog } from "./Dialog";

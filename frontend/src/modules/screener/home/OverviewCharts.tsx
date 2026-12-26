@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { openQuickLook } from "@/kit/QuickLook";
-import { get } from "@/modules/research/api";
-import { featureHref, metaFor } from "@/modules/research/catalog";
-import type { RunRecord } from "@/modules/research/types";
+import { get } from "@/modules/lab/api";
+import { featureHref, metaFor } from "@/modules/lab/catalog";
+import type { RunRecord } from "@/modules/lab/types";
 import "../filters/universe.css";
 
 export type Tile = { ticker: string; sector: string; band: string | null; market_cap: number | null; r1d: number | null; r1w: number | null; r1m: number | null };

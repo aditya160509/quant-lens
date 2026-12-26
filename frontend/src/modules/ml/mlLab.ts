@@ -1,13 +1,14 @@
+import { Onboarding } from "./Onboarding";
 import {
   Activity, Binary, BrainCircuit, GitBranch, ScanSearch, ShieldCheck, Waves, Workflow,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { API_BASE_URL } from "@/lib/apiBase";
-import type { LabConfig, FeatureMeta, Page } from "@/modules/research/lab";
-import type { FeatureLayout, Item, Section } from "@/modules/research/layouts";
-import { group, registerAlternates, registerViews } from "@/modules/research/outputs/registry";
-import { isNum, out } from "@/modules/research/format";
-import type { FeatureSpec, InputSpec, OutputSpec } from "@/modules/research/types";
+import type { LabConfig, FeatureMeta, Page } from "@/modules/lab/lab";
+import type { FeatureLayout, Item, Section } from "@/modules/lab/layouts";
+import { group, registerAlternates, registerViews } from "@/modules/lab/outputs/registry";
+import { isNum, out } from "@/modules/lab/format";
+import type { FeatureSpec, InputSpec, OutputSpec } from "@/modules/lab/types";
 import { takeaway } from "./takeaways";
 import { TodayBoard } from "./TodayBoard";
 
@@ -321,11 +322,11 @@ export const ML_LAB: LabConfig = {
   layouts: LAYOUTS,
   manifest: (raw) => (raw as { features: RawFeature[] }).features.filter((f) => ID(f.id) in CATALOG).map(toSpec),
   submit: (featureId, payload) => ({ path: `/features/${RAW(featureId)}/jobs`, body: payloadFor(payload) }),
-  signal: false,
   specials: { studio: StudioPage, verified: VerifiedPage },
   runLabel: (id) => (id === "mlvalidate" ? "Validate" : id === "ml05" ? "Allocate" : id === "ml03" || id === "ml06" ? "Forecast" : "Train and test"),
   defaultUniverse: "35 US large caps",
   overview: {
+    first: Onboarding,
     today: TodayBoard,
     actions: [
       { id: "mlvalidate", title: "Validate my strategy", body: "Upload returns, predictions or every trial you ran. Get HELD UP, MIXED or FAILED, and the exact reason.", cta: "Upload and validate" },

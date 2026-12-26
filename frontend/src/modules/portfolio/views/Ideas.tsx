@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { X } from "@/kit/icons";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useDo, type View } from "../api";
 import { metaOf } from "../card";
 import { Box } from "./Moves";

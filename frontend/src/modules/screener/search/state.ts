@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import UFuzzy from "@leeoniya/ufuzzy";
 import { useQuickLook } from "@/kit/QuickLook";
-import { useStudies } from "@/modules/research/store";
+import { useStudies } from "@/modules/lab/store";
 
 type Recent = { tickers: string[]; push: (t: string) => void };
 

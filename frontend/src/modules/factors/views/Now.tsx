@@ -9,7 +9,7 @@ import { Pin } from "@/kit/icons";
 import { useOptions } from "@/modules/portfolio/card";
 import { Quilt } from "@/modules/portfolio/views/History";
 import { Card, day, f2, found, Grid, Leads, pct, Pairs, Pick, Ranges, Say, signed, tone, type Row } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useOpenFactor } from "../FactorPick";
 
 const p0 = (v: unknown) => pct(v, 0), z = (v: unknown) => (typeof v === "number" ? `${v > 0 ? "+" : ""}${v.toFixed(1)}` : "");

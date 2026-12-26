@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useActive, useCards } from "@/modules/portfolio/api";
-import type { FeatureRun } from "@/modules/research/ResearchApp";
+import type { FeatureRun } from "@/modules/lab/LabApp";
 import { useStrategies } from "@/modules/studio/api";
 import { Plus, X } from "@/kit/icons";
 import { ask, useFactors } from "./api";

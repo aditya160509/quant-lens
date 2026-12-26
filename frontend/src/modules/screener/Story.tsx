@@ -5,8 +5,8 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Empty } from "@/kit/DataTable";
 import { openQuickLook } from "@/kit/QuickLook";
-import { isNum, label, out, pct } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, label, out, pct } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import "./story.css";
 
 /** The workspace's Reduce motion switch (.rm): show the end state, never autoplay. */

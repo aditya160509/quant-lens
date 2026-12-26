@@ -5,8 +5,8 @@ import { diverging } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
 import { minMax } from "../../build/devStats";
-import { isNum, pct } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { metaOf } from "../../types";
 import { Answer, Leads, cash, f2, found, n, share, signed, table, tone, whole, type Rows } from "./answer";
 

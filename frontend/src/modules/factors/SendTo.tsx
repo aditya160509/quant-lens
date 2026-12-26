@@ -3,14 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Download, FlaskConical, ListFilter, PieChart, Share2, SquareTerminal } from "@/kit/icons";
-import type { FeatureRun } from "@/modules/research/ResearchApp";
-import { useStudies } from "@/modules/research/store";
+import { Download, ListFilter, PieChart, Share2, SquareTerminal } from "@/kit/icons";
+import type { FeatureRun } from "@/modules/lab/LabApp";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { ask, saveFile } from "./api";
 
-type Sent = { href: string; said: string; strategy?: string; upload?: string };
-const TO = [["portfolio", "What it buys, to Portfolio", PieChart], ["screener", "What it buys, to the Screener", ListFilter], ["studio", "Its rule, to Studio", SquareTerminal], ["research", "Its scores, to Research", FlaskConical]] as const;
+type Sent = { href: string; said: string; strategy?: string };
+const TO = [["portfolio", "What it buys, to Portfolio", PieChart], ["screener", "What it buys, to the Screener", ListFilter], ["studio", "Its rule, to Studio", SquareTerminal]] as const;
 
 /** Hands the factor to another lab and opens it there. */
 export function SendTo({ run, name, mix }: { run: FeatureRun; name: string; /** What Combine is about, not one factor. */ mix?: boolean }) {
@@ -20,7 +19,6 @@ export function SendTo({ run, name, mix }: { run: FeatureRun; name: string; /** 
     try {
       const got = await ask<Sent>("POST", "/send", { to, name, payload: run.form, mix });
       if (got.strategy) try { localStorage.setItem("studio:strategy", got.strategy); } catch { /* storage blocked: Studio opens on its last one */ }
-      if (got.upload) useStudies.getState().setForm("01", (f) => ({ ...f, signal_csv_path: got.upload, signal: "" }), {});
       toast.success(got.said); router.push(got.href);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };

@@ -1,5 +1,5 @@
 import { listStrategies } from "@/modules/studio/api";
-import { useStudies } from "@/modules/research/store";
+import { useStudies } from "@/modules/lab/store";
 import { call, EMPTY, type Saved } from "./api";
 
 /** Strategies become a portfolio in equal parts. Gives back where it opens. */

@@ -1,8 +1,8 @@
 "use client";
 
-import { ResearchApp } from "@/modules/research/ResearchApp";
+import { LabApp } from "@/modules/lab/LabApp";
 import { STUDIO_LAB } from "./studioLab";
 
 export function StudioApp() {
-  return <ResearchApp config={STUDIO_LAB} />;
+  return <LabApp config={STUDIO_LAB} />;
 }

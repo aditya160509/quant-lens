@@ -6,7 +6,7 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
 import { metaOf } from "@/modules/portfolio/card";
 import { Card, day, f2, found, Grid, Leads, odds, Pairs, pct, Say, shades, signed, tone, type Row } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useKeep } from "../api";
 
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: unknown) => signed(v, 1);

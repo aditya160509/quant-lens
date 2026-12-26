@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { syncPart } from "@/modules/research/cardSync";
+import { syncPart } from "@/modules/lab/cardSync";
 
 /** A card on a page of the reader's own. It follows the page's portfolio unless it names one. */
 export type Put = { id: string; feature: string; card: string; span: number; pid?: string; /** Words of the reader's own in place of a card. */ text?: string };

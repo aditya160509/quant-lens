@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import toast from "react-hot-toast";
 import { Copy, FileText, FlaskConical, Layers, PieChart, Search, SlidersHorizontal } from "@/kit/icons";
 import { STARTS, uid, usePages } from "@/modules/portfolio/home/pages";
-import { useStudies } from "@/modules/research/store";
+import { useStudies } from "@/modules/lab/store";
 import { useViews } from "@/workspace/views";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { askText, ask, useFactors, useIdeas, useOwn } from "./api";

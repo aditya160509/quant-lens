@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { FeatureResult } from "@/modules/research/types";
+import type { FeatureResult } from "@/modules/lab/types";
 import type { Over } from "./calc";
 import { metaOf, paramText, paramsOf, statsOf, type Cell } from "./shared";
 

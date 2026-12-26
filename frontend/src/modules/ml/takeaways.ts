@@ -1,5 +1,5 @@
-import { isNum, out } from "@/modules/research/format";
-import type { FeatureResult } from "@/modules/research/types";
+import { isNum, out } from "@/modules/lab/format";
+import type { FeatureResult } from "@/modules/lab/types";
 
 /**
  * Exhibit titles that state the finding. Each generator reads one exhibit's data and returns a sentence,

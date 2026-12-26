@@ -9,7 +9,7 @@ import { X } from "@/kit/icons";
 import { useActive, useCards } from "@/modules/portfolio/api";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, day, f2, found, Grid, Leads, Pairs, pct, Pick, Say, signed, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { ask, useVisit } from "../api";
 import { useOpenFactor } from "../FactorPick";
 

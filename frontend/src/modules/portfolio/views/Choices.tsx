@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Distribution } from "@/charts/Distribution";
 import { Heatmap } from "@/charts/Heatmap";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useDo } from "../api";
 import { metaOf, useOptions } from "../card";
 import { Card, f2, found, Grid, Leads, pct, Pick, Ranges, rowsOf, Say } from "./parts";

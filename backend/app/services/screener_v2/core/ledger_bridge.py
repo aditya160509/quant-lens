@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from app.services.research_v2.store import get_store
+from app.services.research.store import get_store
 
 PROJECT = "screener"
 

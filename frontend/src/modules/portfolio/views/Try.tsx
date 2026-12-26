@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { Lock, Unlock, X } from "@/kit/icons";
-import { featureHref } from "@/modules/research/catalog";
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { featureHref } from "@/modules/lab/catalog";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { Dial } from "@/modules/studio/views/validate/ask";
 import { useDo } from "../api";
 import { metaOf, useOptions, useTrial } from "../card";

@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { debounce, parseAsJson, useQueryState } from "nuqs";
 import { useTableViews, type TableView } from "@/kit/tableView";
-import { useStudies } from "@/modules/research/store";
-import type { FormState } from "@/modules/research/StudyForm";
+import { useStudies } from "@/modules/lab/store";
+import type { FormState } from "@/modules/lab/StudyForm";
 import { SCREENER_LAB } from "./screenerLab";
 
 const object = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);

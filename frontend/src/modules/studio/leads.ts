@@ -1,5 +1,5 @@
-import { isNum, pct } from "@/modules/research/format";
-import type { FeatureResult, Row } from "@/modules/research/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { FeatureResult, Row } from "@/modules/lab/types";
 import { metaOf } from "./types";
 
 const money = (v: number): string => (v < 0 ? `-${money(-v)}` : v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Number((v / 1e3).toFixed(v < 1e4 ? 1 : 0))}K` : `$${v.toFixed(0)}`);

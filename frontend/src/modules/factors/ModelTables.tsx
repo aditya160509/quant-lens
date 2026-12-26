@@ -3,7 +3,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { Download, PieChart, Share2 } from "@/kit/icons";
-import type { FeatureRun } from "@/modules/research/ResearchApp";
+import type { FeatureRun } from "@/modules/lab/LabApp";
 import { MenuItem, PopMenu, type MenuAt } from "@/workspace/ui";
 import { ask, saveFile } from "./api";
 

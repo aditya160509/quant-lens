@@ -9,7 +9,7 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { Check, X } from "@/kit/icons";
 import { useOptions } from "@/modules/portfolio/card";
 import { Card, f2, found, Grid, Leads, odds, Pairs, pct, Pick, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { useFactors } from "../api";
 import { useOpenFactor } from "../FactorPick";
 

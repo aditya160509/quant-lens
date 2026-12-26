@@ -3,8 +3,8 @@
 import { DatePick } from "@/kit/DatePick";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { isNum, pct } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import { isNum, pct } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { studio } from "../api";
 import { Skipped } from "./BacktestViews";
 

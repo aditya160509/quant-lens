@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { Save, X } from "@/kit/icons";
-import type { ViewProps } from "@/modules/research/outputs/types";
+import type { ViewProps } from "@/modules/lab/outputs/types";
 import { studio } from "../../api";
 import { payloadOf, vmeta, type Work } from "./shared";
 

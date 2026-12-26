@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DataTable, Empty } from "@/kit/DataTable";
-import { fmtKey, label, num } from "@/modules/research/format";
-import type { FeatureResult, Row } from "@/modules/research/types";
+import { fmtKey, label, num } from "@/modules/lab/format";
+import type { FeatureResult, Row } from "@/modules/lab/types";
 import { send } from "../api";
 import { SymbolPick } from "../search/SymbolPick";
 

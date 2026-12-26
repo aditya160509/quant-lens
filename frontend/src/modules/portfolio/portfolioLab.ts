@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { ArrowLeftRight, CloudLightning, FlaskConical, Hourglass, Pencil, PieChart, ShieldCheck, SlidersHorizontal, TrendingUp } from "@/kit/icons";
-import { group, registerAlternates, registerLive, registerViews } from "@/modules/research/outputs/registry";
-import type { FeatureMeta, LabConfig, Page } from "@/modules/research/lab";
-import type { FeatureLayout, Item } from "@/modules/research/layouts";
-import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
+import { group, registerAlternates, registerLive, registerViews } from "@/modules/lab/outputs/registry";
+import type { FeatureMeta, LabConfig, Page } from "@/modules/lab/lab";
+import type { FeatureLayout, Item } from "@/modules/lab/layouts";
+import type { FeatureResult, FeatureSpec } from "@/modules/lab/types";
 import type { Opt } from "@/modules/studio/views/validate/card";
 import { useActive } from "./api";
 import { PORTFOLIO_BASE } from "./base";
@@ -152,5 +152,4 @@ export const PORTFOLIO_LAB: LabConfig = {
   runLabel: () => "Run",
   useCard: usePortfolioCard,
   about: (card) => createElement(About, card),
-  signal: false,
 };

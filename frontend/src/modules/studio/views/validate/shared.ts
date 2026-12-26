@@ -1,6 +1,6 @@
-import { isNum } from "@/modules/research/format";
-import type { ViewProps } from "@/modules/research/outputs/types";
-import type { FeatureResult } from "@/modules/research/types";
+import { isNum } from "@/modules/lab/format";
+import type { ViewProps } from "@/modules/lab/outputs/types";
+import type { FeatureResult } from "@/modules/lab/types";
 
 export type Status = "pass" | "warn" | "fail" | "skipped";
 export type Test = { test: string; name: string; question: string; decides: boolean; status: Status; value: number | null; good: number; warn: number; up: boolean; unit: string; threshold: string; finding: string; reason: string; low?: number; high?: number; above?: number };
