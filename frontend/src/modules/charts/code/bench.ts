@@ -1,5 +1,6 @@
 import type { Answer, Job } from "@/pine/job";
 import { runJob } from "@/pine/client";
+import { studio } from "@/modules/studio/api";
 import { about, forScripts, getBars } from "../api";
 import { parse } from "../bricks";
 import { desk } from "../desk";
@@ -37,4 +38,11 @@ export type Seen = { symbol: string; error?: string; values: Record<string, numb
 /** One script over many symbols: the last value of each line, which of its conditions hold now, and what a strategy made. */
 export async function across(source: string, on: string | undefined, symbols: string[], tf: string, tell: (rows: Seen[]) => void, stop: { on: boolean }, lang?: "python") {
   const rows: Seen[] = []; let i = 0; const lane = async () => { while (i < symbols.length && !stop.on) { const symbol = symbols[i++]!; try { const j = await job(source, on, { symbol, tf }), a = await run(j, lang); if (a.ok === true) { const n = j.bars.length - 1; rows.push({ symbol, values: Object.fromEntries(a.drawn.series.filter((s) => s.points && s.visible !== false && !String(s.title).endsWith(" joined")).map((s) => [String(s.title), (s.points as { value: number | null }[])[n]?.value ?? null])), hits: a.offers.filter((o) => o.hits.includes(n)).map((o) => o.title), net: a.report ? a.report.all.netShare + a.report.open / a.report.capital : undefined, trades: a.report?.all.trades }); } else rows.push({ symbol, error: a.ok === false ? a.error?.message : "", values: {}, hits: [] }); } catch (e) { rows.push({ symbol, error: (e as Error).message, values: {}, hits: [] }); } tell([...rows]); } }; await Promise.all([lane(), lane(), lane()]);
+}
+
+/** A strategy as the days on which it was long, short or flat, each a signal on the day before it was filled, saved as a Studio strategy that Backtest and Validate can test. How much it traded is not sent: that is set there. */
+export async function send(source: string, on: string | undefined, name: string): Promise<string> {
+  const j = await job(source, on); if (!/^\d*D$/.test(j.tf)) throw new Error("Backtest works on days. Put the chart on one day first"); const a = await run(j); if (a.ok !== true) throw new Error(a.ok === false ? a.error?.message ?? "The script stopped" : ""); if (!a.report?.trades.length) throw new Error("This strategy made no trades");
+  const turns = new Map<number, number>(); let held = 0; const moves = a.report.trades.flatMap((t) => [{ i: t.bar, q: t.side * t.qty }, ...(t.exitBar !== undefined && !t.open ? [{ i: t.exitBar, q: -t.side * t.qty }] : [])]).sort((x, y) => x.i - y.i); for (let k = 0; k < moves.length; ) { const i = moves[k]!.i; while (k < moves.length && moves[k]!.i === i) held += moves[k++]!.q; turns.set(i, Math.abs(held) < 1e-9 ? 0 : Math.sign(held)); }
+  let was = 0; const rows = [...turns].flatMap(([i, s]) => { if (s === was || i < 1) return []; was = s; return [`${new Date(j.bars[i - 1]!.time).toISOString().slice(0, 10)},${j.symbol.ticker},${s}`]; }); const r = await studio<{ ok: boolean; findings: { severity: string; message: string }[]; saved: { id: string } | null }>("POST", "/strategies/import/signals?save=true", { csv: ["date,symbol,signal", ...rows].join("\n"), name }); if (!r.saved) throw new Error(r.findings.find((f) => f.severity === "error")?.message ?? "It could not be saved"); return r.saved.id;
 }

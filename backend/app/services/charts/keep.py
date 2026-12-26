@@ -12,7 +12,7 @@ from typing import Any
 
 from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
 
-KINDS = ("layout", "list", "script", "alert", "template", "note", "workflow")
+KINDS = ("layout", "list", "script", "alert", "template", "note", "workflow", "project")
 VERSIONS = 100
 PATH = BACKEND_DATA / "charts.sqlite"
 

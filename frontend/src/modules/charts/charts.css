@@ -1,7 +1,6 @@
+@import "./veil.css";
 .cht { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--gutter); }
 .cht-main { flex: 1; min-height: 0; border-radius: var(--r-lg); overflow: hidden; background: var(--island); }
-.cht-veil { position: fixed; inset: 0; z-index: 90; display: grid; place-items: start center; padding: 9vh 16px 16px; background: oklch(0 0 0 / 0.4); animation: cht-in 120ms var(--ease); }
-@keyframes cht-in { from { opacity: 0; } }
 .cht-window { width: min(760px, 100%); height: min(600px, 78vh); display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-xl); box-shadow: var(--shadow); overflow: hidden; }
 .cht-window header { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); color: var(--text-3); }
 .cht-window header input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 15px; }

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
+import type { FeatureSpec } from "@/modules/research/types";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { useTabs } from "./code/tabs";
 import { useDesk } from "./desk";
@@ -16,7 +17,8 @@ import "./charts.css";
 
 const Dock = dynamic(() => import("./code/Dock").then((m) => m.Dock), { ssr: false });
 
-export default function ChartPage() {
+export default function ChartPage({ features }: { features: FeatureSpec[] }) {
+  useEffect(() => useDesk.setState({ features }), [features]);
   const host = useRef<HTMLDivElement>(null), { theme, registerPalette } = useWorkspace(), dark = theme === "dark";
   useEffect(() => {
     let gone = false, off = () => {}, ws: ReturnType<typeof import("./boot")["open"]> | null = null; const el = host.current!;
