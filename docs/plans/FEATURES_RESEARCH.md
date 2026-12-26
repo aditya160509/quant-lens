@@ -27,10 +27,10 @@ Many tools do a part of the first. Prism and Overleaf write, Zotero reads, Stata
 | Group | Pages |
 |---|---|
 | **Work** | Home, Library, Data, Notebook |
-| **Study** | Regression, Signals, Events, Causal, Time series, Models |
+| **Study** | Regression, Survey, Signals, Events, Causal, Time series, Models |
 | **Write** | Paper |
 
-Eleven pages. The six under Study share the same four tabs: **Plan, Result, Stress, Paper**. A student needs three pages to finish a thesis: Data, one kind of study, Paper.
+Twelve pages. The seven under Study share the same four tabs: **Plan, Result, Stress, Paper**. A student needs three pages to finish a thesis: Data, one kind of study, Paper.
 
 **What this changes from the lab of today**
 
@@ -55,17 +55,18 @@ Eleven pages. The six under Study share the same four tabs: **Plan, Result, Stre
 
 | Part | Fix | First | Next | Later | All |
 |---|---|---|---|---|---|
-| Home |  | 6 | 9 | 1 | 16 |
+| Home |  | 6 | 10 | 1 | 17 |
 | Library |  | 7 | 11 | 5 | 23 |
-| Data | 3 | 10 | 13 | 7 | 33 |
+| Data | 3 | 11 | 13 | 7 | 34 |
 | Notebook |  | 4 | 4 | 2 | 10 |
-| Regression | 2 | 6 | 5 |  | 13 |
+| Regression | 2 | 6 | 6 |  | 14 |
+| Survey |  | 6 | 3 |  | 9 |
 | Signals | 7 | 14 | 25 | 17 | 63 |
 | Events |  | 6 | 9 | 2 | 17 |
 | Causal | 6 | 6 | 8 | 6 | 26 |
 | Time series | 1 | 3 | 13 | 6 | 23 |
 | Models |  | 2 | 6 | 5 | 13 |
-| Paper |  | 9 | 13 | 6 | 28 |
+| Paper |  | 9 | 14 | 6 | 29 |
 | Every study: Plan |  | 3 | 5 | 1 | 9 |
 | Every study: Result | 2 | 4 | 3 |  | 9 |
 | Every study: Stress | 5 | 5 | 12 | 2 | 24 |
@@ -75,9 +76,36 @@ Eleven pages. The six under Study share the same four tabs: **Plan, Result, Stre
 | Free, and theirs |  | 4 | 2 | 1 | 7 |
 | Checks | | 9 | | | 9 |
 | Agents | | | | 5 | 5 |
-| **Total** | 26 | 109 | 149 | 71 | 355 |
+| **Total** | 26 | 116 | 155 | 71 | 368 |
 
-355 items to build or check. The 392 of the earlier list are all here: 28 said the same as another and were joined to it, and the 9 left out or waiting are listed without a number.
+368 items to build or check, 13 of them added after the list was put in order (RE-356 on). The 392 of the earlier list are all here: 28 said the same as another and were joined to it, and the 9 left out or waiting are listed without a number.
+
+## People we have not studied yet
+
+What is known here is a guess from the outside. We read mostly PhD students and quant researchers.
+
+| Who | What they probably need | Fit |
+|---|---|---|
+| MBA, commerce and management students, India first | Survey, simple regression, college format | High, and many |
+| Supervisors and thesis examiners | See, comment, check whether it is right | High. One brings a class |
+| Teachers of econometrics and finance | Exercises, data that works, marking | High |
+| Accounting researchers | Company figures, filings, earnings quality, audit | High |
+| Corporate finance researchers | Company-year data, deals, boards, ownership | High |
+| Economists outside finance: labour, development, trade | Causal methods, household and country data | High. The methods are the same |
+| Banking, insurance and fintech researchers | Loans, bank reports, risk | Middle |
+| Central bank, ministry and think tank staff | Macro series, forecasts, charts for a brief | Middle |
+| Research assistants and pre-docs | Clean, rerun, hand over other people's code | High. They do the daily work |
+| Marketing, HR and psychology researchers | Survey and experiments | Middle, only through Survey |
+| Sustainability and climate finance researchers | Emissions and scores with dates | Middle |
+| Real estate, energy and farm price researchers | Prices by place and time | Middle |
+| Crypto and DeFi researchers | On-chain data, events | Middle |
+| Journal editors, referees and data editors | Rerun a package, find what is wrong | Middle. Few people, much trust |
+| Finance journalists and fact-checkers | One claim, checked fast | Middle |
+| Analysts, CFA and FRM candidates | Learn a method, make one clean chart | Low to middle |
+| Independent researchers with no university | Free data, a way to be believed | High |
+| Researchers who read little English, or use a screen reader | Language, keyboard, contrast | A duty on every page |
+
+First to talk to: the first three rows and research assistants. Three talks of each before Survey and the supervisor's page are built.
 
 ## Order of work
 
@@ -87,7 +115,7 @@ Eleven pages. The six under Study share the same four tabs: **Plan, Result, Stre
 | 2 | **The spine**: Home, Data, Regression, and in Paper only the linked table and the PDF | A student opens an Excel file and leaves with a correct regression table in a PDF. When the data changes, the table does |
 | 3 | **Signals**, with Plan, Result, Stress and Tries, since every study uses them | A known signal gets the same verdict as in the published protocol |
 | 4 | **Library** and the rest of Paper | A thesis chapter is read for, written and checked without leaving |
-| 5 | **Events**, then **Notebook** | One firm and one date give an honest answer |
+| 5 | **Survey**, once researched, then **Events**, then **Notebook** | One firm and one date give an honest answer |
 | 6 | **Causal** | A random firm on a random date is called significant 5% of the time, not 85% |
 | 7 | **Time series**, then **Models** | |
 | 8 | Next, page by page, by what readers ask for | |
@@ -128,6 +156,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **Next**
 
+- [ ] RE-368 The supervisor's page: all their students, what changed, what waits for a comment
 - [ ] RE-7 Share with a supervisor by link: read and comment, no account
 - [ ] RE-8 Co-authors at the same time, with names on changes, comments on text and exhibits, and suggested changes. Free, for any number
 - [ ] RE-9 A board of steps with dates, and the thesis timeline worked back from the deadline
@@ -190,6 +219,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **First**
 
+- [ ] RE-365 `[have]` Ready-made company variables: leverage, ROA, Tobin's Q and the rest, each with its definition, its source and the common other definitions
 - [ ] RE-43 `[upload]` Open Excel, CSV, Stata, SPSS, SAS or Parquet by dropping it. Dates and names are recognised. Millions of rows scroll. Nothing is uploaded unless a test needs it
 - [ ] RE-44 See the trouble at once: missing, twice, impossible, wrong type, dates in three styles, commas for points, one jump too large
 - [ ] RE-45 Clean by clicking, and every click is a line of code that can be read, changed and run again. The raw file is never touched
@@ -272,11 +302,33 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **Next**
 
+- [ ] RE-366 Drop in a Stata `.do` file: it runs, or says line by line what it cannot do. Same for the common SPSS commands
 - [ ] RE-91 The checks a supervisor asks for, listed for this design, with which are done
 - [ ] RE-92 Turn any setting and watch the number move, before it is written down
 - [ ] RE-93 The everyday tests with their conditions checked: t, rank, chi-square, ANOVA, correlation, normality, reliability, factor analysis
 - [ ] RE-94 `[built]` Panel basics every finance paper needs: many fixed effects, errors by two groups, dynamic panels (Arellano-Bond, Blundell-Bond), counts (Poisson), yes or no outcomes, time until (Cox), selection (Heckman), quantiles
 - [ ] RE-95 `[built]` Many controls at once, chosen by the data without bias (double-selection lasso, Feng, Giglio and Xiu)
+
+### Survey: What did my own respondents say?
+
+**On the screen first:** The questions as measured ideas (each with its items), how reliable each one is, and the drawing of what is claimed to lead to what.
+
+Added 2026-12-26 at the owner's word. **Not yet researched**: methods and rivals (SPSS, SmartPLS, AMOS, JASP, jamovi) are to be read before it is built.
+
+**First**
+
+- [ ] RE-356 `[upload]` Read a Google Forms, Excel or SPSS file: scales, reversed questions and missing answers recognised and shown for a yes
+- [ ] RE-357 Reliability and factor analysis, exploring and confirming, with which question weakens which idea
+- [ ] RE-358 Draw the model: ideas and arrows. Mediation and moderation read off it, with bootstrap ranges
+- [ ] RE-359 Structural models of both families (covariance and PLS), with when each is right and when neither is
+- [ ] RE-360 How many answers are enough, before sending it out
+- [ ] RE-361 The tables a college asks for, in its order and names
+
+**Next**
+
+- [ ] RE-362 Who answered and who did not: early against late, careless answers, one source for both sides of a claim (common method bias)
+- [ ] RE-363 Compare groups fairly: does the scale mean the same to both
+- [ ] RE-364 Known question sets with their source, and the wording checked for leading or double questions
 
 ### Signals: Does this predict returns, and is it new?
 
@@ -514,6 +566,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **Next**
 
+- [ ] RE-367 Viva: the likely questions on this thesis, each with the result that answers it. Built on the hostile referee
 - [ ] RE-247 Word in and out with changes and comments kept, since many supervisors only use Word
 - [ ] RE-248 Before you send it: numbers in the text against the tables, figures never mentioned, undefined words, length, missing statements, names left in a blind copy
 - [ ] RE-249 `[built]` Figures at print size in vector form, readable in grey and by colour-blind readers
@@ -539,7 +592,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 # Inside every study
 
-Regression, Signals, Events, Causal, Time series and Models are six kinds of the same thing: a study. Each has the same four tabs, **Plan, Result, Stress, Paper**, so what is learned once works everywhere. Tries are counted behind all of them.
+Regression, Survey, Signals, Events, Causal, Time series and Models are seven kinds of the same thing: a study. Each has the same four tabs, **Plan, Result, Stress, Paper**, so what is learned once works everywhere. Tries are counted behind all of them.
 
 ### Plan: the claim, written before the answer
 
