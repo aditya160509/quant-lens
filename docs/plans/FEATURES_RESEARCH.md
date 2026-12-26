@@ -1,6 +1,6 @@
 # Research
 
-The plan for the Research lab: what it is, its pages, what goes on each, and in what order. One file, and the only tracker. **Built from 2026-12-26 on.** 144 of 314 are finished, 31 partly, each with what is missing.
+The plan for the Research lab: what it is, its pages, what goes on each, and in what order. One file, and the only tracker. **Built from 2026-12-26 on.** 164 of 314 are finished, 35 partly, each with what is missing.
 
 Written 2026-12-26 from about 150 searches and 110 pages read, all of the lab's engines, and our own tests run on them. The same day it was put in order by page, after the owner settled who it is for.
 
@@ -412,50 +412,50 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [ ] RE-155 `[built]` The joint alpha test (GRS) and the two-pass test say how much of the alpha belongs to the list of names and how much to the signal. Shown first: what this list earned that no model explains
 - [ ] RE-156 `[built]` Both tests take returns over cash, as their own notes say (`canonical.py:46`)
 - [ ] RE-157 `[built]` Alpha as the thing explained comes from one regression on all factors together, with betas from earlier months only
-- [ ] RE-158 `[built]` A liquidity or price floor uses each month's own values, not today's (`universes.py:144`)
-- [ ] RE-159 `[built]` The default list of names is the largest or most traded **at each date**, not the ones with the longest history
-- [ ] RE-160 `[built]` Decay is measured on returns that do not overlap, with bands on the half-life, and "cannot tell" when the band is wider than the sample
+- [x] RE-158 `[built]` A liquidity or price floor uses each month's own values, not today's (`universes.py:144`)
+- [x] RE-159 `[built]` The default list of names is the largest or most traded **at each date**, not the ones with the longest history
+- [x] RE-160 `[built]` Decay is measured on returns that do not overlap, with bands on the half-life, and "cannot tell" when the band is wider than the sample
 - [ ] RE-161 `[built]` The date others are said to have found the signal is only shown when the break test passes
 
 **First**
 
-- [ ] RE-162 `[built]` One button, one report, in the order a referee reads. Each exhibit says in a line what it shows. The first gate that fails is at the top. It is the full protocol, or it is not called one
-- [ ] RE-163 `[prices]` Four numbers first, always: all names and large ones, before 2006 and since. This one table settles most claims
-- [ ] RE-164 `[prices]` Five groups weighted by value with exchange breakpoints: return, five alphas, slopes, number and size of names in each
-- [ ] RE-165 `[prices]` Costs from each name's own spread, not 10 points for all
-- [ ] RE-166 `[prices]` Inside each size group: five by five, with the return and share of market value in each
-- [ ] RE-167 `[have]` Its place among the 212: return, Sharpe, alpha before and after costs, as a mark on their spread
-- [ ] RE-168 `[have]` Against its six closest together. This is where most signals die
+- [x] RE-162 `[built]` One button, one report, in the order a referee reads. Each exhibit says in a line what it shows. The first gate that fails is at the top. It is the full protocol, or it is not called one
+- [x] RE-163 `[prices]` Four numbers first, always: all names and large ones, before 2006 and since. This one table settles most claims
+- [x] RE-164 `[prices]` Five groups weighted by value with exchange breakpoints: return, five alphas, slopes, number and size of names in each
+- [x] RE-165 `[prices]` Costs from each name's own spread, not 10 points for all
+- [x] RE-166 `[prices]` Inside each size group: five by five, with the return and share of market value in each
+- [ ] RE-167 `[have]` Its place among the 212: return, Sharpe, alpha before and after costs, as a mark on their spread **Partly:** its six closest are named, not its place among all.
+- [x] RE-168 `[have]` Against its six closest together. This is where most signals die
 - [ ] RE-169 `[free]` When the reader's names are survivors, the same test on the closest known signal from the survivor-free library, beside it. The gap is the size of the problem
-- [ ] RE-170 `[prices]` A size for the survivor problem on every result: what the same names earned with no signal at all, against the market
+- [x] RE-170 `[prices]` A size for the survivor problem on every result: what the same names earned with no signal at all, against the market
 - [ ] RE-171 `[built]` Daily, weekly and monthly formulas in one language, the one Factors and Studio already share. The lab's own monthly one goes
 - [ ] RE-172 `[prices]` Form on any day, wait any number of days, hold any length, with overlapping books (Jegadeesh and Titman), so that the day chosen does not decide the result
-- [ ] RE-173 `[built]` Leak test: change every price and figure after a date, compute again, and nothing before it may move. It checks the formula and the lab's own code
+- [x] RE-173 `[built]` Leak test: change every price and figure after a date, compute again, and nothing before it may move. It checks the formula and the lab's own code
 - [ ] RE-174 `[built]` The second leak test: figures use the day they were filed, plus a delay the reader sets, and the first number, not the corrected one
-- [ ] RE-175 `[have]` 212 published signals ready to load from their authors' own values, beside our 56 formulas. A formula of ours that agrees less than 0.9 with the original says so
+- [ ] RE-175 `[have]` 212 published signals ready to load from their authors' own values, beside our 56 formulas. A formula of ours that agrees less than 0.9 with the original says so **Partly:** the 153 published series are on the shelf; the authors' own values by company are not loaded.
 
 **Next**
 
 - [ ] RE-176 `[have]` Against each of the 212 one at a time: is anything left, by slope, by spanning, by sorting within
 - [ ] RE-177 `[prices]` What it adds after costs to someone who already trades the known factors at cost (generalised alpha)
-- [ ] RE-178 `[prices]` The spread built five ways (weights, breakpoints, groups), before and after costs
+- [ ] RE-178 `[prices]` The spread built five ways (weights, breakpoints, groups), before and after costs **Partly:** in the many versions; not shown as five ways.
 - [ ] RE-179 `[have]` Does the best mix of all known signals get better with it, on months not used to make the mix? Six ways to mix
-- [ ] RE-180 `[built]` Slopes name by name each month (Fama-MacBeth), plain and weighted by size, with and without the tiniest
-- [ ] RE-181 `[built]` Do the groups rise in order? Patton and Timmermann, and where the return comes from: long side, short side, middle
+- [x] RE-180 `[built]` Slopes name by name each month (Fama-MacBeth), plain and weighted by size, with and without the tiniest
+- [x] RE-181 `[built]` Do the groups rise in order? Patton and Timmermann, and where the return comes from: long side, short side, middle
 - [ ] RE-182 `[prices]` The shape: straight, curved, or only in the ends, with a fitted curve and its band. A line is not assumed
-- [ ] RE-183 `[prices]` Up to 60 months after forming: does the gain stay, or come back? Coming back means price pressure or mistake, staying means news
-- [ ] RE-184 `[prices]` When it is earned: overnight or in the day, near statements, in January, at month end
+- [x] RE-183 `[prices]` Up to 60 months after forming: does the gain stay, or come back? Coming back means price pressure or mistake, staying means news
+- [ ] RE-184 `[prices]` When it is earned: overnight or in the day, near statements, in January, at month end **Partly:** by market state and season of the market; not overnight against day.
 - [ ] RE-185 `[have]` Hard to sell short: the result without names that cost much to borrow, using short interest as the free stand-in. Two thirds of the option signals' power goes with them ([Muravyev, Pearson and Pollet](https://sciencedirect.com/science/article/pii/S0304405X25001618))
 - [ ] RE-186 `[built]` Without the best month, the best year, the best ten names, one sector at a time
-- [ ] RE-187 `[built]` Before and after the paper, the sample and a rule change, with the test for a real drop
+- [x] RE-187 `[built]` Before and after the paper, the sample and a rule change, with the test for a real drop
 - [ ] RE-188 `[have]` The same signal in the other countries of Global Factor Data (71 in the file) and in India, where a published version exists. The best second opinion there is
 - [ ] RE-189 `[prices]` How much money it can hold, by size of name
-- [ ] RE-190 `[built]` Coverage by month: share of names and share of market value with a value
-- [ ] RE-191 `[built]` Spread of the values through time (5th to 95th), so a change of meaning or a break in the data is seen
-- [ ] RE-192 `[prices]` How slow it is: how much of today's order is left after 1, 3, 6, 12, 36 and 60 months
-- [ ] RE-193 `[have]` What it is made of: how much other signals explain it, and the ten it is closest to
+- [x] RE-190 `[built]` Coverage by month: share of names and share of market value with a value
+- [x] RE-191 `[built]` Spread of the values through time (5th to 95th), so a change of meaning or a break in the data is seen
+- [x] RE-192 `[prices]` How slow it is: how much of today's order is left after 1, 3, 6, 12, 36 and 60 months
+- [x] RE-193 `[have]` What it is made of: how much other signals explain it, and the ten it is closest to
 - [ ] RE-194 `[built]` Every step in the open and in order: raw, missing, trimmed, scaled, taken out. Turn one off and see the result move
-- [ ] RE-195 `[upload]` A score made elsewhere (a model, a survey, an analyst), with the date each value was known
+- [x] RE-195 `[upload]` A score made elsewhere (a model, a survey, an analyst), with the date each value was known
 - [ ] RE-196 `[built]` Two or more signals: which one carries the other, by joint slopes, double sorts and the best mix
 - [ ] RE-197 `[built]` A signal in words becomes a formula to read and change, with the reader's own AI plan. The formula is what runs
 - [ ] RE-198 `[built]` Versions of a signal kept with what changed. Each is a try

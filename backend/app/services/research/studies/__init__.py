@@ -5,7 +5,6 @@ from __future__ import annotations
 import warnings
 from dataclasses import asdict
 from importlib import import_module
-from importlib.util import find_spec
 from typing import Any
 
 import numpy as np
@@ -13,9 +12,8 @@ import pandas as pd
 
 from .base import PAGES, STUDIES, Answer, Cannot, Frame, Study
 
-for _name in ("describe", "compare", "scales", "models", "sample", "regression", "events", "causal", "timeseries"):
-    if find_spec(f"{__name__}.{_name}"):
-        import_module(f"{__name__}.{_name}")
+for _name in ("describe", "compare", "scales", "models", "sample", "regression", "events", "causal", "timeseries", "signals"):
+    import_module(f"{__name__}.{_name}")
 
 __all__ = ["PAGES", "STUDIES", "Answer", "Cannot", "Frame", "manifest", "run"]
 
