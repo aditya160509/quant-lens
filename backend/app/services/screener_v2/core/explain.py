@@ -220,6 +220,8 @@ def preview(payload: dict, fields: list[str], bins: int = 32) -> dict[str, Any]:
 def breadth(payload: dict) -> dict[str, Any]:
     """Market breadth over the universe: advancers and decliners, names at 52-week highs and lows, median 1-month return by sector."""
     panel = _preview_panel(payload)
+    if panel.empty:
+        raise ValueError("No company list here yet: the master company figures are not on this machine")
     day = pd.to_numeric(panel.get("return_1d"), errors="coerce")
     prox = pd.to_numeric(panel.get("prox52"), errors="coerce")
     month = pd.to_numeric(panel.get("return_1m"), errors="coerce")
