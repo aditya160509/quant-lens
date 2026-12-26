@@ -1,5 +1,6 @@
 """Dedicated ML V2 API with durable module-owned jobs."""
 from __future__ import annotations
+from typing import Any
 import asyncio
 import csv
 import io
@@ -39,12 +40,12 @@ def _validated(feature_id: str, payload: dict) -> dict:
 
 
 @router.get("/features")
-def list_features():
+def list_features() -> dict:
     return {"contract_version": CONTRACT_VERSION, "deprecated_inputs": list(DEPRECATED_INPUTS), "features": feature_manifest()}
 
 
 @router.get("/features/{feature_id}")
-def get_feature(feature_id: str):
+def get_feature(feature_id: str) -> dict:
     try:
         feature = get_ml_v2_feature(feature_id)
     except KeyError as exc:
@@ -53,7 +54,7 @@ def get_feature(feature_id: str):
 
 
 @router.get("/symbols")
-def symbols(q: str = Query("", max_length=40), limit: int = Query(25, ge=1, le=100)):
+def symbols(q: str = Query("", max_length=40), limit: int = Query(25, ge=1, le=100)) -> dict:
     query = q.upper().replace(".", "_").replace("-", "_")
     hits = sorted((s for s in available_symbols() if query in s), key=lambda s: (not s.startswith(query), s))
     return {"results": [{"ticker": s} for s in hits[:limit]]}
@@ -79,7 +80,7 @@ def _execute_job(job_id, feature_id, payload):
 
 @router.post("/feature/{feature_id}/jobs")
 @router.post("/features/{feature_id}/jobs")
-def create_job(feature_id: str, payload: dict = Body(default={})):
+def create_job(feature_id: str, payload: dict = Body(default={})) -> dict:
     try:
         feature = get_ml_v2_feature(feature_id)
         payload = _validated(feature_id, payload)
@@ -92,7 +93,7 @@ def create_job(feature_id: str, payload: dict = Body(default={})):
         raise HTTPException(422, str(exc)) from exc
 
 @router.get("/jobs/{job_id}")
-def job_status(job_id: str, include_result: bool = Query(True)):
+def job_status(job_id: str, include_result: bool = Query(True)) -> Any:
     job = JOBS.get(job_id)
     if job is None:
         raise HTTPException(404, "Unknown ML V2 job")
@@ -107,7 +108,7 @@ def job_status(job_id: str, include_result: bool = Query(True)):
 
 
 @router.post("/jobs/{job_id}/cancel")
-def cancel_job(job_id: str):
+def cancel_job(job_id: str) -> dict:
     job = JOBS.cancel(job_id)
     if job is None:
         raise HTTPException(404, "Unknown ML V2 job")
@@ -115,7 +116,7 @@ def cancel_job(job_id: str):
             "note": "Cancellation takes effect at the next stage checkpoint; a model fit already running completes before the job stops."}
 
 @router.post("/uploads")
-async def upload(kind: str = Query("universe"), file: UploadFile = File(...)):
+async def upload(kind: str = Query("universe"), file: UploadFile = File(...)) -> dict:
     """kind=universe stores a ticker list; returns, predictions, trial_matrix and feature_panel are parsed
     into a validated in-memory frame (10 MB cap enforced while streaming, 24 h TTL)."""
     if kind != "universe" and kind not in uploads.KINDS:
@@ -154,7 +155,7 @@ VERIFIED = ROOT / "verified"
 
 
 @router.post("/verified")
-def verify_job(payload: dict = Body(...)):
+def verify_job(payload: dict = Body(...)) -> dict:
     import hashlib
     import re
     from datetime import datetime
@@ -180,7 +181,7 @@ def verify_job(payload: dict = Body(...)):
 
 
 @router.get("/verified/{vid}")
-def get_verified(vid: str):
+def get_verified(vid: str) -> dict:
     import re
     if not re.fullmatch(r"[0-9a-f]{20}", vid):
         raise HTTPException(404, "Unknown verified result")

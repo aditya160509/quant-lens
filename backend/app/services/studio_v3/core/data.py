@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
-from app.services.screener_v2.core import performance
+from app.services.screener_v2.core import data_loader, performance
 
 FIELDS = ("open", "high", "low", "close", "volume")
 
@@ -37,27 +37,20 @@ def data_version() -> str:
 
 @lru_cache(maxsize=4)
 def _panel(symbols: tuple[str, ...], start: str | None, end: str | None, version: int) -> Panel:
-    raw = performance._subset_frame(symbols, None, ("Ticker", "Date", "Open", "High", "Low", "Close", "Volume"), None)
-    if start:
-        raw = raw.filter(pl.col("Date") >= pd.Timestamp(start))
-    if end:
-        raw = raw.filter(pl.col("Date") <= pd.Timestamp(end))
-    if not raw.height:
+    g = data_loader.price_grid()
+    names, at = g.rows(symbols)
+    begin = int(np.searchsorted(g.dates, np.datetime64(pd.Timestamp(start)))) if start else 0
+    tables = [np.ascontiguousarray(x) for x in g.take(at, begin, max(g.until(at, end or None), begin))]
+    there = np.isfinite(tables[3])
+    days, some = there.any(1), there.any(0)
+    if not days.any():
         return Panel(pd.DatetimeIndex([]), (), *(np.empty((0, 0)) for _ in FIELDS))
-    # rows are sorted by Ticker then Date: fill each field's matrix by position
-    runs = raw["Ticker"].cast(pl.String).rle().struct.unnest()
-    stamps = raw["Date"].to_numpy()
-    dates = np.unique(stamps)
-    rows, cols = np.searchsorted(dates, stamps), np.repeat(np.arange(runs.height), runs["len"].to_numpy())
-    out = []
-    for field in ("Open", "High", "Low", "Close", "Volume"):
-        m = np.full((len(dates), runs.height), np.nan)
-        m[rows, cols] = raw[field].cast(pl.Float64).to_numpy()
-        out.append(m)
-    bad = ~(np.isfinite(out[3]) & (out[3] > 0))  # a bar without a usable close is no bar
-    for m in out:
-        m[bad] = np.nan
-    return Panel(pd.DatetimeIndex(dates), tuple(runs["value"].to_list()), *out)
+    if not (days.all() and some.all()):
+        tables = [x[np.ix_(days, some)] for x in tables]
+        there = there[np.ix_(days, some)]
+    for x in tables:
+        x[~there] = np.nan  # a bar without a usable close is no bar
+    return Panel(pd.DatetimeIndex(g.dates[begin : begin + len(days)][days]), tuple(n for n, k in zip(names, some, strict=True) if k), *tables)
 
 
 OWN = "P:"  # a saved portfolio read as a symbol: P: and its name

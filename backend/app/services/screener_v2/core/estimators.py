@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from .currency import CONFIG, usd_price_matrix
-from .data_loader import AS_OF, load_factor_returns, normalize_symbol, price_grid
+from .data_loader import AS_OF, load_factor_returns, normalize_symbol, price_grid, sessions
 from .indicators import SMA, indicators
 from .stats import TRADING_DAYS, rank_pct
 
@@ -63,7 +63,7 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     stop, least = g.until(at, AS_OF.get()), max(lookback_days, 260)
     if not stop:
         return pd.DataFrame(columns=["ticker"])
-    begin = int(np.searchsorted(g.dates, g.dates[stop - 1] - np.timedelta64(2 * max(lookback_days, 300), "D")))
+    begin = g.since(stop, 2 * max(lookback_days, 300))
     bars = g.take(at, begin, stop)
     config = CONFIG.get()
     as_of_date = pd.to_datetime(periods.get("as_of_date"), errors="coerce") if periods.get("as_of_date") else None
@@ -75,20 +75,23 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
         for x in bars[3:]:  # the last `least` quotes of each name, never the shared calendar: another name's extra dates must not shorten its window
             x[(~np.isnan(x[::-1])).cumsum(0)[::-1] > least] = np.nan
     kept = ~np.isnan(bars[3]).all(0)
-    names, bars = [n for n, here in zip(names, kept, strict=True) if here], [x[:, kept] for x in bars]
+    if not kept.all():
+        names, bars = [n for n, here in zip(names, kept, strict=True) if here], [x[:, kept] for x in bars]
     if not names:
         return pd.DataFrame(columns=["ticker"])
     if calendar := config.get("calendar_ticker", "SPY"):
-        _, where = g.rows([normalize_symbol(calendar)])
-        days = np.flatnonzero(~np.isnan(g.fields["Close"][where[0], : g.until(where, AS_OF.get())]))[-least:] if len(where) else []
+        days = sessions(calendar, least)
         if not len(days):
             raise ValueError("calendar_ticker has no observed sessions")
     else:
         days = begin + np.flatnonzero(~np.isnan(bars[3]).all(1))
-    held = (days >= begin) & (days < begin + len(bars[3]))
-    full = [np.full((len(days), len(names)), np.nan, order="F") for _ in bars]
-    for x, y in zip(full, bars, strict=True):
-        x[held] = y[days[held] - begin]
+    if days[0] >= begin and days[-1] - days[0] + 1 == len(days) and days[-1] < begin + len(bars[3]):  # every day of the store: a slice will do
+        full = [x[days[0] - begin : days[-1] - begin + 1] for x in bars]
+    else:
+        held = (days >= begin) & (days < begin + len(bars[3]))
+        full = [np.full((len(days), len(names)), np.nan, order="F") for _ in bars]
+        for x, y in zip(full, bars, strict=True):
+            x[held] = y[days[held] - begin]
     if not dated and config.get("calendar_ticker"):  # one that has not traded on any of these days is gone
         here = ~np.isnan(full[3]).all(0)
         names, full = [n for n, k in zip(names, here, strict=True) if k], [np.asfortranarray(x[:, here]) for x in full]
@@ -117,24 +120,25 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     col |= {k: got[k] for k in ("adx_14", "dmi_plus", "dmi_minus", "stochastic_k", "stochastic_d", "williams_r", "obv_20d_slope", "rsi_14", "gap_1d", "max_1d_return_252d", "max_1d_return_21d", "min_1d_return_252d")}
     col |= {"consecutive_up_days": got["up_days"].astype(np.int64), "consecutive_down_days": got["down_days"].astype(np.int64), "short_term_reversal_flag": np.nan, "beta_return_currency": "USD"}
     out = pd.DataFrame(col, index=prices.columns)
-    usd_returns = usd_prices.pct_change(fill_method=None)
-    if "SPY" in usd_returns and t >= 252:
-        near = usd_returns.iloc[-252:].to_numpy()
-        market = near[:, usd_returns.columns.get_loc("SPY")]
+    dollars, spy = usd_prices.to_numpy(float), names.index("SPY") if "SPY" in names else None
+    with np.errstate(all="ignore"):
+        usd_returns = dollars[1:] / dollars[:-1] - 1.0
+    if spy is not None and t >= 252:
+        near = usd_returns[-252:] if t > 252 else np.vstack([np.full(len(names), np.nan), usd_returns])
+        market = near[:, spy]
         gap, var = market - market.mean(), market.var(ddof=1)  # a name with a gap has no beta, so plain sums do
-        beta = gap @ (near - near.mean(0)) / 251 / var if var else np.nan
-        out["beta_252"] = beta
+        out["beta_252"] = gap @ (near - near.mean(0)) / 251 / var if var else np.nan
         out["beta_252_unavailable_reason"] = np.where(out["beta_252"].notna(), None, "missing returns in 252-session window")
     else:
         out["beta_252"] = np.nan
         out["beta_252_unavailable_reason"] = "insufficient_history" if t < 252 else "spy_series_missing"
         out["relative_return_3m_spy"] = np.nan
-    if "SPY" in usd_prices and t > 63:
-        moved = usd_prices.iloc[-1] / usd_prices.iloc[-64] - 1
-        out["relative_return_3m_spy"] = moved - moved["SPY"]
+    if spy is not None and t > 63:
+        moved = dollars[-1] / dollars[-64] - 1
+        out["relative_return_3m_spy"] = moved - moved[spy]
     out["amihud_20d"] = got["amihud_20d"]
     out["amihud_percentile"] = np.nan
-    out["ivol_ff3_63d"] = _idiosyncratic_vol(usd_returns.tail(63), load_factor_returns())
+    out["ivol_ff3_63d"] = _idiosyncratic_vol(pd.DataFrame(usd_returns[-63:], index=prices.index[1:][-63:], columns=prices.columns), load_factor_returns())
     out["yang_zhang_vol_21d_estimate"] = got["yang_zhang"]
     out["vol_estimate_method"] = "yang_zhang_63d_scaled_21d"
     out["technical_percentile"] = np.nan

@@ -25,14 +25,8 @@ from app.services.shared.grid import Grid, grid
 from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only, written
 
 from .performance import (
-    _subset_frame,
     _path_version,
-    cached_close_matrix,
     cached_fundamental_history,
-    cached_volume_matrix,
-    frame_to_pandas,
-    symbol_key,
-    wide,
 )
 
 CATEGORY7_MACRO = FACTORS_DATA / "processed" / "category7_macro_regime.parquet"
@@ -123,7 +117,7 @@ def _standardize_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
     out["Date"] = pd.to_datetime(out["Date"], errors="coerce").dt.tz_localize(None)
     tickers = out["Ticker"].astype(object).where(out["Ticker"].isna(), out["Ticker"].astype(str))
     frame, integrity = _standardize_frame(pl.from_pandas(out[OHLCV_COLUMNS].assign(Ticker=tickers)))
-    result = frame_to_pandas(frame)
+    result = frame.to_pandas()
     result.attrs["source_integrity"] = integrity
     return result
 
@@ -341,46 +335,74 @@ def parse_symbols(payload: dict | None, default_limit: int = 500, max_symbols: i
     return requested[:cap]
 
 
-def rows_for(symbols: Iterable[str], lookback_days: int | None = None) -> pl.DataFrame:
-    """Rows of these names up to the active date, sorted by ticker and date."""
-    return _subset_frame(tuple(sorted({normalize_symbol(s) for s in symbols if str(s).strip()})), lookback_days, None, AS_OF.get())
+def _slice(symbols: Iterable[str], lookback_days: int | None, fields: Iterable[str]) -> tuple[Grid, list[str], int, list[np.ndarray]]:
+    """The names the file holds, the first day, and a day-by-name table of each field up to the active date."""
+    g = price_grid()
+    names, at = g.rows(sorted({normalize_symbol(s) for s in symbols if str(s).strip()}))
+    stop = g.until(at, AS_OF.get())
+    begin = g.since(stop, 2 * int(lookback_days) if lookback_days else None)
+    return g, names, begin, g.take(at, begin, stop, fields)
 
 
 def ohlcv_for_symbols(symbols: Iterable[str], lookback_days: int | None = None) -> pd.DataFrame:
-    normalized = {normalize_symbol(s) for s in symbols if str(s).strip()}
-    from .performance import _ohlcv_subset
-    return _ohlcv_subset(tuple(sorted(normalized)), lookback_days=lookback_days, as_of=AS_OF.get())
+    g, names, begin, tables = _slice(symbols, lookback_days, OHLCV_COLUMNS[2:])
+    there = ~np.isnan(tables[3]).T  # a name at a time, its days in order
+    name, day = np.nonzero(there)
+    out = {"Ticker": pd.array(np.array(names, dtype=object)[name], dtype=object), "Date": g.dates[begin + day]}
+    return pd.DataFrame(out | {f: x.T[there] for f, x in zip(OHLCV_COLUMNS[2:], tables, strict=True)}, columns=OHLCV_COLUMNS)
+
+
+def _matrix(symbols: Iterable[str], lookback_days: int, field: str) -> pd.DataFrame:
+    g, names, begin, (x,) = _slice(symbols, lookback_days, [field])
+    there = ~np.isnan(x)
+    days, some = there.any(1), there.any(0)
+    if not days.any():
+        return pd.DataFrame()
+    x = x if days.all() and some.all() else x[np.ix_(days, some)]
+    return pd.DataFrame(x, index=pd.DatetimeIndex(g.dates[begin : begin + len(days)][days], name="Date"), columns=pd.Index([n for n, k in zip(names, some, strict=True) if k], name="Ticker"))
+
+
+def last_observation_dates(tickers: Iterable[str]) -> pd.Series:
+    """Each ticker's last quote date at the active cutoff."""
+    g, tickers = price_grid(), list(dict.fromkeys(tickers))
+    names, at = g.rows(tickers)
+    day = g.last(at, len(g.dates) if AS_OF.get() is None else int(np.searchsorted(g.dates, np.datetime64(pd.Timestamp(AS_OF.get())), side="right")))
+    return pd.Series(np.where(day >= 0, g.dates[day], np.datetime64("NaT")), index=names, dtype="datetime64[us]").reindex(tickers)
+
+
+def sessions(calendar: str, count: int) -> np.ndarray:
+    """The last `count` days on which this name traded, as places in the store."""
+    g = price_grid()
+    _, at = g.rows([normalize_symbol(calendar)])
+    return np.flatnonzero(~np.isnan(g.fields["Close"][at[0], : g.until(at, AS_OF.get())]))[-int(count) :] if len(at) else np.empty(0, dtype=np.intp)
 
 
 def default_as_of(payload):
     """Default to the selected observed session calendar, not another asset's newer quote."""
     symbol = normalize_symbol(payload.get('calendar_ticker') or 'SPY')
-    quotes = ohlcv_for_symbols([symbol])
-    if quotes.empty:
+    day = sessions(symbol, 1)
+    if not len(day):
         raise ValueError(f'Calendar instrument {symbol} has no observed dates')
-    return str(quotes.Date.max().date())
+    return str(price_grid().dates[day[0]].astype("datetime64[D]"))
 
 
 def _session_matrix(frame, lookback_days):
     from .currency import CONFIG
     calendar = CONFIG.get().get('calendar_ticker')
     if calendar:
-        dates = ohlcv_for_symbols([calendar]).Date.drop_duplicates().sort_values().tail(int(lookback_days))
-        return frame.reindex(pd.DatetimeIndex(dates)).dropna(axis=1, how="all")
+        dates = pd.DatetimeIndex(price_grid().dates[sessions(calendar, lookback_days)], name="Date")
+        return (frame if frame.index.equals(dates) else frame.reindex(dates)).dropna(axis=1, how="all")
     # Per ticker, never the union calendar: another symbol's extra dates must not shorten this window.
     return frame.where(frame.notna().iloc[::-1].cumsum().iloc[::-1] <= int(lookback_days)).dropna(how="all")
 
 
-def close_matrix(symbols: Iterable[str], lookback_days: int = 756) -> pd.DataFrame:
-    if AS_OF.get() is not None:
-        return _session_matrix(wide(rows_for(symbols, int(lookback_days)), ["Close"])[0], lookback_days)
-    return _session_matrix(cached_close_matrix(symbol_key(symbols), int(lookback_days)).copy(deep=False), lookback_days)
+def close_matrix(symbols: Iterable[str], lookback_days: int = 756, field: str = "Close") -> pd.DataFrame:
+    reach = int(lookback_days) if AS_OF.get() is not None else int(lookback_days) + 260
+    return _session_matrix(_matrix(symbols, reach, field), lookback_days)
 
 
 def volume_matrix(symbols: Iterable[str], lookback_days: int = 756) -> pd.DataFrame:
-    if AS_OF.get() is not None:
-        return _session_matrix(wide(rows_for(symbols, int(lookback_days)), ["Volume"])[0], lookback_days)
-    return _session_matrix(cached_volume_matrix(symbol_key(symbols), int(lookback_days)).copy(deep=False), lookback_days)
+    return close_matrix(symbols, lookback_days, "Volume")
 
 
 # Every fundamentals column a Screener module reads by name; the other 311 stay on disk.

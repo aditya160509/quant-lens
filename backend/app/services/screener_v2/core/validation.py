@@ -19,7 +19,6 @@ from .data_loader import (
     load_factor_returns,
     ohlcv_for_symbols,
 )
-from .performance import pit_scope
 from .stats import TRADING_DAYS
 
 
@@ -218,7 +217,7 @@ def point_in_time_scorer(symbols, payload, kind="field", field=None, shared_cach
         date = pd.Timestamp(date)
         hit = _panel_cache_get((*run_key, date))
         if hit is None:
-            with as_of_context(date), pit_scope(panels):
+            with as_of_context(date):
                 hit = metric_panel({**payload, "as_of_date": str(date.date())}, symbols)
                 hit, _ = apply_filters(hit, payload)
             if keep:
@@ -232,7 +231,7 @@ def point_in_time_scorer(symbols, payload, kind="field", field=None, shared_cach
         if kind == "field" and key not in cache:
             scored = _panel_cache_get((*run_key, "score", field_name, key))
             if scored is None:
-                with as_of_context(key), pit_scope(panels):
+                with as_of_context(key):
                     panel = panel_at(key, keep=False)
                 if field_name not in panel:
                     raise ValueError(f"Unknown score field: {field_name}")
@@ -240,7 +239,7 @@ def point_in_time_scorer(symbols, payload, kind="field", field=None, shared_cach
                 _panel_cache_put((*run_key, "score", field_name, key), scored)
             cache[key] = scored.copy()
         if key not in cache:
-            with as_of_context(key), pit_scope(panels):
+            with as_of_context(key):
                 panel = panel_at(key)
                 if kind == "formula":
                     panel["formation_score"] = evaluate_formula(panel, payload.get("formula") or "core_quant_score").values

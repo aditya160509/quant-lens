@@ -3,6 +3,7 @@ import math
 import re
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -47,35 +48,21 @@ def instrument_context(payload):
         CONFIG.reset(token)
 
 
+@lru_cache(maxsize=1)
+def _quoted(version: int) -> dict[str, str]:
+    """The currency each name is quoted in, as last reported."""
+    source = data_loader.load_fundamentals()
+    return source.dropna(subset=['currency']).groupby('ticker').currency.last().to_dict() if 'currency' in source and not source.empty else {}
+
+
 def instrument_specs(symbols):
-    config = CONFIG.get()
-    source = config.get('source_frame')
-    if source is None:
-        full = data_loader.load_fundamentals()
-        columns = [key for key in ['ticker', 'reportDate', 'currency', 'quoteCurrency', 'financialCurrency', 'quoted_units_per_ordinary_share'] if key in full]
-        source = full[columns]
-        if 'instruments' in config:
-            config['source_frame'] = source
-    eligible = data_loader.eligible_reports(source.loc[source.ticker.isin(symbols)]) if not source.empty else source
-    rows = eligible.sort_values('reportDate').groupby('ticker').tail(1) if not eligible.empty else eligible
-    source_specs = rows.set_index('ticker').to_dict('index') if not rows.empty else {}
-    declared = CONFIG.get().get('instruments', {})
-    currency_seen = source.dropna(subset=['currency']).groupby('ticker').currency.last().to_dict() if 'currency' in source and not source.empty else {}
+    declared, seen = CONFIG.get().get('instruments', {}), _quoted(data_loader._path_version(data_loader.MASTER_FUNDAMENTALS))
     result = {}
     for symbol in symbols:
-        row = source_specs.get(symbol, {})
-        quote = row.get('quoteCurrency')
-        if not isinstance(quote, str):
-            quote = currency_seen.get(symbol) or ('INR' if symbol.endswith(('_NS', '_BO')) else None)
-        financial = row.get('financialCurrency')
-        units = row.get('quoted_units_per_ordinary_share')
+        quote = seen.get(symbol) or ('INR' if symbol.endswith(('_NS', '_BO')) else None)
         # shortcut: statement currency is absent from our data, so only US and Indian listings assume it equals the quote with one share per unit; a vendor field would widen this and catch depositary receipts.
-        if not isinstance(financial, str) and quote in {'USD', 'INR'}:
-            financial = quote
-            units = 1. if pd.isna(units) else units
-        spec = {'quote_currency': quote if isinstance(quote, str) else None,
-                'financial_currency': financial if isinstance(financial, str) else None,
-                'quoted_units_per_ordinary_share': units}
+        known = quote in {'USD', 'INR'}
+        spec = {'quote_currency': quote if isinstance(quote, str) else None, 'financial_currency': quote if known else None, 'quoted_units_per_ordinary_share': 1. if known else None}
         if symbol == 'SPY':
             spec['quote_currency'] = 'USD'
         spec.update(declared.get(symbol, {}))
@@ -111,6 +98,8 @@ def usd_rates(currencies, dates):
 def usd_price_matrix(prices, specs=None, strict=False):
     specs = specs or instrument_specs(list(prices.columns))
     currencies = [specs[symbol].get('quote_currency') for symbol in prices.columns]
+    if set(currencies) <= {'USD'}:
+        return prices.copy()
     rates = usd_rates(currencies, prices.index)
     none = np.full(len(prices), np.nan)
     by_name = np.column_stack([rates[currency].to_numpy(float) if currency in rates else none for currency in currencies]) if currencies else np.empty((len(prices), 0))

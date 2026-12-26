@@ -3,11 +3,10 @@
 import logging
 import time
 from collections import defaultdict
-from collections.abc import Callable
 
-from fastapi import Request, Response
+from fastapi import Request
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -158,75 +157,53 @@ rate_limiter = RateLimiter(
 )
 
 
-SECURITY_HEADERS = {
-    # Prevent clickjacking
+# A page of this API can be framed, sniffed or kept by nobody.
+HEADERS = tuple((k.lower().encode(), v.encode()) for k, v in {
     "X-Frame-Options": "DENY",
-    # Prevent MIME type sniffing
     "X-Content-Type-Options": "nosniff",
-    # Enable XSS filter
     "X-XSS-Protection": "1; mode=block",
-    # Referrer policy
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    # Permissions policy (disable unnecessary features)
     "Permissions-Policy": "geolocation=(), microphone=(), camera=(), payment=()",
-    # Content Security Policy (for API responses)
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-    # Cache control for sensitive data
     "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
     "Pragma": "no-cache",
-}
+}.items())
+_SET = frozenset(k for k, _ in HEADERS)
 
 
-class SecurityMiddleware(BaseHTTPMiddleware):
-    """
-    Comprehensive security middleware.
-    Implements OWASP Top 10 protections.
-    """
+class SecurityMiddleware:
+    """Asks the limiter, adds the headers and writes the line. It passes messages on as they come, so a stream is never held."""
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        start_time = time.time()
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
 
-        # 1. Rate limiting check
-        allowed, rate_info = rate_limiter.is_allowed(request)
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        began, request = time.perf_counter(), Request(scope)
+        allowed, info = rate_limiter.is_allowed(request)
         if not allowed:
-            logger.warning(
-                f"Rate limit exceeded: {rate_limiter.get_client_key(request)} - {request.url.path}"
-            )
-            response = JSONResponse(
-                status_code=429,
-                content={
-                    "error": "Too Many Requests",
-                    "detail": rate_info
-                }
-            )
-            response.headers["Retry-After"] = str(rate_info.get("retry_after", 60))
-            return response
+            logger.warning("Rate limit exceeded: %s - %s", rate_limiter.get_client_key(request), scope["path"])
+            await JSONResponse({"error": "Too Many Requests", "detail": info}, 429, {"Retry-After": str(info.get("retry_after", 60))})(scope, receive, send)
+            return
+        extra = [*HEADERS]
+        if info and "remaining_minute" in info:
+            extra += [(b"x-ratelimit-limit", str(rate_limiter.requests_per_minute).encode()), (b"x-ratelimit-remaining", str(info["remaining_minute"]).encode())]
+        status = 0
+
+        async def sent(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                message["headers"] = [(k, v) for k, v in message.get("headers", ()) if k.lower() not in _SET] + extra
+            await send(message)
 
         try:
-            response = await call_next(request)
-        except Exception as e:  # noqa: BLE001 the last guard: log and return a 500 for any handler failure
-            import traceback
-            # Log error with traceback for debugging
-            logger.error(f"Request error: {request.url.path} - {e!s}\n{traceback.format_exc()}")
-            response = JSONResponse(
-                status_code=500,
-                content={"error": "Internal Server Error"}
-            )
-
-        # 3. Add security headers
-        for header, value in SECURITY_HEADERS.items():
-            response.headers[header] = value
-
-        # 4. Add rate limit headers
-        if rate_info and "remaining_minute" in rate_info:
-            response.headers["X-RateLimit-Limit"] = str(rate_limiter.requests_per_minute)
-            response.headers["X-RateLimit-Remaining"] = str(rate_info["remaining_minute"])
-
-        # 5. Log request (A09 - Security Logging)
-        duration = time.time() - start_time
-        logger.info(
-            f"{request.method} {request.url.path} - "
-            f"{response.status_code} - {duration:.3f}s"
-        )
-
-        return response
+            await self.app(scope, receive, sent)
+        except Exception:
+            logger.exception("Request error: %s", scope["path"])
+            if status:  # the reply is on its way: nothing better can be said
+                raise
+            await JSONResponse({"error": "Internal Server Error"}, 500)(scope, receive, sent)
+        logger.info("%s %s - %s - %.3fs", scope["method"], scope["path"], status, time.perf_counter() - began)

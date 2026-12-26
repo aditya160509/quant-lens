@@ -56,12 +56,15 @@ def _ewm(x, span, least, out):
     for i in range(len(x)):
         c = x[i]
         if v == v:
-            old *= 1.0 - alpha
             if c == c:
                 n += 1
-                if v != c:
-                    v = (old * v + alpha * c) / (old + alpha)
-                old = 1.0
+                if old == 1.0:  # nothing missing since the last one: no need to divide
+                    v += alpha * (c - v)
+                else:
+                    old *= 1.0 - alpha
+                    v, old = (old * v + alpha * c) / (old + alpha), 1.0
+            else:
+                old *= 1.0 - alpha
         elif c == c:
             v, n = c, n + 1
         out[i] = v if n >= least else NAN
@@ -84,18 +87,29 @@ def _wilder(x, period, out):
             return
         s += x[i]
     v = out[seed] = s / period
+    share = 1.0 / period
     for i in range(seed + 1, t):
         if not np.isfinite(x[i]):
             return
-        v = out[i] = ((period - 1) * v + x[i]) / period
+        v += share * (x[i] - v)
+        out[i] = v
 
 
 @njit(cache=True, nogil=True)
 def _sma(x, w, begin, out):
-    """The simple mean of the last `w` at each day from `begin` on."""
+    """The simple mean of the last `w` at each day from `begin` on: a running sum that keeps what rounding drops (Neumaier)."""
     out[:] = NAN
-    for i in range(max(begin, w - 1), len(x)):
-        out[i] = _mean(x, i - w + 1, i + 1)
+    s, lost, n = 0.0, 0.0, 0
+    first = max(begin - w + 1, 0)
+    for i in range(first, len(x)):
+        for v, held in ((x[i], 1), (-x[i - w] if i - w >= first else 0.0, -1 if i - w >= first else 0)):
+            if held and v == v:
+                n += held
+                t = s + v
+                lost += (s - t) + v if abs(s) >= abs(v) else (v - t) + s
+                s = t
+        if n == w and i >= begin:
+            out[i] = (s + lost) / w
 
 
 @njit(cache=True, nogil=True)
@@ -333,7 +347,12 @@ def _one(o, h, l, c, v, u, live, p, out):
 
 
 @njit(cache=True, nogil=True)
-def _all(o, h, l, c, v, u, live, p, out):
+def _all(o, h, l, c, v, u, p, out):
+    live = np.zeros(len(c), np.bool_)
+    for j in range(c.shape[1]):
+        for i in range(len(c)):
+            hi, lo = h[i, j] == h[i, j], l[i, j] == l[i, j]
+            live[i] |= (hi and lo) or (i > 0 and c[i - 1, j] == c[i - 1, j] and (hi or lo))
     for j in range(c.shape[1]):
         _one(o[:, j], h[:, j], l[:, j], c[:, j], v[:, j], u[:, j], live, p, out[j])
 
@@ -341,7 +360,5 @@ def _all(o, h, l, c, v, u, live, p, out):
 def indicators(o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.ndarray, v: np.ndarray, u: np.ndarray, lengths: tuple[float, ...]) -> dict[str, np.ndarray]:
     """`lengths` are RSI, stochastic, its mean, ADX, ATR, bands, MACD fast, slow and signal, days a crossing is looked for, and the width of the bands."""
     out = np.full((c.shape[1], len(NAMES)), NAN)
-    before = np.vstack([np.full((1, c.shape[1]), NAN), c[:-1]])
-    ranged = (~np.isnan(h - l) | ~np.isnan(h - before) | ~np.isnan(l - before)).any(1)
-    _all(*(np.asfortranarray(x) for x in (o, h, l, c, v, u)), ranged, np.array(lengths, dtype=np.float64), out)
+    _all(*(np.asfortranarray(x) for x in (o, h, l, c, v, u)), np.array(lengths, dtype=np.float64), out)
     return dict(zip(NAMES, out.T, strict=True))

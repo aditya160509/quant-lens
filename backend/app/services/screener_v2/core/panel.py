@@ -4,10 +4,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import snapshots
-from .data_loader import AS_OF, load_factor_returns, normalize_symbol, parse_symbols
-from .estimators import finish_technical
-from .fundamentals import fundamental_ranks
+from .data_loader import AS_OF, last_observation_dates, load_factor_returns, normalize_symbol, parse_symbols
+from .estimators import finish_technical, raw_technical_features
+from .fundamentals import fundamental_ranks, raw_fundamental_features
 from .gics import add_industry_group
 from .stats import average_rank, rank_pct
 
@@ -30,8 +29,12 @@ def metric_panel(payload: dict | None, symbols: list[str] | None = None) -> pd.D
     payload = payload or {}
     symbols = symbols or parse_symbols(payload, default_limit=int(payload.get("default_limit") or 500))
     lookback = int(payload.get("lookback_days") or 756)
-    tech, fund, latest_price_date, feature_source = snapshots.raw_panel_inputs(symbols, lookback, payload)
-    tech = finish_technical(tech, [normalize_symbol(s) for s in symbols])
+    requested = [normalize_symbol(s) for s in symbols]
+    quoted = last_observation_dates([*requested, "SPY"])
+    latest_price_date = quoted.max()
+    cutoff = payload.get("as_of_date") or AS_OF.get() or (latest if pd.notna(latest := quoted.reindex(requested).max()) else pd.Timestamp.today().normalize())
+    tech = finish_technical(raw_technical_features(requested, lookback, payload), requested)
+    fund = raw_fundamental_features(symbols, payload.get("as_of_date"), pd.Timestamp(cutoff))
     dropped = tech.attrs.get("dropped_symbols", [])
     fund = fundamental_ranks(fund)
     if tech.empty:
@@ -42,8 +45,7 @@ def metric_panel(payload: dict | None, symbols: list[str] | None = None) -> pd.D
     if "ticker" in panel.columns and panel["ticker"].duplicated().any():
         dupes = panel.loc[panel["ticker"].duplicated(), "ticker"].astype(str).unique().tolist()[:10]
         raise ValueError(f"Duplicate ticker rows after metric panel merge: {dupes}")
-    attrs = {"as_of_date": payload.get("as_of_date") or AS_OF.get(), "dropped_symbols": dropped,
-             "dropped_symbol_count": len(dropped), "feature_source": feature_source}
+    attrs = {"as_of_date": payload.get("as_of_date") or AS_OF.get(), "dropped_symbols": dropped, "dropped_symbol_count": len(dropped)}
     if panel.empty:
         panel.attrs.update(attrs)
         return panel

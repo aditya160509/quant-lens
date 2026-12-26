@@ -57,6 +57,23 @@ class Grid:
                 return day + 1
         return 0
 
+    def last(self, at: np.ndarray, stop: int) -> np.ndarray:
+        """The last day before `stop` on which each name has a bar, -1 for none."""
+        first, last = self._spans
+        out = np.where(first[at] < stop, last[at], -1)
+        late = np.flatnonzero(out >= stop)
+        for reach in (30, stop):  # a month back finds nearly all
+            if len(late):
+                there = ~np.isnan(self.fields["Close"][at[late], max(stop - reach, 0) : stop])[:, ::-1]
+                seen = there.any(1)
+                out[late[seen]] = stop - 1 - there[seen].argmax(1)
+                late = late[~seen]
+        return out
+
+    def since(self, stop: int, days: int | None) -> int:
+        """The first day no more than `days` calendar days before the last one looked at."""
+        return 0 if not days or not stop else int(np.searchsorted(self.dates, self.dates[stop - 1] - np.timedelta64(int(days), "D")))
+
     def take(self, at: np.ndarray, begin: int, stop: int, fields: Sequence[str] = FIELDS) -> list[np.ndarray]:
         """Day-by-name tables of these fields, each name's days side by side in memory."""
         runs = len(at) and int(at[-1]) - int(at[0]) + 1 == len(at) and bool((np.diff(at) == 1).all())
