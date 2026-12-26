@@ -18,7 +18,7 @@ import pandas as pd
 from app.services.screener_v2.core import data_loader
 from app.services.shared import metrics as M
 
-from . import analyse, data, engine, formula, limits, paths, pycode, report
+from . import analyse, data, doctor, engine, formula, limits, paths, pycode, report
 from . import compile as C
 from .spec import FILLS, Settings, Strategy, engine_params
 
@@ -618,7 +618,7 @@ def report_on(spec: Strategy, settings: Settings, prep: Prepared, r: engine.Resu
     costs_off = not any(getattr(costs_used, k) for k in ("commission_bps", "commission_share", "commission_min", "slippage_bps", "slippage_range", "spread", "impact"))
     alerts = analyse.warnings(closed=len(closed), few=FEW_TRADES, carried=carried, costs_off=costs_off, cost_share=cost_share, same_close=costs_used.fill == FILLS["same_close"], dead=int(dead.sum()), picked=bool(settings.symbols),
                               gaps=int((np.isfinite(prep.sig_bars["close"]) & ~np.isfinite(p.close)).sum()), params=spec.params, thirds=thirds, unfilled=r.unfilled, holdout_from=prep.holdout_from,
-                              free_leverage=0.0 if costs_used.financing_bps else float(r.gross_exposure.mean()), findings=found["findings"], more=[*analyse.doubts(r, p, closed, dates), *analyse.fixed_prices(spec)])
+                              free_leverage=0.0 if costs_used.financing_bps else float(r.gross_exposure.mean()), findings=found["findings"], more=[*analyse.doubts(r, p, closed, dates), *analyse.fixed_prices(spec)], faults=doctor.faults(spec, settings, prep, r, closed, sig, time.perf_counter() - started))
     sign = lambda v: f"{'+' if v > 0 else ''}{v * 100:.0f}%"
     total = float(r.equity[-1] / cap - 1)
     headline = ", ".join(x for x in [

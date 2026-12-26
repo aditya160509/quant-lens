@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS versions (strategy_id TEXT, version INTEGER, spec TEX
 CREATE TABLE IF NOT EXISTS trials (strategy_id TEXT, run_hash TEXT, actor TEXT, kind TEXT, sharpe REAL, returns TEXT, created REAL, PRIMARY KEY (strategy_id, run_hash));
 CREATE TABLE IF NOT EXISTS runs (job_id TEXT PRIMARY KEY, strategy_id TEXT, version INTEGER, feature TEXT, run_hash TEXT, result_hash TEXT, summary TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS actor_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, actor TEXT, action TEXT, strategy_id TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS run_facts (job_id TEXT PRIMARY KEY, facts TEXT);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 """
 

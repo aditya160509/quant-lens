@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { FolderKanban, ChartCandlestick, Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
+import { FolderKanban, ListTree, ChartCandlestick, Database, FileText, Link2, Radio, ChartLine, PencilRuler, ShieldCheck, SlidersHorizontal } from "@/kit/icons";
 import { STUDIO_BASE } from "./base";
 import { StudioContext, StrategiesPicker, StrategyPicker } from "./RunHeader";
 import {  pct } from "@/modules/research/format";
@@ -28,6 +28,7 @@ const PAGES: Page[] = [
   { id: "backtest", label: "Backtest", icon: ChartLine, question: "", features: ["st01"] },
   { id: "optimise", label: "Optimise", icon: SlidersHorizontal, question: "", features: ["st02"] },
   { id: "validate", label: "Validate", icon: ShieldCheck, question: "", features: ["st03"] },
+  { id: "runs", label: "Runs", icon: ListTree, question: "", features: [], slug: "runs" },
   { id: "projects", label: "Projects", icon: FolderKanban, question: "", features: [], slug: "projects" },
   { id: "live", label: "Live", icon: Radio, question: "", features: ["st05"] },
   { id: "data", label: "Data", icon: Database, question: "", features: [], slug: "data", divider: true },
@@ -116,6 +117,7 @@ const ChartPage = dynamic<{ features: FeatureSpec[] }>(() => import("@/modules/c
 const BuildPage = dynamic<{ features: FeatureSpec[]; id?: string }>(() => import("./build/BuildPage"), { ssr: false });
 const ReportPage = dynamic<{ features: FeatureSpec[]; id?: string }>(() => import("./report/ReportPage"), { ssr: false });
 const SharePage = dynamic<{ features: FeatureSpec[]; id?: string }>(() => import("./share/SharePage"), { ssr: false });
+const RunsPage = dynamic<{ features: FeatureSpec[] }>(() => import("./runs/RunsPage"), { ssr: false });
 const ProjectsPage = dynamic<{ features: FeatureSpec[] }>(() => import("./projects/ProjectsPage"), { ssr: false });
 const DataPage = dynamic<{ features: FeatureSpec[] }>(() => import("./data/DataPage"), { ssr: false });
 const HomePage = dynamic<{ features: FeatureSpec[]; runs: RunRecord[] }>(() => import("./home/StudioHome"), { ssr: false });
@@ -371,8 +373,8 @@ export const STUDIO_LAB: LabConfig = {
   takeaway: (_feature, key, view, result) => lead(view ?? key, result),
   runLabel: (f) => ({ st02: "Run sweep", st03: "Run validation", st05: "Get signals" } as Record<string, string>)[f] ?? "Run backtest",
   defaultUniverse: "Top names by liquidity",
-  specials: { projects: ProjectsPage, chart: ChartPage, build: BuildPage, data: DataPage, report: ReportPage, share: SharePage },
-  ownPanels: ["build", "chart", "projects"],
+  specials: { runs: RunsPage, projects: ProjectsPage, chart: ChartPage, build: BuildPage, data: DataPage, report: ReportPage, share: SharePage },
+  ownPanels: ["build", "chart", "projects", "runs"],
   fullWidth: ["home", "data", "report", "share"],
   overview: { home: HomePage, intro: "", stages: [] },
 };

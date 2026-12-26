@@ -57,6 +57,7 @@ from app.services.studio_v3.core import (
     home as home_rules,
 )
 from app.services.studio_v3.core import library as lib
+from app.services.studio_v3.core import runs as runs_table
 from app.services.studio_v3.core.spec import Settings, Strategy
 from app.services.studio_v3.core.tree import Tree
 from app.services.studio_v3.core.tree import to_python as tree_code
@@ -1382,13 +1383,13 @@ def put_filters(request: FiltersRequest, x_studio_actor: str | None = Header(Non
 
 
 @router.get("/build/prefs/{name}")
-def get_build_prefs(name: Literal["layouts", "runconfigs", "inspections", "settings", "profiles", "artefacts", "chart", "report"]) -> dict[str, Any]:
+def get_build_prefs(name: Literal["layouts", "runconfigs", "inspections", "settings", "profiles", "artefacts", "chart", "report", "runs"]) -> dict[str, Any]:
     """Build's saved layouts and run configurations, kept on the server so they follow the user across browsers."""
     return {"value": store.kv_get(f"build:prefs:{name}")}
 
 
 @router.put("/build/prefs/{name}")
-def put_build_prefs(name: Literal["layouts", "runconfigs", "inspections", "settings", "profiles", "artefacts", "chart", "report"], request: dict[str, Any], x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+def put_build_prefs(name: Literal["layouts", "runconfigs", "inspections", "settings", "profiles", "artefacts", "chart", "report", "runs"], request: dict[str, Any], x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
     _human_only(x_studio_actor, "Saving Build preferences")
     if len(json.dumps(request)) > 200_000:
         raise HTTPException(413, "Preferences are limited to 200 KB")
@@ -1516,7 +1517,7 @@ def _finish(job_id: str | None, feature_id: str, payload: dict[str, Any], result
         meta["ledger"] = store.ledger(sid, detail=False)
     else:
         meta["ledger"] = {"raw": 1, "effective": 1.0, "by_actor": {}, "unsaved": True}
-    meta["actor"] = actor
+    meta["actor"], meta["made_with"] = actor, runs_table.made_with()
     if feature_id in ("st01", "st03") and meta.get("period"):
         m = meta["metrics"]
         days = len(pd.bdate_range(*meta["period"]))
@@ -1900,9 +1901,10 @@ def reproduce(job_id: str) -> dict[str, Any]:
     fresh = run_feature(run["feature_id"], payload)
     fresh.pop("_trial", None)
     fresh.pop("_trials", None)
-    a, b = stored["meta"], fresh["meta"]
+    a, b, now = stored["meta"], fresh["meta"], runs_table.made_with()
+    moved = [{"what": k, "then": v, "now": now[k]} for k, v in {**{x: a[y] for x, y in (("engine", "engine_version"), ("data", "data_version")) if a.get(y)}, **(a.get("made_with") or {})}.items() if now.get(k) not in (None, v)]
     return {"job_id": job_id, "feature_id": run["feature_id"], "run_hash": a["run_hash"], "result_hash": a["result_hash"], "reproduced_hash": b["result_hash"],
-            "match": a["result_hash"] == b["result_hash"], "data_version": data.data_version(), "at": time.time(),
+            "match": a["result_hash"] == b["result_hash"], "moved": moved, "data_version": data.data_version(), "at": time.time(),
             "grade": (b.get("grade") or {}).get("grade"), "headline": b.get("headline")}
 
 

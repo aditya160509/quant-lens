@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Search, X } from "@/kit/icons";
 import type { FeatureSpec } from "@/modules/research/types";
+import { Segmented } from "@/workspace/ui";
 import { studio } from "../api";
+import { Tables } from "./Tables";
 
 type Row = { symbol: string; first: string | null; last: string | null; bars: number; gaps: number; missing: number; bad: number; dups: number; jumps: number; stale: number; strip: number[] };
 type Listing = { symbols: Row[]; total: number; start: string | null; end: string | null };
@@ -15,6 +17,11 @@ const FLAGS: [keyof Row, string][] = [["gaps", "Gaps"], ["bad", "Bad price"], ["
 
 /** Data browser: coverage strip and quality flags per symbol in the market file. */
 export default function DataPage(_: { features: FeatureSpec[] }) {
+  const [part, setPart] = useState<"names" | "tables">(() => (typeof location !== "undefined" && location.search.includes("table=") ? "tables" : "names")), [start] = useState(() => (typeof location === "undefined" ? "" : new URLSearchParams(location.search).get("table") ?? "")), tabs = <Segmented<"names" | "tables"> label="Part" value={part} onChange={setPart} options={[{ value: "names", label: "Names" }, { value: "tables", label: "Tables" }]} />;
+  return part === "tables" ? <div className="dbr dbr-full"><header className="dbr-hd"><h1>Data</h1>{tabs}</header><Tables start={start} /></div> : <Names tabs={tabs} />;
+}
+
+function Names({ tabs }: { tabs: React.ReactNode }) {
   const [q, setQ] = useState("");
   const [flagged, setFlagged] = useState(false);
   const [page, setPage] = useState(0);
@@ -25,7 +32,7 @@ export default function DataPage(_: { features: FeatureSpec[] }) {
   return (
     <div className="dbr">
       <header className="dbr-hd">
-        <h1>Data</h1>
+        <h1>Data</h1>{tabs}
         <label className="sh-q"><Search size={13} aria-hidden /><input aria-label="Search symbols" placeholder="Search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} /></label>
         <label><input type="checkbox" checked={flagged} onChange={(e) => { setFlagged(e.target.checked); setPage(0); }} />Flagged only</label>
         <span className="dbr-n">{d ? `${d.total.toLocaleString()} symbols${d.start ? `, ${d.start} to ${d.end}` : ""}` : ""}</span>

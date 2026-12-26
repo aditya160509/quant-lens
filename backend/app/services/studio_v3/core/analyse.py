@@ -355,7 +355,7 @@ def fixed_prices(spec) -> list[tuple[str, str, str]]:
 
 
 def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cost_share: float | None, same_close: bool, dead: int, picked: bool, gaps: int, params: dict, thirds: list, unfilled: int,
-             holdout_from: str | None, free_leverage: float, findings: list[dict], more: list[tuple[str, str, str]] = ()) -> list[dict]:
+             holdout_from: str | None, free_leverage: float, findings: list[dict], more: list[tuple[str, str, str]] = (), faults: list[dict] = ()) -> list[dict]:
     """Reasons to doubt this run, worst first. Each is a fact about the run, not a judgement of the idea."""
     out: list[dict] = []
 
@@ -374,6 +374,7 @@ def warnings(*, closed: int, few: int, carried: list[dict], costs_off: bool, cos
         add("high", f"One trade made {best['share']:.0%} of the profit", "Above 20%, the result rests on a single event.")
     for level, title, detail in more:
         add(level, title, detail)
+    out += faults
     if costs_off:
         add("high", "Costs are off", "No commission or slippage was charged.")
     elif cost_share is not None and cost_share > 0.5:

@@ -14,19 +14,21 @@ from threading import Lock, Thread
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.services.charts import keep
+from app.services.charts import alerts, keep
 
 from . import compile as compiler
-from . import store, strategy_tests
+from . import data, store, strategy_tests
 from .spec import Strategy
 
-STEPS = {"check": "Check the code", "tests": "Tests", "backtest": "Backtest", "optimise": "Optimise", "validate": "Validate"}
+STEPS = {"check": "Check the code", "tests": "Tests", "backtest": "Backtest", "optimise": "Optimise", "validate": "Validate", "golden": "Kept numbers", "approve": "Your approval", "flow": "Another workflow"}
 JOB = {"backtest": "st01", "optimise": "st02", "validate": "st03"}
 SIGNS: dict[str, Callable[[float, float], bool]] = {"above": lambda a, b: a > b, "below": lambda a, b: a < b}
 GRADES = "FDCBA"  # a condition reads them as 0 to 4
 PATIENCE = 3600
 _now: dict[str, dict[str, Any]] = {}  # the run in progress of each workflow
 _lock = Lock()
+_said: dict[str, bool] = {}  # a person's yes or no to a workflow that waits
+DEEP = 5  # workflows inside workflows
 
 
 def readings(meta: dict[str, Any]) -> dict[str, float]:
@@ -39,8 +41,61 @@ def readings(meta: dict[str, Any]) -> dict[str, float]:
     return out
 
 
-def _step(step: dict[str, Any], flow: dict[str, Any], start: Callable, look: Callable, stopped: Callable[[], bool]) -> dict[str, Any]:
-    do, saved = step["do"], store.get(flow["strategy"])
+def _wait(kid: str, stopped: Callable[[], bool]) -> dict[str, Any]:
+    _said.pop(kid, None)
+    while not stopped():
+        if kid in _said:
+            yes = _said.pop(kid)
+            return {"ok": yes, "said": "Approved" if yes else "Turned down", "values": {}}
+        time.sleep(0.4)
+    return {"ok": False, "said": "Stopped", "values": {}}
+
+
+def answer(kid: str, yes: bool) -> dict[str, Any]:
+    run = _now.get(kid)
+    if run is None or not any(s["status"] == "running" and s["do"] == "approve" for s in run["steps"]):
+        raise ValueError("This workflow is not waiting for an answer")
+    _said[kid] = yes
+    return {"id": kid, "yes": yes}
+
+
+def _golden(flow: dict[str, Any], start: Callable, look: Callable, stopped: Callable[[], bool]) -> dict[str, Any]:
+    """The run whose numbers were kept, made again with the strategy as it is now."""
+    kept = store.kv_get(f"golden:{flow['strategy']}")
+    if not kept:
+        return {"ok": False, "said": "No numbers are kept yet. Keep those of a run on the Runs page", "values": {}}
+    got = _job("backtest", {**kept["payload"], "strategy_id": flow["strategy"], "spec": None, "version": None}, start, look, stopped)
+    if not got["ok"]:
+        return got
+    off = [f"{k.replace('_', ' ')} {got['values'].get(k, math.nan):.4g}, kept {v:.4g}" for k, v in kept["numbers"].items() if not abs(got["values"].get(k, math.nan) - v) <= kept["within"] * max(abs(v), 1e-9)]
+    return got | {"ok": not off, "said": "; ".join(off) if off else f"All {len(kept['numbers'])} within {kept['within']:.1%}"}
+
+
+def keep_numbers(sid: str, meta: dict[str, Any], within: float) -> dict[str, Any]:
+    """The numbers of a run that later versions of its strategy must stay near."""
+    all_ = readings(meta)
+    kept = {"numbers": {k: all_[k] for k in ("total_return", "sharpe", "max_drawdown", "trades", "win_rate") if k in all_}, "within": max(0.0, min(within, 1.0)), "at": time.time(), "job": (meta.get("run") or {}).get("id"),
+            "payload": {k: v for k, v in ((meta.get("run") or {}).get("payload") or {}).items() if k not in ("spec", "version", "_actor", "show_holdout", "strategy_id")}}
+    store.kv_set(f"golden:{sid}", kept)
+    return kept
+
+
+def _step(step: dict[str, Any], flow: dict[str, Any], start: Callable, look: Callable, stopped: Callable[[], bool], kid: str = "", deep: int = 0) -> dict[str, Any]:
+    do = step["do"]
+    if do == "approve":
+        return _wait(kid, stopped)
+    if do == "golden":
+        return _golden(flow, start, look, stopped)
+    if do == "flow":
+        inner = keep.one(step.get("flow") or "")
+        if deep >= DEEP:
+            return {"ok": False, "said": "Too many workflows inside one another", "values": {}}
+        for s in inner["doc"]["steps"]:
+            got = _step(s, inner["doc"], start, look, stopped, kid, deep + 1)
+            if not got["ok"] or (missed := _missed(s, got)):
+                return {"ok": False, "said": f"{inner['name']}, {STEPS[s['do']].lower()}: {got['said'] if not got['ok'] else missed[0]['what'].replace('_', ' ') + ' missed its condition'}", "values": {}}
+        return {"ok": True, "said": f"{inner['name']} passed", "values": {}}
+    saved = store.get(flow["strategy"])
     spec = Strategy(**saved["spec"])
     if do == "check":
         got = compiler.compile_spec(spec)
@@ -51,7 +106,15 @@ def _step(step: dict[str, Any], flow: dict[str, Any], start: Callable, look: Cal
         rows = got["tests"]
         lost = [r for r in rows if r.get("status") not in ("passed", "skipped")]
         return {"ok": not lost, "said": f"{len(rows) - len(lost)} of {len(rows)} passed" if rows else "It has no tests", "values": {"passed": len(rows) - len(lost), "failed": len(lost)}}
-    job = start(JOB[do], {**(flow.get("settings") or {}), **(step.get("settings") or {}), "strategy_id": flow["strategy"], "spec": None})
+    return _job(do, {**(flow.get("settings") or {}), **(step.get("settings") or {}), "strategy_id": flow["strategy"], "spec": None}, start, look, stopped)
+
+
+def _missed(step: dict[str, Any], got: dict[str, Any]) -> list[dict[str, Any]]:
+    return [g for g in step.get("gates") or [] if got["ok"] and not SIGNS[g["when"]](got["values"].get(g["what"], math.nan), float(g["value"]))]
+
+
+def _job(do: str, payload: dict[str, Any], start: Callable, look: Callable, stopped: Callable[[], bool]) -> dict[str, Any]:
+    job = start(JOB[do], payload)
     until = time.time() + PATIENCE
     while time.time() < until and not stopped():
         j = look(job)
@@ -72,10 +135,10 @@ def _through(kid: str, why: str, start: Callable, look: Callable) -> None:
             break
         step["status"], t0 = "running", time.time()
         try:
-            got = _step(step, flow, start, look, lambda: bool(run.get("stop")))
+            got = _step(step, flow, start, look, lambda: bool(run.get("stop")), kid)
         except Exception as e:  # noqa: BLE001 a step that breaks stops the workflow and says why
             got = {"ok": False, "said": str(getattr(e, "detail", None) or e).strip("'\"")[:400], "values": {}}
-        missed = [g for g in step.get("gates") or [] if got["ok"] and not SIGNS[g["when"]](got["values"].get(g["what"], math.nan), float(g["value"]))]
+        missed = _missed(step, got)
         step |= got | {"status": "stopped" if missed else "passed" if got["ok"] else "failed", "seconds": round(time.time() - t0, 1), "missed": missed}
         if step["status"] != "passed":
             for later in run["steps"][i + 1:]:
@@ -84,7 +147,7 @@ def _through(kid: str, why: str, start: Callable, look: Callable) -> None:
     run["status"] = "passed" if all(s["status"] == "passed" for s in run["steps"]) else next((s["status"] for s in run["steps"] if s["status"] in ("failed", "stopped")), "stopped")
     run["ended"] = time.time()
     k = keep.one(kid)  # read again: it may have been changed while it ran
-    keep.save("workflow", k["name"], k["doc"] | {"history": [{x: run[x] for x in ("at", "ended", "why", "version", "status", "steps")}, *k["doc"].get("history", [])][:40]}, kid)
+    keep.save("workflow", k["name"], k["doc"] | {"history": [{x: run[x] for x in ("at", "ended", "why", "version", "data", "status", "steps")}, *k["doc"].get("history", [])][:40]}, kid)
     _now.pop(kid, None)
 
 
@@ -92,6 +155,8 @@ def go(kid: str, why: str, start: Callable, look: Callable) -> dict[str, Any]:
     flow = keep.one(kid)["doc"]
     if not flow.get("steps"):
         raise ValueError("This workflow has no steps")
+    if any(s.get("do") == "flow" and s.get("flow") == kid for s in flow["steps"]):
+        raise ValueError("A workflow cannot run itself")
     for s in flow["steps"]:
         if s.get("do") not in STEPS or any(g.get("when") not in SIGNS for g in s.get("gates") or []):
             raise ValueError("A step or condition here is not one that can be run")
@@ -99,7 +164,7 @@ def go(kid: str, why: str, start: Callable, look: Callable) -> dict[str, Any]:
     with _lock:
         if kid in _now:
             raise ValueError("This workflow is running already")
-        _now[kid] = {"at": time.time(), "why": why, "version": version, "status": "running", "steps": [{x: s.get(x) for x in ("do", "gates", "settings")} | {"status": "waiting"} for s in flow["steps"]]}
+        _now[kid] = {"at": time.time(), "why": why, "version": version, "data": data.data_version(), "status": "running", "steps": [{x: s.get(x) for x in ("do", "gates", "settings", "flow")} | {"status": "waiting"} for s in flow["steps"]]}
     Thread(target=_through, args=(kid, why, start, look), daemon=True).start()
     return _now[kid]
 
@@ -120,6 +185,16 @@ def due(flow: dict[str, Any], now: datetime, version: int) -> str | None:
         return None
     if on.get("kind") == "save":
         return "saved" if version > max(int(last.get("version") or 0), int(on.get("from") or 0)) else None
+    if on.get("kind") == "data":  # new prices came in since the last run, or since it was set up
+        return "data" if data.data_version() != (last.get("data") or on.get("data")) else None
+    if on.get("kind") == "alert":
+        return "alert" if any(a["id"] == on.get("alert") and a["at"] > max(float(last.get("at") or 0), float(on.get("since") or 0)) for a in alerts.log()) else None
+    if on.get("kind") == "after":
+        try:
+            other = (keep.one(on.get("flow") or "")["doc"].get("history") or [{}])[0]
+        except KeyError:
+            return None
+        return "after" if other.get("status") == "passed" and other["ended"] > max(float(last.get("at") or 0), float(on.get("since") or 0)) else None
     if on.get("kind") == "day":
         there = now.astimezone(ZoneInfo(on.get("zone") or "America/New_York"))
         before = datetime.fromtimestamp(last["at"], there.tzinfo).date() if last.get("at") else None
@@ -134,7 +209,11 @@ def keep_time(start: Callable, look: Callable) -> None:
             time.sleep(30)
             try:
                 for k in keep.listing("workflow", whole=True):
-                    if k["id"] in _now or (k["doc"].get("trigger") or {}).get("kind") not in ("save", "day"):
+                    if k["id"] in _now or (k["doc"].get("trigger") or {}).get("kind") not in ("save", "day", "data", "alert", "after"):
+                        continue
+                    on = k["doc"]["trigger"]
+                    if on["kind"] == "data" and not on.get("data") and not k["doc"].get("history"):  # from the prices held when it was set up
+                        keep.save("workflow", k["name"], k["doc"] | {"trigger": on | {"data": data.data_version()}}, k["id"])
                         continue
                     if why := due(k["doc"], datetime.now(ZoneInfo("UTC")), store.get(k["doc"]["strategy"])["version"]):
                         go(k["id"], why, start, look)
@@ -199,7 +278,7 @@ def files_of(kid: str) -> tuple[dict[str, str], dict[str, str]]:
             else:
                 plain = {a: b for a, b in body.items() if a not in ("history", "strategy")} | ({"strategy": folder_of.get(body.get("strategy"), "")} if kind == "workflows" else {})
                 out[f"{kind}/{file}.json"] = json.dumps(plain, indent=2, sort_keys=True) + "\n"
-    out["project.json"] = json.dumps({"name": k["name"], "kind": "studio project", "version": 2, "names": called, "ids": ids}, indent=2, sort_keys=True) + "\n"
+    out["project.json"] = json.dumps({"name": k["name"], "kind": "studio project", "version": 2, "names": called, "ids": ids, **{x: doc[x] for x in ("ideas", "log") if doc.get(x)}}, indent=2, sort_keys=True) + "\n"
     return out, ids
 
 
@@ -219,7 +298,7 @@ def bring(files: dict[str, str], actor: str = "human", onto: str | None = None, 
         raise ValueError("There is no project.json in these files")
     head = json.loads(files["project.json"])
     called, theirs, known = head.get("names") or {}, head.get("ids") or {}, known or {}
-    doc: dict[str, Any] = {"strategies": [], "scripts": [], "layouts": [], "workflows": [], "notes": files.get("NOTES.md", "")}
+    doc: dict[str, Any] = {"strategies": [], "scripts": [], "layouts": [], "workflows": [], "notes": files.get("NOTES.md", ""), **{x: head[x] for x in ("ideas", "log") if isinstance(head.get(x), list)}}
     here: dict[str, str] = {}
     made: dict[str, str] = {}
 
