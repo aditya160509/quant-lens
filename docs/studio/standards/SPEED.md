@@ -123,3 +123,5 @@ The whole app, four shared cores, 2026-12-26. Every page, study and read endpoin
 | Script for a 3D surface | 4.6 MB | 1.6 MB | Plotly's 3D build |
 | Every page | Hidden until its script ran, then 280 ms of fade, and rebuilt on each change of page | Shown at once and kept | The wrapper is gone |
 | Mac: two calculations at once | The backend stopped | Both finish | Compiled loops that use every core take turns (`shared/cores.py`) |
+| Screener Composite over 500 names, nothing kept yet, two cores each | 125.6 s | 40.0 s | From the lines above |
+| Screener Valuation, 100 names, the same way | 11.4 s | 6.6 s | From the lines above |
