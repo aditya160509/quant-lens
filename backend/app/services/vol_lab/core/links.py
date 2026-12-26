@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 from numba import njit, prange
 
+from app.services.shared.cores import every_core
+
 from .models import fading, mean_of
 from .subject import Subject
 
@@ -22,7 +24,7 @@ def together(who: list[Subject], days: int | None = None) -> tuple[pd.DatetimeIn
     return pd.DatetimeIndex(r.index), r.to_numpy()
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def average(r, n):
     """The average correlation of all pairs over the last n days, by day, from the variance of the equal-weighted sum of standardised returns. Names without all n days are left out."""
     t, m = r.shape
@@ -163,7 +165,7 @@ def _shares(b, sigma, k, p, h):
     return top
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _again(b, e, x0, n, p, h, draws, seed):
     """The same figures from histories made with the fitted model and its own surprises in another order."""
     k = e.shape[1]

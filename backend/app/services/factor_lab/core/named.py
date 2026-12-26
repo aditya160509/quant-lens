@@ -8,7 +8,7 @@ from dataclasses import asdict
 import numpy as np
 import pandas as pd
 
-from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
+from app.services.shared.prices import BACKEND_DATA
 
 from . import risk_model as R
 

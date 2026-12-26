@@ -13,6 +13,8 @@ from typing import Any
 
 import pandas as pd
 
+from app.services.shared.prices import written
+
 from .core import data_loader as dl
 
 # Exchange suffix (after normalisation "XYZ.L" -> "XYZ_L") -> (country, region).
@@ -54,16 +56,18 @@ def _stats(source: str, mtime: float, recent_days: int = 63) -> pd.DataFrame:
 
     import polars as pl
 
+    names = [raw for spelled in written(source).values() for raw in spelled]
     lf = pl.scan_parquet(source).select(["Ticker", "Date", "Close", "Volume"]).drop_nulls(["Ticker", "Date", "Close"])
-    agg = (
-        lf.sort(["Ticker", "Date"]).group_by("Ticker").agg(
-            pl.col("Close").last().alias("last_close"),
-            (pl.col("Close") * pl.col("Volume").fill_null(0)).tail(recent_days).mean().alias("adv"),
-            pl.col("Date").first().alias("first_date"),
-            pl.col("Date").last().alias("last_date"),
+    when = pl.col("Date")
+    agg = pl.concat([  # a few hundred names at a time, so the whole file is never in memory
+        lf.filter(pl.col("Ticker").is_in(names[i:i + 250])).group_by("Ticker").agg(
+            pl.col("Close").sort_by(when).last().alias("last_close"),
+            (pl.col("Close") * pl.col("Volume").fill_null(0)).sort_by(when).tail(recent_days).mean().alias("adv"),
+            when.min().alias("first_date"),
+            when.max().alias("last_date"),
             pl.len().alias("n"),
-        ).collect().to_pandas()
-    )
+        ).collect() for i in range(0, len(names), 250)
+    ]).to_pandas()
     agg["ticker"] = agg["Ticker"].map(dl.normalize_symbol)
     agg = agg[agg["ticker"] != ""].drop(columns="Ticker")
     return agg.groupby("ticker").agg(last_close=("last_close", "last"), adv=("adv", "max"), first_date=("first_date", "min"), last_date=("last_date", "max"), n=("n", "sum"))
@@ -72,7 +76,7 @@ def _stats(source: str, mtime: float, recent_days: int = 63) -> pd.DataFrame:
 def ticker_table() -> pd.DataFrame:
     """One row per ticker with country, region, asset_type and the price/liquidity/age statistics."""
 
-    source = dl._market_source()
+    source = dl.MARKET_UNIVERSE
     stats = _stats(str(source), source.stat().st_mtime if source.exists() else 0.0)
     sectors = dl.static_sectors()
     has_sector = set(sectors.index)

@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from app.services.portfolio_v2.core import importer
-from app.services.portfolio_v2.core.data_loader import BACKEND_DATA, normalize_symbol
+from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 
 DB_PATH = BACKEND_DATA / "factor_lab" / "ideas.sqlite"
 _LOCK = threading.Lock()

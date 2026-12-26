@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from numba import njit, prange
+from numba import prange
+
+from app.services.shared.cores import every_core
 
 from .market import Market
 
@@ -21,7 +23,7 @@ def between(m: Market, at: np.ndarray, far: int, near: int = 0) -> np.ndarray:
 MEAN, SD, BETA, OWN, DOWN, COSKEW, SKEW, TOP5, COUNT = range(9)
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _window(r, m, at, days, least):
     """Figures of each name's last `days` returns against the market's: mean, swing, beta, swing left after the market, beta on the market's bad days, coskewness, skewness, average of the five best days, days counted."""
     p, n = len(at), r.shape[1]
@@ -81,7 +83,7 @@ def _window(r, m, at, days, least):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _peak(level, at, days):
     p, n = len(at), level.shape[1]
     out = np.full((p, n), np.nan)
@@ -97,7 +99,7 @@ def _peak(level, at, days):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _left_over(r, m, at, days, far, near):
     """Average return left after the market from `far` to `near` days ago, over its own swing. The market's part is fitted on the last `days`."""
     p, n = len(at), r.shape[1]
@@ -132,7 +134,7 @@ def _left_over(r, m, at, days, far, near):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _mean_of(x, at, days, least):
     p, n = len(at), x.shape[1]
     out = np.full((p, n), np.nan)
@@ -148,7 +150,7 @@ def _mean_of(x, at, days, least):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _spread(high, low, close):
     """The bid and ask spread that high and low prices of two days imply (Corwin and Schultz 2012), below zero taken as none."""
     t, n = high.shape

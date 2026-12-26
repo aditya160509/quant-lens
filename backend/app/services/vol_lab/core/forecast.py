@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 from numba import njit, prange
 
+from app.services.shared.cores import every_core
+
 from . import dates, files
 from .panel import Panel, panel, version
 
@@ -28,10 +30,9 @@ SAID = {1: "Next day", 5: "Next week", 21: "Next month", 63: "Next 3 months", 12
 K = 9
 INPUTS = ("Always", "Last day", "Last week", "Last month", "Its own past", "Market this week", "Market today", "Falls this week", "Last half year")
 FIRST = 500  # days before the first forecast
-OLDEST = 60  # days a name needs before it has a level of its own
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _features(v, r, report):
     """The inputs that belong to one name, on the days it traded; the last axis is the input. Also how many usual days a day of results adds, as far as was known, and the variance without that."""
     t, n = v.shape
@@ -81,7 +82,7 @@ def _features(v, r, report):
     return x, adds, plain
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _market(x):
     """How loud names are against their own past on average, by day, put beside each name."""
     t, n, _ = x.shape
@@ -100,7 +101,7 @@ def _market(x):
                     x[i, j, 6] = b / c
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def ahead(v, h):
     """Average variance over the name's next h trading days, and on which row the last of them is."""
     t, n = v.shape
@@ -122,7 +123,7 @@ def ahead(v, h):
     return y, done
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _sums(x, y):
     """The day's part of the normal equations."""
     t, n, k = x.shape
@@ -162,7 +163,7 @@ def _solve(a, b, lag, first):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _say(x, beta):
     t, n, k = x.shape
     out = np.full((n, t), np.nan, np.float32).T
@@ -178,7 +179,7 @@ def _say(x, beta):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _ratio(f, y):
     """By day, the average of outcome over forecast. Very large ones are counted as 20."""
     t, n = f.shape
@@ -206,7 +207,7 @@ def level_up(f: np.ndarray, y: np.ndarray, lag: int, days: int = 750) -> np.ndar
     return np.where(n >= 60, (a[hi] - a[lo]) / np.maximum(n, 1), 1.15)
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def due_in(want, traded, h):
     """How many results are due in each name's next h trading days, counting rows."""
     t, n = traded.shape

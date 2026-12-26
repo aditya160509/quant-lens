@@ -16,138 +16,33 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-try:
-    import polars as pl
-except Exception:  # pragma: no cover  # noqa: BLE001
-    pl = None
+import polars as pl
 
+from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, normalize_symbol, only
 
-ROOT = Path(__file__).resolve().parents[5]
-BACKEND_DATA = ROOT / "backend" / "data"
-FACTORS_DATA = ROOT / "factors" / "data"
-MARKET_UNIVERSE = BACKEND_DATA / "market_universe.parquet"
-RESEARCH_MARKET_UNIVERSE = ROOT / "research_exports" / "final_submission_package" / "SUBMISSION_MAIN" / "data_sources" / "parquet" / "market_universe.parquet"
-MASTER_FUNDAMENTALS = BACKEND_DATA / "fundamentals" / "master_fundamentals.parquet"
 FF5_DAILY = BACKEND_DATA / "factors_us" / "ff5_daily.csv"
 MOM_DAILY = BACKEND_DATA / "factors_us" / "momentum_daily.csv"
 CATEGORY7_MACRO = FACTORS_DATA / "processed" / "category7_macro_regime.parquet"
 PARQUET_CACHE = BACKEND_DATA / "parquet_cache"
 
 
-def normalize_symbol(symbol: Any) -> str:
-    return str(symbol).strip().upper().replace(".", "_").replace("-", "_")
-
-
-def _read_parquet(path: Path, columns: list[str] | None = None) -> pd.DataFrame:
-    if not path.exists():
-        return pd.DataFrame(columns=columns or [])
-    if pl is not None and columns:
-        try:
-            # Strings as categoricals and floats as float32 before pandas sees them: the full market
-            # file otherwise peaks near 3 GB while loading (millions of Python ticker strings).
-            lf = pl.scan_parquet(str(path)).select(columns)
-            lf = lf.with_columns(pl.col(pl.Utf8).cast(pl.Categorical), pl.col(pl.Float64).cast(pl.Float32))
-            return lf.collect().to_pandas()
-        except Exception:  # noqa: BLE001, S110
-            pass
-    try:
-        return pd.read_parquet(path, columns=columns, engine="pyarrow")
-    except Exception:  # noqa: BLE001
-        return pd.read_parquet(path, engine="pyarrow")
-
-
-def _standardize_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty:
-        return pd.DataFrame(columns=["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"])
-    out = df.rename(columns={c: str(c).strip().title() for c in df.columns})
-    if "Datetime" in out.columns and "Date" not in out.columns:
-        out = out.rename(columns={"Datetime": "Date"})
-    if "Ticker" not in out.columns:
-        return pd.DataFrame(columns=["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"])
-    if "Close" not in out.columns and "Adj Close" in out.columns:
-        out["Close"] = out["Adj Close"]
-    for col in ["Open", "High", "Low", "Close", "Volume"]:
-        if col not in out.columns:
-            out[col] = np.nan
-        # float32 halves the resident market file; 7 significant digits is ample for prices and volume.
-        out[col] = pd.to_numeric(out[col], errors="coerce", downcast="float").astype("float32")
-    out["Date"] = pd.to_datetime(out["Date"], errors="coerce").dt.tz_localize(None)
-    tick = out["Ticker"].astype("category")
-    out["Ticker"] = tick.cat.rename_categories([normalize_symbol(c) for c in tick.cat.categories]) if tick.cat.categories.map(normalize_symbol).is_unique else tick.map(normalize_symbol)
-    clean = out.dropna(subset=["Ticker", "Date", "Close"])[["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]].sort_values(["Ticker", "Date"])
-    clean["Ticker"] = clean["Ticker"].astype("category")
-    return clean
-
-
-def _market_source() -> Path:
-    return MARKET_UNIVERSE if MARKET_UNIVERSE.exists() else RESEARCH_MARKET_UNIVERSE
-
-
-def load_market_ohlcv() -> pd.DataFrame:
-    """Whole market file. Not cached and not used on job paths: prefer ``ohlcv_for_symbols``."""
-
-    source = _market_source()
-    cols = ["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]
-    if pl is not None and source.exists():
-        try:
-            lf = pl.scan_parquet(str(source)).select(cols).drop_nulls(["Ticker", "Date", "Close"])
-            tickers = lf.select(pl.col("Ticker").unique()).collect()["Ticker"].to_list()
-            mapping = {t: normalize_symbol(t) for t in tickers}
-            out = (
-                lf.with_columns(pl.col("Ticker").replace_strict(mapping), pl.col(["Open", "High", "Low", "Close", "Volume"]).cast(pl.Float32))
-                .filter(pl.col("Ticker") != "")
-                .sort(["Ticker", "Date"])
-                .with_columns(pl.col("Ticker").cast(pl.Categorical))
-                .collect(engine="streaming")
-                .to_pandas()
-            )
-            out["Ticker"] = out["Ticker"].astype("category")
-            return out
-        except Exception:  # noqa: BLE001, S110
-            pass
-    return _standardize_ohlcv(_read_parquet(source, cols))
-
-
 @lru_cache(maxsize=1)
-def _market_summary() -> tuple[tuple[str, ...], int]:
-    """Small per-symbol close counts (symbols by coverage, total rows) without loading prices."""
+def _market_summary(stamp: int) -> tuple[tuple[str, ...], int]:
+    """Symbols by coverage and the total rows, without loading prices."""
+    raw = pl.scan_parquet(MARKET_UNIVERSE).select("Ticker", "Close", "Date").drop_nulls().group_by("Ticker").agg(pl.len().alias("n")).collect()
+    counts: dict[str, int] = {}
+    for t, n in raw.iter_rows():
+        if k := normalize_symbol(t):
+            counts[k] = counts.get(k, 0) + n
+    return tuple(sorted(counts, key=lambda k: (-counts[k], k))), sum(counts.values())
 
-    source = _market_source()
-    if pl is not None and source.exists():
-        try:
-            raw = (
-                pl.scan_parquet(str(source)).select(["Ticker", "Close", "Date"]).drop_nulls(["Ticker", "Date", "Close"])
-                .group_by("Ticker").agg(pl.len().alias("n")).collect()
-            )
-            counts: dict[str, int] = {}
-            for t, n in zip(raw["Ticker"].to_list(), raw["n"].to_list()):
-                k = normalize_symbol(t)
-                if k:
-                    counts[k] = counts.get(k, 0) + int(n)
-            order = sorted(counts, key=lambda k: (-counts[k], k))
-            return tuple(order), int(sum(counts.values()))
-        except Exception:  # noqa: BLE001, S110
-            pass
-    df = load_market_ohlcv()
-    if df.empty:
-        return (), 0
-    counts = df.groupby("Ticker", observed=True)["Close"].count().sort_values(ascending=False)
-    return tuple(str(x) for x in counts.index), len(df)
+
+def market_summary() -> tuple[tuple[str, ...], int]:
+    return _market_summary(MARKET_UNIVERSE.stat().st_mtime_ns) if MARKET_UNIVERSE.exists() else ((), 0)
 
 
 def available_symbols() -> tuple[str, ...]:
-    return _market_summary()[0]
-
-
-@lru_cache(maxsize=1)
-def _raw_tickers() -> dict[str, tuple[str, ...]]:
-    source = _market_source()
-    raw = pl.scan_parquet(str(source)).select(pl.col("Ticker").unique()).collect()["Ticker"].to_list()
-    out: dict[str, list[str]] = {}
-    for t in raw:
-        if t is not None:
-            out.setdefault(normalize_symbol(t), []).append(t)
-    return {k: tuple(v) for k, v in out.items()}
+    return market_summary()[0]
 
 
 class UnknownSymbolsError(ValueError):
@@ -206,54 +101,18 @@ def parse_symbols(payload: dict | None, default_limit: int = 500, max_symbols: i
 
 def ohlcv_for_symbols(symbols: Iterable[str], lookback_days: int | None = None) -> pd.DataFrame:
     normalized = {normalize_symbol(s) for s in symbols if str(s).strip()}
-    source = _market_source()
-    out = None
-    if pl is not None and source.exists():
-        try:
-            tmap = _raw_tickers()
-            raw = [r for n in normalized for r in tmap.get(n, ())]
-            cols = ["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]
-            lf = pl.scan_parquet(str(source)).select(cols).filter(pl.col("Ticker").is_in(raw)).drop_nulls(["Ticker", "Date", "Close"])
-            if lookback_days:
-                # Same cutoff as before: the latest date among the requested symbols minus 2x lookback.
-                latest = lf.select(pl.col("Date").max()).collect().item()
-                if latest is not None:
-                    lf = lf.filter(pl.col("Date") >= pl.lit(latest) - pl.duration(days=int(lookback_days) * 2))
-            out = lf.with_columns(pl.col(["Open", "High", "Low", "Close", "Volume"]).cast(pl.Float32)).collect().to_pandas()
-            out["Ticker"] = out["Ticker"].map(normalize_symbol).astype("category")
-        except Exception:  # noqa: BLE001
-            out = None
-    if out is None:
-        df = load_market_ohlcv()
-        out = df[df["Ticker"].isin(normalized)]
-        if lookback_days and not out.empty:
-            cutoff = out["Date"].max() - pd.Timedelta(days=int(lookback_days) * 2)
-            out = out[out["Date"] >= cutoff]
+    values = ["Open", "High", "Low", "Close", "Volume"]
+    if not MARKET_UNIVERSE.exists():
+        return pd.DataFrame(columns=["Ticker", "Date", *values])
+    lf = pl.scan_parquet(MARKET_UNIVERSE).select("Ticker", "Date", *values).filter(only(normalized)).drop_nulls(["Ticker", "Date", "Close"])
+    if lookback_days:
+        # The latest date among the requested symbols, less twice the lookback.
+        latest = lf.select(pl.col("Date").max()).collect().item()
+        if latest is not None:
+            lf = lf.filter(pl.col("Date") >= pl.lit(latest) - pl.duration(days=int(lookback_days) * 2))
+    out = lf.with_columns(pl.col(values).cast(pl.Float32)).collect().to_pandas()
+    out["Ticker"] = out["Ticker"].map(normalize_symbol).astype("category")
     return out.sort_values(["Ticker", "Date"])
-
-
-def close_matrix(symbols: Iterable[str], lookback_days: int = 2520, frequency: str = "daily") -> pd.DataFrame:
-    df = ohlcv_for_symbols(symbols, lookback_days)
-    if df.empty:
-        return pd.DataFrame()
-    if frequency == "monthly":
-        df = df.groupby(["Ticker", pd.Grouper(key="Date", freq="ME")], observed=True)["Close"].last().reset_index()
-    elif frequency == "weekly":
-        df = df.groupby(["Ticker", pd.Grouper(key="Date", freq="W-FRI")], observed=True)["Close"].last().reset_index()
-    mat = df.groupby(["Date", "Ticker"], observed=True)["Close"].last().unstack().sort_index().ffill()
-    return mat.dropna(axis=1, thresh=max(20, int(len(mat) * 0.45))).tail(max(30, int(lookback_days)))
-
-
-def volume_matrix(symbols: Iterable[str], lookback_days: int = 2520, frequency: str = "daily") -> pd.DataFrame:
-    df = ohlcv_for_symbols(symbols, lookback_days)
-    if df.empty:
-        return pd.DataFrame()
-    if frequency == "monthly":
-        df = df.groupby(["Ticker", pd.Grouper(key="Date", freq="ME")], observed=True)["Volume"].sum().reset_index()
-    elif frequency == "weekly":
-        df = df.groupby(["Ticker", pd.Grouper(key="Date", freq="W-FRI")], observed=True)["Volume"].sum().reset_index()
-    mat = df.groupby(["Date", "Ticker"], observed=True)["Volume"].last().unstack().sort_index().ffill()
-    return mat.tail(max(30, int(lookback_days)))
 
 
 UPLOAD_DIR = BACKEND_DATA / "research_v2" / "uploads"
@@ -549,11 +408,11 @@ def load_macro() -> pd.DataFrame:
 
 def data_inventory() -> dict[str, Any]:
     n_symbols = len(available_symbols())
-    n_rows = _market_summary()[1]
+    n_rows = market_summary()[1]
     macro = load_macro()
     macro_cols = {str(c).lower() for c in macro.columns}
     return {
-        "market_universe": str(MARKET_UNIVERSE if MARKET_UNIVERSE.exists() else RESEARCH_MARKET_UNIVERSE),
+        "market_universe": str(MARKET_UNIVERSE),
         "market_rows": n_rows,
         "market_symbols": n_symbols,
         "fundamentals": MASTER_FUNDAMENTALS.exists(),

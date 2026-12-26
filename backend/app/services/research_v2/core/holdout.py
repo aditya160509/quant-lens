@@ -49,10 +49,6 @@ def _write(data: dict[str, Any]) -> None:
     tmp.replace(STORE)
 
 
-def all_windows() -> dict[str, Any]:
-    return _read()
-
-
 def get_window(key: str) -> dict[str, Any] | None:
     return _read().get(key)
 

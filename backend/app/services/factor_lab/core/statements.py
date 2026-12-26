@@ -6,9 +6,10 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-from numba import njit, prange
+from numba import prange
 
 from app.services.portfolio_v2.core.data_loader import FUNDAMENTALS, normalize_symbol
+from app.services.shared.cores import every_core
 
 from .market import FILES, Market
 
@@ -127,7 +128,7 @@ def table() -> pd.DataFrame:
     return _table(str(path), path.stat().st_mtime_ns)
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _as_of(known, end, value, first, last, days, oldest, back):
     """For each name and day, the figure of the newest period known by then, or of the period a year (`back`) before it."""
     n, p = len(first), len(days)
@@ -229,7 +230,7 @@ class Statements:
         return np.where(n * 2 >= len(keys), np.where(np.isfinite(parts), parts, 0).sum(0) / np.maximum(n, 1), np.nan)
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _ranks(x):
     p, n = x.shape
     out = np.full((p, n), np.nan)

@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from contextvars import ContextVar
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -17,27 +16,14 @@ import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
 
+from app.services.shared.prices import MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only
+
 AS_OF_DATE = ContextVar("ml_v2_as_of_date", default=None)
 
 
 def dated(frame, column):
     cutoff = AS_OF_DATE.get()
     return frame.loc[frame[column] <= cutoff].copy(deep=False) if cutoff is not None else frame
-
-
-ROOT = Path(__file__).resolve().parents[5]
-BACKEND_DATA = ROOT / "backend" / "data"
-FACTORS_DATA = ROOT / "factors" / "data"
-MARKET_UNIVERSE = BACKEND_DATA / "market_universe.parquet"
-MASTER_FUNDAMENTALS = BACKEND_DATA / "fundamentals" / "master_fundamentals.parquet"
-CATEGORY7_MACRO = FACTORS_DATA / "processed" / "category7_macro_regime.parquet"
-FF_DAILY = FACTORS_DATA / "raw" / "fama_french" / "F-F_Research_Data_Factors_daily.csv"
-FF5_DAILY = FACTORS_DATA / "raw" / "fama_french" / "F-F_Research_Data_5_Factors_2x3_daily.csv"
-MOM_DAILY = FACTORS_DATA / "raw" / "fama_french" / "F-F_Momentum_Factor_daily.csv"
-
-
-def normalize_symbol(symbol: Any) -> str:
-    return str(symbol).strip().upper().replace(".", "_").replace("-", "_")
 
 
 def normalize_frequency(frequency: Any = "daily") -> str:
@@ -58,7 +44,6 @@ def lookback_rows(lookback_days: float) -> int:
 
 _PRICE_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
 _TICKER_LOWER = pl.col("ticker").str.strip_chars().str.to_uppercase().str.replace_all(r"[.\-]", "_")
-_TICKER = pl.col("Ticker").str.strip_chars().str.to_uppercase().str.replace_all(r"[.\-]", "_")
 
 
 @lru_cache(maxsize=8)
@@ -69,18 +54,9 @@ def _symbol_counts(cutoff: pd.Timestamp | None) -> tuple[str, ...]:
     lazy = pl.scan_parquet(str(MARKET_UNIVERSE)).select(["Ticker", "Date", "Close"])
     if cutoff is not None:
         lazy = lazy.filter(pl.col("Date").cast(pl.Datetime("us")) <= cutoff.to_pydatetime())
-    counts = (lazy.filter(pl.col("Close") > 0).with_columns(_TICKER.alias("Ticker"))
+    counts = (lazy.filter(pl.col("Close") > 0).with_columns(NORMALIZED_TICKER)
               .group_by("Ticker").agg(pl.col("Date").n_unique().alias("n")).sort(["n", "Ticker"], descending=[True, False]).collect())
     return tuple(counts["Ticker"].to_list())
-
-
-@lru_cache(maxsize=1)
-def _written(stamp: int) -> dict[str, tuple[str, ...]]:
-    """How the file writes each name. It is sorted by them, so asking for a name as written opens only the part that holds it."""
-    out: dict[str, list[str]] = {}
-    for t in pl.scan_parquet(str(MARKET_UNIVERSE)).select(pl.col("Ticker").unique()).collect()["Ticker"].drop_nulls():
-        out.setdefault(normalize_symbol(t), []).append(t)
-    return {k: tuple(v) for k, v in out.items()}
 
 
 def load_market_ohlcv(symbols: Iterable[str] | None = None) -> pd.DataFrame:
@@ -90,9 +66,8 @@ def load_market_ohlcv(symbols: Iterable[str] | None = None) -> pd.DataFrame:
         return pd.DataFrame(columns=columns)
     lazy = pl.scan_parquet(str(MARKET_UNIVERSE)).select(columns)
     if symbols is not None:
-        written = _written(MARKET_UNIVERSE.stat().st_mtime_ns)
-        lazy = lazy.filter(pl.col("Ticker").is_in([t for s in sorted({normalize_symbol(s) for s in symbols}) for t in written.get(s, ())]))
-    df = lazy.with_columns(_TICKER.alias("Ticker")).collect().to_pandas()
+        lazy = lazy.filter(only(sorted({normalize_symbol(s) for s in symbols})))
+    df = lazy.with_columns(NORMALIZED_TICKER).collect().to_pandas()
     df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
     for col in _PRICE_COLUMNS:
         df[col] = pd.to_numeric(df[col], errors="coerce")
@@ -208,15 +183,6 @@ def returns_from_ohlcv(ohlcv: pd.DataFrame, lookback_days: int) -> pd.DataFrame:
     return rets.dropna(how="all").tail(lookback_rows(lookback_days))
 
 
-def _fetch(symbols: Iterable[str], lookback_days: int, frequency: str) -> pd.DataFrame:
-    return ohlcv_for_symbols(list(symbols), lookback_days=int(lookback_days) + 120, frequency=frequency)
-
-
-def close_matrix(symbols: Iterable[str], lookback_days: int = 504, frequency: str = "daily") -> pd.DataFrame:
-    ohlcv = _fetch(symbols, lookback_days, frequency)
-    return pd.DataFrame() if ohlcv.empty else _wide(ohlcv, "Close").tail(lookback_rows(lookback_days))
-
-
 @lru_cache(maxsize=1)
 def load_fundamentals_metadata() -> pd.DataFrame:
     if not MASTER_FUNDAMENTALS.exists():
@@ -293,74 +259,3 @@ def point_in_time_fundamentals(fields: Iterable[str], symbols: Iterable[str], da
     return out
 
 
-@lru_cache(maxsize=1)
-def load_macro() -> pd.DataFrame:
-    if not CATEGORY7_MACRO.exists():
-        return pd.DataFrame(columns=["date"])
-    df = pd.read_parquet(CATEGORY7_MACRO)
-    date_col = "date" if "date" in df.columns else ("Date" if "Date" in df.columns else df.columns[0])
-    df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
-    out = df.rename(columns={date_col: "date"}).dropna(subset=["date"]).sort_values("date")
-    for col in out.columns:
-        if col != "date":
-            out[col] = pd.to_numeric(out[col], errors="coerce")
-    return out
-
-
-def _read_fama_csv(path: Path) -> pd.DataFrame:
-    if not path.exists():
-        return pd.DataFrame(columns=["date"])
-    rows = []
-    with path.open("r", encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            parts = [p.strip() for p in line.split(",")]
-            if not parts or not parts[0].isdigit() or len(parts[0]) != 8:
-                continue
-            rows.append(parts)
-    if not rows:
-        return pd.DataFrame(columns=["date"])
-    header = None
-    with path.open("r", encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            if line.strip().lower().startswith(",") or "mkt" in line.lower():
-                maybe = [p.strip() for p in line.split(",")]
-                if len(maybe) == len(rows[0]):
-                    header = ["date", *maybe[1:]]
-                    break
-    header = header or ["date", *[f"factor_{i}" for i in range(1, len(rows[0]))]]
-    df = pd.DataFrame(rows, columns=header[: len(rows[0])])
-    df["date"] = pd.to_datetime(df["date"], format="%Y%m%d", errors="coerce")
-    for col in df.columns:
-        if col != "date":
-            df[col] = pd.to_numeric(df[col], errors="coerce") / 100.0
-    return df.dropna(subset=["date"]).sort_values("date")
-
-
-@lru_cache(maxsize=1)
-def load_fama_french() -> pd.DataFrame:
-    frames = [_read_fama_csv(FF_DAILY), _read_fama_csv(FF5_DAILY), _read_fama_csv(MOM_DAILY)]
-    out = pd.DataFrame(columns=["date"])
-    for frame in frames:
-        if frame.empty:
-            continue
-        if out.empty or len(out.columns) == 1:
-            out = frame
-        else:
-            cols = [c for c in frame.columns if c == "date" or c not in out.columns]
-            out = out.merge(frame[cols], on="date", how="outer")
-    return out.sort_values("date") if not out.empty else out
-
-
-def data_inventory() -> dict[str, Any]:
-    macro = load_macro()
-    ff = load_fama_french()
-    return {
-        "market_universe_parquet": str(MARKET_UNIVERSE),
-        "market_universe_exists": MARKET_UNIVERSE.exists(),
-        "daily_tickers": len(_symbol_counts(None)),
-        "macro_rows": len(macro),
-        "macro_columns": [str(c) for c in macro.columns[:50]],
-        "fama_french_rows": len(ff),
-        "fama_french_columns": [str(c) for c in ff.columns[:30]],
-        "fundamentals_exists": MASTER_FUNDAMENTALS.exists(),
-    }

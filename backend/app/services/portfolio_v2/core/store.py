@@ -242,13 +242,6 @@ def redo(pid: str) -> dict[str, Any]:
     return got
 
 
-def steps(pid: str) -> dict[str, int]:
-    """How many changes can be undone, and how many brought back."""
-    with db() as con:
-        n = con.execute("SELECT COUNT(*) AS n FROM history WHERE portfolio = ?", (pid,)).fetchone()["n"]
-    return {"undo": n, "redo": len(kv(f"undone:{pid}") or [])}
-
-
 def version(pid: str, at: float) -> dict[str, Any] | None:
     """The portfolio as it was saved at a moment, or None before the first version still kept."""
     with db() as con:

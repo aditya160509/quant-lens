@@ -9,7 +9,7 @@ from threading import RLock
 
 import pandas as pd
 
-from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
+from app.services.shared.prices import BACKEND_DATA
 
 HOME = BACKEND_DATA / "volatility_files"
 KEPT = BACKEND_DATA / "volatility_lab"  # what is worked out from them

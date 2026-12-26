@@ -9,6 +9,8 @@ import math
 import numpy as np
 from numba import njit, prange
 
+from app.services.shared.cores import every_core
+
 REFIT, LEAST = 63, 750  # days between fits, days before the first one
 
 
@@ -318,7 +320,7 @@ def _blocks(n, length):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _means(loss, draws, length, seed):
     n, m = loss.shape
     out = np.empty((draws, m))

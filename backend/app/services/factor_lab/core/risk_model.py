@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 from numba import njit, prange
 
+from app.services.shared.cores import every_core
+
 from . import build as B
 from .market import Market, market, version
 from .scores import BETA, DOWN, OWN, Scores
@@ -106,7 +108,7 @@ def _without(x: np.ndarray, others: list[np.ndarray], ok: np.ndarray) -> np.ndar
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _days(r, x, sector, sectors, w, ok, begin, end):
     """Each day's factor returns by one weighted regression over the names, sectors adding to nothing against the market. Gives returns, t-values, what is left of each name, and the share explained."""
     t, n = r.shape
@@ -261,7 +263,7 @@ def _links(f, swing, link, lags, pick):
     return out, lift
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _alone(u, half, pick):
     """Each name's own variance as known on the days in `pick`, how many days it rests on, and how large its days were of late against that."""
     t, n = u.shape
