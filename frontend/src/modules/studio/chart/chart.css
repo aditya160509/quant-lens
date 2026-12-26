@@ -101,3 +101,4 @@
 .ch-canvas .vela-dialog-positioner:has(.vela-dsp) { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; transform: none !important; pointer-events: none; z-index: 90; }
 .ch-canvas .vela-dsp { position: absolute !important; inset: 50% auto auto 50% !important; transform: translate(-50%, -50%) !important; max-height: 90vh !important; pointer-events: auto; }
 [data-panel]:has(.ch-canvas .vela-dsp) { position: relative; z-index: 60; }
+.ch-ind[open] { display: flex; flex-direction: column; } .ch-ind-q { flex: 0 0 48px; } .ch-ind > .seg { flex: none; margin: 8px 16px 4px; align-self: flex-start; } .ch-ind-list { flex: 1; min-height: 0; }

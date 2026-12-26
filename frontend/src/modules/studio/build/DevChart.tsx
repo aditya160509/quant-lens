@@ -24,7 +24,7 @@ import { closeShare, firstAt, relativeVolume } from "../chart/volume";
 import "../chart/chart.css";
 import { ChartGrid, GridControls } from "./ChartGrid";
 import type { DevPreview } from "./devTypes";
-import { type IndicatorInfo, IndicatorPicker } from "./IndicatorPicker";
+import { type IndicatorInfo, IndicatorPicker, type OnlyChart } from "./IndicatorPicker";
 
 type Bar = { time: string; open: number; high: number; low: number; close: number; volume: number };
 type Pts = { date: string; symbol?: string | null; value: number | null }[];
@@ -49,6 +49,7 @@ type Panel = "stats" | "objects" | null;
 const big = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 /** Vela writes every value to two decimals; from a million up the size is what matters. */
 const short = (v: string) => { const n = Number(v); return v.trim() && Math.abs(n) >= 1e6 ? big.format(n) : v; };
+const ONLY = "studio:chart:only";
 const HEIGHTS = "studio:chart:heights";
 /** A pane by what it holds: its id changes on every load. */
 const paneKey = (p: { kind: string; indicators: { title: string }[] }) => (p.kind === "price" ? "price" : p.indicators.map((i) => i.title.replace(/\(.*/, "")).join("+"));
@@ -291,6 +292,11 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
     push();
   }, [chart, data, plots, hidden, own, sym, prev?.plot_charts, prev?.draw, compare, cmpBars, extra, spread, view.regime, view.auto, view.auto ? pausedAt : null, prev?.regimes, colors, light]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Studies that are only looked at: kept in this browser, put back whenever the chart is made again, and gone when closed on the chart.
+  const [natives, setNatives] = useState<{ type: string; title: string }[]>([]), only = useRef(new Map<string, OnlyChart>()), shownSym = useRef(sym); shownSym.current = sym;
+  const putOnly = useCallback((c: VelaChart, x: OnlyChart) => { const h = "native" in x ? c.addNativeIndicator(x.native) : c.addIndicator(x.source, { language: "pine", title: x.name }); only.current.set(h.id, x); }, []), addOnly = (x: OnlyChart) => { if (!chart) return; putOnly(chart, x); store(ONLY, [...only.current.values()]); };
+  useEffect(() => { if (!chart) return; let live = true; const map = only.current; map.clear(); void chart.availableNativeIndicators().then((l) => { if (live) setNatives(l.filter((n) => n.supported && !n.type.startsWith("atlas.") && n.type !== "compare").map((n) => ({ type: n.type, title: n.title }))); }); const off = chart.on("indicator:removed", ({ id }) => { if (live && map.delete(id)) store(ONLY, [...map.values()]); }); void import("@/modules/charts/engine").then(({ ScriptEngine }) => { if (!live) return; chart.registerEngine("pine", new ScriptEngine("pine", () => shownSym.current)); for (const x of load<OnlyChart[]>(ONLY, [])) putOnly(chart, x); }); return () => { live = false; off(); map.clear(); }; }, [chart, putOnly]);
+
   // Canvas layers: volume at price, bubbles, profile, bar colours and the higher timeframe behind price.
   useEffect(() => {
     if (!chart) return;
@@ -419,7 +425,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
       if (e.altKey) { const tool = TOOL_KEYS[e.code]; if (mine && tool) { e.preventDefault(); chart?.drawings.setTool(tool); } return; }
       if (e.key === "]" || e.key === "[") { e.preventDefault(); hop(e.key === "]" ? 1 : -1); }
       else if ((e.key === "," || e.key === ".") && perSym.length > 1) { e.preventDefault(); const i = perSym.findIndex(([k]) => k === sym); setPick(perSym[(i + (e.key === "." ? 1 : -1) + perSym.length) % perSym.length]![0]); }
-      else if (mine && e.key === "/" && onAddIndicator) { e.preventDefault(); setPicker(true); }
+      else if (mine && e.key === "/") { e.preventDefault(); setPicker(true); }
       else if (mine && /^[a-z]$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); setSeed(e.key.toUpperCase()); }
     };
     window.addEventListener("keydown", on, true); return () => window.removeEventListener("keydown", on, true);
@@ -482,7 +488,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
           {check("Equity, drawdown and exposure", !!view.eq, () => setV({ eq: !view.eq }))}
         </Pop>}
 {grid ? null : <>
-        {onAddIndicator ? <button type="button" className="ch-btn" aria-pressed={picker} title="Indicators (/)" aria-label="Indicators" onClick={() => setPicker((x) => !x)}><SquareFunction size={16} /><span className="ch-wide">Indicators</span></button> : null}
+        <button type="button" className="ch-btn" aria-pressed={picker} title="Indicators (/)" aria-label="Indicators" onClick={() => setPicker((x) => !x)}><SquareFunction size={16} /><span className="ch-wide">Indicators</span></button>
         <button type="button" className="ch-btn" aria-pressed={view.rail} title="Drawing tools" aria-label="Drawing tools" onClick={() => setV({ rail: !view.rail })}><Pencil size={15} /></button>
         </>}
         <span className="ch-gap" />
@@ -543,7 +549,7 @@ export const DevChart = memo(function DevChart({ symbol, prev, pausedAt, playing
         baseline={{ pinned: !!baseline, text: !baseline ? "Pin this run's entries and mark what the next run changes" : same ? `Against the pinned run: ${same.added} new, ${same.gone} gone, ${same.kept} same` : `Pinned ${baseline.dates.length} entries on ${baseline.sym}`, toggle: () => setBaseline(baseline ? null : { sym, dates: rows.map((t) => String(t.entry_date)) }) }}
         templates={Object.keys(templates)} onApply={(n) => { const { compare: c, ...v } = templates[n]!; change({ view: { ...VIEW0, ...v }, compare: c }); }} onSaveTemplate={(n) => saveTemplates({ ...templates, [n]: { ...view, compare } })} onDeleteTemplate={(n) => { const { [n]: _gone, ...rest } = templates; saveTemplates(rest); }}
         /> : null}
-      {picker && onAddIndicator ? <IndicatorPicker onClose={() => setPicker(false)} onPick={(ind) => { onAddIndicator(ind); setPicker(false); }} /> : null}
+      {picker ? <IndicatorPicker natives={natives} onChart={addOnly} onClose={() => setPicker(false)} onPick={onAddIndicator ? (ind) => { onAddIndicator(ind); setPicker(false); } : undefined} /> : null}
     </div>
   );
 });

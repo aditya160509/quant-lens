@@ -3,9 +3,12 @@
 import { Search, Star } from "@/kit/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Segmented } from "@/workspace/ui";
 import { studio } from "../api";
 
 export type IndicatorInfo = { name: string; title: string; overlay: boolean; inputs: Record<string, [number, number, number, number]>; outputs: string[] };
+/** A study that is only looked at: one of the chart library's, or a script. */
+export type OnlyChart = { native: string } | { name: string; source: string };
 const FAV_KEY = "studio:indicators:fav";
 const readFav = (): string[] => { try { return JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]"); } catch { return []; } };
 
@@ -31,7 +34,9 @@ export function insertUse(code: string, ind: Pick<IndicatorInfo, "name" | "input
 }
 
 /** Every indicator the code can use, favourites first; picking one writes its `self.use` line. Arrows move, Enter adds. */
-export function IndicatorPicker({ onPick, onClose }: { onPick: (ind: IndicatorInfo) => void; onClose: () => void }) {
+export function IndicatorPicker({ onPick, onClose, natives, onChart }: { onPick?: (ind: IndicatorInfo) => void; onClose: () => void; natives: { type: string; title: string }[]; onChart: (x: OnlyChart) => void }) {
+  const [place, setPlace] = useState<"code" | "chart">(onPick ? "code" : "chart");
+  const more = useQuery({ queryKey: ["studio", "chart-only"], enabled: place === "chart", staleTime: Infinity, queryFn: async () => { const [l, n] = await Promise.all([import("@/modules/charts/library"), import("@/modules/charts/natives")]); return { items: l.EVERYTHING.filter((x) => x.group !== "Strategies"), groups: n.GROUPS, also: n.ALSO }; } }).data;
   const { data, error } = useQuery({ queryKey: ["studio", "indicators"], queryFn: () => studio<{ indicators: IndicatorInfo[] }>("GET", "/indicators"), staleTime: Infinity });
   const [q, setQ] = useState(""), [at, setAt] = useState(0), [fav, setFav] = useState(readFav);
   const box = useRef<HTMLDialogElement>(null);
@@ -43,23 +48,25 @@ export function IndicatorPicker({ onPick, onClose }: { onPick: (ind: IndicatorIn
   }, [data, q, fav]);
   const flat = groups.flatMap(([, l]) => l), on = flat[Math.min(at, flat.length - 1)];
   useEffect(() => { box.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" }); }, [on]);
+  const rows = useMemo(() => { if (!more) return []; const w = q.toLowerCase(), hit = (t: string) => !w || t.toLowerCase().includes(w); return [...natives.map((n) => ({ title: n.title, group: more.groups[n.type] ?? "Other", words: `${n.title} ${more.also[n.type] ?? ""}`, item: { native: n.type } as OnlyChart })), ...more.items.map((x) => ({ title: x.name, group: x.group, words: x.name, item: { name: x.name, source: x.source } as OnlyChart }))].filter((x) => hit(x.words)).sort((a, b) => a.group.localeCompare(b.group) || a.title.localeCompare(b.title)); }, [more, natives, q]);
   return (
     <dialog ref={box} className="ch-ind" aria-label="Indicators" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
       <label className="ch-ind-q"><Search size={16} aria-hidden /><input autoFocus placeholder="Search indicators" aria-label="Search indicators" value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && on) { e.preventDefault(); onPick(on); }
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt((x) => Math.max(0, Math.min(flat.length - 1, x + (e.key === "ArrowDown" ? 1 : -1)))); }
+          if (e.key === "Enter" && place === "chart") { e.preventDefault(); if (rows[at]) onChart(rows[at]!.item); } else if (e.key === "Enter" && on) { e.preventDefault(); onPick?.(on); }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt((x) => Math.max(0, Math.min((place === "chart" ? rows.length : flat.length) - 1, x + (e.key === "ArrowDown" ? 1 : -1)))); }
         }} /></label>
-      <div className="ch-ind-list" role="listbox" aria-label="Indicators">
+      {onPick ? <Segmented<"code" | "chart"> label="Where" value={place} onChange={(v) => { setPlace(v); setAt(0); }} options={[{ value: "code", label: "In the strategy" }, { value: "chart", label: "On the chart only" }]} /> : null}
+      {place === "chart" ? <div className="ch-ind-list" role="listbox" aria-label="Indicators for the chart">{rows.map((r, i) => <div key={`${r.group}${r.title}`} role="option" aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={() => onChart(r.item)}><b>{r.title}</b><code>{r.group}</code></div>)}{more && !rows.length ? <p className="dv-empty">Nothing matches</p> : null}</div> : <div className="ch-ind-list" role="listbox" aria-label="Indicators">
         {error ? <p className="dv-empty">{(error as Error).message}</p> : data && !flat.length ? <p className="dv-empty">Nothing matches</p> : null}
         {groups.map(([label, list]) => <section key={label} role="group" aria-label={label}><h3>{label}</h3>
           {list.map((i) => (
-            <div key={i.name} role="option" aria-selected={i === on} title={`Adds self.use(ta.${i.name}) to Strategy.init`} onMouseMove={() => setAt(flat.indexOf(i))} onClick={() => onPick(i)}>
+            <div key={i.name} role="option" aria-selected={i === on} title={`Adds self.use(ta.${i.name}) to Strategy.init`} onMouseMove={() => setAt(flat.indexOf(i))} onClick={() => onPick?.(i)}>
               <b>{i.title}</b><code>{i.name}{Object.keys(i.inputs).length ? `(${Object.values(i.inputs).map((v) => v[0]).join(", ")})` : ""}</code>
               <button type="button" className="icon-btn" title={fav.includes(i.name) ? "Remove from favourites" : "Add to favourites"} aria-label={`Favourite ${i.title}`} aria-pressed={fav.includes(i.name)} onClick={(e) => { e.stopPropagation(); toggle(i.name); }}><Star size={14} /></button>
             </div>))}
         </section>)}
-      </div>
+      </div>}
     </dialog>
   );
 }
