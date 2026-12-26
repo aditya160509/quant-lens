@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.services.research import studies
-from app.services.research.desk import advice, classes, extras, figures, judge, library, store, work, writing
+from app.services.research.desk import advice, classes, commands, extras, figures, judge, library, store, work, writing
 
 router = APIRouter(prefix="/labs/research", tags=["research"])
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -271,6 +271,16 @@ class Side(BaseModel):
 @router.post("/projects/{id}/side")
 async def side(id: str, body: Side) -> dict[str, Any]:
     return await _do(extras.side_by_side, id, body.runs)
+
+
+class Lines(BaseModel):
+    text: str = Field(max_length=200_000)
+
+
+@router.post("/tables/{id}/commands")
+async def run_commands(id: str, body: Lines) -> dict[str, Any]:
+    """Stata or SPSS lines run on a copy of the table."""
+    return {"lines": await _do(lambda: commands.run(body.text, store.frame(id)[0]))}
 
 
 class RunChange(BaseModel):

@@ -468,3 +468,6 @@ input.rs-edit, textarea.rs-edit { background: var(--fill); }
 .rs-plan-steps input[type="checkbox"] { accent-color: var(--text); }
 .rs-plan-steps li > span { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .rs-plan-steps li[data-done] label { color: var(--text-4); text-decoration: line-through; }
+.rs-out-l, .rs-out-e { line-height: 1.55; }
+.rs-out-l { color: var(--text-3); }
+.rs-out code { display: block; font: 12px/1.6 var(--code); color: var(--text-2); }
