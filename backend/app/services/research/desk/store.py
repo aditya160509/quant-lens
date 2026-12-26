@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS papers (project TEXT PRIMARY KEY, doc TEXT, setup TEX
 CREATE TABLE IF NOT EXISTS versions (id INTEGER PRIMARY KEY, project TEXT, doc TEXT, words INTEGER, at REAL);
 CREATE TABLE IF NOT EXISTS refs (id TEXT PRIMARY KEY, project TEXT, key TEXT, csl TEXT, mine TEXT, file TEXT, text TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS links (token TEXT PRIMARY KEY, project TEXT, role TEXT, name TEXT, created REAL, seen REAL);
+CREATE TABLE IF NOT EXISTS groups (code TEXT PRIMARY KEY, secret TEXT, name TEXT, task TEXT, project TEXT, exercise INTEGER, created REAL);
 CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, project TEXT, place TEXT, who TEXT, text TEXT, done INTEGER, at REAL);
 CREATE TABLE IF NOT EXISTS diary (id INTEGER PRIMARY KEY, project TEXT, what TEXT, said TEXT, place TEXT, at REAL);
 CREATE INDEX IF NOT EXISTS runs_of ON runs(project, created);
@@ -113,7 +114,7 @@ def remove_project(id: str) -> None:
     for r in rows("SELECT file FROM refs WHERE project = ?", id):
         if r["file"]:
             (ROOT / "library" / r["file"]).unlink(missing_ok=True)
-    for t in ("runs", "papers", "versions", "refs", "links", "comments", "diary"):
+    for t in ("runs", "papers", "versions", "refs", "links", "comments", "diary", "groups"):
         run_sql(f"DELETE FROM {t} WHERE project = ?", id)  # noqa: S608
     run_sql("DELETE FROM projects WHERE id = ?", id)
 

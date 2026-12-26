@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.services.research import studies
-from app.services.research.desk import advice, figures, judge, library, store, work, writing
+from app.services.research.desk import advice, classes, figures, judge, library, store, work, writing
 
 router = APIRouter(prefix="/labs/research", tags=["research"])
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -72,7 +72,7 @@ def _project(id: str) -> dict[str, Any]:
     p = store.one("projects", id)
     tables = [{"id": t["id"], "name": t["name"], "source": t["source"], "rows": len(store.frame(t["id"])[0].df), "created": t["created"]} for t in store.rows("SELECT * FROM tables WHERE project = ? ORDER BY created", id)]
     words = store.rows("SELECT words FROM versions WHERE project = ? ORDER BY at DESC LIMIT 1", id)
-    return {**p, "tables": tables, "runs": work.listed(id), "words": words[0]["words"] if words else 0, "refs": store.rows("SELECT COUNT(*) AS n FROM refs WHERE project = ?", id)[0]["n"], "next": advice.next_step(p), "diary": store.rows("SELECT what, said, place, at FROM diary WHERE project = ? ORDER BY at DESC LIMIT 60", id), "comments": store.rows("SELECT * FROM comments WHERE project = ? ORDER BY at", id), "links": store.rows("SELECT token, role, name, created, seen FROM links WHERE project = ? ORDER BY created", id)}
+    return {**p, "tables": tables, "runs": work.listed(id), "words": words[0]["words"] if words else 0, "refs": store.rows("SELECT COUNT(*) AS n FROM refs WHERE project = ?", id)[0]["n"], "next": advice.next_step(p), "diary": store.rows("SELECT what, said, place, at FROM diary WHERE project = ? ORDER BY at DESC LIMIT 60", id), "comments": store.rows("SELECT * FROM comments WHERE project = ? ORDER BY at", id), "groups": classes.of(id), "links": store.rows("SELECT token, role, name, created, seen FROM links WHERE project = ? ORDER BY created", id)}
 
 
 @router.get("/projects")
@@ -717,3 +717,37 @@ async def ref_pdf(id: str) -> Response:
         return Response((store.ROOT / "library" / r["file"]).read_bytes(), media_type="application/pdf")
 
     return await _do(go)
+
+
+# --- classes and supervisors ---------------------------------------------------------------------------
+
+
+class NewGroup(BaseModel):
+    name: str = Field(max_length=120)
+    task: str = Field("", max_length=4000)
+    exercise: bool = False
+
+
+@router.post("/projects/{id}/groups")
+async def new_group(id: str, body: NewGroup) -> dict[str, Any]:
+    return await _do(classes.make, id, body.name, body.task, body.exercise)
+
+
+@router.get("/join/{code}")
+async def look_group(code: str) -> dict[str, Any]:
+    return await _do(classes.look, code)
+
+
+class Join(BaseModel):
+    who: str = Field(max_length=80)
+    project: str | None = None
+
+
+@router.post("/join/{code}")
+async def join_group(code: str, body: Join) -> dict[str, Any]:
+    return await _do(classes.join, code, body.who, body.project)
+
+
+@router.get("/groups/{secret}")
+async def group_board(secret: str) -> dict[str, Any]:
+    return await _do(classes.board, secret)

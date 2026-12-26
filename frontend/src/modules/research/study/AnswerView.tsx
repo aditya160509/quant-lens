@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { Copy, Download, MoreHorizontal } from "@/kit/icons";
 import { Dot, MenuItem, MenuRow, Segmented } from "@/workspace/ui";
 import { BASE, save, type Answer, type AnswerTable, type Check, type Meta } from "../api";
-import { coefText, isCoef, show, stars } from "../format";
+import { coefText, columnForm, isCoef, show, stars } from "../format";
 import { hrefOf } from "../pages";
 import { Menu } from "../parts";
 import { Figure } from "./Figure";
@@ -44,7 +44,7 @@ function Checks({ list, meta, onGo }: { list: Check[]; meta?: Meta; onGo?: (stud
   const shown = all ? sorted : sorted.filter((c) => c.ok !== true);
   return (
     <ul className="rs-checks">
-      {shown.map((c) => <li key={c.name}><Dot tone={c.ok === false ? "warn" : c.ok ? "up" : null} /><div><b>{c.name}.</b> {c.said}{c.instead ? <span className="rs-instead"> {c.instead}.</span> : null}
+      {shown.map((c) => <li key={c.name}><Dot tone={c.ok === false ? "warn" : c.ok ? "up" : null} /><div><b>{c.name}.</b> {c.said}{c.instead ? <span className="rs-instead"> {c.instead.replace(/\.+$/, "")}.</span> : null}
         {c.to && onGo ? <button type="button" className="link" onClick={() => onGo(c.to, c.settings)}>{meta?.studies.find((s) => s.id === c.to)?.method ?? "Open it"}</button> : null}</div></li>)}
       {good.length ? <li><Dot tone="up" /><button type="button" className="link" onClick={() => setAll(!all)} aria-expanded={all}>{all ? "Hide what is fine" : `${good.length} ${good.length === 1 ? "condition is" : "conditions are"} met`}</button></li> : null}
     </ul>
@@ -83,19 +83,20 @@ export function TableCard({ table: t, run, wide: w }: { table: AnswerTable; run?
 /** One table of an answer. Coefficients carry their error under them, foot rows stand under a rule. */
 export function PrintTable({ table: t, star = true, under = "se" }: { table: AnswerTable; star?: boolean; under?: "se" | "t" }) {
   const words = new Set(t.cols.filter((c, i) => i === 0 || c.as === "text").map((c) => c.key));
-  const start = t.rows.findIndex((r) => r._foot || r._total);
+  const start = t.rows.findIndex((r) => r._foot || r._total), form = new Map(t.cols.map((c) => [c.key, columnForm(t.rows, c.key, c.as)]));
   return (
     <div className="card-b flush"><div className="rs-table"><table className="tbl">
       {t.cols.some((c) => c.label) ? <thead><tr>{t.cols.map((c) => <th key={c.key} className={words.has(c.key) ? undefined : "r"}>{c.label}</th>)}</tr></thead> : null}
-      <tbody>{t.rows.map((r, i) => <tr key={i} data-foot={i === start || undefined} data-total={r._total ? true : undefined}>{t.cols.map((c) => { const v = r[c.key]; return <td key={c.key} className={words.has(c.key) ? "strong" : "r"}>{isCoef(v) ? <>{coefText(v.b, t.id)}{star ? <sup>{stars(v.p)}</sup> : null}{v[under] != null ? <small>({show(v[under], under === "t" ? "d2" : Math.abs(v[under] as number) >= 0.001 && Math.abs(v[under] as number) < 100 ? "d3" : "g")})</small> : null}</>
-        : c.as === "tick" ? (v === null || v === undefined ? "" : <><Dot tone={v ? "up" : "warn"} /> {v ? "Yes" : "No"}</>) : show(v, (r._as as string) ?? c.as)}</td>; })}</tr>)}</tbody>
+      <tbody>{t.rows.map((r, i) => <tr key={i} data-foot={i === start || undefined} data-total={r._total ? true : undefined}>{t.cols.map((c) => { const v = r[c.key]; return <td key={c.key} className={words.has(c.key) ? (c === t.cols[0] ? "strong" : "t") : "r"}>{isCoef(v) ? <>{coefText(v.b, t.id)}{star ? <sup>{stars(v.p)}</sup> : null}{v[under] != null ? <small>({show(v[under], under === "t" ? "d2" : Math.abs(v[under] as number) >= 0.001 && Math.abs(v[under] as number) < 100 ? "d3" : "g")})</small> : null}</>
+        : c.as === "tick" ? (v === null || v === undefined ? "" : <><Dot tone={v ? "up" : "warn"} /> {v ? "Yes" : "No"}</>) : show(v, (r._as as string) ?? form.get(c.key) ?? c.as)}</td>; })}</tr>)}</tbody>
     </table></div>{t.note ? <p className="rs-note">{t.note}</p> : null}</div>
   );
 }
 
 /** As HTML and as tabs, so that Word keeps it a table and Excel puts it in cells. */
 function copyTable(t: AnswerTable, star: boolean, under: "se" | "t") {
-  const cell = (r: AnswerTable["rows"][number], c: AnswerTable["cols"][number]) => { const v = r[c.key]; return isCoef(v) ? `${coefText(v.b, t.id)}${star ? stars(v.p) : ""}${v[under] != null ? ` (${show(v[under], "d3")})` : ""}` : show(v, (r._as as string) ?? c.as); };
+  const cell = (r: AnswerTable["rows"][number], c: AnswerTable["cols"][number]) => { const v = r[c.key]; return isCoef(v) ? `${coefText(v.b, t.id)}${star ? stars(v.p) : ""}${v[under] != null ? ` (${show(v[under], "d3")})` : ""}` : show(v, (r._as as string) ?? form.get(c.key) ?? c.as); };
+  const form = new Map(t.cols.map((c) => [c.key, columnForm(t.rows, c.key, c.as)]));
   const rows = [t.cols.map((c) => c.label), ...t.rows.map((r) => t.cols.map((c) => cell(r, c)))], safe = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const html = `<p><b>${safe(t.title)}</b></p><table style="border-collapse:collapse;font-family:'Times New Roman';font-size:11pt">${rows.map((r, i) => `<tr>${r.map((v, j) => `<td style="padding:2px 8px;text-align:${j ? "right" : "left"};${i === 0 ? "border-top:1.5px solid #000;border-bottom:1px solid #000;font-weight:bold;" : ""}${i === rows.length - 1 ? "border-bottom:1.5px solid #000;" : ""}">${safe(v)}</td>`).join("")}</tr>`).join("")}</table>${t.note ? `<p style="font-family:'Times New Roman';font-size:9pt"><i>Note.</i> ${safe(t.note)}</p>` : ""}`;
   navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([rows.map((r) => r.join("\t")).join("\n")], { type: "text/plain" }) })]).then(() => toast.success("Table copied"), () => toast.error("The browser did not allow copying"));

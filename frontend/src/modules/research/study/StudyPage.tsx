@@ -47,7 +47,7 @@ function Gallery({ page, studies, project, table }: { page: PageId; studies: Stu
   return (
     <div className="rs-scroll"><div className="rs-page">
       <header className="rs-head"><h1>{info.ask}</h1>
-        <label className="search-in rs-find"><Search size={13} /><input value={q} placeholder="t-test, alpha, regression" aria-label="Find a study" onChange={(e) => setQ(e.target.value)} /></label></header>
+        <label className="search-in rs-find"><Search size={13} /><input value={q} placeholder="Find a study" aria-label="Find a study" onChange={(e) => setQ(e.target.value)} /></label></header>
       {!q && page === "survey" && table ? <Finder table={table} goals={meta.data?.goals ?? []} onGo={go} /> : null}
       {!q && aims.length ? <section className="rs-aims"><h2>Your data can answer</h2><ul>{aims.map((a: Aim) => <li key={a.said}><button type="button" onClick={() => go(a.study, a.settings)}>{a.said}</button></li>)}</ul></section> : null}
       {groups.map((g) => (
@@ -86,8 +86,10 @@ function OpenStudy({ study, project, table }: { study: Study; project: Project; 
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [blocked, options, start]);
 
-  // A run opened from elsewhere brings its settings with it.
-  const open = (r: Run | { id: string; options: Options }) => { useForms.getState().set(key, r.options); useForms.getState().show(key, r.id); ran.current = ""; setError(null); };
+  // A run brings its settings and its table with it; so does the last one, when nothing has been set here yet.
+  const held = useForms((s) => s.forms[key]), lastTable = versions[0]?.table;
+  useEffect(() => { if (!held && lastTable && lastTable !== table?.id && project.tables.some((t) => t.id === lastTable)) pick(project.id, lastTable); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (r: Run | { id: string; options: Options; table: string | null }) => { if (r.table) pick(project.id, r.table); useForms.getState().set(key, r.options); useForms.getState().show(key, r.id); ran.current = ""; setError(null); };
   const toPaper = async (r: Run) => {
     try {
       const paper = await call<{ doc: { type: string; content: unknown[] }; setup: object; updated: number }>("GET", `/projects/${project.id}/paper`), a = r.answer;

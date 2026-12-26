@@ -35,6 +35,7 @@ export function Home({ project: p }: { project: Project }) {
         <Menu className="btn icon ghost" title="More" width={240} label={<MoreHorizontal size={16} />}>
           <MenuItem icon={<Download size={14} />} onClick={() => void save(`/projects/${p.id}/zip`)}>Everything as plain files</MenuItem><hr />
           <MenuItem danger icon={<Trash2 size={14} />} onClick={() => { if (window.confirm(`Delete ${p.name}, with its data, results and paper? This cannot be undone.`)) void act.remove(p.id); }}>Delete the project</MenuItem></Menu></header>
+      {typeof p.state.task === "string" && p.state.task ? <p className="rs-task">{p.state.task}</p> : null}
       <button type="button" className="rs-next" onClick={next}><div><b>{p.next.said}</b><span>{p.next.why}</span></div><ArrowRight size={18} /></button>
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "results", label: "Results" }, { id: "diary", label: "Diary" }, { id: "comments", label: talk ? `Comments, ${talk} open` : "Comments" }, { id: "share", label: "Share" }]} />
       {tab === "results" ? <Results project={p} /> : tab === "diary" ? <Diary project={p} /> : tab === "comments" ? <Comments project={p} /> : <Share project={p} />}
@@ -42,7 +43,8 @@ export function Home({ project: p }: { project: Project }) {
   );
 }
 
-export function openRun(project: string, r: RunRow) { const k = formKey(project, r.study); useForms.getState().set(k, r.options); useForms.getState().show(k, r.id); }
+/** Shows a run with its own settings and its own table. */
+export function openRun(project: string, r: RunRow) { if (r.table) useOpen.getState().pick(project, r.table); const k = formKey(project, r.study); useForms.getState().set(k, r.options); useForms.getState().show(k, r.id); }
 
 type Tries = { said: string; n: number; rows: { id: string; title: string; versions: number; p: number; holm: number; bh: number }[]; false: { belief: string; chance: number }[] };
 
@@ -83,6 +85,18 @@ function Share({ project: p }: { project: Project }) {
     <p>They open the link, read the paper, see how each number was made and write comments. No account, and the data itself is not shown.</p>
     <form className="rs-say" onSubmit={(e) => { e.preventDefault(); void act.link(mine ?? p.id, role, name).then((l) => { if (l) { copy(url(l.token), "Link copied"); setName(""); } }); }}>
       <input className="input" value={name} placeholder="Who is it for" aria-label="Who is it for" onChange={(e) => setName(e.target.value)} /><select className="input" aria-label="They can" value={role} onChange={(e) => setRole(e.target.value)}><option value="comment">Can comment</option><option value="read">Can read</option></select><button className="btn primary">Make a link</button></form>
-    <ul className="rs-urls">{p.links.map((l) => <li key={l.token}><div><b>{l.name || "Anyone with the link"}</b><span>{l.role === "comment" ? "Can comment" : "Can read"}, {l.seen ? `opened ${ago(l.seen)}` : "not opened yet"}</span></div><button type="button" className="btn sm" onClick={() => copy(url(l.token), "Link copied")}><Copy size={13} />Copy</button><button type="button" className="btn icon sm ghost" aria-label="Close this link" onClick={() => void act.unlink(l.token)}><X size={13} /></button></li>)}</ul>
+    <ul className="rs-urls">{p.links.filter((l) => !l.name.startsWith("class ")).map((l) => <li key={l.token}><div><b>{l.name || "Anyone with the link"}</b><span>{l.role === "comment" ? "Can comment" : "Can read"}, {l.seen ? `opened ${ago(l.seen)}` : "not opened yet"}</span></div><button type="button" className="btn sm" onClick={() => copy(url(l.token), "Link copied")}><Copy size={13} />Copy</button><button type="button" className="btn icon sm ghost" aria-label="Close this link" onClick={() => void act.unlink(l.token)}><X size={13} /></button></li>)}</ul>
+    <Class project={p} />
   </section>;
+}
+
+/** An exercise for a class, or one page with every student of a supervisor. */
+function Class({ project: p }: { project: Project }) {
+  const act = useDo(), [name, setName] = useState(""), [task, setTask] = useState(""), [kind, setKind] = useState("exercise"), joinUrl = (c: string) => `${location.origin}/research?join=${c}`, mine = p.state.group as { name: string; who: string } | undefined, handed = Boolean(p.state.handed);
+  if (mine) return <section className="rs-class"><h2>{mine.name}</h2><p>You are in this class as {mine.who}. {handed ? "It is handed in. You can go on changing it." : "Your teacher sees your work as it grows."}</p><button type="button" className="btn" onClick={() => void act.change(p.id, { state: { handed: handed ? null : Date.now() / 1000 } })}>{handed ? "Take it back" : "Hand it in"}</button></section>;
+  return <section className="rs-class"><h2>For a class, or everyone you guide</h2>
+    {p.groups.map((g) => <div key={g.code} className="rs-group-row"><div><b>{g.name}</b><span>Code {g.code}{g.exercise ? ", with this project's data" : ""}</span></div><button type="button" className="btn sm" onClick={() => copy(joinUrl(g.code), "Link for your students copied")}><Copy size={13} />Link to join</button><Link className="btn sm primary" href={`/share/research/group/${g.secret}`} target="_blank">See everyone</Link></div>)}
+    <form onSubmit={(e) => { e.preventDefault(); void call("POST", `/projects/${p.id}/groups`, { name, task, exercise: kind === "exercise" }).then(() => { setName(""); setTask(""); return act.fresh("project"); }, act.tell); }}>
+      <input className="input" value={name} placeholder="Name of the class or group" aria-label="Name of the class or group" onChange={(e) => setName(e.target.value)} /><select className="input" aria-label="They start with" value={kind} onChange={(e) => setKind(e.target.value)}><option value="exercise">Each starts with a copy of this data</option><option value="own">Each brings their own project</option></select>
+      <textarea className="input" rows={3} value={task} placeholder="What they should do" aria-label="What they should do" onChange={(e) => setTask(e.target.value)} /><button className="btn" disabled={!name.trim()}>Make it</button></form></section>;
 }

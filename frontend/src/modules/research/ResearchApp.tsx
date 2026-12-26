@@ -3,7 +3,7 @@
 import "./research.css";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { ChevronDown, Plus, FolderKanban, FlaskConical } from "@/kit/icons";
 import { MenuItem } from "@/workspace/ui";
@@ -11,6 +11,7 @@ import { ALL_REGIONS, useLayout } from "@/workspace/layout";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { useDo, useMeta, useOpen, useProject, useProjects, type PageId, type Project } from "./api";
 import { Home } from "./home/Home";
+import { Join } from "./home/Join";
 import { Start } from "./home/Start";
 import { hrefOf, PAGES, STUDY_PAGES } from "./pages";
 import { Busy, Menu, Nothing } from "./parts";
@@ -42,12 +43,13 @@ export function ResearchApp() {
     return () => registerPalette("research", []);
   }, [registerPalette, router, meta.data]);
 
+  const code = useSearchParams()?.get("join");
   const waiting = !mounted || (id && project.isLoading);
   return (
     <div className="rs">
       <Nav here={here} project={project.data} />
       <main className="island rs-main">
-        {waiting ? <Busy /> : project.error && id ? <Nothing said="The research service is not answering. Start the backend and try again."><button type="button" className="btn" onClick={() => void project.refetch()}>Try again</button></Nothing>
+        {waiting ? <Busy /> : code ? <Join code={code} project={project.data} /> : project.error && id ? <Nothing said="The research service is not answering. Start the backend and try again."><button type="button" className="btn" onClick={() => void project.refetch()}>Try again</button></Nothing>
           : !project.data ? <Start />
             : here === "home" ? <Home project={project.data} />
               : here === "data" ? <Data project={project.data} />

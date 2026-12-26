@@ -30,7 +30,10 @@ def show(v: Any, form: str) -> str:
         return f"{v:,.0f}"
     if form in ("pct", "pct0"):
         return f"{v * 100:.{0 if form == 'pct0' else 1}f}%"
-    if form == "g":
+    if form[:1] == "f" and form[1:].isdigit():
+        return _zero(f"{v:,.{form[1:]}f}")
+    small = form[:1] == "d" and form[1:].isdigit() and 0 < abs(v) < 0.5 * 10 ** -int(form[1:])  # not written as nothing
+    if form == "g" or small:
         a = abs(v)
         t = "0" if a == 0 else f"{v:,.0f}" if a >= 10000 else f"{v:,.{max(0, 2 - int(np.floor(np.log10(a))))}f}" if a >= 0.0001 else f"{v:.2e}"
         return _zero(t)
@@ -47,9 +50,17 @@ def stars(p: float | None) -> str:
     return "" if p is None else "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else ""
 
 
+def column_form(rows: list[dict[str, Any]], key: str, form: str) -> str:
+    """Every row of a column with the same decimals, enough that its largest number shows three figures."""
+    if form[:1] != "d" or not form[1:].isdigit():
+        return form
+    top = max((abs(r[key]) for r in rows if isinstance(r.get(key), (int, float)) and not isinstance(r.get(key), bool) and not r.get("_as")), default=0)
+    return f"f{min(7, max(int(form[1:]), 2 - int(np.floor(np.log10(top))))) if 0 < top < 1 else form[1:]}"
+
+
 def grid(t: dict[str, Any], star: bool = True, under: str = "se") -> list[list[str]]:
     """A table as rows of text. A coefficient takes a second line for its error, or its t."""
-    out = []
+    out, forms = [], {c["key"]: column_form(t["rows"], c["key"], c["as"]) for c in t["cols"]}
     for r in t["rows"]:
         line, below = [], []
         for c in t["cols"]:
@@ -60,7 +71,7 @@ def grid(t: dict[str, Any], star: bool = True, under: str = "se") -> list[list[s
                 e = v.get(under)
                 below.append("" if e is None else f"({show(e, 'd2' if under == 't' else 'd3' if 0.001 <= abs(e) < 100 else 'g')})")
             else:
-                line.append(show(v, r.get("_as", c["as"]) if c["as"] != "text" else "text") if not isinstance(v, bool) else show(v, "tick"))
+                line.append(show(v, r.get("_as", forms[c["key"]]) if c["as"] != "text" else "text") if not isinstance(v, bool) else show(v, "tick"))
                 below.append("")
         out.append(line)
         if any(below):

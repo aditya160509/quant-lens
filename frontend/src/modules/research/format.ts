@@ -11,9 +11,18 @@ export function show(v: Cell, as: string): string {
   if (as === "n") return fix(0);
   if (as === "pct") return `${(v * 100).toFixed(1)}%`;
   if (as === "pct0") return `${(v * 100).toFixed(0)}%`;
-  if (/^d\d$/.test(as)) return fix(Number(as[1]));
   const a = Math.abs(v);
+  if (/^f\d$/.test(as)) return fix(Number(as[1]));
+  // A small number is not written as nothing.
+  if (/^d\d$/.test(as) && (a === 0 || a >= 0.5 * 10 ** -Number(as[1]))) return fix(Number(as[1]));
   return a === 0 ? "0" : a >= 10_000 ? fix(0) : a >= 0.0001 ? fix(Math.min(7, Math.max(0, 2 - Math.floor(Math.log10(a))))) : v.toExponential(2);
+}
+
+/** How a column of a table is written: every row with the same decimals, enough of them that its largest number shows three figures. */
+export function columnForm(rows: Record<string, Cell>[], key: string, as: string): string {
+  if (!/^d\d$/.test(as)) return as;
+  const top = Math.max(0, ...rows.map((r) => (typeof r[key] === "number" && !r._as ? Math.abs(r[key]) : 0)));
+  return `f${top > 0 && top < 1 ? Math.min(7, Math.max(Number(as[1]), 2 - Math.floor(Math.log10(top)))) : as[1]}`;
 }
 
 export const stars = (p: number | null | undefined) => (p === null || p === undefined ? "" : p < 0.001 ? "***" : p < 0.01 ? "**" : p < 0.05 ? "*" : "");

@@ -235,7 +235,7 @@ def questions(project: str) -> list[dict[str, Any]]:
             ask(f"Why this method: {s.method}?", s.about, r)
         for c in a["checks"]:
             if c["ok"] is False:
-                ask(f"{name}. {c['name']}: {c['said']} What did you do about it?", (c["instead"] or "Say that it is a limit of the study") + ".", r, c["to"], c["settings"])
+                ask(f"{name}. {c['name']}: {c['said']} What did you do about it?", (c["instead"] or "Say that it is a limit of the study").rstrip(".") + ".", r, c["to"], c["settings"])
         p = a["facts"].get("p", {}).get("value")
         if p is not None and p >= 0.05:
             ask(f"{name} found nothing clear. Does that mean there is no effect?", a["more"].get("nothing") or "No. It means that this data cannot tell it from zero. Give the range that is left.", r)
