@@ -112,13 +112,9 @@ def usd_price_matrix(prices, specs=None, strict=False):
     specs = specs or instrument_specs(list(prices.columns))
     currencies = [specs[symbol].get('quote_currency') for symbol in prices.columns]
     rates = usd_rates(currencies, prices.index)
-    converted = prices.copy()
-    missing = []
-    for symbol, currency in zip(prices.columns, currencies):
-        rate = rates[currency] if currency in rates else pd.Series(np.nan, index=prices.index)
-        if (prices[symbol].notna() & rate.isna()).any():
-            missing.append(symbol)
-        converted[symbol] = prices[symbol].to_numpy() * rate.to_numpy()
+    none = np.full(len(prices), np.nan)
+    by_name = np.column_stack([rates[currency].to_numpy(float) if currency in rates else none for currency in currencies]) if currencies else np.empty((len(prices), 0))
+    missing = list(prices.columns[(prices.notna().to_numpy() & np.isnan(by_name)).any(0)]) if strict else []
     if strict and missing:
         raise ValueError('Missing instrument quote currency or exact-date FX observations for: ' + ', '.join(missing) + '. Supply instrument_metadata; stale rates and currency proxies are prohibited.')
-    return converted
+    return prices * by_name

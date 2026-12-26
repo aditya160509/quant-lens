@@ -9,7 +9,7 @@ import pandas as pd
 from .common import clean_json
 from .data_loader import close_matrix
 from .estimators import sma_cross_event
-from .stats import _wilder_smooth
+from .stats import wilder_smooth
 
 
 def alert_precision_backtest(panel: pd.DataFrame, alert_type_field_map: dict[str, str], forward_days: tuple[int, ...] = (1, 5, 21)) -> list[dict[str, Any]]:
@@ -23,8 +23,8 @@ def alert_precision_backtest(panel: pd.DataFrame, alert_type_field_map: dict[str
             trigger_dates = sma_cross_event(prices.rolling(50).mean(), prices.rolling(200).mean()) == 1
         elif condition_field == "rsi_extreme":
             delta = prices.diff()
-            gain = delta.clip(lower=0).apply(lambda col: _wilder_smooth(col, 14))
-            loss = (-delta.clip(upper=0)).apply(lambda col: _wilder_smooth(col, 14))
+            gain = wilder_smooth(delta.clip(lower=0), 14)
+            loss = wilder_smooth(-delta.clip(upper=0), 14)
             rsi = 100 - (100 / (1 + gain / loss.replace(0, np.nan)))
             rsi = rsi.mask((loss == 0) & (gain > 0), 100).mask((gain == 0) & (loss > 0), 0).mask((gain == 0) & (loss == 0), 50)
             trigger_dates = (rsi >= 75) | (rsi <= 25)

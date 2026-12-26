@@ -18,12 +18,14 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
+from app.services.shared.prices import normalize_symbol, only
+
 
 def symbol_key(symbols: Iterable[str]) -> tuple[str, ...]:
     """Return an order-independent, hashable, de-duplicated symbol key."""
     seen: set[str] = set()
     for symbol in symbols or []:
-        text = str(symbol).strip().upper().replace(".", "_").replace("-", "_")
+        text = normalize_symbol(symbol)
         if text:
             seen.add(text)
     return tuple(sorted(seen))
@@ -102,13 +104,13 @@ def _market_rows(symbols: tuple[str, ...], as_of) -> pl.LazyFrame:
     memo = _PIT_MEMO.get()
     scan = data_loader.load_market_frame().lazy()
     if memo is None or as_of is None:
-        return scan.filter(data_loader.NORMALIZED_TICKER.is_in(list(symbols)))
+        return scan.filter(only(symbols))
     loaded, rows = memo.get("market_rows", (set(), None))
     if missing := set(symbols) - loaded:
-        fresh = scan.filter(data_loader.NORMALIZED_TICKER.is_in(list(missing))).collect()
+        fresh = scan.filter(only(missing)).collect()
         rows = fresh if rows is None else pl.concat([rows, fresh])
         memo["market_rows"] = (loaded | missing, rows)
-    return rows.lazy().filter(data_loader.NORMALIZED_TICKER.is_in(list(symbols)))
+    return rows.lazy().filter(only(symbols))
 
 
 def _subset_frame(symbols: tuple[str, ...], lookback_days: int | None, columns: tuple[str, ...] | None, as_of) -> pl.DataFrame:
@@ -193,23 +195,6 @@ def cached_volume_matrix(symbols: tuple[str, ...], lookback_days: int = 756) -> 
     return _cached_volume_matrix_versioned(symbols, _lookback_key(lookback_days), _market_version())
 
 
-@lru_cache(maxsize=6)
-def _cached_returns_matrix_versioned(symbols: tuple[str, ...], lookback_days: int = 756, min_coverage_bps: int = 5500, version: int = 0) -> pd.DataFrame:
-    lookback = _lookback_key(lookback_days)
-    min_coverage = max(0.0, min(1.0, float(min_coverage_bps) / 10000.0))
-    prices = _cached_close_matrix_versioned(symbols, lookback, version).tail(lookback)
-    if prices.empty:
-        return pd.DataFrame()
-    prices = prices.dropna(axis=1, thresh=max(20, int(len(prices) * min_coverage)))
-    rets = np.log(prices / prices.shift(1)).replace([np.inf, -np.inf], np.nan)
-    rets = rets.dropna(how="all")
-    return rets.dropna(axis=1, thresh=max(20, int(len(rets) * min_coverage)))
-
-
-def cached_returns_matrix(symbols: tuple[str, ...], lookback_days: int = 756, min_coverage_bps: int = 5500) -> pd.DataFrame:
-    return _cached_returns_matrix_versioned(symbols, _lookback_key(lookback_days), int(min_coverage_bps), _market_version())
-
-
 @lru_cache(maxsize=1)
 def _fundamentals_frame(version: int) -> pd.DataFrame:
     from . import data_loader
@@ -224,7 +209,7 @@ def _fundamentals_positions(version: int) -> dict[str, np.ndarray]:
 
 def _fundamental_history_versioned(symbol: str, version: int = 0) -> pd.DataFrame:
     """One ticker's rows, sliced on demand: holding 512 per-ticker frames cost more than the slice."""
-    normalized = str(symbol).strip().upper().replace(".", "_").replace("-", "_")
+    normalized = normalize_symbol(symbol)
     df = _fundamentals_frame(version)
     if df.empty:
         return pd.DataFrame()
@@ -235,7 +220,7 @@ def _fundamental_history_versioned(symbol: str, version: int = 0) -> pd.DataFram
 
 
 def cached_fundamental_history(symbol: str) -> pd.DataFrame:
-    normalized = str(symbol).strip().upper().replace(".", "_").replace("-", "_")
+    normalized = normalize_symbol(symbol)
     return _fundamental_history_versioned(normalized, _fundamentals_version())
 
 
