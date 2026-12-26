@@ -104,6 +104,10 @@ Merged into Factors as a section (2026-11-17). See Step 3.
 - [ ] Custom chart with drawings, indicators, layouts, replay (PLAN 7.3; the review lists only the data and alert fixes)
 - [ ] Build: see [Studio FEATURES.md](../studio/plan/FEATURES.md); Chart is built inside Studio; tag `studio-v1`
 
+## Research
+- [x] Audit, tests of our own tests, and research, 2026-12-26
+- [ ] Build: see [FEATURES_RESEARCH.md](FEATURES_RESEARCH.md), its Fix first part before any screen
+
 ## Step 8: Widget workspace
 - [ ] Plan and research
 - [ ] Any exhibit as a widget
