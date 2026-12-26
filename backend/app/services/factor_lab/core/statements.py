@@ -37,6 +37,24 @@ def split_by(who: pd.Series, when: pd.Series) -> np.ndarray:
     return out
 
 
+def todays(t: pd.DataFrame) -> pd.Series:
+    """Share counts in today's shares, as every price here is, so that a split changes neither a company's value nor its count.
+
+    Files made by an older download hold counts with the splits already taken out, newer ones the counts as filed. The counts tell which: across a split a filed count steps by the split, one already put right does not."""
+    if not QUOTED.exists():
+        return t["shares"]
+    s = pd.read_parquet(QUOTED, columns=["ticker", "date", "split"], filters=[("split", "!=", 1)])
+    s = s[(s["split"] >= 1.8) | ((s["split"] <= 0.55) & (s["split"] > 0))].astype({"date": "datetime64[ns]"}).sort_values("date")
+    held = t.loc[t["shares"] > 0, ["ticker", "known", "shares"]].astype({"known": "datetime64[ns]"}).sort_values("known")
+    near = {"left_on": "date", "right_on": "known", "by": "ticker", "tolerance": pd.Timedelta(days=200)}
+    before = pd.merge_asof(s, held, **near)["shares"].to_numpy()
+    after = pd.merge_asof(s.assign(date=s["date"] + pd.Timedelta(days=20)), held, direction="forward", **near)["shares"].to_numpy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        step = np.log(after / before) / np.log(s["split"].to_numpy(float))
+    step = step[np.isfinite(step)]
+    return t["shares"] if len(step) and np.median(step) < 0.5 else t["shares"] * split_by(t["ticker"], t["known"])
+
+
 def honest(shares: pd.Series, who: pd.Series) -> pd.Series:
     """Counts, with splits already taken out, without those filed in the wrong unit. No company here has under half a million. A step of about a thousand times, or a million, starts another unit, and the one a company filed most often in is kept. One that is five times off its neighbours goes too."""
     x = np.log(shares.where(shares >= 5e5))
@@ -58,7 +76,7 @@ def faults(t: pd.DataFrame) -> list[tuple[str, np.ndarray, tuple[str, ...]]]:
             return (np.abs(np.log(x / near)) > np.log(30)).to_numpy()
 
     return [
-        ("Shares in the wrong unit", (t["shares"].notna() & honest(t["shares"] * split_by(t["ticker"], t["known"]), t["ticker"]).isna()).to_numpy(), ("shares",)),
+        ("Shares in the wrong unit", (t["shares"].notna() & honest(todays(t), t["ticker"]).isna()).to_numpy(), ("shares",)),
         ("Assets in the wrong unit", jumps("assets"), ("assets",)),
         ("Sales in the wrong unit", jumps("revenue"), ("revenue",)),
         ("Sales below zero", (t["revenue"] < 0).to_numpy(), ("revenue",)),
@@ -89,7 +107,8 @@ def _table(path: str, stamp: int) -> pd.DataFrame:
         t = _filed(path)
         for _, its, fields in faults(t):
             t.loc[its, list(fields)] = np.nan
-        t["shares"] *= split_by(t["ticker"], t["known"])  # in today's shares, as every price here is, so that a split changes neither a company's value nor its count
+        t["shares"] = todays(t)
+        t["shares"] = t.groupby("ticker")["shares"].ffill()  # a company that files on without a count, as those with several kinds of shares do for years, keeps the last one it gave
     else:
         raw = pd.read_parquet(path)
         if "periodType" in raw:

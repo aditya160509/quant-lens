@@ -173,12 +173,7 @@ def statements() -> str:
         t[c] = pd.to_numeric(t[c], errors="coerce")
     t["debt"] = t[["debt_long", "debt_short"]].sum(axis=1, min_count=1)
     t["gross_profit"] = t["gross"].fillna(t["revenue"] - t["cost"])
-    if (HOME / "actions.parquet").exists():  # shares are put on today's footing: a filing made before a split counts the old ones
-        splits = pd.read_parquet(HOME / "actions.parquet").query("split != 1")
-        for name, s in splits.groupby("ticker"):
-            its = t["ticker"].eq(name)
-            for d, k in zip(s["date"], s["split"], strict=True):
-                t.loc[its & (t["known"] < d), "shares"] *= k
+    # Shares stay as filed; `statements.todays` puts them on today's footing, with the splits known on the day they are read.
     t.drop(columns=["debt_long", "debt_short", "gross", "cost"]).sort_values(["ticker", "known", "end"]).to_parquet(HOME / "statements.parquet", index=False)
     return f"statements: {t['ticker'].nunique()} of {len(jobs)} companies, {len(t):,} filings from {t['known'].min().date()}"
 
