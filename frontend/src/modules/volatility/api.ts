@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { API_BASE_URL } from "@/lib/apiBase";
-import { caller } from "@/modules/portfolio/api";
+import { caller } from "@/lib/request";
 import { metaOf, type Meta } from "@/modules/portfolio/card";
 import { syncPart } from "@/modules/research/cardSync";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";

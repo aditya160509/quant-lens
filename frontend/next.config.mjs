@@ -50,25 +50,13 @@ const nextConfig = {
           },
         ],
       },
-      {
-        // Cache static assets for 1 year
-        source: '/static/(.*)',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
     ];
   },
   
   // Experimental features for performance
   experimental: {
     // Optimize package imports
-    optimizePackageImports: ['lucide-react', '@radix-ui/react-icons', '@radix-ui/react-dialog', '@radix-ui/react-popover', '@radix-ui/react-select', '@radix-ui/react-tabs', '@radix-ui/react-tooltip', '@radix-ui/react-label', '@radix-ui/react-slot', 'd3', 'framer-motion'],
-    // Cap the dev compiler's memory; Turbopack evicts caches above this instead of growing to 4+ GB.
-    turbopackMemoryLimit: 1024 * 1024 * 1024,
+    optimizePackageImports: ['@phosphor-icons/react', 'framer-motion'],
   },
 
   turbopack: {

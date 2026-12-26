@@ -10,7 +10,8 @@ import { useLens } from "@/modules/research/OutputCard";
 import { useExplore } from "@/modules/research/outputs/explore";
 import type { FeatureResult, FeatureSpec } from "@/modules/research/types";
 import { CardSettings, type Opt } from "@/modules/studio/views/validate/card";
-import { call, type Call } from "./api";
+import type { Call } from "@/lib/request";
+import { call } from "./api";
 
 type Values = Record<string, unknown>;
 export type Meta = { detail: Record<string, unknown>; refused: Record<string, string>; as_of: string; at: number; took: Record<string, number>; portfolio: { id: string; name: string; updated: number; value: number; benchmark: string; benchmark_name: string }; run: { page: string; payload: Values; lab?: string }; /** What the answer was read from, and when it was made. */ files?: [string, string][] };

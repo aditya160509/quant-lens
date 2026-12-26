@@ -44,6 +44,7 @@
     "nextjs-toploader": "^3.9.17",
     "nuqs": "^2.10.2",
     "plotly.js-dist-min": "^3.3.0",
+    "plotly.js-gl3d-dist-min": "3.3.0",
     "react": "~19.3.1",
     "react-dom": "~19.3.1",
     "react-hot-toast": "^2.6.0",

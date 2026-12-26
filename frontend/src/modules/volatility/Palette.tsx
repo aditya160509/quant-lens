@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Copy, FileText, Search, SlidersHorizontal, Waves } from "@/kit/icons";
 import { STARTS, uid, usePages } from "@/modules/portfolio/home/pages";
 import { useViews } from "@/workspace/views";
+import { request } from "@/lib/request";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { useNames, useOpenName, useVol, VOL_BASE } from "./api";
 import { useFind } from "./NamePick";
@@ -14,8 +15,7 @@ import { useFind } from "./NamePick";
 async function copyToday() {
   const s = useVol.getState();
   try {
-    const r = await fetch(`${VOL_BASE}/today`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payload: { common: s.common } }) });
-    if (!r.ok) throw new Error("Not answered");
+    const r = await request(`${VOL_BASE}/today`, "POST", { payload: { common: s.common } });
     await navigator.clipboard.writeText(await r.text()); toast.success("Copied");
   } catch (e) { toast.error((e as Error).message || "Not copied"); }
 }

@@ -7,7 +7,7 @@ import { Distribution } from "@/charts/Distribution";
 import { Bars } from "@/charts/Bars";
 import { Heatmap } from "@/charts/Heatmap";
 import { post, useRuns } from "@/modules/research/api";
-import { isNum, label } from "@/modules/research/format";
+import { isNum, label, pct } from "@/modules/research/format";
 import { lab } from "@/modules/research/lab";
 import { useStudies } from "@/modules/research/store";
 import { Empty } from "@/kit/DataTable";
@@ -25,7 +25,6 @@ export const verdictOf = (r: FeatureResult) => (r as FeatureResult & { verdict?:
 const section = (r: FeatureResult, k: string) => (r.sections?.[k] ?? {}) as Row;
 const n = (v: unknown) => (isNum(v) ? v : null);
 const f2 = (v: unknown) => (isNum(v) ? v.toFixed(2) : "–");
-const pct = (v: unknown, d = 1) => (isNum(v) ? `${(v * 100).toFixed(d)}%` : "–");
 const years = (v: unknown) => (!isNum(v) ? "–" : v < 0.1 ? "<0.1 yr" : `${v.toPrecision(2)} yr`);
 const NAMES: Record<string, string> = {
   cash: "Cash", buy_and_hold: "Buy and hold", equal_weight: "Equal weight", constant_exposure: "Constant exposure", shuffled_signal: "Shuffled signal", model_control: "Simple model",

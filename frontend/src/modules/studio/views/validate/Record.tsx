@@ -11,7 +11,7 @@ import { Th, useSort } from "@/kit/useSort";
 import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Skipped } from "../BacktestViews";
-import { studio } from "../../api";
+import { studio, useStrategies } from "../../api";
 import { f2, payloadOf, shown, vmeta, type Row, type State, type Status } from "./shared";
 import { usePublish } from "./card";
 import { Mark } from "./Mark";
@@ -86,7 +86,7 @@ type Done = { job_id: string; status: string; progress?: number | null; reason?:
 /** The same validation for the other saved strategies, best first. */
 export function Many({ result, chart }: ViewProps) {
   const m = vmeta(result), [runs, setRuns] = useState<Run[]>([]), [off, setOff] = useState<Set<string>>(new Set()), ids = runs.map((r) => r.job_id).filter(Boolean).join(",");
-  const all = useQuery({ queryKey: ["studio", "strategies"], queryFn: () => studio<{ id: string; name: string }[] | { strategies: { id: string; name: string }[] }>("GET", "/strategies") }), list = (Array.isArray(all.data) ? all.data : all.data?.strategies ?? []).filter((s) => s.id !== m.strategy?.id);
+  const list = (useStrategies().data ?? []).filter((s) => s.id !== m.strategy?.id);
   const got = useQuery({ queryKey: ["studio", "validate-many", ids], enabled: !!ids, queryFn: () => studio<Done[]>("GET", `/validation/many?ids=${ids}`), refetchInterval: (q) => (q.state.data?.every((r) => !["queued", "running"].includes(r.status)) ? false : 1500) });
   const go = () => void studio<{ runs: Run[] }>("POST", "/validation/many", { strategies: list.filter((s) => !off.has(s.id)).map((s) => s.id), payload: payloadOf(result) }).then((r) => setRuns(r.runs), (e: Error) => toast.error(e.message));
   const rows = runs.map((r) => ({ ...r, ...(got.data?.find((d) => d.job_id === r.job_id) ?? {}) }) as Run & Partial<Done>).sort((a, b) => (a.grade ?? "Z").localeCompare(b.grade ?? "Z") || (b.skill ?? -9) - (a.skill ?? -9));

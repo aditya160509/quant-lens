@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Children, createElement, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronDown, Link2, Info, Loader2, Pin, Repeat, RotateCcw, Save, Trash2, Upload, X } from "@/kit/icons";
 import { MenuItem, PopMenu, Segmented, Tooltip, type MenuAt } from "@/workspace/ui";
+import { downloadText } from "@/charts/export";
 import { uploadFile, useUniverse, type UploadInfo } from "./api";
 import { label } from "./format";
 import { lab } from "./lab";
@@ -341,13 +342,7 @@ function FileField({ kind, value, onChange, help }: { kind: string | string[]; v
       setState({ busy: false, error: err instanceof Error ? err.message : "Upload failed", name: file.name, info: null });
     }
   };
-  const template = () => {
-    if (!fmt) return;
-    const url = URL.createObjectURL(new Blob([fmt.template], { type: "text/csv" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `${chosen}_template.csv` });
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const template = () => fmt && downloadText(fmt.template, `${chosen}_template.csv`, "text/csv");
   const info = state.info;
   return (
     <div className="upload">

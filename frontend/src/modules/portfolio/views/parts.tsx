@@ -20,6 +20,8 @@ export const rowsOf = (r: FeatureResult, key: string) => (r.tables[key] ?? []) a
 /** What a card found besides its rows. */
 export const found = <T,>(r: FeatureResult, card: string) => metaOf(r).detail[card] as T | undefined;
 
+/** The colour of a range: sure to be above zero, sure to be below, or neither. */
+export const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 export const pct = (v: unknown, d?: number) => (isNum(v) ? `${(v * 100).toFixed(d ?? (Math.abs(v) < 0.0995 ? 1 : 0)).replace(/^-(?=[0.]+$)/, "")}%` : "–");
 /** A plus in front of what is above zero, and no sign on what rounds to zero. */
 const plus = (text: string, up: boolean) => (/[1-9]/.test(text) ? `${up ? "+" : ""}${text}` : text.replace("-", ""));

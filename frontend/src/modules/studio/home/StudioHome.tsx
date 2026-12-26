@@ -14,6 +14,8 @@ import { defaultsFor } from "@/modules/research/StudyForm";
 import { useStudies } from "@/modules/research/store";
 import type { FeatureSpec } from "@/modules/research/types";
 import { STUDIO_BASE } from "../base";
+import { download } from "@/charts/export";
+import { request } from "@/lib/request";
 import { studio, useHome, useTemplates, type Compiled, type StrategyCard, type Template } from "../api";
 import { type MenuAt, MenuItem, PopMenu, Segmented } from "@/workspace/ui";
 import "../studio.css";
@@ -90,9 +92,7 @@ export default function StudioHome({ features }: { features: FeatureSpec[] }) {
     void studio("DELETE", `/strategies/${s.id}?confirm=${encodeURIComponent(typed)}`).then(() => { void qc.invalidateQueries({ queryKey: ["studio", "trash"] }); toast.success("Deleted"); }, fail);
   };
   const rerun = (ids: string[]) => studio<{ jobs: unknown[]; refused: { reason: string }[] }>("POST", "/strategies/rerun", { ids, payload: {} }).then((r) => toast.success(`${r.jobs.length} queued${r.refused.length ? `, ${r.refused.length} refused` : ""}`), fail);
-  const exportZip = (ids: string[]) => fetch(`${STUDIO_BASE}/strategies/export`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) })
-    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`Export failed (${r.status})`))))
-    .then((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "strategies.zip"; a.click(); URL.revokeObjectURL(a.href); }, fail);
+  const exportZip = (ids: string[]) => request(`${STUDIO_BASE}/strategies/export`, "POST", { ids }).then(async (r) => download("strategies.zip", await r.blob())).catch(fail);
   const combine = (ids: string[]) => void combineStrategies(ids).then((to) => router.push(to), fail);
 
   useEffect(() => {

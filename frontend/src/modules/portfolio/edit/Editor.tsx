@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { X } from "@/kit/icons";
-import { STUDIO_BASE } from "@/modules/studio/base";
+import { useStrategies } from "@/modules/studio/api";
 import { EMPTY, searchTickers, useCards, useDo, useOverview, usePanel, useSaved, useSeries, type Doc, type Guard, type Holding, type Saved } from "../api";
 import { Pick, pct } from "../views/parts";
 import { Dialog } from "./Dialog";
@@ -29,7 +29,7 @@ export function Editor() {
 
 function Form({ id, start, onClose }: { id: string | null; start?: Partial<Doc>; onClose: () => void }) {
   const saved = useSaved(id), look = useOverview(id), cards = useCards().data ?? [], series = useSeries().data ?? [], mine = useMeasures(), act = useDo(), factors = useQuery({ queryKey: ["portfolio-tickers", "F:"], queryFn: () => searchTickers("F:", 100), staleTime: Infinity }).data ?? [];
-  const strategies = useQuery({ queryKey: ["portfolio-strategies"], staleTime: 60_000, retry: false, queryFn: () => fetch(`${STUDIO_BASE}/strategies`).then((r) => (r.ok ? r.json() : { strategies: [] })).then((d: { strategies?: { id: string; name: string }[] }) => d.strategies ?? []) }).data ?? [];
+  const strategies = useStrategies().data ?? [];
   const [doc, setDoc] = useState<Doc | null>(id ? null : { ...EMPTY, ...start }), [busy, setBusy] = useState(false), [tab, setTab] = useState<"holdings" | "limits" | "trades">("holdings");
   useEffect(() => { if (saved.data && !doc) setDoc(structuredClone(saved.data)); }, [saved.data, doc]);
   const worth = useMemo(() => new Map(((look.data?.tables.holdings ?? []) as { ref: string; value: number; weight: number; name: string }[]).map((r) => [r.ref, r])), [look.data]);

@@ -8,7 +8,7 @@ import { ArrowUp, Play, X } from "@/kit/icons";
 import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Segmented } from "@/workspace/ui";
-import { studio } from "../../api";
+import { studio, useStrategies } from "../../api";
 import { metaOf, paramText } from "./shared";
 import "../run/run.css";
 import "./choice.css";
@@ -26,8 +26,7 @@ export function Elsewhere({ result }: ViewProps) {
   const stored = saved[at] ?? (() => { try { return JSON.parse(sessionStorage.getItem(at) ?? "[]") as Sweep[]; } catch { return []; } })();
   const ids = stored.map((s) => s.job_id).filter(Boolean).join(",");
   const found = useQuery({ queryKey: ["studio", "sweep-many", ids], enabled: !!ids, queryFn: () => studio<Found[]>("GET", `/optimise/many?ids=${ids}`), refetchInterval: (q) => (q.state.data?.every((r) => !["queued", "running"].includes(r.status)) ? false : 1500) });
-  const strategies = useQuery({ queryKey: ["studio", "strategies"], enabled: mode === "strategies", queryFn: () => studio<{ id: string; name: string }[] | { strategies: { id: string; name: string }[] }>("GET", "/strategies") });
-  const list = Array.isArray(strategies.data) ? strategies.data : strategies.data?.strategies ?? [], [off, setOff] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false);
+  const list = useStrategies(mode === "strategies").data ?? [], [off, setOff] = useState<Set<string>>(new Set()), [busy, setBusy] = useState(false);
   if (!payload || !(m as unknown as { period?: unknown }).period) return <span className="bd-meta">Run the sweep again to repeat it elsewhere</span>;
   const [from, to] = (m as unknown as { period: [string, string] }).period, middle = new Date((new Date(from).getTime() + new Date(to).getTime()) / 2).toISOString().slice(0, 10);
   const names = mode === "places" ? PLACES.map((p) => ({ id: p.name, name: p.name })) : list.filter((s) => s.id !== m.strategy?.id);

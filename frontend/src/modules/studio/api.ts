@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { caller } from "@/lib/request";
 import { STUDIO_BASE } from "./base";
 
 /** Copy to the clipboard and say whether it worked (the browser can refuse). */
@@ -9,15 +10,10 @@ export const copyText = (text: string, ok = "Copied") =>
   navigator.clipboard ? navigator.clipboard.writeText(text).then(() => void toast.success(ok), () => void toast.error("The browser blocked copying")) : toast.error("Copying is not available here");
 
 /** A request to the Studio API; a failed one throws the server's own message. */
-export async function studio<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const ask = () => fetch(`${STUDIO_BASE}${path}`, { method, signal, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  let res = await ask();
-  // Turned away for asking too fast (429) means nothing was done, so the same question can wait its turn instead of showing an error on a card.
-  for (const wait of [1000, 3000, 6000, 12_000]) { if (res.status !== 429 || signal?.aborted) break; await new Promise((ok) => setTimeout(ok, wait)); res = await ask(); }
-  const json = (await res.json().catch(() => ({}))) as { detail?: unknown };
-  if (!res.ok) { const d = json.detail as { reason?: string; message?: string } | undefined; throw Object.assign(new Error(typeof json.detail === "string" ? json.detail : d?.reason ?? d?.message ?? `Request failed (${res.status})`), { status: res.status, detail: json.detail }); }
-  return json as T;
-}
+export const studio = caller(STUDIO_BASE);
+/** Every saved strategy that is not in the trash. */
+export const listStrategies = () => studio<{ strategies: StrategyCard[] }>("GET", "/strategies").then((r) => r.strategies.filter((s) => !s.trashed));
+export const useStrategies = (enabled = true) => useQuery({ queryKey: ["studio", "strategies"], enabled, queryFn: listStrategies });
 
 export type Ledger = { raw: number; effective: number; by_actor: Record<string, number>; unsaved?: boolean };
 export type LastRun = { job_id: string; at: number; version: number; headline: string; total_return: number; sharpe: number | null; trades: number; spark: number[] };

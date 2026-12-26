@@ -4,18 +4,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { caller } from "@/lib/request";
 import type { FeatureResult } from "@/modules/research/types";
 import { PORTFOLIO_BASE } from "./base";
 
-export type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>;
-/** Requests to one lab's API; a failed one throws the server's own message. */
-export const caller = (base: string): Call => async <T,>(method: string, path: string, body?: unknown): Promise<T> => {
-  const form = body instanceof FormData;
-  const res = await fetch(`${base}${path}`, { method, headers: body === undefined || form ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : form ? body : JSON.stringify(body) });
-  const json = (await res.json().catch(() => ({}))) as { detail?: unknown };
-  if (!res.ok) throw new Error(typeof json.detail === "string" ? json.detail : Array.isArray(json.detail) ? String((json.detail[0] as { msg?: string })?.msg ?? "Not accepted") : `Request failed (${res.status})`);
-  return json as T;
-};
 export const call = caller(PORTFOLIO_BASE);
 
 export type Holding = { ref: string; shares?: number | null; amount?: number | null; weight?: number | null; cost?: number | null; target?: number | null; group: string; account: string; tags?: string[]; rule?: "" | "never_sell" | "never_buy" | "leave"; start?: string | null; off?: boolean; vol?: number | null };

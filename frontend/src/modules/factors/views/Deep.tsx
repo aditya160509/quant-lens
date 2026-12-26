@@ -9,14 +9,13 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
 import { Plus, X } from "@/kit/icons";
 import { useOptions } from "@/modules/portfolio/card";
-import { Card, day, f2, found, Grid, Leads, Pairs, pct, Say, signed, tone } from "@/modules/portfolio/views/parts";
+import { Card, day, f2, found, Grid, Leads, Pairs, pct, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Find, useOpenFactor } from "../FactorPick";
 
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), p2 = (v: unknown) => (v === null ? "–" : pct(v, 2)), s1 = (v: unknown) => signed(v, 1);
 const sum = (v: number) => (v >= 1e9 ? `$${(v / 1e9).toLocaleString("en", { maximumFractionDigits: 1 })} bn` : `$${(v / 1e6).toLocaleString("en", { maximumFractionDigits: 0 })} m`);
 const days = (v: unknown) => (Number(v) < 0.1 ? "Under 0.1" : Number(v).toFixed(1));
-const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 
 type Years = { best: [number, number]; worst: [number, number]; up: number; of: number };
 export function YearsView({ rows, result }: ViewProps) {

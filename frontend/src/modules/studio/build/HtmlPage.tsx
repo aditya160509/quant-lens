@@ -1,5 +1,6 @@
 "use client";
 
+import { downloadText } from "@/charts/export";
 import { Code2, Download, Maximize2, Minimize2, Play, Square } from "@/kit/icons";
 import { useEffect, useRef, useState } from "react";
 import { MAX_HEIGHT, SANDBOX, lockPage, readMessage, themeOf } from "./lockedPage";
@@ -40,11 +41,7 @@ export function HtmlPage({ title, html, height, wants, symbols, onOpen }: { titl
     return () => { window.removeEventListener("message", listen); document.removeEventListener("fullscreenchange", change); watch.disconnect(); };
   }, [symbols, height, onOpen]);
 
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([doc ?? ""], { type: "text/html" }));
-    Object.assign(document.createElement("a"), { href: url, download: `${title.replace(/[^\w-]+/g, "_") || "page"}.html` }).click();
-    URL.revokeObjectURL(url);
-  };
+  const save = () => downloadText(doc ?? "", `${title.replace(/[^\w-]+/g, "_") || "page"}.html`, "text/html");
   const tool = (label: string, icon: React.ReactNode, act: () => void, pressed?: boolean) => <button type="button" className="btn sm ghost" aria-label={label} title={label} aria-pressed={pressed} onClick={act}>{icon}</button>;
   return (
     <section ref={root} className="dv-html" data-full={full || undefined}>
