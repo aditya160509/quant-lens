@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.services.research import studies
-from app.services.research.desk import advice, figures, store, work, writing
+from app.services.research.desk import advice, figures, library, store, work, writing
 
 router = APIRouter(prefix="/labs/research", tags=["research"])
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -593,3 +593,101 @@ async def say_own(id: str, body: Said) -> dict[str, Any]:
 async def settle_comment(id: str, done: bool = True) -> dict[str, Any]:
     await _do(store.change, "comments", id, done=int(done))
     return {"ok": True}
+
+
+# --- the library -------------------------------------------------------------------------------------
+
+
+@router.get("/projects/{id}/refs")
+async def refs(id: str) -> dict[str, Any]:
+    return {"refs": await _do(library.listed, id)}
+
+
+@router.get("/papers")
+async def find_paper(q: str = Query(min_length=2, max_length=400)) -> dict[str, Any]:
+    return {"found": await _do(library.find, q)}
+
+
+@router.get("/papers/{alex}/{way}")
+async def near_paper(alex: str, way: Literal["cited", "citing", "like"]) -> dict[str, Any]:
+    if not re.fullmatch(r"W\d{3,14}", alex):
+        raise HTTPException(422, "This is not a paper of the open record")
+    return {"found": await _do(library.around, alex, way)}
+
+
+class NewRef(BaseModel):
+    csl: dict[str, Any]
+    about: dict[str, Any] = {}
+    why: str = Field("", max_length=600)
+
+
+@router.post("/projects/{id}/refs")
+async def add_ref(id: str, body: NewRef) -> dict[str, Any]:
+    if not str(body.csl.get("title") or "").strip():
+        raise HTTPException(422, "A paper needs a title")
+    return await _do(library.add, id, body.csl, body.about, {"why": body.why} if body.why else None)
+
+
+@router.post("/projects/{id}/refs/file")
+async def add_ref_file(id: str, file: UploadFile, to: str | None = Query(None, max_length=20)) -> dict[str, Any]:
+    """A PDF becomes a paper; a file of references brings all of them."""
+    data, name = await file.read(), file.filename or ""
+    if len(data) > 60 * 1024 * 1024:
+        raise HTTPException(413, "The file is larger than 60 MB")
+    if name.lower().endswith(".pdf") or data[:5] == b"%PDF-":
+        return {"ref": await _do(library.attach, id, data, name, to)}
+    return await _do(library.bring, id, name, data)
+
+
+@router.get("/projects/{id}/refs/search")
+async def search_refs(id: str, q: str = Query(min_length=2, max_length=200)) -> dict[str, Any]:
+    return {"found": await _do(library.search, id, q)}
+
+
+@router.get("/projects/{id}/refs/fresh")
+async def fresh_refs(id: str, days: int = Query(30, ge=7, le=365)) -> dict[str, Any]:
+    return {"found": await _do(library.fresh, id, days)}
+
+
+@router.post("/projects/{id}/refs/check")
+async def check_refs(id: str) -> dict[str, Any]:
+    return {"refs": await _do(library.check, id)}
+
+
+@router.get("/projects/{id}/refs.bib")
+async def refs_bib(id: str) -> Response:
+    return _file((await _do(library.bib, id)).encode(), "text/x-bibtex", "library.bib")
+
+
+class RefChange(BaseModel):
+    mine: dict[str, Any] | None = None
+    csl: dict[str, Any] | None = None
+
+
+@router.patch("/refs/{id}")
+async def change_ref(id: str, body: RefChange) -> dict[str, Any]:
+    if len(json.dumps(body.model_dump())) > 600_000:
+        raise HTTPException(413, "That is too much for one paper")
+    return await _do(library.change, id, body.mine, body.csl)
+
+
+@router.delete("/refs/{id}")
+async def drop_ref(id: str) -> dict[str, Any]:
+    await _do(library.remove, id)
+    return {"ok": True}
+
+
+@router.post("/refs/{id}/free")
+async def free_copy(id: str) -> dict[str, Any]:
+    return await _do(library.fetch_free, id)
+
+
+@router.get("/refs/{id}/pdf")
+async def ref_pdf(id: str) -> Response:
+    def go() -> Response:
+        r = store.one("refs", id)
+        if not r["file"]:
+            raise KeyError("This paper has no PDF yet")
+        return Response((store.ROOT / "library" / r["file"]).read_bytes(), media_type="application/pdf")
+
+    return await _do(go)

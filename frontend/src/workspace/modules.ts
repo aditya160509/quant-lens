@@ -27,6 +27,6 @@ export const MODULES: ModuleLink[] = [
     { label: "Validate", href: "/ml/validate" }, { label: "Alpha", href: "/ml/alpha" }, { label: "Volatility & risk", href: "/ml/volatility" },
     { label: "Allocation", href: "/ml/allocation" }, { label: "Strategy studio", href: "/ml/studio" }] },
   { id: "research", blurb: "From a question to a finished paper", label: "Research", href: "/research", icon: FlaskConical, pages: [
-    { label: "Home", href: "/research" }, { label: "Data", href: "/research/data" }, { label: "Regression", href: "/research/regression" }, { label: "Survey", href: "/research/survey" },
-    { label: "Events", href: "/research/events" }, { label: "Causal", href: "/research/causal" }, { label: "Time series", href: "/research/timeseries" }, { label: "Paper", href: "/research/paper" }] },
+    { label: "Home", href: "/research" }, { label: "Library", href: "/research/library" }, { label: "Data", href: "/research/data" }, { label: "Notebook", href: "/research/notebook" }, { label: "Regression", href: "/research/regression" }, { label: "Survey", href: "/research/survey" },
+    { label: "Events", href: "/research/events" }, { label: "Causal", href: "/research/causal" }, { label: "Time series", href: "/research/timeseries" }, { label: "Signals", href: "/research/signals" }, { label: "Paper", href: "/research/paper" }] },
 ];

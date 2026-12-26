@@ -17,6 +17,7 @@ import { Busy, Menu, Nothing } from "./parts";
 import { StudyPage } from "./study/StudyPage";
 
 const Data = dynamic(() => import("./data/Data").then((m) => m.Data), { loading: () => <Busy /> });
+const Library = dynamic(() => import("./library/Library").then((m) => m.Library), { loading: () => <Busy /> });
 const Paper = dynamic(() => import("./paper/Paper").then((m) => m.Paper), { ssr: false, loading: () => <Busy /> });
 
 const never = () => () => undefined;
@@ -49,6 +50,7 @@ export function ResearchApp() {
           : !project.data ? <Start />
             : here === "home" ? <Home project={project.data} />
               : here === "data" ? <Data project={project.data} />
+                : here === "library" ? <Library project={project.data} />
                 : here === "paper" ? <Paper project={project.data} />
                   : STUDY_PAGES.includes(here) ? <StudyPage page={here} study={sub} project={project.data} />
                     : <Nothing said="This page is being built." />}
