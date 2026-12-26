@@ -15,7 +15,7 @@ from app.services.shared.french import factor_returns
 from app.services.shared.market import matrix, price_grid
 from app.services.shared.prices import normalize_symbol
 
-from .base import NUMERIC, Answer, Cannot, Frame, In
+from .base import NUMERIC, Answer, Cannot, Frame, In, hand
 
 MINE, OURS = ("source", ("mine",)), ("source", ("ours",))
 SOURCE = In("source", "Where the series is", "choice", "mine", (("mine", "In my data"), ("ours", "Shares and factors we hold")))
@@ -119,6 +119,12 @@ def _driver(kind: str) -> pd.Series:
     return v.dropna().resample("ME").last()
 
 
+def _give(z: Series, s: dict[str, Any], cols: list[str]) -> None:
+    """The dates and values as the code reads them, under the names the code uses."""
+    dates = {"date": z.d.index} | ({s["date"]: z.d.index} if s["source"] == "mine" else {})
+    hand("data", lambda: pd.DataFrame(dates | {k: z.d.iloc[:, i].to_numpy() for i, pair_ in enumerate(zip(z.d.columns, cols, strict=True)) for k in pair_}))
+
+
 def one(f: Frame, s: dict[str, Any], least: int = 40) -> tuple[Series, str, np.ndarray]:
     """One series: with its dates, its name and its values, without missing ones."""
     z = mine(f, [s["y"]], s["date"]) if s["source"] == "mine" else ours([s["name"]], s["every"], s["take"])
@@ -128,6 +134,7 @@ def one(f: Frame, s: dict[str, Any], least: int = 40) -> tuple[Series, str, np.n
     if len(v) < least:
         raise Cannot(f"{name} has {len(v)} values. This needs {least} or more")
     _still(z.d)
+    _give(z, s, [s["y"] if s["source"] == "mine" else "name"])
     return z, name, v
 
 
@@ -146,6 +153,7 @@ def pair(f: Frame, s: dict[str, Any], least: int = 60) -> tuple[Series, str, str
     if len(y) < least:
         raise Cannot(f"There are {len(y)} dates with both. This needs {least} or more")
     _still(z.d)
+    _give(z, s, [s["y"], s["x"]] if s["source"] == "mine" else ["name", "driver"])
     return z, a, b, y, x
 
 
@@ -158,6 +166,7 @@ def many(f: Frame, s: dict[str, Any], take: str, least: int = 60, most: int = 8)
     if len(z.d) < least:
         raise Cannot(f"There are {len(z.d)} dates on which all have a value. This needs {least} or more")
     _still(z.d)
+    _give(z, s, s["cols"] if s["source"] == "mine" else list(z.d.columns))
     return z
 
 

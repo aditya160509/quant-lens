@@ -555,7 +555,7 @@ def cause_many(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("hi", "High end", best["hi"], "d3")
     a.fact("p", "p", best["p"], "p")
     a.fact("learner", "Learner", best["way"], "text")
-    a.limits = ["It handles controls of any shape. It does nothing about causes that were not measured.", "It gives one average effect, the same for everybody."]
+    a.limits = ["It handles controls of any shape. It does nothing about causes that were not measured.", "It gives one average effect, the same for everybody.", "What the learners miss of a hard shape stays in the effect. On made-up data with 500 rows and strongly bent shapes it cried wolf about 8 times in 100, not 5."]
     a.code = f"""import pandas as pd, numpy as np
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import KFold, cross_val_predict

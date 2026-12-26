@@ -81,7 +81,7 @@ def through(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.fact("direct", "Direct effect", fb.params[1], "d3")
     a.fact("total", "Total effect", fc.params[1], "d3")
     a.limits = ["Something left out that moves both the middle and the result would look like mediation."]
-    a.code = f"import statsmodels.formula.api as smf\na = smf.ols('{ms[0]} ~ {' + '.join([x, *cs])}', df).fit().params['{x}']\nb = smf.ols('{y} ~ {' + '.join([x, *ms, *cs])}', df).fit().params['{ms[0]}']\na * b  # resample the rows for its range"
+    a.code = f"import statsmodels.formula.api as smf\nto = {{m: smf.ols(m + ' ~ {' + '.join([x, *cs])}', df).fit().params['{x}'] for m in {ms}}}\nfrom_ = smf.ols('{y} ~ {' + '.join([x, *ms, *cs])}', df).fit().params\nprint({{m: to[m] * from_[m] for m in to}}, sum(to[m] * from_[m] for m in to))  # resample the rows for the ranges"
     a.sources = ["Hayes (2022), Introduction to Mediation, Moderation, and Conditional Process Analysis", "Preacher and Hayes (2008)"]
 
 

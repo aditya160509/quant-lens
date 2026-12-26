@@ -200,7 +200,7 @@ def factors_found(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.fact("factors", "Number of factors", k, "n")
     a.fact("variance", "Variance explained", common.sum() / p, "pct")
     a.limits = ["The groups have no names. Naming them is your judgement.", "Confirm the groups on other people, or on the half of them you kept aside."]
-    a.code = f"import numpy as np\nr = df[{cols}].corr()\nvalues, vectors = np.linalg.eigh(r)"
+    a.code = f"import numpy as np\nr = df[{cols}].corr()\nvalues, vectors = np.linalg.eigh(r)\nprint(values[::-1])  # above 1 each stands for a group of questions"
     a.sources = ["Kaiser (1974)", "Horn (1965), parallel analysis"]
 
 

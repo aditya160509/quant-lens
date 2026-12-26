@@ -31,7 +31,7 @@ export function AnswerView({ run, answer: a, meta, onGo }: { run?: string; answe
         <section><h3>For the paper</h3><p>{a.write}</p><button type="button" className="btn sm" onClick={() => copy(a.write)}><Copy size={13} />Copy</button></section>
         {typeof a.more.nothing === "string" ? <section><h3>How to write that nothing was found</h3><p>{a.more.nothing}</p><button type="button" className="btn sm" onClick={() => copy(a.more.nothing as string)}><Copy size={13} />Copy</button></section> : null}
         {a.limits.length ? <section><h3>What it does not show</h3><ul>{a.limits.map((l) => <li key={l}>{l}</li>)}</ul></section> : null}
-        {a.code ? <Code answer={a} /> : null}
+        {a.code || a.more.stata ? <Code answer={a} run={run} /> : null}
         {a.sources.length ? <section><h3>Sources</h3><ul>{a.sources.map((s) => <li key={s}>{s}</li>)}</ul></section> : null}
       </div>
     </div>
@@ -109,10 +109,10 @@ function copyTable(t: AnswerTable, star: boolean, under: "se" | "t") {
   navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([rows.map((r) => r.join("\t")).join("\n")], { type: "text/plain" }) })]).then(() => toast.success("Table copied"), () => toast.error("The browser did not allow copying"));
 }
 
-function Code({ answer: a }: { answer: Answer }) {
-  const kinds = [["python", "Python", a.code], ["stata", "Stata", a.more.stata], ["r", "R", a.more.r]].filter((k): k is [string, string, string] => typeof k[2] === "string"), [on, setOn] = useState("python");
+function Code({ answer: a, run }: { answer: Answer; run?: string }) {
+  const kinds = [["python", "Python", a.code], ["stata", "Stata", a.more.stata], ["r", "R", a.more.r]].filter((k): k is [string, string, string] => typeof k[2] === "string" && k[2] !== ""), [on, setOn] = useState(kinds[0]?.[0] ?? "python");
   const text = kinds.find((k) => k[0] === on)?.[2] ?? a.code;
-  return <section><h3>The same in code{kinds.length > 1 ? <Segmented<string> label="Language" value={on} onChange={setOn} options={kinds.map(([value, label]) => ({ value, label }))} /> : null}</h3><pre className="rs-code">{text}</pre><button type="button" className="btn sm" onClick={() => copy(text)}><Copy size={13} />Copy</button></section>;
+  return <section><h3>The same in code{kinds.length > 1 ? <Segmented<string> label="Language" value={on} onChange={setOn} options={kinds.map(([value, label]) => ({ value, label }))} /> : null}</h3><pre className="rs-code">{text}</pre><div className="rs-row"><button type="button" className="btn sm" onClick={() => copy(text)}><Copy size={13} />Copy</button>{run && (a.more.stata || /read_csv|\bdf\b/.test(a.code)) ? <button type="button" className="btn sm" onClick={() => void save(`/runs/${run}/code`)}><Download size={13} />Save with its data</button> : null}</div></section>;
 }
 
 export const StudyLink = ({ page, study, children }: { page: Parameters<typeof hrefOf>[0]; study: string; children: React.ReactNode }) => <Link className="link" href={hrefOf(page, `/${study}`)}>{children}</Link>;

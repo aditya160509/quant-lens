@@ -13,7 +13,7 @@ from threadpoolctl import threadpool_limits
 
 from . import _synth
 from ._did import PANEL, Panel, average, bar, cells, events, freedom, imputed, old_way, panel, possible, stacked, whole_path
-from .base import NUMERIC, Answer, Cannot, Frame, In, num, p_text, study
+from .base import NUMERIC, Answer, Cannot, Frame, In, hand, num, p_text, study
 
 FEW = 6  # below this many treated or untreated units a clustered error bar means nothing
 CS = "Callaway, B., & Sant'Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. Journal of Econometrics, 225(2), 200-230."
@@ -240,6 +240,8 @@ def cause_pretrends(f: Frame, s: dict[str, Any], a: Answer) -> None:
         pre = pre[-12:]  # far periods say little about the drift at the start and rest on few starters
     v = psi @ psi.T
     sd, crit = np.sqrt(np.diag(v)), stats.t.ppf(0.975, df)
+    use = np.r_[pre, post]
+    hand("steps", lambda: pd.DataFrame({"e": when[use], "b": est[use], **{f"v{i}": v[use, k] for i, k in enumerate(use)}}))
     y = f.label(s["y"])
     # the straight drift a period that the pre-test would find four times in five
     back = when[pre] + 1  # periods away from the one all is measured from
@@ -318,8 +320,9 @@ def cause_pretrends(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("breaks", "Breaks at, first period", b1)
     a.fact("breaks_all", "Breaks at, average", b2)
     a.limits = ["It shows what a drift would do. It cannot say whether there was one after the start.", "A shock that hits the treated exactly at the start looks like an effect in every row."]
-    a.code = """# b: estimates by time since the start, V: their covariance, e: the times (without -1)
-import numpy as np
+    a.code = """import pandas as pd, numpy as np
+d = pd.read_csv("steps.csv")  # e: time since the start, b: the estimate, then their covariance
+e, b, V = d["e"].to_numpy(), d["b"].to_numpy(), d.iloc[:, 2:].to_numpy()
 pre = e < 0; k = e[pre] + 1; W = np.linalg.inv(V[np.ix_(pre, pre)])
 slope = k @ W @ b[pre] / (k @ W @ k)              # straight drift before the start
 print(b[~pre] - slope * (e[~pre] + 1))             # what is left if it goes on"""
@@ -537,8 +540,8 @@ def cause_synthetic(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.limits = ["It holds only if nothing else hit the unit after the start, and the change did not touch the donors.", "The range comes from how untreated units miss their own twins. It assumes the treated one would have missed in the same way."]
     a.code = f"""import pandas as pd, numpy as np
 from scipy.optimize import nnls
-w = pd.read_csv("data.csv").pivot(index="time", columns="unit", values="y").dropna(axis=1)
-y, x, pre = w.pop({name!r}).to_numpy(), w.to_numpy(), {pre}
+w = pd.read_csv("data.csv", dtype={{"unit": str}}).pivot(index="time", columns="unit", values="y").dropna(axis=1)
+y, x, pre = w.pop({str(name)!r}).to_numpy(), w.to_numpy(), {pre}
 big = 1e4 * np.abs(y).max()
 share, _ = nnls(np.vstack([x[:pre], np.full(x.shape[1], big)]), np.r_[y[:pre], big], maxiter=100 * x.shape[1])
 print((y - x @ share)[pre:].mean())  # the classic mix"""

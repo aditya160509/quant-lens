@@ -92,6 +92,12 @@ def shown(r: dict[str, Any]) -> dict[str, Any]:
     return {**r, "table": r["tab"] or None, "name": named(r, store.frame(r["tab"])[0].info if now else {}), "question": s.question if s else r["study"], "method": s.method if s else "", "page": s.page if s else "", "stale": bool(r["tab"]) and (not now or store.print_of(now[0]) != r["print"]), "table_name": now[0]["name"] if now else ""}
 
 
+def package(r: dict[str, Any]) -> dict[str, bytes]:
+    """The script of one result and the files it reads, on the data as it is now."""
+    scripts, files = studies.code_with_data(r["study"], store.frame(r["tab"])[0] if r["tab"] else None, r["options"])
+    return {**{k: v.encode() for k, v in scripts.items()}, **{f"{k}.csv": v.to_csv(index=False).encode() for k, v in files.items()}}
+
+
 def again(id: str) -> dict[str, Any]:
     """The same question on the data as it is now, in the same place, so that the paper follows. Says which numbers moved."""
     r = store.one("runs", id)

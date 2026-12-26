@@ -17,7 +17,7 @@ from app.services.factor_lab.pages.shelf import _months
 
 from ._series import hac, usual_lags
 from ._signals import FACTORS, LARGE, SIGNAL, Work, costs, gap, lagged, mean, random_gaps, returns, scored, sides, signal, split, survivors
-from .base import Answer, Cannot, Frame, num, p_text, study
+from .base import Answer, Cannot, Frame, hand, num, p_text, study
 
 MODELS = {"The market": 1, "Three factors": 3, "Five factors": 5, "Six factors": 6}
 HLZ = "Harvey, C. R., Liu, Y., & Zhu, H. (2016). ... and the cross-section of expected returns. Review of Financial Studies, 29(1), 5-68."
@@ -160,6 +160,7 @@ def signal_new(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.table("months", "Month by month (%)", [("month", "Month", "text"), ("gap", "Gap", "d4"), *((f"x{i + 1}", q["what"], "d4") for i, q in enumerate(rows))], [{"month": d.strftime("%Y-%m"), "gap": float(v) * 100, **{f"x{i + 1}": float(t.at[d, k]) * 100 for i, k in enumerate(close)}} for d, v in y.items()])
     a.check("It is not a copy", not copy, f"The closest is \"{near['what']}\" at {num(near['link'])}.", "" if not copy else "Above 0.7 two factors are nearly the same bet. Say which one you are repeating.")
     a.check("There was something to explain", abs(whole["t"]) >= 2, f"Before anything is taken out t is {num(whole['t'])}.", "" if abs(whole["t"]) >= 2 else "A signal that does not pay needs no explaining.", "" if abs(whole["t"]) >= 2 else "signal_report")
+    a.check("The plain t is fair to a slow signal", None, "On made-up signals that change fast, something \"new\" was found 6 times in 100, on slow ones 11 times, because a slow one holds the same few giants for years.", "Ask for a t of 3, or see where it falls among made-up signals of the same pace.", "signal_luck")
     a.check("Same names", None, f"Published factors hold thousands of names, ours {float((g >= 0).sum(1).mean()):.0f}. Part of what is left comes from that.")
     survivors(a, w)
     a.fact("closest", "Closest", near["what"], "text")
@@ -300,6 +301,7 @@ def signal_decay(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.chart("single", "Each month by itself", "bars", items=[{"label": str(k + 1), "value": single[k]["mean"], "lo": single[k]["lo"], "hi": single[k]["hi"]} for k in range(min(24, most))], ylabel="A month (%)", **{"as": "d2"})
     a.check("The gain does not come back", not back, f"Months 13 to {most} added {_pct(after['mean'])} (t = {num(after['t'])})." if after else "Fewer than 13 months could be followed.", "" if not back else "Hold it for less long, and say that it reverses.")
     a.check("The speed can be told", known, f"Half the gain is there after {lo:.0f} to {hi:.0f} months." if half else "There is no gain.", "" if known else "Do not give a half-life.")
+    a.check("The ranges are a little narrow", None, "On made-up signals the gain after a year was called clear 8 to 9 times in 100, not 5, because old groups hold the same few giants for long.", "See where the signal falls among made-up ones of the same pace.", "signal_luck")
     a.check("The best month was not picked", None, f"The sum is highest after {top} months. Choosing that as the holding time after seeing this is picking.")
     survivors(a, w)
     a.fact("year", "Gain in a year, %", year["mean"])
@@ -350,7 +352,7 @@ def signal_when(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.said = f"Over all months the gap was {_pct(whole['mean'])} (t = {num(whole['t'])}). " + (f"Since it was published in {w.factor.year} it was {_pct(after['mean'])} (t = {num(after['t'])}). " if after else "") + (f"It differs by more than chance by: {', '.join(q['kind'].lower() for q in real)}." if real else f"None of the {len(tests)} splits shows a difference that is more than chance, so do not claim that it works better in some times.")
     a.write = (f"The high-minus-low return on {w.name.lower()} was {_pct(after['mean'])} per month (t = {num(after['t'])}) after publication, against {_pct(whole['mean'])} over all months. " if after else f"The high-minus-low return on {w.name.lower()} was {_pct(whole['mean'])} per month. ") + "Tests of equal means: " + "; ".join(f"{q['kind'].lower()} {p_text(q['p'])}" for q in tests) + f" (Newey-West errors, {len(tests)} splits tried)."
     a.table("when", "Top fifth less bottom fifth", [("kind", "Split", "text"), ("what", "", "text"), *MEAN], rows, f"The state of the market is the one known on the day the groups were made. {w.weights}")
-    a.table("differ", "Do the parts differ?", [("kind", "Split", "text"), ("diff", "Last part less first (%)", "d2"), ("p", "p", "p")], tests, f"With {len(tests)} splits a p below {need:.3f} counts as clear.")
+    a.table("differ", "Do the parts differ?", [("kind", "Split", "text"), ("diff", "Last part less first (%)", "d2"), ("p", "p", "p")], tests, f"With {len(tests)} splits a p below {need:.3f} counts as clear. Even so, on made-up signals at least one split was called clear about 9 times in 100, so take a p just below it as a hint.")
     a.chart("when", "The gap in each part", "forest", rows=[{"label": r["what"], "estimate": r["mean"], "lo": r["lo"], "hi": r["hi"], "note": r["kind"]} for r in rows], ref=0, xlabel="A month (%)")
     _grown(a, w, {w.name: d}, "Top fifth less bottom fifth")
     if w.factor:
@@ -511,6 +513,7 @@ def signal_versions(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.table("versions", "All versions together", [("what", "", "text"), ("v", "Value", "d2")], [{"what": "Middle version, % a month", "v": middle}, {"what": "The usual version, % a month", "v": yours["estimate"]}, {"what": "Its t", "v": yours["t"]}, {"what": "Share with the same sign, %", "v": same * 100}, {"what": "Share clear of 0 (t of 1.96), %", "v": clear * 100}, {"what": "Share past t of 3, %", "v": float((t * way >= 3).mean()) * 100}, {"what": "Spread from choices, % a month", "v": sd}, {"what": "Spread from luck, % a month", "v": se}])
     a.table("moves", "Which choice matters most", [("what", "Choice", "text"), ("share", "Of the differences", "pct"), ("apart", "Best less worst (%)", "d2"), ("best", "Highest with", "text"), ("worst", "Lowest with", "text")], moves)
     a.chart("versions", "Every version in order", "specs", specs=[{k: v for k, v in q.items() if k != "t"} | {"yours": q is yours} for q in specs], dimensions=[{"key": k, "label": v} for k, v in dims.items()], ylabel="A month (%)")
+    hand("versions", lambda: pd.DataFrame([{k: v for k, v in q.items() if k != "choices"} | q["choices"] for q in specs]))
     a.check("The sign does not depend on choices", same >= 0.95, f"{same:.0%} have the same sign.", "" if same >= 0.95 else "Even the direction is a choice. Do not claim one.")
     a.check("The usual version is not a lucky one", 0.1 <= yours["id"] / len(specs) <= 0.9, f"It ranks {yours['id'] + 1} of {len(specs)}.", "" if 0.1 <= yours["id"] / len(specs) <= 0.9 else "Report the middle one beside it.")
     a.check("Choices matter less than luck", sd < se, f"Choices spread the result by {_pct(sd)}, luck by {_pct(se)}.", "" if sd < se else "Say how the choices were made, and before looking.")
@@ -528,6 +531,7 @@ def signal_versions(f: Frame, s: dict[str, Any], a: Answer) -> None:
 def signal_coverage(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Counts month by month how many names, and how much of the market, have a value. Shows how wide the values spread through time, and how much of today's order is left after some months."""
     w = signal(s)
+    hand("signal", lambda: pd.DataFrame(w.x, index=w.dates, columns=w.m.names).dropna(axis=1, how="all").rename_axis("month").reset_index())
     have = np.isfinite(w.x)
     count, all_ = have.sum(1), w.ok.sum(1)
     v = np.where(w.ok, np.nan_to_num(w.value), 0.0)
@@ -567,5 +571,5 @@ def signal_coverage(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("share", "Share of names", float(share.mean()), "pct")
     a.fact("value", "Share of the market here", float(value.mean()), "pct")
     a.fact("kept", "Order left after a month", first["left"])
-    a.code = "# x: month by name table of the signal\nr = x.rank(axis=1)\nprint(x.notna().sum(axis=1).mean(), r.corrwith(r.shift(1), axis=1).mean())"
+    a.code = "import pandas as pd\nx = pd.read_csv('signal.csv', index_col=0)  # month by name\nr = x.rank(axis=1)\nprint(x.notna().sum(axis=1).mean(), r.corrwith(r.shift(1), axis=1).mean())"
     a.sources = [HXZ, WWW]

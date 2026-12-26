@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import re
 import warnings
 from dataclasses import asdict
 from importlib import import_module
@@ -10,12 +12,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .base import PAGES, STUDIES, Answer, Cannot, Frame, Study
+from .base import _HANDED, PAGES, STUDIES, Answer, Cannot, Frame, Study
 
 for _name in ("describe", "compare", "scales", "models", "sample", "regression", "events", "causal", "timeseries", "signals"):
     import_module(f"{__name__}.{_name}")
 
-__all__ = ["PAGES", "STUDIES", "Answer", "Cannot", "Frame", "manifest", "run"]
+__all__ = ["PAGES", "STUDIES", "Answer", "Cannot", "Frame", "code_with_data", "manifest", "run"]
 
 
 def manifest() -> list[dict[str, Any]]:
@@ -57,6 +59,39 @@ def settings(s: Study, frame: Frame | None, given: dict[str, Any]) -> dict[str, 
             v = [str(x).strip().upper() for x in (v if isinstance(v, list) else str(v).replace(",", " ").split())]
         out[i.key] = v
     return out
+
+
+def code_with_data(id: str, frame: Frame | None, given: dict[str, Any]) -> tuple[dict[str, str], dict[str, pd.DataFrame]]:
+    """The scripts of an answer and every file they read, by name, so that they run anywhere."""
+    mark = _HANDED.set({})
+    try:
+        a = run(id, frame, given)
+        kept = _HANDED.get() or {}
+    finally:
+        _HANDED.reset(mark)
+    code, head = a["code"], f"{STUDIES[id].question}\n{STUDIES[id].method}\n{a['write']}\n"
+    said = "".join(f"# {x}\n" for x in head.splitlines()) + "\n"
+    if code and "print(" not in code and "pf.feols" not in code:  # in a notebook the last line shows itself, in a file it must be told to
+        *first, last = ast.parse(code).body or [None]
+        if isinstance(last, ast.Expr):
+            code = "\n".join([*map(ast.unparse, first), f"print({ast.unparse(last)})"])
+    if re.search(r"\bdf\b", code) and "read_csv" not in code:
+        code = 'import pandas as pd\ndf = pd.read_csv("data.csv")\n' + code
+    scripts = {"run.py": said + code + "\n"} if code else {}
+    if a["more"].get("stata"):
+        scripts["run.do"] = said.replace("# ", "* ") + f'import delimited "data.csv", clear\n{a["more"]["stata"]}\n'
+    if a["more"].get("r"):
+        scripts["run.R"] = said + f'library(fixest)\ndf <- read.csv("data.csv")\nsummary({a["more"]["r"]})\n'
+    tables = {t["id"]: t for t in a["tables"]}
+    files = {}
+    for name in dict.fromkeys(re.findall(r"""["'](\w+)\.csv""", "".join(scripts.values()))):
+        if name in kept:
+            files[name] = kept[name]
+        elif name in tables:
+            files[name] = pd.DataFrame(tables[name]["rows"])
+        elif frame is not None:
+            files[name] = frame.df
+    return scripts, files
 
 
 def run(id: str, frame: Frame | None, given: dict[str, Any]) -> dict[str, Any]:

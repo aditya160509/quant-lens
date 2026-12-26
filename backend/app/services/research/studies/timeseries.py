@@ -44,7 +44,7 @@ def rooted(v: np.ndarray, trend: str = "c") -> dict[str, float]:
         return {"adf": a[0], "adf_p": float(a[1]), "gls": gls.stat, "gls_p": float(gls.pvalue), "pp": pp.stat, "pp_p": float(pp.pvalue), "kpss": k[0], "kpss_p": float(k[1])}
 
 
-@study("ts_kind", "timeseries", "One series", "What kind of series is this?", "Unit root tests, memory, seasons and tails", (*ONE, In("trend", "It climbs or falls steadily", "flag", False, help="Then the tests ask whether it returns to its line, not to its average")), mistakes=("Running a regression on prices or other wandering series. Two such lines look related by accident.", "Reading a large p in ADF as proof of a unit root. It is only no proof against one."), words="stationarity ADF KPSS Phillips-Perron DF-GLS unit root autocorrelation seasonality kurtosis ARCH")
+@study("ts_kind", "timeseries", "One series", "What kind of series is this?", "Unit root tests, memory, seasons and tails", (*ONE, In("trend", "It climbs or falls steadily", "flag", False, help="Then the tests ask whether it returns to its line, not to its average")), needs_data=False, mistakes=("Running a regression on prices or other wandering series. Two such lines look related by accident.", "Reading a large p in ADF as proof of a unit root. It is only no proof against one."), words="stationarity ADF KPSS Phillips-Perron DF-GLS unit root autocorrelation seasonality kurtosis ARCH")
 def ts_kind(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Says whether a series returns to its average or wanders, how long a shock lasts, whether it has seasons and how wild its tails are. Look here before anything else on this page."""
     z, name, v = one(f, s)
@@ -117,7 +117,7 @@ def _slow(a: Answer, x: np.ndarray, u: np.ndarray, name: str) -> None:
     a.check("X is not a slow predictor tied to Y", not trap, f"{name} keeps {b[1]:.0%} of its level from one row to the next, and its surprises go with those of Y at {num(link)}.", "" if not trap else "Then the slope is bent and p is too small. Use the tests made for slow predictors.", "" if not trap else "ts_slow")
 
 
-@study("ts_predict", "timeseries", "Prediction", "Does X predict Y one step ahead?", "Predictive regression, in and out of sample", (*PAIR, FIRST), mistakes=("Using X from the same date as Y. That is a link, not a forecast.", "Reporting only the fit on all the data. Most predictors of the market fail on unseen years.", "Using figures before they were published."), words="return predictability out-of-sample R2 Goyal Welch Campbell Thompson equity premium forecast")
+@study("ts_predict", "timeseries", "Prediction", "Does X predict Y one step ahead?", "Predictive regression, in and out of sample", (*PAIR, FIRST), needs_data=False, mistakes=("Using X from the same date as Y. That is a link, not a forecast.", "Reporting only the fit on all the data. Most predictors of the market fail on unseen years.", "Using figures before they were published."), words="return predictability out-of-sample R2 Goyal Welch Campbell Thompson equity premium forecast")
 def ts_predict(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Relates Y to the value of X one row earlier, first on all the data, then the way a person would have had to do it: each forecast uses only the past, and has to beat the plain average of the past."""
     z, ny, nx, y0, x0 = pair(f, s)
@@ -170,7 +170,7 @@ print(1 - ((y[f:] - big)**2).sum() / ((y[f:] - small)**2).sum())"""
     a.sources = [WELCH, CW, "Campbell, J. Y., & Thompson, S. B. (2008). Predicting excess stock returns out of sample: Can anything beat the historical average? Review of Financial Studies, 21(4), 1509-1531.", NW]
 
 
-@study("ts_long", "timeseries", "Prediction", "Does X predict Y over longer horizons?", "Long-horizon regression with Hodrick errors", PAIR, mistakes=("Reading a high R2 at five years as strong proof. Overlapping sums make it high by themselves.", "Counting 600 overlapping five-year periods. There are ten."), words="long horizon overlapping returns Hodrick 1B Newey-West dividend yield")
+@study("ts_long", "timeseries", "Prediction", "Does X predict Y over longer horizons?", "Long-horizon regression with Hodrick errors", PAIR, needs_data=False, mistakes=("Reading a high R2 at five years as strong proof. Overlapping sums make it high by themselves.", "Counting 600 overlapping five-year periods. There are ten."), words="long horizon overlapping returns Hodrick 1B Newey-West dividend yield")
 def ts_long(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Relates X to the sum of Y over the next few rows, for several lengths, with errors that know the sums overlap. It also says how many separate periods there really are."""
     z, ny, nx, y0, x0 = pair(f, s, 80)
@@ -219,7 +219,7 @@ print(b[1], b[1] / V[1, 1]**.5)  # Hodrick"""
     a.sources = ["Hodrick, R. J. (1992). Dividend yields and expected stock returns: Alternative procedures for inference and measurement. Review of Financial Studies, 5(3), 357-386.", "Boudoukh, J., Richardson, M., & Whitelaw, R. F. (2008). The myth of long-horizon predictability. Review of Financial Studies, 21(4), 1577-1605.", NW]
 
 
-@study("ts_slow", "timeseries", "Prediction", "X changes slowly. Is its forecast real?", "Stambaugh correction and the IVX test", PAIR, mistakes=("Trusting an ordinary t for a slow predictor such as the dividend yield. It says yes too often.", "Correcting the slope and keeping the old p."), words="persistent predictor bias Kostakis Magdalinos Stamatogiannis IVX dividend yield near unit root")
+@study("ts_slow", "timeseries", "Prediction", "X changes slowly. Is its forecast real?", "Stambaugh correction and the IVX test", PAIR, needs_data=False, mistakes=("Trusting an ordinary t for a slow predictor such as the dividend yield. It says yes too often.", "Correcting the slope and keeping the old p."), words="persistent predictor bias Kostakis Magdalinos Stamatogiannis IVX dividend yield near unit root")
 def ts_slow(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """When X hardly changes from one row to the next and its surprises go with those of Y, the ordinary slope is bent and its p too small. This takes out the known bend and gives a test that holds however slow X is."""
     z, ny, nx, y0, x0 = pair(f, s)
@@ -281,7 +281,7 @@ print(sm.OLS(y, sm.add_constant(np.column_stack([x, nxt - r * x]))).fit().params
     a.sources = [STAMBAUGH, "Amihud, Y., & Hurvich, C. M. (2004). Predictive regressions: A reduced-bias estimation method. Journal of Financial and Quantitative Analysis, 39(4), 813-841.", "Kostakis, A., Magdalinos, T., & Stamatogiannis, M. P. (2015). Robust econometric inference for stock return predictability. Review of Financial Studies, 28(5), 1506-1553."]
 
 
-@study("ts_breaks", "timeseries", "One series", "Did something change, and when?", "Structural breaks (Bai and Perron) with bootstrap tests", (*ONE, In("driver", "Breaks in its link with", takes=NUMERIC, optional=True, when=MINE, help="Empty: breaks in its average"), In("most", "At most this many breaks", "number", 3, lo=1, hi=5, step=1, more=True), In("least", "Shortest spell, as a share of the data", "number", 0.15, lo=0.05, hi=0.3, step=0.05, more=True)), mistakes=("Choosing the date by eye and then testing it. That test is far too easy to pass.", "Using errors without memory. Slow series then break everywhere.", "Testing prices. A wandering series always looks broken."), words="Bai Perron Andrews sup F Chow regime change structural change")
+@study("ts_breaks", "timeseries", "One series", "Did something change, and when?", "Structural breaks (Bai and Perron) with bootstrap tests", (*ONE, In("driver", "Breaks in its link with", takes=NUMERIC, optional=True, when=MINE, help="Empty: breaks in its average"), In("most", "At most this many breaks", "number", 3, lo=1, hi=5, step=1, more=True), In("least", "Shortest spell, as a share of the data", "number", 0.15, lo=0.05, hi=0.3, step=0.05, more=True)), needs_data=False, mistakes=("Choosing the date by eye and then testing it. That test is far too easy to pass.", "Using errors without memory. Slow series then break everywhere.", "Testing prices. A wandering series always looks broken."), words="Bai Perron Andrews sup F Chow regime change structural change")
 def ts_breaks(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Looks for dates at which the average, or a link with another series, changed, without being told where. Each further break has to beat what series with the same memory and no break would show, and each date comes with a range."""
     if s.get("driver"):
@@ -509,7 +509,7 @@ def _hurst(r: np.ndarray, sizes: np.ndarray) -> np.ndarray:
     return out
 
 
-@study("ts_random", "timeseries", "One series", "Is it random, or does the past say something about the next step?", "Variance ratio with wild bootstrap, runs test and Hurst exponent", (*ONE, In("level", "The column holds prices or levels", "flag", False, when=MINE, help="Then changes in logs are tested")), mistakes=("Reading a Hurst number above 0.5 as proof of trends. Pure noise gives 0.45 to 0.60 all the time.", "Testing many shares and reporting the one that is not random."), words="random walk efficient market hypothesis Lo MacKinlay variance ratio runs Hurst DFA autocorrelation")
+@study("ts_random", "timeseries", "One series", "Is it random, or does the past say something about the next step?", "Variance ratio with wild bootstrap, runs test and Hurst exponent", (*ONE, In("level", "The column holds prices or levels", "flag", False, when=MINE, help="Then changes in logs are tested")), needs_data=False, mistakes=("Reading a Hurst number above 0.5 as proof of trends. Pure noise gives 0.45 to 0.60 all the time.", "Testing many shares and reporting the one that is not random."), words="random walk efficient market hypothesis Lo MacKinlay variance ratio runs Hurst DFA autocorrelation")
 def ts_random(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Asks whether steps follow each other by more than chance. If they do not, longer moves are as wide as the single steps add up to. It allows for calm and wild spells, which are not the same as being predictable."""
     level = s["level"] if s["source"] == "mine" else s["take"] == "price"
@@ -562,7 +562,7 @@ for k in {spans.tolist()}:
     a.sources = ["Lo, A. W., & MacKinlay, A. C. (1988). Stock market prices do not follow random walks: Evidence from a simple specification test. Review of Financial Studies, 1(1), 41-66.", "Kim, J. H. (2006). Wild bootstrapping variance ratio tests. Economics Letters, 92(1), 38-43.", "Lo, A. W. (1991). Long-term memory in stock market prices. Econometrica, 59(5), 1279-1313.", "Peng, C.-K., Buldyrev, S. V., Havlin, S., Simons, M., Stanley, H. E., & Goldberger, A. L. (1994). Mosaic organization of DNA nucleotides. Physical Review E, 49(2), 1685-1689."]
 
 
-@study("ts_parts", "timeseries", "One series", "What is trend and what is cycle?", "Trend and cycle by Hamilton and by Hodrick-Prescott", (*ONE, In("span", "How far a cycle reaches, in years", "number", 2, lo=0.5, hi=10, step=0.5, more=True, help="Hamilton uses 2 for business cycles and 5 for debt")), mistakes=("Using the Hodrick-Prescott cycle to predict. It has seen the future.", "Finding cycles in the filter's output. It makes cycles out of noise."), words="Hamilton filter HP filter detrending business cycle output gap")
+@study("ts_parts", "timeseries", "One series", "What is trend and what is cycle?", "Trend and cycle by Hamilton and by Hodrick-Prescott", (*ONE, In("span", "How far a cycle reaches, in years", "number", 2, lo=0.5, hi=10, step=0.5, more=True, help="Hamilton uses 2 for business cycles and 5 for debt")), needs_data=False, mistakes=("Using the Hodrick-Prescott cycle to predict. It has seen the future.", "Finding cycles in the filter's output. It makes cycles out of noise."), words="Hamilton filter HP filter detrending business cycle output gap")
 def ts_parts(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Splits a series into a slow part and what is left. Hamilton's way asks what could not have been foreseen two years earlier. The Hodrick-Prescott line is shown beside it, with the warning that it uses the future and makes cycles of its own."""
     z, name, v = one(f, s)
@@ -606,7 +606,7 @@ def ts_parts(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.sources = ["Hamilton, J. D. (2018). Why you should never use the Hodrick-Prescott filter. Review of Economics and Statistics, 100(5), 831-843.", "Hodrick, R. J., & Prescott, E. C. (1997). Postwar U.S. business cycles: An empirical investigation. Journal of Money, Credit and Banking, 29(1), 1-16.", "Ravn, M. O., & Uhlig, H. (2002). On adjusting the Hodrick-Prescott filter for the frequency of observations. Review of Economics and Statistics, 84(2), 371-376."]
 
 
-@study("ts_forecast", "timeseries", "Forecasts", "What comes next, and how sure is that?", "ARIMA and exponential smoothing against naive forecasts", (*ONE, In("ahead", "How many rows ahead", "number", 12, lo=1, hi=60, step=1)), mistakes=("Showing a forecast without its range.", "Trusting a model that never had to beat \"the same as last time\".", "Expecting to forecast share prices this way."), words="ARIMA ETS forecasting Holt-Winters prediction interval naive seasonal AIC")
+@study("ts_forecast", "timeseries", "Forecasts", "What comes next, and how sure is that?", "ARIMA and exponential smoothing against naive forecasts", (*ONE, In("ahead", "How many rows ahead", "number", 12, lo=1, hi=60, step=1)), needs_data=False, mistakes=("Showing a forecast without its range.", "Trusting a model that never had to beat \"the same as last time\".", "Expecting to forecast share prices this way."), words="ARIMA ETS forecasting Holt-Winters prediction interval naive seasonal AIC")
 def ts_forecast(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Picks an ARIMA and a smoothing model by information criterion, makes them forecast the last part of the data without seeing it, beside "same as last time" and "same as last year", and uses the one that missed least. The ranges come from how far it really missed."""
     z, name, v = one(f, s, 40)

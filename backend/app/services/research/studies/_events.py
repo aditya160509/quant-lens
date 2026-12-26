@@ -182,9 +182,9 @@ def moves(p: Prices, ev: pd.DataFrame, lo: int, hi: int, model: str = "market", 
     sd = np.sqrt(np.nansum(resid**2, axis=1) / dof)
     flat = sd < 1e-9
     if flat.any():
-        out.append(ev[flat].assign(why="The price did not move on the quiet days"))
+        out.append(ev[flat].assign(why="Nothing is left once the benchmark is taken out"))
         if flat.all():
-            raise Cannot("The prices did not move on the quiet days, so nothing can be judged against them")
+            raise Cannot("Nothing is left once the benchmark is taken out: the name is the benchmark itself, or its price never moved. For a fund such as SPY choose its own average day as what is normal")
     m = Moves(ev, lo, hi, left[:, quiet:], raw[:, quiet:], resid, sd, dof, x[:, quiet:], inv, pd.concat(out), model)
     return m.take(~flat) if flat.any() else m
 

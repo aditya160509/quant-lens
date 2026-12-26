@@ -93,5 +93,155 @@
   "rate": 0.053,
   "draws": 150,
   "note": "200 units over 8 dates, against the true value"
+ },
+ "event_one": {
+  "rate": 0.056,
+  "draws": 556,
+  "note": "one firm, judged by its own quiet days; 4.3% against similar firms"
+ },
+ "event_average": {
+  "rate": 0.062,
+  "draws": 1000,
+  "note": "events that share dates, the worst of the settings tried"
+ },
+ "event_tests": {
+  "rate": 0.072,
+  "draws": 1000,
+  "note": "the rank test, on events that share dates; 6.2% for the test we lead with. The plain t reaches 25% there and is marked"
+ },
+ "event_leak": {
+  "rate": 0.05,
+  "draws": 400,
+  "note": "moves before the date"
+ },
+ "event_why": {
+  "rate": 0.05,
+  "draws": 400,
+  "note": "columns that have nothing to do with the move"
+ },
+ "event_split": {
+  "rate": 0.025,
+  "draws": 400,
+  "note": "groups made by chance"
+ },
+ "event_long": {
+  "rate": 0.082,
+  "draws": 280,
+  "note": "one year held; 6.4% at three years"
+ },
+ "event_volume": {
+  "rate": 0.04,
+  "draws": 400,
+  "note": "dates with no news"
+ },
+ "cause_did": {
+  "rate": 0.059,
+  "draws": 834,
+  "note": "nothing changed at the start, the worst of the settings tried"
+ },
+ "cause_pretrends": {
+  "rate": 0.062,
+  "draws": 500,
+  "note": "no drift and no effect"
+ },
+ "cause_few": {
+  "rate": 0.058,
+  "draws": 500,
+  "note": "few treated units, judged by fake ones"
+ },
+ "cause_synthetic": {
+  "rate": 0.05,
+  "draws": 75,
+  "note": "no effect; few tries, so the rate is rough"
+ },
+ "cause_cutoff": {
+  "rate": 0.066,
+  "draws": 500,
+  "note": "no jump at the line"
+ },
+ "cause_push": {
+  "rate": 0.074,
+  "draws": 285,
+  "note": "a weak push, the hardest case"
+ },
+ "cause_match": {
+  "rate": 0.043,
+  "draws": 1000,
+  "note": "no effect"
+ },
+ "cause_many": {
+  "rate": 0.08,
+  "draws": 72,
+  "note": "bent links to many controls, the hardest case; few tries, so the rate is rough"
+ },
+ "ts_predict": {
+  "rate": 0.06,
+  "draws": 1000,
+  "note": "a slow predictor with no link; about 3% on dates not seen before"
+ },
+ "ts_long": {
+  "rate": 0.054,
+  "draws": 1000,
+  "note": "the test we lead with, at any horizon; the usual one reaches 27%"
+ },
+ "ts_slow": {
+  "rate": 0.067,
+  "draws": 616,
+  "note": "very slow predictors; the ordinary t reaches 29%"
+ },
+ "ts_shock": {
+  "rate": 0.078,
+  "draws": 397,
+  "note": "slow series, the hardest case"
+ },
+ "ts_breaks": {
+  "rate": 0.07,
+  "draws": 175,
+  "note": "series with memory and no break"
+ },
+ "ts_compare": {
+  "rate": 0.079,
+  "draws": 441,
+  "note": "forecasts four steps ahead; 3.2% one step ahead"
+ },
+ "ts_random": {
+  "rate": 0.05,
+  "draws": 268,
+  "note": "truly random steps"
+ },
+ "ts_lead": {
+  "rate": 0.061,
+  "draws": 493,
+  "note": "any false find among 12 pairs"
+ },
+ "signal_report": {
+  "rate": 0.08,
+  "draws": 1000,
+  "note": "signals that change slowly; 4.9% for fast ones"
+ },
+ "signal_new": {
+  "rate": 0.11,
+  "draws": 170,
+  "note": "signals that change slowly; 6% for fast ones. Ask for a t of 3"
+ },
+ "signal_size": {
+  "rate": 0.03,
+  "draws": 280,
+  "note": "any of five size groups"
+ },
+ "signal_slopes": {
+  "rate": 0.055,
+  "draws": 800,
+  "note": "signals that change fast"
+ },
+ "signal_decay": {
+  "rate": 0.09,
+  "draws": 170,
+  "note": "the gain after a year"
+ },
+ "signal_when": {
+  "rate": 0.09,
+  "draws": 962,
+  "note": "any of the splits"
  }
 }

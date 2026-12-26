@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from .base import GROUPS, NUMERIC, Answer, Cannot, Frame, In, num, p_text, study
+from .base import GROUPS, NUMERIC, Answer, Cannot, Frame, In, hand, num, p_text, study
 
 STARS = "* p < .05, ** p < .01, *** p < .001."
 ERRORS = {"auto": "Chosen from the data", "plain": "Plain (as SPSS prints them)", "robust": "Allow unequal spread (robust)", "cluster": "Allow rows of one unit to be alike (clustered)", "two": "Clustered by unit and by date", "hac": "Allow memory over time (Newey-West)", "dk": "Allow memory and links between units (Driscoll-Kraay)"}
@@ -385,7 +385,7 @@ def panel(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.fact("p", "Its p-value", pk, "p")
     a.fact("mundlak", "Mundlak chi-square", w)
     a.limits = ["Fixed effects take out what never changes in a unit. What changes over time can still mislead."]
-    a.code = f"from linearmodels.panel import PanelOLS\nd = df.set_index(['{o['unit']}', '{o['time']}'])\nPanelOLS(d['{y}'], d[{xs}], entity_effects=True).fit(cov_type='clustered', cluster_entity=True)"
+    a.code = f"from linearmodels.panel import PanelOLS\nd = df.dropna(subset={[y, *xs]})\nd = d.assign(when=d['{o['time']}'].factorize(sort=True)[0]).set_index(['{o['unit']}', 'when'])\nPanelOLS(d['{y}'], d[{xs}], entity_effects=True).fit(cov_type='clustered', cluster_entity=True, group_debias=True)"
     a.sources = ["Mundlak (1978)", "Wooldridge (2010), chapter 10"]
 
 
@@ -425,7 +425,7 @@ def each_date(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.fact("b", "Average slope", r["b"], "g")
     a.fact("t", "t", r["t"])
     a.sources = ["Fama and MacBeth (1973)", "Harvey, Liu and Zhu (2016)"]
-    a.code = f"from linearmodels.panel import FamaMacBeth\nd = df.set_index(['unit', '{o['time']}'])\nFamaMacBeth(d['{y}'], d[{xs}].assign(const=1)).fit(cov_type='kernel', bandwidth={int(o['lags'])})"
+    a.code = f"from linearmodels.panel import FamaMacBeth\nd = df.dropna(subset={[y, *xs, o['time']]})\nd = d.assign(unit=d.groupby('{o['time']}').cumcount(), when=d['{o['time']}'].factorize(sort=True)[0]).set_index(['unit', 'when'])\nFamaMacBeth(d['{y}'], d[{xs}].assign(const=1)).fit(cov_type='kernel', bandwidth={int(o['lags'])})"
 
 
 @study("quantiles", "regression", "Explain a number", "Is the link the same for low and high values?", "Quantile regression", (WHAT, In("x", "What may explain it", takes=NUMERIC), In("controls", "Holding constant", "columns", takes=NUMERIC, optional=True)), words="quantile regression median")
@@ -529,7 +529,13 @@ def selected(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.check("Something decides only who is seen", strong > 1.96, f"The strongest of {', '.join(f.label(z) for z in zs)} has z = {strong:.2f}.", "" if strong > 1.96 else "It does not decide who is seen, so the correction means little")
     a.limits = [f"It rests on {', '.join(f.label(z) for z in zs)} having no effect on {f.label(o['y'])} itself. No test can show that. Argue it."]
     a.fact("b", "Corrected effect", b[1], "g")
-    a.code = "# probit of being seen, then OLS with the inverse Mills ratio added; statsmodels has both steps"
+    a.code = f"""import statsmodels.api as sm
+from scipy.stats import norm
+d = df.dropna(subset={[*xs, *zs]})
+seen, W = d['{o['y']}'].notna(), sm.add_constant(d[{[*xs, *zs]}])
+at = W @ sm.Probit(seen.astype(float), W).fit(disp=0).params
+X = sm.add_constant(d[{xs}]).assign(mills=norm.pdf(at) / norm.cdf(at))
+print(sm.OLS(d.loc[seen, '{o['y']}'], X[seen]).fit().params)  # its plain errors are too small; the page corrects them"""
 
 
 @study("many_controls", "regression", "Explain a number", "Many possible controls. Which belong?", "Double selection with lasso", (WHAT, In("x", "The one that matters", takes=NUMERIC), In("controls", "All possible controls", "columns", takes=(*NUMERIC, "group"))), words="lasso double selection belloni chernozhukov hansen machine learning controls", mistakes=("Picking controls by their p-value makes the last p-value false",))
@@ -577,7 +583,10 @@ def many_controls(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.fact("b", "Effect", b, "g")
     a.fact("p", "Its p-value", p, "p")
     a.sources = ["Belloni, Chernozhukov and Hansen (2014)"]
-    a.code = "# 1 lasso of y on controls, 2 lasso of x on controls, 3 OLS of y on x and every control kept in 1 or 2"
+    hand("chosen", lambda: d[["_y", "_x", *chosen]].set_axis([o["y"], o["x"], *chosen], axis=1))
+    a.code = f"""import pandas as pd, statsmodels.api as sm
+d = pd.read_csv("chosen.csv")  # with the controls that a lasso of y or a lasso of x kept
+print(sm.OLS(d['{o['y']}'], sm.add_constant(d[{[o['x'], *chosen]}])).fit(cov_type='HC1', use_t=True).summary())"""
 
 
 @study("past_matters", "regression", "Units over time", "Y depends on its own past. What else moves it?", "Dynamic panel, Arellano-Bond and Blundell-Bond", (WHAT, In("x", "What may explain it", "columns", takes=NUMERIC), In("unit", "Unit"), In("time", "Date or year", takes=("date", "number", "scale", "group")), In("how", "Method", "choice", "system", (("system", "System GMM (Blundell-Bond)"), ("difference", "Difference GMM (Arellano-Bond)"))), In("lags", "Oldest past value used", "number", 4, lo=2, hi=10, step=1, more=True)), words="arellano bond blundell bond gmm dynamic panel xtabond2 lagged dependent", mistakes=("It is for many units and few dates. With 30 dates or more plain fixed effects do", "Too many past values as instruments make every test pass"))
@@ -697,7 +706,7 @@ def past_matters(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.fact("b", f"Effect of {f.label(xs[0])}", b[1], "g")
     a.limits = [f"{', '.join(f.label(x) for x in xs)} {'is' if len(xs) == 1 else 'are'} taken not to react to surprises in {f.label(y)}. If {'it does' if len(xs) == 1 else 'they do'}, the answer is wrong."]
     a.sources = ["Arellano and Bond (1991)", "Blundell and Bond (1998)", "Windmeijer (2005)", "Roodman (2009)"]
-    a.code = f"* Stata\nxtabond2 {y} L.{y} {' '.join(xs)} i.{o['time']}, gmm(L.{y}, lag(1 {L - 1}) collapse) iv({' '.join(xs)} i.{o['time']}) twostep robust{'' if system else ' noleveleq'}"
+    a.more["stata"] = f"xtset {o['unit']} {o['time']}\nxtabond2 {y} L.{y} {' '.join(xs)} i.{o['time']}, gmm(L.{y}, lag(1 {L - 1}) collapse) iv({' '.join(xs)} i.{o['time']}) twostep robust{'' if system else ' noleveleq'}"
 
 
 @study("known_models", "regression", "Units over time", "How much of a stock's return do the known factors explain?", "CAPM, three, four, five and six factors side by side", (In("name", "Stock or fund", "names"), In("from_", "From", "date", optional=True), In("to", "To", "date", optional=True)), needs_data=False, words="capm fama french three factor five factor carhart alpha beta asset pricing")
@@ -746,7 +755,10 @@ def known_models(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.fact("r2", "Adjusted R²", q.rsquared_adj, "pct")
     a.limits = ["A stock chosen because it did well will show a return left over. That is the choice, not skill.", "Prices here hold names that still trade, so failures are missing."]
     a.sources = ["Fama and French (1993, 2015)", "Carhart (1997)"]
-    a.code = "import statsmodels.api as sm\nsm.OLS(excess, sm.add_constant(factors[['Mkt-RF', 'SMB', 'HML']])).fit(cov_type='HAC', cov_kwds={'maxlags': " + str(lag) + "})"
+    hand("months", lambda: d[[*want]].assign(excess=y).rename_axis("month").reset_index())
+    a.code = f"""import pandas as pd, statsmodels.api as sm
+m = pd.read_csv("months.csv")
+print(sm.OLS(m['excess'], sm.add_constant(m[{sets[best]}])).fit(cov_type='HAC', cov_kwds={{'maxlags': {lag}, 'use_correction': True}}, use_t=True).summary())  # {best}"""
 
 
 @study("one_line", "regression", "Explain a number", "I know the command", "One line, as in Stata", (In("line", "Command", "text", help="reg wage educ exper, fe(industry) cluster(firm)"),), words="stata command reg xtreg reghdfe logit probit ttest tab summarize")

@@ -44,7 +44,7 @@ def _traces(d: np.ndarray, lag: int, trend: bool) -> np.ndarray:
     return -n * np.cumsum(np.log(1 - np.linalg.eigvalsh(m @ np.linalg.solve(a.T @ a, m.T))))[::-1]
 
 
-@study("ts_together", "timeseries", "Several series", "Do these move together for good?", "Cointegration: Engle-Granger, Johansen, bounds test and error correction", (*MANY, In("trend", "They drift apart steadily", "flag", False, more=True, help="Then a straight drift between them is allowed")), mistakes=("Taking a high correlation of two rising lines as a bond. Any two rising lines have one.", "Testing series that do not wander. Then an ordinary regression does.", "Trying hundreds of pairs and keeping the ones that pass."), words="cointegration pairs trading VECM ARDL error correction long-run relationship spread half-life")
+@study("ts_together", "timeseries", "Several series", "Do these move together for good?", "Cointegration: Engle-Granger, Johansen, bounds test and error correction", (*MANY, In("trend", "They drift apart steadily", "flag", False, more=True, help="Then a straight drift between them is allowed")), needs_data=False, mistakes=("Taking a high correlation of two rising lines as a bond. Any two rising lines have one.", "Testing series that do not wander. Then an ordinary regression does.", "Trying hundreds of pairs and keeping the ones that pass."), words="cointegration pairs trading VECM ARDL error correction long-run relationship spread half-life")
 def ts_together(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Asks whether series that each wander are tied to each other, so that the gap between them closes again. If so it shows which one does the closing and how fast. The first series is the one explained by the others."""
     z = many(f, s, "price", 60, 5)
@@ -126,7 +126,7 @@ print(coint_johansen(d, {int(s['trend'])}, {lag}).lr1)"""
     a.sources = ["Engle, R. F., & Granger, C. W. J. (1987). Co-integration and error correction: Representation, estimation, and testing. Econometrica, 55(2), 251-276.", "Johansen, S. (1991). Estimation and hypothesis testing of cointegration vectors in Gaussian vector autoregressive models. Econometrica, 59(6), 1551-1580.", "Pesaran, M. H., Shin, Y., & Smith, R. J. (2001). Bounds testing approaches to the analysis of level relationships. Journal of Applied Econometrics, 16(3), 289-326."]
 
 
-@study("ts_shock", "timeseries", "Several series", "What does Y do in the months after a jump in X?", "Impulse responses: local projections and a vector autoregression", (*PAIR, In("far", "How many rows ahead", "number", 12, lo=2, hi=60, step=1), In("also", "Holding constant", "columns", optional=True, when=MINE, more=True), In("order", "Can X move Y at once", "choice", "yes", (("yes", "Yes, X comes first"), ("no", "No, Y answers from the next row on"))), In("sum", "Add the answers up", "flag", False, help="For changes or returns: shows the effect on the level")), mistakes=("Calling any jump in X a shock. Part of it was expected or caused by Y.", "Reading each point on its own when the question is about the whole path."), words="impulse response function IRF Jorda local projection VAR monetary policy shock")
+@study("ts_shock", "timeseries", "Several series", "What does Y do in the months after a jump in X?", "Impulse responses: local projections and a vector autoregression", (*PAIR, In("far", "How many rows ahead", "number", 12, lo=2, hi=60, step=1), In("also", "Holding constant", "columns", optional=True, when=MINE, more=True), In("order", "Can X move Y at once", "choice", "yes", (("yes", "Yes, X comes first"), ("no", "No, Y answers from the next row on"))), In("sum", "Add the answers up", "flag", False, help="For changes or returns: shows the effect on the level")), needs_data=False, mistakes=("Calling any jump in X a shock. Part of it was expected or caused by Y.", "Reading each point on its own when the question is about the whole path."), words="impulse response function IRF Jorda local projection VAR monetary policy shock")
 def ts_shock(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Follows Y for some rows after X jumps by more than its own past and that of Y would suggest. It does so in two ways, one regression for each distance and one model run forward, with bands that hold for the whole path."""
     z, ny, nx, y, x = pair(f, s, 80)
@@ -203,7 +203,7 @@ def ts_shock(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.limits = ["What counts as a shock is an assumption about who moves first, not something the data show.", "It is an average over good and bad times, and over jumps up and down."]
     a.code = f"""import pandas as pd, numpy as np, statsmodels.api as sm
 d = pd.read_csv("data.csv").sort_values("{s['date'] if s['source'] == 'mine' else 'date'}")
-y, x, p, h = d["{s['y'] if s['source'] == 'mine' else 'y'}"], d["{s['x'] if s['source'] == 'mine' else 'x'}"], {p1}, {top}
+y, x, p, h = d["{s['y'] if s['source'] == 'mine' else 'name'}"], d["{s['x'] if s['source'] == 'mine' else 'driver'}"], {p1}, {top}
 X = pd.DataFrame({{"x": x, **{{f"y{{j}}": y.shift(j) for j in range(1, p + 1)}}, **{{f"x{{j}}": x.shift(j) for j in range(1, p + 1)}}{', "y0": y' if s['order'] == 'no' else ''}}})
 Y = {'sum(y.shift(-j) for j in range(h + 1))' if s['sum'] else 'y.shift(-h)'}
 print(sm.OLS(Y, sm.add_constant(X), missing="drop").fit(cov_type="HC3").params["x"] * {size:.8g})"""
@@ -217,7 +217,7 @@ def _largest(psi: np.ndarray) -> np.ndarray:
     return np.abs(np.random.default_rng(1).multivariate_normal(np.zeros(len(r)), r, 5000, method="eigh")).max(1)
 
 
-@study("ts_lead", "timeseries", "Several series", "Which series moves first?", "Granger causality for every pair, corrected for their number", (*MANY, In("lags", "Rows of the past to use", "number", 0, lo=0, hi=24, step=1, more=True, help="0 lets the data choose")), mistakes=("Reading \"Granger causes\" as causes. A weather forecast comes before the rain.", "Testing thirty pairs and reporting the two that worked.", "Comparing markets that close at different hours on the same date."), words="Granger causality lead lag spillover VAR predictive causality")
+@study("ts_lead", "timeseries", "Several series", "Which series moves first?", "Granger causality for every pair, corrected for their number", (*MANY, In("lags", "Rows of the past to use", "number", 0, lo=0, hi=24, step=1, more=True, help="0 lets the data choose")), needs_data=False, mistakes=("Reading \"Granger causes\" as causes. A weather forecast comes before the rain.", "Testing thirty pairs and reporting the two that worked.", "Comparing markets that close at different hours on the same date."), words="Granger causality lead lag spillover VAR predictive causality")
 def ts_lead(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """For every pair, asks whether the past of one says something about the next value of the other that its own past does not. With many pairs some will do so by luck, so the p-values are corrected for how many were tried."""
     z = many(f, s, "ret", 60, 12)

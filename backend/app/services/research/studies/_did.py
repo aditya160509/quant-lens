@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from .base import Cannot, Frame, In
+from .base import Cannot, Frame, In, hand
 
 NEVER = 10**6
 HOW = (("on", "It is yes in the periods when the unit is treated"), ("group", "It marks the treated group, and all start on one date"), ("first", "It holds the time each unit was first treated, blank if never"))
@@ -99,6 +99,8 @@ def panel(f: Frame, s: dict[str, Any]) -> Panel:
         first = np.where(v == 1, k, NEVER)
     dates = isinstance(times, pd.DatetimeIndex)
     names = [d.strftime("%Y-%m-%d") for d in times] if dates else [f"{x:g}" for x in times]
+    at = dict(zip(wide.index, first, strict=True))
+    hand("data", lambda: t.assign(g=[times[at[u]] if at[u] < len(times) else None for u in t["unit"]], treated=(times.get_indexer(t["time"]) >= t["unit"].map(at)).astype(int)))
     return Panel(wide.to_numpy(float), first.astype(int), wide.index.to_numpy(), names, dates, off)
 
 

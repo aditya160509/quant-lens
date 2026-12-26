@@ -491,7 +491,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [ ] RE-213 Before you send it: numbers in the text against the tables, figures never mentioned, undefined words, length, missing statements, names left in a blind copy **Partly:** unnamed tables, lost numbers, citations and old results; not length or missing statements.
 - [x] RE-214 `[built]` Figures at print size in vector form, readable in grey and by colour-blind readers
 - [ ] RE-215 The package is run on a clean machine first, and compared to the paper number by number
-- [ ] RE-216 `[built]` Package for the journal in one click: code that runs without us, data or how to get it, a list of which program makes which table, versions, seeds, run time, and the README the data editors ask for **Partly:** one zip with data, code for each result, tables and paper; no run time or seeds.
+- [ ] RE-216 `[built]` Package for the journal in one click: code that runs without us, data or how to get it, a list of which program makes which table, versions, seeds, run time, and the README the data editors ask for **Partly:** one zip with data, tables, paper and a folder for each result whose script runs on the files beside it; no run time or seeds.
 - [x] RE-217 `[built]` Methods paragraph and sources written from what was really run, plain and exact, to edit
 - [x] RE-218 `[built]` Limits paragraph written from the checks that failed or could not be done
 - [x] RE-219 `[built]` The hostile referee: the ten strongest objections to this paper, found by rule from its design, each with the test that would answer it and a button to run it
@@ -662,7 +662,7 @@ Regression, Survey, Events, Causal, Time series and Signals are six kinds of the
 
 # Before anything is called done
 
-- [ ] RE-301 Each test on 1,000 empty signals: it cries wolf about as often as it says it will. Between 3% and 7% at a 5% setting, or it is repaired or labelled. The rates are on a page anyone can open **Partly:** measured for every test; shown under Method for those in Regression and Survey.
+- [ ] RE-301 Each test on 1,000 empty signals: it cries wolf about as often as it says it will. Between 3% and 7% at a 5% setting, or it is repaired or labelled. The rates are on a page anyone can open **Partly:** 49 of 83 studies measured and shown under Method, from 72 to 1,000 made-up sets each; the rest are not.
 - [ ] RE-302 Each test on signals with a known effect: how often it finds it
 - [ ] RE-303 Each estimator against a second program to six digits, or the reason why not (linearmodels, statsmodels, pyfixest, R by saved answers) **Partly:** factor analysis, mediation, panels and difference in differences checked against second packages.
 - [ ] RE-304 Ten known papers rebuilt in their own years on their authors' signals. Off by more than a tenth: found and explained

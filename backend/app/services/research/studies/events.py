@@ -14,7 +14,7 @@ from app.services.shared.french import factor_returns
 from app.services.shared.prices import normalize_symbol
 
 from ._events import GAP, MODEL_WORDS, MODELS, PATH, Moves, Prices, all_tests, by_date, due, lead, moves, prices, read_events, reports, widen
-from .base import Answer, Cannot, Frame, In, num, p_text, study
+from .base import Answer, Cannot, Frame, In, hand, num, p_text, study
 
 LIST = (In("ticker", "Ticker", takes=("text", "id", "group")), In("date", "Date it became public", takes=("date", "text")))
 WINDOW = (In("before", "Days before", "number", 1, lo=0, hi=20, step=1), In("after", "Days after", "number", 1, lo=0, hi=60, step=1))
@@ -65,6 +65,12 @@ def _path(m: Moves, name: str = "Average") -> dict[str, Any]:
     return {"label": name, "points": [{"x": int(d), "y": y, "lo": y - h, "hi": y + h} for d, y, h in zip(days, mean, half, strict=True)]}
 
 
+def _closes(p: Prices, names: list[str]) -> None:
+    """Prices of these firms and the market, for the code to read."""
+    cols = [p.at[n] for n in dict.fromkeys([*names, "SPY"]) if n in p.at]
+    hand("prices", lambda: pd.DataFrame(p.more["Close"][:, cols], index=p.days, columns=[p.names[c] for c in cols]).dropna(how="all").rename_axis("date").reset_index())
+
+
 def _single(a: Answer, m: Moves, lo: int, hi: int) -> None:
     car, scar = m.car(lo, hi), m.scar(lo, hi)
     order = np.argsort(-car)
@@ -102,6 +108,7 @@ def event_one(f: Frame, s: dict[str, Any], a: Answer) -> None:
     lo, hi = _window(s)
     p, name = prices(), normalize_symbol(names[0])
     one = pd.DataFrame({"ticker": [name], "asked": [pd.Timestamp(s["day"])]})
+    _closes(p, [name])
     after = len(p.days) - 1 - int(p.day0(one["asked"], bool(s["late"]))[0])  # news of last week has no 20 days after it yet
     m = moves(p, one, min(lo, -PATH), max(hi, min(PATH, after)), s["model"], int(s["quiet"]), bool(s["late"]))
     car, scar = m.car(lo, hi)[0], m.scar(lo, hi)[0]
@@ -338,6 +345,7 @@ def event_why(f: Frame, s: dict[str, Any], a: Answer) -> None:
         raise Cannot(f"All events have the same value in {', '.join(flat)}, so it cannot explain a difference")
     if len(y) < x.shape[1] + 10:
         raise Cannot(f"{len(y)} events are too few for {x.shape[1]} explanations. Use fewer columns or more events")
+    hand("columns", lambda: f.df.loc[m.ev["row"][keep], cols].reset_index(drop=True).assign(move=y, day=p))
     if np.linalg.matrix_rank(sm.add_constant(x)) < x.shape[1] + 1:
         raise Cannot("Two of the columns say the same thing, so they cannot be told apart. Leave one out")
     fit, bars = _explain(y, x, p)
@@ -364,7 +372,7 @@ def event_why(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("r2", "Share explained", share, "pct")
     a.limits = ["What goes with a larger move need not be its cause.", SURVIVORS]
     a.code = f"""import pandas as pd, statsmodels.formula.api as smf
-d = pd.read_csv("events_with_columns.csv")  # move, day and your columns
+d = pd.read_csv("columns.csv")  # move, day and your columns
 print(smf.ols("move ~ {' + '.join(f'Q({c!r})' for c in cols)}", d).fit({'cov_type="cluster", cov_kwds={"groups": d["day"].astype("category").cat.codes}, use_t=True' if bars == 'by date' else 'cov_type="HC3", use_t=True'}).summary())"""
     a.sources = [MACKINLAY, "Petersen, M. A. (2009). Estimating standard errors in finance panel data sets. Review of Financial Studies, 22(1), 435-480.", "Long, J. S., & Ervin, L. H. (2000). Using heteroscedasticity consistent standard errors in the linear regression model. American Statistician, 54(3), 217-224."]
 
@@ -399,6 +407,7 @@ def event_split(f: Frame, s: dict[str, Any], a: Answer) -> None:
         day.append(q.ev["p"].to_numpy())
     y, x = np.concatenate(scaled), pd.get_dummies(pd.Series(group), drop_first=True).astype(float)
     fit, bars = _explain(y, x, np.concatenate(day))
+    hand("groups", lambda: pd.DataFrame({"move": y, "group": group, "day": np.concatenate(day)}))
     joint = fit.f_test(np.eye(len(names))[1:])
     p = float(joint.pvalue)
     big, small = max(rows, key=lambda r: r["mean"]), min(rows, key=lambda r: r["mean"])
@@ -415,7 +424,7 @@ def event_split(f: Frame, s: dict[str, Any], a: Answer) -> None:
     for r in rows:
         a.fact(f"mean_{r['group']}", f"Average in {r['group']}, %", r["mean"])
     a.limits = ["Groups may differ in other ways too, and those may be the reason.", SURVIVORS]
-    a.code = "import pandas as pd, statsmodels.formula.api as smf\nd = pd.read_csv('events_with_groups.csv')  # move, group, day\nfit = smf.ols('move ~ C(group)', d).fit(cov_type='HC3', use_t=True)  # or by day when events share days\nprint(fit.summary())"
+    a.code = "import pandas as pd, statsmodels.formula.api as smf\nd = pd.read_csv('groups.csv')  # move, group, day\nfit = smf.ols('move ~ C(group)', d).fit(cov_type='HC3', use_t=True)  # or by day when events share days\nprint(fit.summary())"
     a.sources = [MACKINLAY, "Gelman, A., & Stern, H. (2006). The difference between significant and not significant is not itself statistically significant. American Statistician, 60(4), 328-331."]
 
 
@@ -639,6 +648,7 @@ def event_confound(f: Frame, s: dict[str, Any], a: Answer) -> None:
     same = np.sign(k["mean"]) == np.sign(whole["mean"]) and (k["p"] < 0.05) == (whole["p"] < 0.05)
     a.said = f"{int(any_.sum())} of {len(ev)} events had other news close by. Without them the average move is {_pct(k['mean'])} instead of {_pct(whole['mean'])}, likely between {_pct(k['lo'])} and {_pct(k['hi'])}. " + ("The finding stays the same." if same else "The finding changes, so the other news matters.")
     a.write = f"After leaving out {int(any_.sum())} events with other news within {near} trading days, the average cumulative abnormal return over days {lo} to {hi} was {_pct(k['mean'])}, 95% CI [{_pct(k['lo'])}, {_pct(k['hi'])}], {p_text(k['p'])}, N = {k['n']}, against {_pct(whole['mean'])}, {p_text(whole['p'])}, for all {whole['n']}."
+    hand("events", lambda: pd.DataFrame({"ticker": ev["ticker"].to_numpy(), "date": ev["date"].to_numpy(), "move": m.car(lo, hi) * 100, "scaled": m.scar(lo, hi), "other_news": any_}))
     a.table("clean", "With and without other news", [("what", "", "text"), ("n", "Events", "n"), ("mean", "Average (%)", "d2"), ("lo", "Low", "d2"), ("hi", "High", "d2"), ("p", "p", "p")], rows)
     a.table("kinds", "What else was going on", [("what", "", "text"), ("n", "Events", "n")], [{"what": w, "n": int(v.sum())} for w, v in flags.items()], "One event can have more than one.")
     hit = np.flatnonzero(any_)
@@ -665,6 +675,7 @@ def event_find(f: Frame, s: dict[str, Any], a: Answer) -> None:
     names = [n for n in names if n in p.at]
     if not names:
         raise Cannot(f"Not in our price file: {', '.join(unknown[:10])}")
+    _closes(p, names)
     word = dict(KINDS)[kind]
     word = word if word.startswith("US") else word.lower()
     since, until = pd.Timestamp(s["since"] or "2000-01-01"), pd.Timestamp(s["until"] or p.days[-1])
@@ -713,5 +724,5 @@ def event_find(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("n", "Events", len(ev), "n")
     a.fact("dates", "Separate dates", int(got.nunique()), "n")
     a.limits = ["A list made from prices finds moves, not reasons.", SURVIVORS]
-    a.code = "import pandas as pd\nr = pd.read_csv('prices.csv', index_col=0, parse_dates=True).pct_change()\nx = r['AAPL'] - r['SPY']\nz = x / x.rolling(250, min_periods=120).std().shift(1)\nprint(z[z.abs() > 4])"
+    a.code = f"import pandas as pd\nr = pd.read_csv('prices.csv', index_col=0, parse_dates=True).pct_change()\nx = r['{ev['ticker'].iloc[0]}'] - r['SPY']  # one firm at a time\nz = x / x.rolling(250, min_periods=120).std().shift(1)\nprint(z[z.abs() > {float(s['big'] or 4):g}])"
     a.sources = [MACKINLAY, "Savor, P. G. (2012). Stock returns after major price shocks: The impact of information. Journal of Financial Economics, 106(3), 635-659."]

@@ -300,6 +300,20 @@ async def change_run(id: str, body: RunChange) -> dict[str, Any]:
     return await _do(go)
 
 
+@router.get("/runs/{id}/code")
+async def run_code(id: str) -> Response:
+    """The script of this result with the files it reads."""
+
+    def go() -> Response:
+        r, buf = store.one("runs", id), io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for k, v in work.package(r).items():
+                z.writestr(k, v)
+        return _file(buf.getvalue(), "application/zip", f"{r['study']}, code and data.zip")
+
+    return await _do(go)
+
+
 @router.post("/runs/{id}/again")
 async def run_again(id: str) -> dict[str, Any]:
     return await _do(work.again, id)
@@ -551,7 +565,12 @@ async def everything(id: str) -> Response:
             for i, r in enumerate(reversed(store.rows("SELECT * FROM runs WHERE project = ? ORDER BY created DESC", id))):
                 v, a = work.shown(r), r["answer"]
                 head = f"# {v['question']}\n# {v['method']}\n# Settings: {json.dumps(r['options'], ensure_ascii=False)}\n# {a['write']}\n\n"
-                z.writestr(f"code/results/{i + 1:02d}_{r['study']}.py", head + a["code"] + "\n")
+                try:
+                    parts = work.package(r)
+                except (KeyError, ValueError):  # made from other results, or the data has changed since
+                    parts = {"run.py": head + a["code"] + "\n"}
+                for k, x in parts.items():
+                    z.writestr(f"code/results/{i + 1:02d}_{r['study']}/{k}", x)
                 for t in a["tables"]:
                     z.writestr(f"tables/{i + 1:02d}_{t['id']}.csv", "\n".join(",".join(f'"{c}"' for c in row) for row in [[c["label"] for c in t["cols"]], *figures.grid(t)]))
             try:
@@ -564,7 +583,7 @@ async def everything(id: str) -> Response:
                     z.writestr(f"paper/latex/{k}", v)
             except ValueError as e:
                 z.writestr("paper/not made.txt", str(e))
-            z.writestr("README.md", "\n".join([*readme, "| code/results | One script for each result, with its settings |", "| tables | Every table as CSV |", "| paper | PDF, Word and LaTeX |", ""]))
+            z.writestr("README.md", "\n".join([*readme, "| code/results | One folder for each result: its script and the data it reads |", "| tables | Every table as CSV |", "| paper | PDF, Word and LaTeX |", ""]))
         return _file(buf.getvalue(), "application/zip", f"{p['name']}.zip")
 
     return await _do(go)

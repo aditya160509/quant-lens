@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -147,6 +148,15 @@ def clean(v: Any) -> Any:
 
 # How a column of a table is written: `n` whole number, `d1`..`d4` decimals, `p` a p-value (< .001), `pct` a share as %, `text`.
 Col = tuple[str, str, str]
+
+
+_HANDED: ContextVar[dict[str, pd.DataFrame] | None] = ContextVar("handed", default=None)
+
+
+def hand(name: str, table: Callable[[], pd.DataFrame]) -> None:
+    """A file that the study's code reads, `name`.csv, with the columns the code names. Only made when somebody asks for the code with its data."""
+    if (kept := _HANDED.get()) is not None:
+        kept[name] = table()
 
 
 @dataclass
