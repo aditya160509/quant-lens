@@ -14,8 +14,9 @@ import { AnswerView } from "./AnswerView";
 import { Finder } from "./Finder";
 import { Form, missing, type Options } from "./Form";
 import { formKey, useForms } from "./forms";
+import { PlanView, Stress } from "./Judge";
 
-type Tab = "result" | "stress" | "about";
+type Tab = "result" | "plan" | "stress" | "about";
 
 /** One kind of study: its questions to choose from, or the one that is open. */
 export function StudyPage({ page, study, project }: { page: PageId; study?: string; project: Project }) {
@@ -115,7 +116,7 @@ function OpenStudy({ study, project, table }: { study: Study; project: Project; 
         {r && !error ? (
           <div className="rs-page" data-busy={busy || undefined}>
             <header className="rs-bar">
-              <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "result", label: "Result" }, { id: "about", label: "Method" }]} />
+              <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "result", label: "Result" }, { id: "plan", label: "Plan" }, { id: "stress", label: "Stress" }, { id: "about", label: "Method" }]} />
               <EditText className="rs-name" label="Name of this result" placeholder="Name this result" value={r.title} onSave={(title) => void act.mark(r.id, { title })} />
               {r.stale ? <button type="button" className="btn" onClick={() => void act.again(r.id).then((x) => x?.moved?.length ? toast(`${x.moved.length} numbers moved: ${x.moved.slice(0, 3).map((m) => `${m.label} ${show(m.was, m.as)} to ${show(m.now, m.as)}`).join(", ")}`, { duration: 9000 }) : x ? toast.success("Nothing moved") : null)}><RefreshCcw size={14} />The data has changed</button> : null}
               <button type="button" className="btn primary" onClick={() => void toPaper(r)}><FileText size={14} />Add to paper</button>
@@ -125,9 +126,9 @@ function OpenStudy({ study, project, table }: { study: Study; project: Project; 
             </header>
             {tab === "result" ? <><AnswerView run={r.id} answer={r.answer} meta={meta.data} onGo={go} />
               <EditText className="rs-own" multiline label="Your note" placeholder="Add a note to this result" value={r.note} onSave={(note) => void act.mark(r.id, { note })} /></>
-              : <About study={study} run={r} />}
+              : tab === "plan" ? <PlanView study={study} project={project} table={table} run={r} /> : tab === "stress" ? <Stress run={r} /> : <About study={study} run={r} />}
           </div>)
-          : !error ? (run.isLoading || busy ? <Busy said="Working" /> : <Intro study={study} />) : null}
+          : !error ? (run.isLoading || busy ? <Busy said="Working" /> : <><Intro study={study} /><div className="rs-page rs-intro"><PlanView study={study} project={project} table={table} /></div></>) : null}
       </div>
     </div>
   );

@@ -83,6 +83,11 @@ def complete(y: np.ndarray, hidden: int, cut: float, start: np.ndarray, rounds: 
     return out, low
 
 
+def alike(y: np.ndarray, x: np.ndarray, pre: int, most: int = 100) -> np.ndarray:
+    """The donors whose path before the start is closest to the unit's. More than a hundred fit anything by accident, and take long."""
+    return np.arange(x.shape[1]) if x.shape[1] <= most else np.sort(np.argsort(((x[:pre] - y[:pre, None]) ** 2).sum(0))[:most])
+
+
 def classic(y: np.ndarray, x: np.ndarray, pre: int) -> np.ndarray:
     return x @ weights(x[:pre], y[:pre], 0.0)
 
@@ -127,7 +132,7 @@ KINDS: dict[str, tuple[str, Callable]] = {"classic": ("Classic", classic), "leve
 
 def completer(x: np.ndarray, pre: int) -> Callable:
     """Matrix completion for these donors. How much to shrink is chosen once, on donors whose last quarter before the start is hidden, so it cannot favour the treated unit."""
-    x = np.ascontiguousarray(x)
+    x = np.ascontiguousarray(x[:, :100])
     top = np.linalg.norm(x - x.mean(0) - x.mean(1, keepdims=True) + x.mean(), 2)
     cut, zero = pre - max(1, pre // 4), np.zeros_like(x)
     some = np.linspace(0, x.shape[1] - 1, min(8, x.shape[1])).astype(int)

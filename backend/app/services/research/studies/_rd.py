@@ -100,15 +100,17 @@ def ik(x: np.ndarray, y: np.ndarray) -> float:
 
 def _end(x: np.ndarray, y: np.ndarray, h: float, b: float) -> tuple[float, float, float, float, int]:
     """One side at the line: plain and bias-corrected values, and their variances."""
-    noise = _nearest(x, y)
     wh, wb = _k(x / h), _k(x / b)
     m = (wh > 0) | (wb > 0)
-    x, y, noise, wh, wb = x[m], y[m], noise[m], wh[m], wb[m]
+    x, y, wh, wb = x[m], y[m], wh[m], wb[m]
     p, q = np.vander(x, 2, increasing=True), np.vander(x, 3, increasing=True)
     ip, iq = np.linalg.pinv(p.T @ (p * wh[:, None])), np.linalg.pinv(q.T @ (q * wb[:, None]))
     plain = (ip @ (p * wh[:, None]).T)[0]
     curve = (iq @ (q * wb[:, None]).T)[2]  # weights that give half the second slope
     fixed = plain - (plain @ x**2) * curve
+    # noise from the curve, each row's miss scaled up by its own pull (HC3): neighbours give 8 false alarms in 100 where a side is thin, this 6
+    hat = np.einsum("ij,jk,ik->i", q, iq, q) * wb
+    noise = np.where(wb > 0, (y - q @ (iq @ (q.T @ (wb * y)))) / np.maximum(1 - hat, 0.05), 0.0)
     return plain @ y, fixed @ y, (plain**2 * noise**2).sum(), (fixed**2 * noise**2).sum(), int((wh > 0).sum())
 
 

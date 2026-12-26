@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-
 from ..studies.base import Cannot, Frame
 from . import faults, store
 
@@ -175,8 +173,3 @@ def _exhibits(doc: dict[str, Any]) -> set[str]:
         out |= _exhibits(c)
     return out
 
-
-def least_seen(f: Frame) -> dict[str, float]:
-    """The smallest link this many rows would usually show, for the plan."""
-    n = len(f.df)
-    return {"rows": n, "difference": float(2.802 * np.sqrt(4 / max(n, 4))), "link": float(np.tanh(2.802 / np.sqrt(max(n - 3, 1))))}

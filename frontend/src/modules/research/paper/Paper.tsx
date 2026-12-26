@@ -81,7 +81,7 @@ function Desk0({ project, start, reload }: { project: Project; start: Doc; reloa
           <div className="rs-scroll rs-paper"><EditorContent editor={editor} /></div>
           <aside className="rs-right wide">
             <Tabs<Side> value={side} onChange={setSide} tabs={[{ id: "pages", label: "Pages" }, { id: "results", label: "Results" }, { id: "setup", label: "Layout" }, { id: "check", label: "Check" }]} />
-            <div className="rs-right-b">{side === "pages" ? <Pages project={project.id} at={saved} /> : side === "results" ? <Results project={project} editor={editor} reload={reload} before={push} /> : side === "setup" ? <Layout setup={setup} set={set} /> : <CheckIt project={project.id} at={saved} />}</div>
+            <div className="rs-right-b">{side === "pages" ? <Pages project={project.id} at={saved} /> : side === "results" ? <Results project={project} editor={editor} reload={reload} before={push} /> : side === "setup" ? <Layout setup={setup} set={set} /> : <CheckIt project={project} at={saved} editor={editor} open={desk.openRun} />}</div>
           </aside>
         </div>
       </div>
@@ -171,10 +171,14 @@ function Layout({ setup, set }: { setup: Setup; set: (k: string, v: string | num
   </div>;
 }
 
-function CheckIt({ project, at }: { project: string; at: number }) {
+function CheckIt({ project: whole, at, editor, open }: { project: Project; at: number; editor: Editor | null; open: (run: string) => void }) {
+  const project = whole.id, viva = useQuery({ queryKey: ["research", "viva", project, whole.updated], queryFn: () => call<{ questions: { q: string; a: string; run: string | null }[] }>("GET", `/projects/${project}/questions`).then((r) => r.questions), staleTime: 60_000 });
+  const put = (what: "method" | "limits") => void call<Record<string, string[]>>("GET", `/projects/${project}/paragraphs`).then((r) => { const list = r[what] ?? []; if (!list.length) { toast("There is nothing to write yet"); return; } editor?.chain().focus().insertContent(what === "method" ? list.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })) : [{ type: "bulletList", content: list.map((t) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] })) }]).run(); toast.success("Put in where the cursor was"); });
   const got = useQuery({ queryKey: ["research", "look", project, at], queryFn: () => call<{ notes: string[]; words: number; exhibits: { label: string; caption: string }[] }>("GET", `/projects/${project}/paper/look`), staleTime: Infinity, placeholderData: (old) => old });
   if (!got.data) return <Busy />;
-  return <><p>{got.data.words.toLocaleString("en-US")} words, {got.data.exhibits.length} tables and charts.</p>{got.data.notes.length ? <ul className="rs-faults">{got.data.notes.map((n) => <li key={n} data-level={2}><p>{n}</p></li>)}</ul> : <p className="rs-faint">Nothing is wrong with the numbers, tables or citations.</p>}</>;
+  return <><p>{got.data.words.toLocaleString("en-US")} words, {got.data.exhibits.length} tables and charts.</p>{got.data.notes.length ? <ul className="rs-faults">{got.data.notes.map((n) => <li key={n} data-level={2}><p>{n}</p></li>)}</ul> : <p className="rs-faint">Nothing is wrong with the numbers, tables or citations.</p>}
+    <section><h3>Written from what you did</h3><div className="rs-row"><button type="button" className="btn sm" onClick={() => put("method")}>Put in the method</button><button type="button" className="btn sm" onClick={() => put("limits")}>Put in the limits</button></div></section>
+    {viva.data?.length ? <section><h3>What you may be asked</h3><div className="rs-viva">{viva.data.map((v, i) => <details key={i}><summary>{v.q}</summary><p>{v.a}</p>{v.run ? <button type="button" className="link" onClick={() => open(v.run!)}>Open the result</button> : null}</details>)}</div></section> : null}</>;
 }
 
 function Versions({ project, reload }: { project: Project; reload: () => void }) {

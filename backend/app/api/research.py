@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.services.research import studies
-from app.services.research.desk import advice, figures, library, store, work, writing
+from app.services.research.desk import advice, figures, judge, library, store, work, writing
 
 router = APIRouter(prefix="/labs/research", tags=["research"])
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -300,6 +300,32 @@ async def all_again(id: str) -> dict[str, Any]:
         return {"runs": moved, "failed": failed}
 
     return await _do(go)
+
+
+@router.post("/runs/{id}/stress")
+async def stress(id: str) -> dict[str, Any]:
+    """The same question asked in other sensible ways, and with the answers shuffled."""
+    return await _do(lambda: judge.stress(store.one("runs", id)))
+
+
+@router.get("/projects/{id}/tries")
+async def tries(id: str) -> dict[str, Any]:
+    return await _do(judge.tries, id)
+
+
+@router.get("/projects/{id}/questions")
+async def questions(id: str) -> dict[str, Any]:
+    return {"questions": await _do(judge.questions, id)}
+
+
+@router.get("/projects/{id}/paragraphs")
+async def paragraphs(id: str) -> dict[str, Any]:
+    return await _do(judge.paragraphs, id)
+
+
+@router.get("/tables/{id}/sees")
+async def sees(id: str) -> dict[str, Any]:
+    return await _do(judge.sees, id)
 
 
 def _part(id: str, part: str, where: str) -> dict[str, Any]:

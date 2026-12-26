@@ -86,7 +86,7 @@ export function PrintTable({ table: t, star = true, under = "se" }: { table: Ans
   const start = t.rows.findIndex((r) => r._foot || r._total);
   return (
     <div className="card-b flush"><div className="rs-table"><table className="tbl">
-      <thead><tr>{t.cols.map((c) => <th key={c.key} className={words.has(c.key) ? undefined : "r"}>{c.label}</th>)}</tr></thead>
+      {t.cols.some((c) => c.label) ? <thead><tr>{t.cols.map((c) => <th key={c.key} className={words.has(c.key) ? undefined : "r"}>{c.label}</th>)}</tr></thead> : null}
       <tbody>{t.rows.map((r, i) => <tr key={i} data-foot={i === start || undefined} data-total={r._total ? true : undefined}>{t.cols.map((c) => { const v = r[c.key]; return <td key={c.key} className={words.has(c.key) ? "strong" : "r"}>{isCoef(v) ? <>{coefText(v.b, t.id)}{star ? <sup>{stars(v.p)}</sup> : null}{v[under] != null ? <small>({show(v[under], under === "t" ? "d2" : Math.abs(v[under] as number) >= 0.001 && Math.abs(v[under] as number) < 100 ? "d3" : "g")})</small> : null}</>
         : c.as === "tick" ? (v === null || v === undefined ? "" : <><Dot tone={v ? "up" : "warn"} /> {v ? "Yes" : "No"}</>) : show(v, (r._as as string) ?? c.as)}</td>; })}</tr>)}</tbody>
     </table></div>{t.note ? <p className="rs-note">{t.note}</p> : null}</div>

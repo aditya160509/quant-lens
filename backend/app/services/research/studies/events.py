@@ -292,7 +292,9 @@ def event_leak(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("p", "p of the early move", pre["p"], "p")
     a.fact("share", "Share that came early", share, "pct")
     a.limits = ["An early move does not say who knew. A forecast, a rumour, or a wrong date in the list looks the same.", SURVIVORS]
-    a.code = CODE + "print(x.mean(), stats.ttest_1samp(z, 0))  # days before the news"
+    a.code = CODE + f"""wide = {pre['wide']:.6f}  # events that share days
+t = stats.ttest_1samp(z, 0).statistic / wide
+print(x.mean(), t, 2 * stats.t.sf(abs(t), len(z) - 1))  # days before the news"""
     a.sources = ["Keown, A. J., & Pinkerton, J. M. (1981). Merger announcements and insider trading activity. Journal of Finance, 36(4), 855-869.", KP]
 
 

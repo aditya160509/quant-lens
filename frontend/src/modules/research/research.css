@@ -412,3 +412,33 @@ input.rs-edit, textarea.rs-edit { background: var(--fill); }
 .rs-lit-n { display: grid; gap: 2px; width: 100%; padding: 6px 8px; text-align: left; line-height: 1.4; }
 .rs-lit-n span { color: var(--text-3); font-size: 12px; } .rs-lit-n em { font-style: normal; font-size: 12px; color: var(--text-4); }
 @media (max-width: 760px) { .rs-lib { display: block; } .rs-lib[data-open] .rs-papers { max-height: 200px; } .rs-reader-p { height: 70vh; flex: none; } }
+
+.rs-plan { max-width: 640px; }
+.rs-plan section { display: grid; gap: 8px; justify-items: start; }
+.rs-plan p { line-height: 1.6; color: var(--text-2); }
+.rs-plan h3 { display: flex; align-items: center; gap: 6px; }
+.rs-tries { margin-top: -8px; color: var(--text-2); }
+.rs-tries summary { cursor: pointer; line-height: 1.55; }
+.rs-tries .tbl { margin-top: 12px; }
+.rs-tries .rs-note { padding-inline: 12px; }
+.rs-viva { display: grid; width: 100%; }
+.rs-viva details { padding: 8px 0; box-shadow: 0 1px 0 var(--grid); }
+.rs-viva summary { cursor: pointer; line-height: 1.5; }
+.rs-viva p { margin: 6px 0; line-height: 1.6; color: var(--text-2); }
+
+/* notebook */
+.rs-book { max-width: 960px; gap: 16px; }
+.rs-cell { display: grid; gap: 10px; }
+.rs-cell-e { position: relative; border-radius: 10px; background: var(--panel); }
+.rs-cell-e:focus-within { background: var(--panel-2); }
+.rs-cell[data-busy] .rs-cell-e { box-shadow: inset 2px 0 0 var(--accent); }
+.rs-cell-t { display: block; width: 100%; padding: 10px 110px 10px 14px; border: 0; background: none; color: var(--text); font: 14px/1.6 var(--font); resize: none; field-sizing: content; outline: none; }
+.rs-cell-b { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
+.rs-cell:hover .rs-cell-b, .rs-cell:focus-within .rs-cell-b { opacity: 1; }
+.rs-cm { padding-right: 96px; }
+.rs-out { display: grid; gap: 12px; padding: 0 14px 8px; overflow: auto; }
+.rs-out pre { margin: 0; font: 12.5px/1.6 var(--code); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rs-out img { max-width: min(100%, 640px); border-radius: 6px; background: white; }
+.rs-out-e { color: var(--down); line-height: 1.55; }
+.rs-out .rs-table { max-height: 420px; overflow: auto; }
+.rs-out .rs-table .tbl { width: auto; min-width: 50%; } .rs-out .rs-table p { padding: 8px 12px; font-size: 12px; color: var(--text-3); }

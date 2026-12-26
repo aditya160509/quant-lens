@@ -158,12 +158,21 @@ def average(c: dict[str, np.ndarray], keep: np.ndarray, g: np.ndarray) -> tuple[
     return est, psi + ((att - est) @ (share - w[:, None] / len(g))) / total
 
 
-def bar(est: float, psi: np.ndarray, df: int) -> dict[str, float]:
+def freedom(psi: np.ndarray, g: np.ndarray) -> float:
+    """How much is known about the spread: each group of starters, and the untreated, by its share in it (Welch and Satterthwaite). A small group that carries much of the doubt leaves little."""
+    _, k = np.unique(g, return_inverse=True)
+    v, n = np.bincount(k, psi**2), np.bincount(k)
+    return float(max(1.0, v.sum() ** 2 / max((v**2 / np.maximum(n - 1, 1)).sum(), 1e-300)))
+
+
+def bar(est: float, psi: np.ndarray, g: np.ndarray | None) -> dict[str, Any]:
+    """An estimate with its range. No range without `g`: with a few units on one side any would be false."""
     se = float(np.sqrt((psi**2).sum()))
-    if se == 0 or df < 1:
-        return {"est": est, "se": None, "lo": None, "hi": None, "t": None, "p": None}
-    half = stats.t.ppf(0.975, df) * se
-    return {"est": est, "se": se, "lo": est - half, "hi": est + half, "t": est / se, "p": float(2 * stats.t.sf(abs(est / se), df))}
+    if se == 0 or g is None:
+        return {"est": est, "se": None, "lo": None, "hi": None, "t": None, "p": None, "df": None}
+    df = freedom(psi, g)
+    half = float(stats.t.ppf(0.975, df)) * se
+    return {"est": est, "se": se, "lo": est - half, "hi": est + half, "t": est / se, "p": float(2 * stats.t.sf(abs(est / se), df)), "df": df}
 
 
 def events(c: dict[str, np.ndarray], p: Panel) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
