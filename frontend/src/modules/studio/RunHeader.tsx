@@ -12,6 +12,7 @@ import type { FeatureSpec, InputSpec, Row } from "@/modules/research/types";
 import { ChevronDown } from "@/kit/icons";
 import { studio, useHome, type Ledger } from "./api";
 import { Pop } from "./chart/Pop";
+import { EvidenceChip, type Evidence } from "./Honest";
 import { metaOf, type LimitRow } from "./types";
 import { RunVerdict } from "./views/run/Across";
 import { ParamButton, type Param } from "./views/sweep/ParamPanel";
@@ -80,6 +81,7 @@ export function StudioContext({ feature, run }: { feature: FeatureSpec; run: Fea
         ) : null}
         {m?.costs_off ? <span className="rh-fact" data-testid="costs-off"><Dot tone="warn" />Costs off</span> : null}
         {m?.few_trades ? <span className="rh-fact" title="Fewer than 30 trades: every statistic here is weak"><Dot tone="warn" />Few trades</span> : null}
+        {(r?.meta as { evidence?: Evidence } | undefined)?.evidence ? <EvidenceChip e={(r!.meta as unknown as { evidence: Evidence }).evidence} sid={m?.strategy?.id} /> : null}
         {m ? <Link className="rh-link rh-said" href="/studio/validate" data-testid="verdict-chip">{m.verdict_chip ?? "Not validated"}</Link> : null}
         {m ? (
           <Pop className="rh-btn" panel end label="About this run" text={<><span data-testid="limits-pill">About this run</span>{m.freshness && m.freshness.tone !== "ok" ? <Dot tone={m.freshness.tone === "red" ? "down" : "warn"} /> : null}</>}>

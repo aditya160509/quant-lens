@@ -18,6 +18,7 @@ from app.services.shared import metrics as M
 from . import compile as C
 from . import engine
 from .backtest import Refusal, prepare, simulate
+from .honest import random_search
 from .spec import Settings, Strategy
 from .store import effective_trials
 
@@ -72,7 +73,7 @@ def find(base: Strategy, settings: Settings, n: int = 200, *, split: float = 0.7
     cut = int(len(dates) * split)
     if cut < 252 or len(dates) - cut < 126:
         raise Refusal("The period is too short to hold back unseen data.", ["use at least three years"])
-    rows, returns = [], []
+    rows, returns, kept = [], [], []
     for rule in tried:
         if time.perf_counter() - started > budget_s:
             break
@@ -82,6 +83,7 @@ def find(base: Strategy, settings: Settings, n: int = 200, *, split: float = 0.7
         seen, unseen = int((opened < cut).sum()), int((opened >= cut).sum())
         returns.append(pd.Series(r.equity, index=dates).resample("ME").last().pct_change().dropna().to_numpy())
         peak = np.maximum.accumulate(r.equity)
+        kept.append(r.trades)
         rows.append({**rule, "hash": spec.hash(), "sharpe": _sharpe(r.equity[:cut + 1]), "unseen_sharpe": _sharpe(r.equity[cut:]), "trades": seen, "unseen_trades": unseen,
                      "total_return": float(r.equity[-1] / settings.capital - 1), "max_drawdown": float((r.equity / peak - 1).min())})
     trials = [{"hash": hashlib.sha256(f"find:{row['hash']}:{settings.hash()}".encode()).hexdigest()[:16], "sharpe": row["sharpe"], "returns": ret} for row, ret in zip(rows, returns, strict=True)]
@@ -95,9 +97,11 @@ def find(base: Strategy, settings: Settings, n: int = 200, *, split: float = 0.7
     scored = [row["sharpe"] for row in rows if row["sharpe"] is not None and row["trades"] >= min_trades]
     # The best of this many tries drawn from the same pool, if none of them had any edge over the pool's average.
     luck = float(np.mean(scored) + deflated_sharpe_hurdle(max(2, round(effective)), float(np.var(scored, ddof=1)))) if len(scored) > 2 else None
+    top = max((i for i, row in enumerate(rows) if row["trades"] >= min_trades and row["sharpe"] is not None), key=lambda i: rows[i]["sharpe"], default=None)
+    blind = None if top is None else random_search(kept[top], prep.panel.close, effective, 0, cut, settings.seed)
     for row in rows:
         row["enough"] = row["trades"] >= min_trades
         row["held_up"] = bool(row["enough"] and luck is not None and row["sharpe"] is not None and row["sharpe"] > max(luck, held or 0) and (row["unseen_sharpe"] or 0) > max(held_unseen or 0, 0))
     rows.sort(key=lambda row: (row["enough"], row["sharpe"] if row["sharpe"] is not None else -np.inf), reverse=True)
-    return {"rows": rows, "tried": len(rows), "asked": len(tried), "effective": effective, "luck_sharpe": luck, "hold_sharpe": held, "hold_unseen_sharpe": held_unseen, "split_date": str(dates[cut].date()),
+    return {"rows": rows, "tried": len(rows), "asked": len(tried), "effective": effective, "luck_sharpe": luck, "random": blind, "hold_sharpe": held, "hold_unseen_sharpe": held_unseen, "split_date": str(dates[cut].date()),
             "period": [str(dates[0].date()), str(dates[-1].date())], "names": len(prep.panel.symbols), "seconds": round(time.perf_counter() - started, 1), "_trials": trials}

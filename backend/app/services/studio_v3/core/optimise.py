@@ -29,6 +29,7 @@ from . import (
     engine,
     formula,
     goals,
+    honest,
     levers,
     limits,
     pasts,
@@ -184,6 +185,8 @@ def _answer(choice: dict, other: dict | None, doubts: list[dict], effective: flo
             (good if low >= 0.5 else bad).append((abs(low - 0.5) + 0.4, f"On other pasts it kept at least {low:.0%}" if low >= 0.5 else f"It kept only {max(0, low):.0%} with: {name.lower()}"))
         if other["luck"] and other["luck"]["chance"] >= 0.05:
             bad.append((0.4 + other["luck"]["chance"], f"{other['luck']['chance']:.0%} of the same searches on shuffled days did as well"))
+    if (blind := choice.get("random")) and (blind["as_good"] <= 0.05 or blind["as_good"] >= 0.2):
+        (good if blind["as_good"] <= 0.05 else bad).append((0.7, f"Searching as hard among random trades does as well {'less than 1' if blind['as_good'] < 0.01 else round(100 * blind['as_good'])}% of the time"))
     if state == "paid":
         good.append((0.6, "Choosing again each year beat leaving it alone"))
     bad += [(0.45 if d["level"] == "high" else 0.25, d["warning"]) for d in doubts]
@@ -646,6 +649,11 @@ def run_optimise(spec: Strategy, settings: Settings, method: str = "grid", objec
                     if t["copies"] > 1:
                         c[f"low_{t['key']}"] = round(r[f"{t['key']}_low"], 4)
     choice = choose.study(cells, names, ranges, dates, cut, (held_at, _cell(spec, prep, settings, key, held_at, frame, ends, costs)["equity"]), prep.benchmark, hurdle, plat, rule, gap, 2 * (settings.costs.commission_bps + settings.costs.slippage_bps) * costs / 1e4)
+    if choice.get("status") == "ok":
+        stage("random search", 96)
+        picked = next((p["setting"] for p in choice["picks"] if p["key"] == "plateau"), None)
+        if picked:
+            choice["random"] = honest.random_search(simulate(spec, prep, settings, params=picked).trades, prep.panel.close, eff, start, cut, settings.seed)
     graded = _grade(spec, settings, choice, grade, stage, cancelled)
     trials = [{"returns": c.pop("_returns"), "sharpe": c["sharpe"], "hash": hashlib.sha256(f"{spec.hash()}:{settings.hash()}:{sorted((k, v) for k, v in c.items() if k in names)}".encode()).hexdigest()[:16]} for c in cells]
     at = np.unique(np.linspace(0, len(dates) - 1, CURVE_POINTS).astype(int))

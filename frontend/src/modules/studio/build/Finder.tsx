@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { studio } from "../api";
 
 export type Found = { family: string; entry: string; exit: string; exits: Record<string, number>; sharpe: number | null; unseen_sharpe: number | null; trades: number; unseen_trades: number; total_return: number; max_drawdown: number; enough: boolean; held_up: boolean };
-type Result = { rows: Found[]; tried: number; asked: number; effective: number; luck_sharpe: number | null; hold_sharpe: number | null; hold_unseen_sharpe: number | null; split_date: string; period: [string, string]; names: number; seconds: number };
+type Result = { rows: Found[]; tried: number; asked: number; effective: number; luck_sharpe: number | null; random: { as_good: number } | null; hold_sharpe: number | null; hold_unseen_sharpe: number | null; split_date: string; period: [string, string]; names: number; seconds: number };
 
 const n2 = (v: number | null) => (v === null ? "–" : v.toFixed(2));
 const pc = (v: number) => `${(v * 100).toFixed(0)}%`;
@@ -48,6 +48,7 @@ export function Finder({ spec, strategyId, symbols, onUse, onClose }: { spec: Re
         <dl className="fx-facts">
           <div><dt>Tried</dt><dd>{out.tried}{out.tried < out.asked ? ` of ${out.asked}` : ""}</dd></div>
           <div><dt>Luck alone reaches</dt><dd>{n2(out.luck_sharpe)}</dd></div>
+          {out.random ? <div><dt>Random does as well</dt><dd>{out.random.as_good < 0.01 ? "under 1%" : pc(out.random.as_good)}</dd></div> : null}
           <div><dt>Holding the names</dt><dd>{n2(out.hold_sharpe)}, then {n2(out.hold_unseen_sharpe)}</dd></div>
           <div><dt>Unseen from</dt><dd>{out.split_date}</dd></div>
           <div><dt>Beat both</dt><dd>{out.rows.filter((r) => r.held_up).length}</dd></div>

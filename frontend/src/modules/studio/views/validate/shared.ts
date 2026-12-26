@@ -18,7 +18,7 @@ export type VMeta = {
   power?: { years: number; trades: number; years_for_80pct: Record<string, number>; false_positive: number | null; years_needed?: number }; survivors?: { ended: number; expected: number };
   fading: { first: number; second: number; p: number; years: { year: number; skill: number }[] } | null; matrix?: { passed: number; of: number };
   fewer_wins?: { rows: { win_rate: number; median: number; p5: number }[]; win_rate: number; break_even: number } | null;
-  holdout: { status: string; from: string | null; looks: { actor: string; at: number; version: number | null }[]; sharpe?: number; dev_sharpe?: number; return?: number; skill?: number; held?: boolean };
+  holdout: { status: string; from: string | null; looks: { actor: string; at: number; version: number | null; asked?: string }[]; sharpe?: number; dev_sharpe?: number; return?: number; skill?: number; held?: boolean };
 };
 export const vmeta = (r: FeatureResult) => r.meta as unknown as VMeta;
 export const testOf = (r: FeatureResult, key: string) => vmeta(r).tiles.find((t) => t.test === key);

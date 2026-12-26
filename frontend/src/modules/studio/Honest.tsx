@@ -1,0 +1,41 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { Check, X } from "@/kit/icons";
+import { studio } from "./api";
+import { Pop } from "./chart/Pop";
+
+type Metric = "sharpe" | "return" | "drawdown";
+type Idea = { text: string; metric: Metric; op: "below" | "above"; value: number; at: number; tries: number; stands?: boolean | null };
+export type Evidence = { tries: number; separate: number; luck: number; years: number; years_needed: number | null; first: boolean; t: number; bar: number; proven: boolean; idea: Idea | null; holdout: { state: "sealed" | "asked" | "seen"; asked: number; left: number } };
+const NAME: Record<Metric, string> = { sharpe: "Sharpe", return: "Return", drawdown: "Drawdown" }, day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+export const amount = (m: Metric, v: number) => (m === "sharpe" ? v.toFixed(2) : `${(v * 100).toFixed(0)}%`);
+const Bound = ({ metric, value, onMetric, onValue }: { metric: Metric; value: string; onMetric: (m: Metric) => void; onValue: (v: string) => void }) => <><select className="input" aria-label="Statistic" value={metric} onChange={(e) => onMetric(e.target.value as Metric)}>{(Object.keys(NAME) as Metric[]).map((k) => <option key={k} value={k}>{NAME[k]}</option>)}</select><input className="input num" inputMode="decimal" aria-label={`${NAME[metric]} limit`} value={value} onChange={(e) => onValue(e.target.value)} />{metric === "sharpe" ? null : "%"}</>;
+const parsed = (metric: Metric, text: string) => { const v = Number(text); return text.trim() && Number.isFinite(v) ? (metric === "sharpe" ? v : v / 100) : null; };
+
+/** Ideas written down with what would prove them wrong. Once written an idea stays as it is. */
+export function Ideas({ sid, stands }: { sid: string; stands?: boolean | null }) {
+  const qc = useQueryClient(), key = ["studio", "ideas", sid], got = useQuery({ queryKey: key, queryFn: () => studio<{ ideas: Idea[]; tries: number }>("GET", `/strategies/${sid}/ideas`) }).data, [text, setText] = useState(""), [metric, setMetric] = useState<Metric>("sharpe"), [value, setValue] = useState("0.3"), [open, setOpen] = useState(false), v = parsed(metric, value); if (!got) return null;
+  const save = () => { if (v !== null) void studio<{ ideas: Idea[]; tries: number }>("POST", `/strategies/${sid}/ideas`, { text, metric, op: "below", value: metric === "drawdown" ? -Math.abs(v) : v }).then((r) => { qc.setQueryData(key, r); setText(""); setOpen(false); }, (e: Error) => toast.error(e.message)); };
+  return <div className="hn-ideas">{got.ideas.map((x, i) => <div key={x.at} className="hn-idea"><p>{x.text}</p><span>{i === got.ideas.length - 1 && stands != null ? <b data-tone={stands ? "up" : "down"}>{stands ? "Stands" : "Proved wrong"}</b> : null}Wrong if {NAME[x.metric].toLowerCase()} {x.metric === "drawdown" ? "deeper than" : x.op} {amount(x.metric, Math.abs(x.value) * (x.metric !== "drawdown" && x.value < 0 ? -1 : 1))}. {day(x.at)}, {x.tries ? `after ${x.tries} tries` : "before any test"}</span></div>)}
+    {open || !got.ideas.length ? <form onSubmit={(e) => { e.preventDefault(); save(); }}><textarea className="input" rows={2} aria-label="Idea" placeholder="Why it should work" value={text} onChange={(e) => setText(e.target.value)} /><div>Wrong if<Bound metric={metric} value={value} onMetric={(m) => { setMetric(m); setValue(m === "sharpe" ? "0.3" : m === "drawdown" ? "30" : "0"); }} onValue={setValue} />{metric === "drawdown" ? "or deeper" : "or lower"}<button className="btn sm" disabled={text.trim().length < 20 || v === null}>Lock it in</button></div></form> : <button type="button" className="btn sm ghost" onClick={() => setOpen(true)}>Another idea</button>}</div>;
+}
+
+/** What a result proves, in one line, and what it was built on. */
+export function EvidenceChip({ e, sid }: { e: Evidence; sid?: string | null }) {
+  const y = e.years_needed, say = e.proven ? "Enough evidence" : y === null ? "Luck reaches this" : y > 50 ? "Over 50 more years to be sure" : `${Math.ceil(y)} more year${Math.ceil(y) === 1 ? "" : "s"} to be sure`, row = (l: string, v: React.ReactNode) => <div className="st-limit"><b>{l}</b><span>{v}</span></div>;
+  return <Pop className="rh-btn" panel end label="Evidence" text={<><i className="rh-dot" data-tone={e.proven ? "up" : y === null ? "down" : "warn"} aria-hidden />{say}</>}><div className="st-about hn">
+    {row("Tries", `${e.tries.toLocaleString()}, worth ${e.separate.toLocaleString()} separate`)}{e.luck > 0 ? row("Luck alone", `Sharpe ${e.luck.toFixed(2)}`) : null}{row("Proof", `${e.t.toFixed(1)} of the ${e.bar.toFixed(1)} needed${e.first ? ", written before the first test" : e.bar > 2 ? ", found by searching" : ""}`)}{row("Tested on", `${e.years.toFixed(1)} years`)}{y !== null && !e.proven ? row("New data", `${y > 100 ? "Over 100" : y.toFixed(1)} years to be sure`) : null}{row("Hold-out", e.holdout.state === "seen" ? "Seen" : `Sealed, ${e.holdout.left} question${e.holdout.left === 1 ? "" : "s"} left`)}{sid ? <Ideas sid={sid} stands={e.idea?.stands} /> : null}</div></Pop>;
+}
+
+type Look = { actor: string; at: number; version: number | null; asked?: "expected" | Metric; limit?: number | null; passed?: boolean };
+/** Asks the sealed days one question. The numbers stay sealed unless a person opens them, and from then on they count as seen. */
+export function AskHoldout({ sid, payload, onOpen, opening }: { sid: string; payload: Record<string, unknown>; onOpen: () => void; opening: boolean }) {
+  const qc = useQueryClient(), key = ["studio", "holdout", sid], q = useQuery({ queryKey: key, queryFn: () => studio<{ looks: Look[]; left: number }>("GET", `/strategies/${sid}/holdout`) }).data, [ask, setAsk] = useState<"expected" | Metric>("expected"), [value, setValue] = useState("0.5"), [busy, setBusy] = useState(false), v = ask === "expected" ? 0 : parsed(ask, value); if (!q) return null;
+  const asked = q.looks.filter((l) => l.asked), seen = q.looks.filter((l) => !l.asked), go = () => { setBusy(true); void studio("POST", `/strategies/${sid}/holdout/ask`, { payload, metric: ask, at: ask === "drawdown" ? Math.abs(v ?? 0) : v }).catch((e: Error) => toast.error(e.message)).finally(() => { setBusy(false); void qc.invalidateQueries({ queryKey: key }); }); }, said = (l: Look) => (l.asked === "expected" ? "In the expected range" : l.asked === "drawdown" ? `Drawdown within ${amount("drawdown", Math.abs(l.limit ?? 0))}` : `${NAME[l.asked!]} at least ${amount(l.asked!, l.limit ?? 0)}`);
+  return <div className="hn">{asked.length ? <ul className="hn-asked">{asked.map((l) => <li key={l.at}>{l.passed ? <Check size={14} className="up" aria-label="Pass" /> : <X size={14} className="down" aria-label="Fail" />}<span>{said(l)}</span><small>{l.version ? `Version ${l.version}, ` : ""}{day(l.at)}</small></li>)}</ul> : null}
+    <form onSubmit={(e) => { e.preventDefault(); go(); }}><select className="input" aria-label="Question" value={ask} onChange={(e) => { const m = e.target.value as typeof ask; setAsk(m); setValue(m === "sharpe" ? "0.5" : m === "drawdown" ? "25" : "0"); }}><option value="expected">In the expected range</option><option value="sharpe">Sharpe at least</option><option value="return">Return at least</option><option value="drawdown">Drawdown within</option></select>{ask === "expected" ? null : <><input className="input num" inputMode="decimal" aria-label="Limit" value={value} onChange={(e) => setValue(e.target.value)} />{ask === "sharpe" ? null : "%"}</>}<button className="btn sm primary" disabled={busy || !q.left || v === null}>{busy ? "Asking…" : `Ask, ${q.left} left`}</button><i /><button type="button" className="btn sm ghost" disabled={opening} onClick={() => { if (seen.length || window.confirm("Open the numbers? The hold-out counts as seen from then on, for every later version.")) onOpen(); }}>{opening ? "Opening…" : seen.length ? "Show the numbers again" : "Show the numbers"}</button></form>
+    {seen.length ? <p className="bd-meta">Seen {seen.length === 1 ? "once" : `${seen.length} times`}, first on {day(seen[0]!.at)}</p> : null}</div>;
+}

@@ -533,7 +533,7 @@ def _trust(c: Case, o: dict) -> Answer:
         pnl = c.closed[:, engine.T_PNL]
         rest = float((pnl.sum() - pnl.max()) / c.cap)
         a.test("one_trade", rest, f"returns {rest:.0%} without its best trade")
-    said = len(c.spec.hypothesis.strip()) >= 20
+    said = len(c.spec.hypothesis.strip()) >= 20 or bool(c.sid and store.kv_get(f"ideas:{c.sid}"))
     a.test("reason", 1 if said else 0, "the reason it should work is written down" if said else "no reason is written in Build")
     return a
 

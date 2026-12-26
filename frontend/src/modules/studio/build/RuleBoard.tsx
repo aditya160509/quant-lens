@@ -1,5 +1,6 @@
 "use client";
 
+import { Ideas } from "../Honest";
 import { ParamButton, asPreviewed } from "../views/sweep/ParamPanel";
 import { BookOpen, Eye, EyeOff, Search, Trash2, X } from "@/kit/icons";
 import { useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
@@ -102,7 +103,8 @@ export function RuleBoard({ spec, edit, mode, setMode, compiled, symbol, years, 
           <FieldSection title="Walk away if" add="Add a limit" fields={LIMITS} values={spec.limits} off={null} onChange={(v) => edit({ limits: v as Record<string, number | null> })} />
           <Inputs spec={spec} edit={edit} compiled={compiled} onAdd={onLift} strategyId={loaded?.id} symbol={symbol} years={years} />
           <Section title="Notes">
-            {([["hypothesis", "Hypothesis"], ["regime_claim", "Regime it should work in"], ["notes", "Decisions"]] as const).map(([k, l]) => (
+            {loaded?.id ? <div className="rb-idea"><span>Idea</span><Ideas sid={loaded.id} /></div> : null}
+            {([["hypothesis", "Hypothesis"], ["regime_claim", "Regime it should work in"], ["notes", "Decisions"]] as const).filter(([k]) => k !== "hypothesis" || !loaded?.id || spec.hypothesis).map(([k, l]) => (
               <label key={k} className="rb-note"><span>{l}{k === "regime_claim" && loaded?.regime_written_after ? <b>written after a backtest</b> : null}</span><textarea className="input" rows={1} value={spec[k]} onChange={(e) => edit({ [k]: e.target.value })} /></label>))}
           </Section>
         </div>

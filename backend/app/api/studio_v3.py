@@ -13,6 +13,7 @@ import time
 import zipfile
 from functools import lru_cache
 from pathlib import Path
+from threading import Thread
 from typing import Annotated, Any, Literal
 
 import numpy as np
@@ -32,6 +33,7 @@ from app.services.studio_v3.core import (
     editor,
     finder,
     formula,
+    honest,
     imports,
     levers,
     limits,
@@ -40,6 +42,7 @@ from app.services.studio_v3.core import (
     plain,
     pycode,
     qc_import,
+    repo,
     sessions,
     store,
     strategy_tests,
@@ -864,6 +867,65 @@ def profile_python(request: PreviewRequest) -> dict[str, Any]:
         return {"status": "error", "reason": exc.message, "line": exc.line, "problem": exc.problem, "bars": [], "trades": []}
 
 
+@router.get("/strategies/{sid}/holdout")
+def holdout_log(sid: str) -> dict[str, Any]:
+    _known(store.get, sid)
+    looks = validate.holdout_looks(sid)
+    return {"looks": looks, "questions": honest.QUESTIONS, "left": max(0, honest.QUESTIONS - sum(bool(x.get("asked")) for x in looks)), "agent_budget": honest.FOR_AGENTS}
+
+
+class HoldoutAsk(BaseModel):
+    payload: dict[str, Any] = {}
+    metric: str = "expected"
+    at: float = 0.0
+
+
+@router.post("/strategies/{sid}/holdout/ask")
+def ask_holdout(sid: str, request: HoldoutAsk, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    """A yes or no about the sealed days; the numbers stay sealed."""
+    spec, settings, sid, version = parse_payload({**request.payload, "strategy_id": sid})
+    try:
+        return honest.ask(spec, settings, sid, version, _actor(x_studio_actor), request.metric, request.at)
+    except backtest.Refusal as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/strategies/{sid}/holdout/open")
+def open_holdout(sid: str, request: HoldoutAsk, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    """The numbers of the sealed days, for a person. From then on they count as seen."""
+    spec, settings, sid, version = parse_payload({**request.payload, "strategy_id": sid})
+    actor = _actor(x_studio_actor)
+    if actor.startswith("agent"):
+        raise HTTPException(403, "Agents can ask the hold-out for a pass or a fail, not for its numbers")
+    prep = backtest.prepare(settings)
+    if not prep.holdout_from:
+        raise HTTPException(422, "No days were held back")
+    hold, line = validate.reveal(spec, settings, prep, validate._daily(backtest.simulate(spec, prep, settings).equity), sid, version, actor)
+    return backtest._clean({"holdout": hold, "line": line})
+
+
+class IdeaRequest(BaseModel):
+    text: str = Field(max_length=2000)
+    metric: str = "sharpe"
+    op: str = "below"
+    value: float = 0.0
+
+
+@router.get("/strategies/{sid}/ideas")
+def list_ideas(sid: str) -> dict[str, Any]:
+    _known(store.get, sid)
+    return {"ideas": honest.ideas(sid), "tries": store.ledger(sid, detail=False)["raw"]}
+
+
+@router.post("/strategies/{sid}/ideas")
+def write_idea(sid: str, request: IdeaRequest, x_studio_actor: str | None = Header(None)) -> dict[str, Any]:
+    _known(store.get, sid)
+    try:
+        return {"ideas": honest.write_idea(sid, request.text, request.metric, request.op, request.value, _actor(x_studio_actor)), "tries": store.ledger(sid, detail=False)["raw"]}
+    except backtest.Refusal as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 class FreezeRequest(BaseModel):
     version: int | None = None
     why: str = ""  # typed when the version is below the grade the reader asks for
@@ -980,7 +1042,9 @@ def get_strategy(sid: str, version: int | None = None) -> dict[str, Any]:
 def save_version(sid: str, request: SpecRequest, x_studio_actor: str | None = Header(None), x_studio_session: str | None = Header(None)) -> dict[str, Any]:
     _guarded(workspace.check_writer, sid, x_studio_session)
     try:
-        return _known(store.save_version, sid, _spec(request.spec), _actor(x_studio_actor), base_version=request.base_version)
+        made = _known(store.save_version, sid, _spec(request.spec), _actor(x_studio_actor), base_version=request.base_version)
+        Thread(target=repo.saved, args=(sid,), daemon=True).start()
+        return made
     except store.VersionLocked as exc:
         raise HTTPException(423, str(exc)) from exc
     except store.VersionConflict as exc:
@@ -1453,6 +1517,10 @@ def _finish(job_id: str | None, feature_id: str, payload: dict[str, Any], result
     else:
         meta["ledger"] = {"raw": 1, "effective": 1.0, "by_actor": {}, "unsaved": True}
     meta["actor"] = actor
+    if feature_id in ("st01", "st03") and meta.get("period"):
+        m = meta["metrics"]
+        days = len(pd.bdate_range(*meta["period"]))
+        meta["evidence"] = honest.evidence(sid, m.get("sharpe"), days, meta["ledger"], {"sharpe": m.get("sharpe"), "return": m.get("total_return", meta.get("total_return")), "drawdown": m.get("max_drawdown")})
     if job_id:
         eq = result["charts"].get("equity_curve", [])
         step = max(1, len(eq) // 60)
@@ -1918,9 +1986,8 @@ def _tool_validate(args: dict, actor: str) -> dict:
 
 
 def _tool_open_holdout(args: dict, actor: str) -> dict:
-    payload = {**args.get("payload", args), "show_holdout": True, "_actor": actor}
-    m = run_feature("st03", payload)["meta"]
-    return {"holdout": m["holdout"], "grade": m["grade"]["grade"], "looks_left_for_agents": validate.HOLDOUT_AGENT_BUDGET - sum(1 for x in m["holdout"]["looks"] if x["actor"].startswith("agent"))}
+    spec, settings, sid, version = parse_payload(args.get("payload", args))
+    return honest.ask(spec, settings, sid, version, actor, str(args.get("metric") or "expected"), float(args.get("at") or 0))
 
 
 TOOLS: dict[str, tuple[str, dict, Any]] = {
@@ -1935,8 +2002,8 @@ TOOLS: dict[str, tuple[str, dict, Any]] = {
                  {"payload": {"type": "object", "description": "strategy_id, profile (quick|full), plus run settings"}}, _tool_validate),
     "get_verdict": ("Same as validate; returns only the grade, reason and what would change it.", {"payload": {"type": "object"}},
                     lambda a, actor: {k: v for k, v in _tool_validate(a, actor).items() if k in ("grade", "next_test", "what_would_change")}),
-    "open_holdout": ("Open the sealed hold-out for a saved strategy. Logged; agents have 3 looks per strategy, then a human must open it.",
-                     {"payload": {"type": "object", "description": "strategy_id plus run settings"}}, _tool_open_holdout),
+    "open_holdout": ("Ask the sealed hold-out one yes or no question about a saved strategy: `expected` (did it stay in the range the test expected) or a sharpe, return or drawdown `at` a limit. No number is ever returned. Three questions for agents per strategy.",
+                     {"payload": {"type": "object"}, "metric": {"type": "string"}, "at": {"type": "number"}}, _tool_open_holdout),
     "get_data_audit": ("What data is held: range, tickers, adjustment, freshness.", {}, lambda a, actor: {"freshness": limits.freshness(), **limits.audit()}),
 }
 

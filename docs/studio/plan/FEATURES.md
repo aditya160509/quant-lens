@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 2 | 2 |
 | Chart | 80 | 2 | 3 | 4 |
 | Charts and Build, second pass | 54 | 4 | 0 | 0 |
-| Advanced development | 5 | 0 | 90 | 61 |
+| Advanced development | 20 | 5 | 70 | 61 |
 | Backtest | 124 | 1 | 0 | 0 |
 | Optimise | 149 | 1 | 0 | 3 |
 | Validate | 80 | 0 | 0 | 1 |
@@ -34,7 +34,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Review fixes | 17 | 0 | 6 | 0 |
 | Checks | 32 | 11 | 14 | 0 |
 | Owner decisions | 2 | 0 | 3 | 1 |
-| **Total** | 830 | 78 | 147 | 80 |
+| **Total** | 845 | 83 | 127 | 80 |
 
 ## Next
 
@@ -576,23 +576,23 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 
 ### Git
 
-- [ ] DV-6 Connect GitHub through a GitHub App: short-lived keys, only the repositories picked, taken back in one click
-- [ ] DV-7 Put a project in a new or existing private repository, or make a project from one, in a chosen folder and branch
-- [ ] DV-8 Every saved version becomes a commit with its note; the run numbers can go in the message
-- [ ] DV-9 Changes panel: files changed, side by side or inline, words marked, take back one change or one file
-- [ ] DV-10 Choose what goes in a commit: file, block or line; change the last message; undo the last commit
-- [ ] DV-11 Pull shows what came in before it is accepted; push and pull state in the status bar; a push on GitHub shows here within seconds
-- [ ] DV-12 Both sides changed: three-way merge with theirs, ours and the result; accept one, other or both per block. Rule trees merge by rule, not by line of JSON
-- [ ] DV-13 Branches of Build are git branches, both ways, with the picker, rename, delete and merge
-- [ ] DV-14 History graph of commits with the Sharpe and grade of each; click one to open it, compare two, bring back one file
-- [ ] DV-15 Put unfinished work aside and take it up again (the shelf, as a git stash)
-- [ ] DV-16 Pull requests: open one from a branch with the before and after of the backtest in it; read comments on the lines; merge
+- [ ] DV-6 Connect GitHub through a GitHub App: short-lived keys, only the repositories picked, taken back in one click. **Partly.** Git signs in as it does in the terminal of the computer ATLAS runs on, so no key is asked for or kept. Left: a GitHub App for a hosted ATLAS.
+- [ ] DV-7 Put a project in a new or existing private repository, or make a project from one, in a chosen folder and branch. **Partly.** Any repository by its address, and a project from one. Left: making a new repository, and a chosen folder inside one.
+- [x] DV-8 Every saved version becomes a commit with its note; the run numbers can go in the message. Each saved version commits by itself, or not, by a switch
+- [x] DV-9 Changes panel: files changed, side by side or inline, words marked, take back one change or one file
+- [x] DV-10 Choose what goes in a commit: file, block or line; change the last message; undo the last commit. By file and by block
+- [ ] DV-11 Pull shows what came in before it is accepted; push and pull state in the status bar; a push on GitHub shows here within seconds. **Partly.** Left: news within seconds needs a web hook; it looks when asked.
+- [x] DV-12 Both sides changed: three-way merge with theirs, ours and the result; accept one, other or both per block. Rule trees merge by rule, not by line of JSON. Rule and setting files merge key by key
+- [x] DV-13 Branches of Build are git branches, both ways, with the picker, rename, delete and merge
+- [x] DV-14 History graph of commits with the Sharpe and grade of each; click one to open it, compare two, bring back one file
+- [x] DV-15 Put unfinished work aside and take it up again (the shelf, as a git stash)
+- [ ] DV-16 Pull requests: open one from a branch with the before and after of the backtest in it; read comments on the lines; merge. **Partly.** Opens the form of GitHub or GitLab filled in with files and results before and after. Left: comments and merge from here need a key.
 - [ ] DV-17 Checks on GitHub: the project's workflow runs on each push and reports pass or fail there
-- [ ] DV-18 Who changed this line, with the commit and its run, also for changes made outside
-- [ ] DV-19 Tags for releases: the version that trades is a tag
-- [ ] DV-20 Any git server by address and key (GitLab, Gitea, Bitbucket)
-- [ ] DV-21 Keys and passwords found in code stop the push; results and data stay out unless picked
-- [ ] DV-97 Points to go back to: a snapshot before every risky step (rename, import, merge, apply), kept in hidden git refs so the history stays clean; go back for code only, settings only or both (T3 Code)
+- [ ] DV-18 Who changed this line, with the commit and its run, also for changes made outside. **Partly.** Kept and served for each line. Left: shown in the editor beside the version.
+- [x] DV-19 Tags for releases: the version that trades is a tag
+- [x] DV-20 Any git server by address and key (GitLab, Gitea, Bitbucket)
+- [x] DV-21 Keys and passwords found in code stop the push; results and data stay out unless picked
+- [x] DV-97 Points to go back to: a snapshot before every risky step (rename, import, merge, apply), kept in hidden git refs so the history stays clean; go back for code only, settings only or both (T3 Code). Before each merge, switch back, take-back and delete; the last 60 are kept
 - [ ] DV-98 A copy of the strategy to work in on the side, from any version, with its own runs; compare, take over or throw away. Unused copies are cleared by a rule
 - [ ] DV-99 Checks and merge line up one after another: each branch is tested against the newest main, not the one it began from
 
@@ -651,10 +651,10 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-59 Workflows kept as a file in the project and reviewed like code
 - [ ] DV-104 One "Needs you" page: finished runs, failed checks, waiting approvals, conflicts and alerts, across all projects; settle, put off until a time, or archive (T3 Code, Synara)
 - [ ] DV-105 Tasks of your own with a due date, tied to a strategy, run or line
-- [ ] DV-106 Random search with the same number of tries beside every sweep and every find: what was found has to beat what luck finds
-- [ ] DV-107 A result carries its evidence: number of tries behind it, how many years of new data would be needed to be sure, and what was seen of the hold-out
-- [ ] DV-108 Hold-out that answers only pass or fail, with a fixed number of questions; the numbers open to a person, once, and are marked as seen
-- [ ] DV-109 Ideas written down before they are tested, with what would prove them wrong; they need less proof than something found by searching
+- [x] DV-106 Random search with the same number of tries beside every sweep and every find: what was found has to beat what luck finds. Random strategies with as many trades, days held and sides, as many separate tries; the share of such searches that do as well stands beside the sweep and the rule finder
+- [x] DV-107 A result carries its evidence: number of tries behind it, how many years of new data would be needed to be sure, and what was seen of the hold-out. On every backtest and validation
+- [x] DV-108 Hold-out that answers only pass or fail, with a fixed number of questions; the numbers open to a person, once, and are marked as seen. Five questions for each strategy, three of them for agents; the numbers are refused to agents
+- [x] DV-109 Ideas written down before they are tested, with what would prove them wrong; they need less proof than something found by searching. In Build and beside the result; written before the first test needs a t of 1.65, found by searching 3
 
 ### Libraries and extending
 
