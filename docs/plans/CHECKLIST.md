@@ -106,7 +106,7 @@ Merged into Factors as a section (2026-11-17). See Step 3.
 
 ## Research
 - [x] Audit, tests of our own tests, and research, 2026-12-26
-- [ ] Build: see [FEATURES_RESEARCH.md](FEATURES_RESEARCH.md), its Fix first part before any screen
+- [ ] Build: see [FEATURES_RESEARCH.md](FEATURES_RESEARCH.md), step 1, the fixes, before any screen
 
 ## Step 8: Widget workspace
 - [ ] Plan and research
