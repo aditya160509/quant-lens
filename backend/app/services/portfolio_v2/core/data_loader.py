@@ -7,6 +7,7 @@ from functools import lru_cache
 import pandas as pd
 import polars as pl
 
+from app.services.shared.market import price_grid
 from app.services.shared.prices import BACKEND_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS as FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only
 
 FACTORS = BACKEND_DATA / "factors_us" / "ff5_daily.parquet"
@@ -24,7 +25,8 @@ def source_version() -> tuple:
 def _symbols(version: tuple) -> tuple[str, ...]:
     counts: dict[str, int] = {}
     for path, *_ in version:
-        for ticker, n in pl.scan_parquet(path).group_by("Ticker").len().collect().iter_rows():
+        g = price_grid() if path == str(MARKET_UNIVERSE) else None
+        for ticker, n in zip(g.names, g.quotes().tolist(), strict=True) if g else pl.scan_parquet(path).group_by("Ticker").len().collect().iter_rows():
             key = normalize_symbol(ticker)
             counts[key] = max(counts.get(key, 0), n)
     return tuple(sorted(counts, key=lambda s: (-counts[s], s)))

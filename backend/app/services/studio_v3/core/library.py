@@ -408,17 +408,11 @@ def regime_spans(b: RegimeBody, start: str | None = None, end: str | None = None
 
 @lru_cache(maxsize=2)
 def _per_symbol(version: str) -> list[dict]:
-    import polars as pl
+    from app.services.shared.market import price_grid
 
-    from app.services.screener_v2.core import data_loader
-
-    frame = data_loader.load_market_frame().lazy()
-    per = frame.group_by(data_loader.NORMALIZED_TICKER.alias("symbol")).agg(pl.col("Date").min().alias("first"), pl.col("Date").max().alias("last"), pl.len().alias("bars"), ).sort("symbol").collect()
-    cal = np.sort(frame.select(pl.col("Date").unique()).collect()["Date"].to_numpy())
-    rows = []
-    for s, a, z, n in per.iter_rows():
-        span = int(np.searchsorted(cal, np.datetime64(z), side="right") - np.searchsorted(cal, np.datetime64(a)))
-        rows.append({"symbol": s, "first": str(a.date()), "last": str(z.date()), "bars": n, "gaps": max(span - n, 0)})
+    g = price_grid()
+    day = np.datetime_as_string(g.dates, unit="D")
+    rows = [{"symbol": s, "first": str(day[a]), "last": str(day[z]), "bars": int(n), "gaps": max(int(z - a + 1 - n), 0)} for s, a, z, n in zip(g.names, *g.spans, strict=True) if n]
     return rows
 
 

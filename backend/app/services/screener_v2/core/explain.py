@@ -315,24 +315,19 @@ _RANGE: dict[str, Any] = {}
 
 def data_range() -> dict[str, Any]:
     """Calendar span from SPY and, per year, how many names have prices that year, so a range picker can show where data thins out."""
-    import polars as pl
+    from .data_loader import MARKET_UNIVERSE, _path_version, default_as_of, price_grid
 
-    from .data_loader import (
-        MARKET_UNIVERSE,
-        NORMALIZED_TICKER,
-        _path_version,
-        default_as_of,
-        load_market_frame,
-    )
     key = _path_version(MARKET_UNIVERSE)
     if _RANGE.get("key") == key:
         return _RANGE["out"]
-    spans = (load_market_frame().with_columns(NORMALIZED_TICKER.alias("t")).group_by("t")
-             .agg(pl.col("Date").min().dt.year().alias("y0"), pl.col("Date").max().dt.year().alias("y1")).collect())
-    spy = spans.filter(pl.col("t") == "SPY")
-    first, last = (int(spy["y0"][0]), int(spy["y1"][0])) if len(spy) else (int(spans["y0"].min()), int(spans["y1"].max()))
-    years = [{"year": y, "names": int(((spans["y0"] <= y) & (spans["y1"] >= y)).sum())} for y in range(first, last + 1)]
-    out = {"first": f"{first}-01-01", "last": default_as_of({}), "names": len(spans), "years": years}
+    g = price_grid()
+    begin, end, n = g.spans
+    year = g.dates.astype("datetime64[Y]").astype(int) + 1970
+    y0, y1 = year[begin[n > 0]], year[end[n > 0]]
+    spy = g.at.get("SPY")
+    first, last = (int(year[begin[spy]]), int(year[end[spy]])) if spy is not None and n[spy] else (int(y0.min()), int(y1.max()))
+    years = [{"year": y, "names": int(((y0 <= y) & (y1 >= y)).sum())} for y in range(first, last + 1)]
+    out = {"first": f"{first}-01-01", "last": default_as_of({}), "names": len(y0), "years": years}
     _RANGE.update(key=key, out=out)
     return out
 
@@ -346,12 +341,10 @@ def _band(cap: float) -> str | None:
 
 def breadth_history(payload: dict, days: int = 252) -> dict[str, Any]:
     """Daily advancers, decliners, new 52-week highs and lows across the universe, with SPY's close; observed closes only."""
-    import polars as pl
+    from .data_loader import matrix, parse_symbols
 
-    from .data_loader import NORMALIZED_TICKER, load_market_frame, parse_symbols
     symbols = parse_symbols(payload, default_limit=int(payload.get("max_symbols") or 500), max_symbols=1000)
-    wide = (load_market_frame().with_columns(NORMALIZED_TICKER.alias("t")).filter(pl.col("t").is_in([*symbols, "SPY"]))
-            .select("Date", "t", "Close").collect().to_pandas().pivot_table(index="Date", columns="t", values="Close").sort_index())
+    wide = matrix([*symbols, "SPY"], "Close")
     spy = wide.pop("SPY") if "SPY" in wide else pd.Series(dtype=float)
     # Sessions where most names have a close; a few stray late or holiday quotes would read as a collapse in breadth.
     seen = wide.notna().sum(axis=1)

@@ -157,6 +157,9 @@ def family(c: Ctx, o: dict) -> Answer:
         n = {"1": 252, "3": 756, "5": 1260, "0": 0}[o["past"]] * (365 / 252 if k in ("BTC", "ETH") else 1)
         z = x.iloc[-int(n) :] if n else x
         rows.append({"name": said, "now": float(x.iloc[-1]), "low": float(z.min()), "high": float(z.max()), "usual": float(z.median()), "place": looks.rank_now(x.to_numpy(), int(n)), "week": float(x.iloc[-1] - x.iloc[-6]), "month": float(x.iloc[-1] - x.iloc[-22]), "since_": int(z.index[0].year)})
+    if not rows:
+        cboe.index("SPX")  # says which file is missing
+        raise ValueError("No market here has an index of its implied volatility")
     rows.sort(key=lambda r: -r["place"])
     put(a, "vx_family", rows, table("name", {"key": "now", "fmt": "f1"}, {"key": "usual", "fmt": "f1"}, {"key": "place", "place": True}, {"key": "week", "fmt": "sf1"}, {"key": "month", "fmt": "sf1"}, {"key": "low", "fmt": "f1"}, {"key": "high", "fmt": "f1"}))
     tell(a, (rows[0]["name"], f"Dearest for itself, above {rows[0]['place']:.0%} of days"), (rows[-1]["name"], f"Cheapest, above {rows[-1]['place']:.0%} of days"))

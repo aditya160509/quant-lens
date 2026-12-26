@@ -18,7 +18,7 @@ import pandas as pd
 
 import polars as pl
 
-from app.services.shared.market import matrix
+from app.services.shared.market import by_quotes, matrix
 from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, normalize_symbol
 
 FF5_DAILY = BACKEND_DATA / "factors_us" / "ff5_daily.csv"
@@ -27,23 +27,8 @@ CATEGORY7_MACRO = FACTORS_DATA / "processed" / "category7_macro_regime.parquet"
 PARQUET_CACHE = BACKEND_DATA / "parquet_cache"
 
 
-@lru_cache(maxsize=1)
-def _market_summary(stamp: int) -> tuple[tuple[str, ...], int]:
-    """Symbols by coverage and the total rows, without loading prices."""
-    raw = pl.scan_parquet(MARKET_UNIVERSE).select("Ticker", "Close", "Date").drop_nulls().group_by("Ticker").agg(pl.len().alias("n")).collect()
-    counts: dict[str, int] = {}
-    for t, n in raw.iter_rows():
-        if k := normalize_symbol(t):
-            counts[k] = counts.get(k, 0) + n
-    return tuple(sorted(counts, key=lambda k: (-counts[k], k))), sum(counts.values())
-
-
-def market_summary() -> tuple[tuple[str, ...], int]:
-    return _market_summary(MARKET_UNIVERSE.stat().st_mtime_ns) if MARKET_UNIVERSE.exists() else ((), 0)
-
-
 def available_symbols() -> tuple[str, ...]:
-    return market_summary()[0]
+    return by_quotes()[0]
 
 
 class UnknownSymbolsError(ValueError):
@@ -373,7 +358,7 @@ def load_macro() -> pd.DataFrame:
 @lru_cache(maxsize=1)
 def data_inventory() -> dict[str, Any]:
     n_symbols = len(available_symbols())
-    n_rows = market_summary()[1]
+    n_rows = by_quotes()[1]
     macro = load_macro()
     macro_cols = {str(c).lower() for c in macro.columns}
     return {

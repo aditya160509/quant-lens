@@ -4,6 +4,7 @@ Markets with other holidays share one calendar: everything runs over the days a 
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -16,6 +17,7 @@ from numba import prange
 
 from app.services.factor_lab.core import market
 from app.services.shared.cores import every_core
+from app.services.shared.grid import kept
 
 from . import files
 
@@ -150,10 +152,15 @@ def version(family: str) -> tuple:
 
 def _shares() -> Panel:
     m = market.market()
-    o, h, l, c = (np.array(x, np.float64, order="F") for x in (m.open, m.high, m.low, m.close))
-    lost = _tidy(o, h, l, c)
+
+    def make() -> dict[str, np.ndarray]:
+        x = {k: np.array(getattr(m, k), np.float64, order="F") for k in ("open", "high", "low", "close")}
+        return x | {"lost": _tidy(*x.values())}
+
+    # Nothing here goes by the reader's view, unless one is set: then it is worked out anew and not kept.
+    got = kept(files.KEPT / f"prices-{hashlib.sha256(repr(market.version()).encode()).hexdigest()[:16]}", make) if market.view() == market.WHOLE else make()
     known = market.known_names()
-    return Panel("share", m.dates, m.names, o, h, l, c, m.dollars, lost, {n: known[n][0] for n in m.names if n in known})
+    return Panel("share", m.dates, m.names, *(got[k] for k in ("open", "high", "low", "close")), m.dollars, got["lost"], {n: known[n][0] for n in m.names if n in known})
 
 
 def _others(family: str) -> Panel:

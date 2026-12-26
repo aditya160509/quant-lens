@@ -7,7 +7,6 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-import polars as pl
 
 from app.services.screener_v2.core import data_loader, performance
 
@@ -122,7 +121,7 @@ def panel(symbols, start: str | None = None, end: str | None = None) -> Panel:
 @lru_cache(maxsize=2)
 def most_traded(version: str) -> tuple[str, ...]:
     """Names in the price file by dollars traded over its last year, largest first: the default universe when there is no fundamentals file to rank by."""
-    bars = pl.scan_parquet(performance._market_source_path())
-    last = bars.select(pl.col("Date").max()).collect().item()
-    return tuple(bars.filter(pl.col("Date") > last - pd.Timedelta(days=365)).group_by("Ticker").agg((pl.col("Close") * pl.col("Volume")).sum().alias("traded"))
-                 .sort("traded", "Ticker", descending=[True, False]).select(pl.col("Ticker").cast(pl.String)).collect()["Ticker"].to_list())
+    g = data_loader.price_grid()
+    begin = int(np.searchsorted(g.dates, g.dates[-1] - np.timedelta64(365, "D"), side="right"))
+    traded = np.nansum(g.fields["Close"][:, begin:] * g.fields["Volume"][:, begin:], axis=1)
+    return tuple(g.names[i] for i in np.lexsort((np.arange(len(traded)), -traded)) if (~np.isnan(g.fields["Close"][i, begin:])).any())

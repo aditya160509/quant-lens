@@ -16,8 +16,8 @@ import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
 
-from app.services.shared.market import bars
-from app.services.shared.prices import MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol
+from app.services.shared.market import bars, by_quotes
+from app.services.shared.prices import MASTER_FUNDAMENTALS, normalize_symbol
 
 AS_OF_DATE = ContextVar("ml_v2_as_of_date", default=None)
 
@@ -47,22 +47,9 @@ _PRICE_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
 _TICKER_LOWER = pl.col("ticker").str.strip_chars().str.to_uppercase().str.replace_all(r"[.\-]", "_")
 
 
-@lru_cache(maxsize=8)
-def _symbol_counts(cutoff: pd.Timestamp | None) -> tuple[str, ...]:
-    """Symbols ordered by number of valid daily closes (cached; one projected scan of three columns)."""
-    if not MARKET_UNIVERSE.exists():
-        return ()
-    lazy = pl.scan_parquet(str(MARKET_UNIVERSE)).select(["Ticker", "Date", "Close"])
-    if cutoff is not None:
-        lazy = lazy.filter(pl.col("Date").cast(pl.Datetime("us")) <= cutoff.to_pydatetime())
-    counts = (lazy.filter(pl.col("Close") > 0).with_columns(NORMALIZED_TICKER)
-              .group_by("Ticker").agg(pl.col("Date").n_unique().alias("n")).sort(["n", "Ticker"], descending=[True, False]).collect())
-    return tuple(counts["Ticker"].to_list())
-
-
 def available_symbols(limit: int | None = None, frequency: str = "daily") -> list[str]:
     normalize_frequency(frequency)
-    out = list(_symbol_counts(AS_OF_DATE.get()))
+    out = list(by_quotes(AS_OF_DATE.get())[0])
     return out[:limit] if limit else out
 
 

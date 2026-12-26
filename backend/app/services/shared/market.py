@@ -137,6 +137,15 @@ def price_grid() -> Grid:
     return grid(_path_version(MARKET_UNIVERSE), lambda: sorted(n for n in written() if n), lambda: load_market_frame().select(pl.col("Date").unique().sort()).collect()["Date"].to_numpy(), read)
 
 
+def by_quotes(until: object = None) -> tuple[tuple[str, ...], int]:
+    """Every name quoted by then, the most quotes first, and all quotes together."""
+    if not MARKET_UNIVERSE.exists():
+        return (), 0
+    g = price_grid()
+    n = g.quotes(None if until is None else int(np.searchsorted(g.dates, np.datetime64(pd.Timestamp(until)), side="right")))
+    return tuple(g.names[i] for i in np.lexsort((np.arange(len(n)), -n)) if n[i]), int(n.sum())
+
+
 def cut(symbols: Iterable[str], days: int | None = None, until: object = None, fields: Sequence[str] = FIELDS) -> tuple[Grid, list[str], int, list[np.ndarray]]:
     """The names the file holds, the first day, and a day-by-name table of each field: up to `until`, and no more than `days` calendar days before the last quote of any of them."""
     g = price_grid()

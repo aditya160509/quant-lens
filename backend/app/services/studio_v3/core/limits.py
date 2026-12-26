@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from functools import lru_cache
 
-import polars as pl
+import numpy as np
 
 from app.services.screener_v2.core import data_loader
 
@@ -16,19 +16,21 @@ ADJUSTMENT = "Mixed price adjustment: older segments raw, newer ones dividend-ad
 
 @lru_cache(maxsize=2)
 def _audit(version: str) -> dict:
-    per = (data_loader.load_market_frame().lazy().group_by(data_loader.NORMALIZED_TICKER.alias("t"))
-           .agg(pl.col("Date").min().alias("first"), pl.col("Date").max().alias("last"), pl.len().alias("bars")).collect())
-    last = per["last"].max()
-    ends = per.group_by(pl.col("last").dt.date().alias("d")).len().sort("len", descending=True)
-    common_from, common_to = min(ends["d"].head(5).to_list()), max(ends["d"].head(5).to_list())
-    stale = per.filter(pl.col("last") < pl.lit(common_from))  # stopped before the bulk of the file did
-    by_year = (data_loader.load_market_frame().lazy().group_by(pl.col("Date").dt.year().alias("year")).agg(pl.col("Ticker").n_unique().alias("symbols"), pl.len().alias("bars"))
-               .sort("year").collect())
+    g = data_loader.price_grid()
+    first, last, bars = (x[g.spans[2] > 0] for x in g.spans)
+    ends, names_ending = np.unique(g.dates[last].astype("datetime64[D]"), return_counts=True)
+    usual = ends[np.lexsort((-ends.astype(int), -names_ending))][:5]  # the latest where as many end
+    common_from, common_to = usual.min(), usual.max()
+    ended = int((g.dates[last] < common_from).sum())  # stopped before the bulk of the file did
+    years = g.dates.astype("datetime64[Y]").astype(int) + 1970
+    cuts = np.r_[np.flatnonzero(np.r_[True, years[1:] != years[:-1]]), len(years)]
+    counts = np.vstack([np.add.reduceat(~np.isnan(g.fields["Close"][i : i + 500]), cuts[:-1], axis=1, dtype=np.int64) for i in range(0, len(g.names), 500)])
+    by_year = [{"year": int(years[c]), "symbols": int((n > 0).sum()), "bars": int(n.sum())} for c, n in zip(cuts, counts.T)]
     return {
-        "tickers": per.height, "bars": int(per["bars"].sum()), "first_date": str(per["first"].min().date()), "last_date": str(last.date()),
-        "most_end": [str(common_from), str(common_to)], "started_2015_or_later": int((per["first"].dt.year() >= 2015).sum()),
-        "ended_early": stale.height, "ended_early_share": stale.height / per.height,
-        "median_bars": float(per["bars"].median()), "by_year": by_year.to_dicts(),
+        "tickers": len(bars), "bars": int(bars.sum()), "first_date": str(g.dates[first.min()])[:10], "last_date": str(g.dates[last.max()])[:10],
+        "most_end": [str(common_from), str(common_to)], "started_2015_or_later": int((years[first] >= 2015).sum()),
+        "ended_early": ended, "ended_early_share": ended / len(bars),
+        "median_bars": float(np.median(bars)), "by_year": by_year,
         "adjustment": ADJUSTMENT, "fundamentals": "Fundamentals from 2021, 90-day filing lag", "data_version": version,
     }
 

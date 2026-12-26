@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import re
-import shutil
 from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -20,8 +18,10 @@ import polars as pl
 from numba import prange
 
 from app.services.portfolio_v2.core import data_loader
-from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 from app.services.shared.cores import every_core
+from app.services.shared.grid import FIELDS, kept
+from app.services.shared.market import price_grid
+from app.services.shared.prices import BACKEND_DATA
 
 FILES = BACKEND_DATA / "factor_files"
 COPIES = BACKEND_DATA / "factor_lab" / "market"
@@ -239,62 +239,33 @@ _SEEN: OrderedDict[tuple, Market] = OrderedDict()
 _LOCK = RLock()
 
 
-def _load(version: tuple, which: str) -> Market:
-    name = pl.col("Ticker").cast(pl.String).str.to_uppercase().str.replace_all(r"[.\-]", "_")
-    path = version[0][0]
-    every = [normalize_symbol(t) for t in pl.scan_parquet(path).select(pl.col("Ticker").cast(pl.String).unique()).collect()["Ticker"]]
+def _load(which: str) -> dict[str, np.ndarray]:
+    g = price_grid()
     rated = data_loader.sectors()
-    wanted = sorted({t for t in every if (kind(t) == which if which != "share" else kind(t) == "share" and (not rated or t in rated))})
-    if not wanted:
+    at = np.array([i for i, t in enumerate(g.names) if g.spans[2][i] and kind(t) == which and (which != "share" or not rated or t in rated)], dtype=np.intp)
+    if not len(at):
         raise ValueError(f"There are no prices of a {which} on this computer")
-    raw = pl.scan_parquet(path).with_columns(name.alias("Ticker")).filter(pl.col("Ticker").is_in(wanted)).select("Ticker", pl.col("Date").cast(pl.Datetime("ns")), *(pl.col(c).cast(pl.Float64) for c in ("Open", "High", "Low", "Close", "Volume"))).filter(pl.col("Close") > 0).sort("Ticker", "Date").unique(["Ticker", "Date"], keep="last", maintain_order=True).collect()
-    runs = raw["Ticker"].rle().struct.unnest()
-    stamps = raw["Date"].to_numpy()
-    days, count = np.unique(stamps, return_counts=True)
     # days on which few names trade are other markets' or a holiday's
-    alive = np.zeros(len(days) + 1)
-    ends = np.cumsum(runs["len"].to_numpy())
-    for a, b in zip(ends - runs["len"].to_numpy(), ends, strict=True):
-        alive[np.searchsorted(days, stamps[a])] += 1
-        alive[np.searchsorted(days, stamps[b - 1]) + 1] -= 1
-    keep = count >= 0.5 * np.cumsum(alive)[:-1]
-    days = days[keep]
-    row, col = np.searchsorted(days, stamps), np.repeat(np.arange(runs.height), runs["len"].to_numpy())
-    good = (row < len(days)) & (days[np.minimum(row, len(days) - 1)] == stamps)
-    grid = {}
-    for c in ("Open", "High", "Low", "Close", "Volume"):
-        m = np.full((len(days), runs.height), np.nan, np.float32, order="F")  # by name, as every loop runs
-        m[row[good], col[good]] = raw[c].to_numpy()[good]
-        grid[c] = m
-    return Market(pd.DatetimeIndex(days), tuple(runs["value"].to_list()), grid["Open"], grid["High"], grid["Low"], grid["Close"], grid["Close"] * grid["Volume"])
+    count, alive = np.zeros(len(g.dates), np.int64), np.zeros(len(g.dates) + 1, np.int64)
+    for i in range(0, len(at), 250):
+        count += (~np.isnan(g.fields["Close"][at[i : i + 250]])).sum(0)
+    np.add.at(alive, g.spans[0][at], 1)
+    np.add.at(alive, g.spans[1][at] + 1, -1)
+    days = np.flatnonzero((count > 0) & (count >= 0.5 * np.cumsum(alive)[:-1]))
+    out = {f.lower(): np.empty((len(days), len(at)), np.float32, order="F") for f in FIELDS}  # by name, as every loop runs
+    for i in range(0, len(at), 250):
+        for f in FIELDS:
+            out[f.lower()][:, i : i + 250] = g.fields[f][at[i : i + 250]][:, days].T
+    out["dollars"] = out["close"] * out.pop("volume")
+    return out | {"dates": g.dates[days].astype("datetime64[ns]"), "names": np.array([g.names[i] for i in at])}
 
 
 def _kept(version: tuple, which: str) -> Market:
-    """The matrices as they were last worked out, from a copy on disk that opens at once. A changed price file makes a new copy and takes the old one away."""
-    ours = version == data_loader.source_version()
+    """The matrices as they were last worked out, from a copy on disk that opens at once."""
     names = FILES / "names.parquet"
-    stamp = hashlib.sha256(repr((version, which, "2", names.stat().st_mtime_ns if names.exists() else 0, data_loader.FUNDAMENTALS.stat().st_mtime_ns if data_loader.FUNDAMENTALS.exists() else 0)).encode()).hexdigest()[:16]
-    folder = COPIES / f"{which}-{stamp}"
-    parts = ("open", "high", "low", "close", "dollars")
-    if ours and (folder / "names.json").exists():
-        try:
-            said = json.loads((folder / "names.json").read_text())
-            return Market(pd.DatetimeIndex(np.load(folder / "dates.npy")), tuple(said), *(np.load(folder / f"{p}.npy") for p in parts))
-        except (OSError, ValueError):
-            pass  # a copy cut short: made again below
-    m = _load(version, which)
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        np.save(folder / "dates.npy", m.dates.to_numpy())
-        for p in parts:
-            np.save(folder / f"{p}.npy", getattr(m, p))
-        (folder / "names.json").write_text(json.dumps(m.names))  # last: its presence says the copy is whole
-        for old in COPIES.glob(f"{which}-*"):
-            if old != folder:
-                shutil.rmtree(old, ignore_errors=True)
-    except OSError:
-        pass  # no room for a copy: the prices are read again next time
-    return m
+    stamp = hashlib.sha256(repr((version, which, "3", names.stat().st_mtime_ns if names.exists() else 0, data_loader.FUNDAMENTALS.stat().st_mtime_ns if data_loader.FUNDAMENTALS.exists() else 0)).encode()).hexdigest()[:16]
+    got = kept(COPIES / f"{which}-{stamp}", lambda: _load(which))
+    return Market(pd.DatetimeIndex(got["dates"]), tuple(got["names"].tolist()), *(got[k] for k in ("open", "high", "low", "close", "dollars")))
 
 
 def _seen(m: Market, v: View, which: str) -> Market:

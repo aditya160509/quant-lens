@@ -7,6 +7,7 @@ append-only operator helpers for datasets that are not present locally.
 from __future__ import annotations
 
 import re
+import warnings
 from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -18,8 +19,8 @@ import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
 
-from app.services.shared.market import OHLCV_COLUMNS, _market_anomalies_versioned, _market_derived, _path_version, _standardize_frame, bars, load_market_frame, market_source_integrity, matrix, price_grid  # noqa: F401 read through this module by others
-from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol
+from app.services.shared.market import OHLCV_COLUMNS, _path_version, _standardize_frame, bars, load_market_frame, market_source_integrity, matrix, price_grid  # noqa: F401 read through this module by others
+from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, normalize_symbol
 
 from .performance import (
     cached_fundamental_history,
@@ -85,7 +86,7 @@ def _standardize_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def latest_market_date():
-    return pd.Timestamp(load_market_frame().lazy().select(pl.col("Date").max()).collect().item())
+    return pd.Timestamp(price_grid().dates[-1])
 
 
 @lru_cache(maxsize=1)
@@ -94,14 +95,8 @@ def _available_symbols_versioned(version: int, fundamentals_version: int) -> tup
     if "ticker" not in fundamentals:
         raise FileNotFoundError("Equity universe requires a local fundamentals ticker inventory")
     equities = set(fundamentals.ticker)
-    anomalies = _market_anomalies_versioned(_path_version(MARKET_UNIVERSE))[0]
-    usable = (pl.col("Close").is_not_null() & pl.col("Close").is_not_nan()).sum().alias("n")
-    counts = _market_derived("close_counts", version, lambda: dict(load_market_frame().lazy().group_by("Ticker").agg(usable).collect().iter_rows()))
-    # Normalize after counting: a few thousand strings instead of ten million.
-    by_name = pl.DataFrame({"Ticker": list(counts), "n": list(counts.values())}, schema={"Ticker": pl.String, "n": pl.Int64}).with_columns(NORMALIZED_TICKER)
-    clean = by_name.filter(~pl.col("Ticker").is_in(anomalies["Ticker"].unique().to_list())).group_by("Ticker").agg(pl.col("n").sum())
-    observed = pl.concat([clean, anomalies.group_by("Ticker").agg(usable).cast({"n": pl.Int64})])
-    pairs = sorted((t, int(n)) for t, n in observed.iter_rows() if t in equities)
+    g = price_grid()
+    pairs = [(t, n) for t, n in zip(g.names, g.quotes().tolist(), strict=True) if t in equities]
     counts = pd.Series(dict(pairs), dtype="int64").sort_values(ascending=False)
     return tuple(str(x) for x in counts[counts > 0].index)
 
@@ -124,17 +119,19 @@ _ALL_SYMBOLS: ContextVar[tuple[str, ...]] = ContextVar("screener_all_symbols", d
 @lru_cache(maxsize=8)
 def _liquidity_rank(version: int, as_of) -> dict[str, int]:
     from .currency import instrument_specs, usd_rates
-    frame = load_market_frame()
-    if as_of is not None:
-        frame = frame.filter(pl.col("Date") <= pd.Timestamp(as_of))
-    last = frame.select(pl.col("Date").max()).collect().item()
-    if last is None:
+    g = price_grid()
+    stop = len(g.dates) if as_of is None else int(np.searchsorted(g.dates, np.datetime64(pd.Timestamp(as_of)), side="right"))
+    ends = g.last(np.arange(len(g.names)), stop)
+    if (ends < 0).all():
         return {}
-    # Per-ticker window: one stray late-dated ticker must not empty everyone else's window.
-    rows = (frame.with_columns(NORMALIZED_TICKER.alias("_t"))
-            .filter(pl.col("Date") >= pl.col("Date").max().over("_t") - pl.duration(days=45))
-            .group_by("_t").agg((pl.col("Close") * pl.col("Volume")).median().alias("_dv")).collect())
-    traded = dict(zip(rows["_t"].to_list(), rows["_dv"].to_list(), strict=True))
+    last = g.dates[ends.max()]
+    traded = {}
+    for end in np.unique(ends[ends >= 0]):  # each name's own 45 days: one stray late-dated ticker must not empty everyone else's window
+        its = np.flatnonzero(ends == end)
+        close, volume = (g.fields[f][its, g.since(end + 1, 45) : end + 1] for f in ("Close", "Volume"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # a name with no volume at all
+            traded |= zip([g.names[i] for i in its], np.nan_to_num(np.nanmedian(close * volume, axis=1)).tolist(), strict=True)
     known = [t for t in traded if t in set(_ALL_SYMBOLS.get())]
     specs = instrument_specs(known)
     currencies = sorted({specs[t].get("quote_currency") for t in known if specs[t].get("quote_currency")})

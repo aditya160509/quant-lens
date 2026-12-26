@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -37,16 +36,10 @@ def _lookback_key(lookback_days: int | None, floor: int = 1) -> int:
     return max(floor, value)
 
 
-def _market_source_path() -> Path | None:
+def _market_version() -> int:
     from . import data_loader
 
-    if data_loader.MARKET_UNIVERSE.exists():
-        return data_loader.MARKET_UNIVERSE
-    return None
-
-
-def _market_version() -> int:
-    return _path_version(_market_source_path())
+    return _path_version(data_loader.MARKET_UNIVERSE)
 
 
 def _fundamentals_version() -> int:
