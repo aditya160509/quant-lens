@@ -7,8 +7,8 @@ export type How = { kind: Kind; by: "atr" | "price" | "percent"; size: number; b
 const SAID: Record<Kind, string> = { renko: "Renko", linebreak: "Line break", kagi: "Kagi", pnf: "Point and figure", range: "Range" };
 /** What the symbol is called when its bars are built from price: "AAPL Renko ATR 14". */
 export const spell = (h: How) => `${SAID[h.kind]}${h.kind === "linebreak" ? ` ${h.back}` : ` ${h.by === "atr" ? `ATR ${h.size}` : h.by === "percent" ? `${h.size}%` : h.size}${h.kind === "pnf" ? ` by ${h.back}` : ""}`}`;
-const RAW = " as traded";
-/** "AAPL as traded" is Apple without its prices adjusted for splits and dividends. */
+const RAW = " without dividends";
+/** "AAPL without dividends" is Apple with its prices adjusted for splits alone. */
 export const compose = (name: string, raw: boolean, how: How | null) => `${name}${raw ? RAW : ""}${how ? ` ${spell(how)}` : ""}`;
 export function parse(symbol: string): { name: string; how: How | null; raw: boolean } {
   symbol = symbol.replace(/^atlas:/, ""); const whole = (n: string) => ({ name: n.endsWith(RAW) ? n.slice(0, -RAW.length) : n, raw: n.endsWith(RAW) });

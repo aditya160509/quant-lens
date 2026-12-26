@@ -25,7 +25,7 @@ export function register() {
 export const addScript = (source: string, name = titleOf(source), id?: string, lang?: "python") => { ctx?.addIndicator({ name, script: source, language: lang ?? "pine", ...(id ? { id } : {}) }); return id; };
 export const addItem = (x: Item) => addScript(x.source, x.name);
 export const addNative = (type: string, inputs?: Record<string, InputValue>) => ctx?.addNativeIndicator(type, inputs ? { inputs } : undefined);
-export const compare = (symbol: string) => ctx?.addNativeIndicator("compare", { inputs: { symbol } });
+export const compare = (symbol: string) => ctx?.addNativeIndicator("compare", { inputs: { symbol: `atlas:${symbol}` } });
 /** The studies on the active chart, ours and the library's. */
 export const onChart = () => desk().ws?.chart?.indicators() ?? [];
 

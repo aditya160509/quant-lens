@@ -17,3 +17,5 @@ export const useDesk = create<Desk>((set) => ({ ws: null, bodies: {}, symbol: ""
 export const desk = () => useDesk.getState();
 /** The active chart. */
 export const chart = () => desk().ws?.chart;
+/** Puts a symbol on the active chart. Its source is named so that formulas, factors and names beyond our list are found too. */
+export const visit = (symbol: string) => desk().ws?.active.setSymbol(`atlas:${symbol.replace(/^atlas:/, "")}`);

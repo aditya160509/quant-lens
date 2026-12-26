@@ -6,7 +6,7 @@ import { Plus, X } from "@/kit/icons";
 import { type MenuAt, MenuItem, MenuRow, PopMenu } from "@/workspace/ui";
 import { ask, kept, type Kept, type Quote } from "./api";
 import { parse } from "./bricks";
-import { useDesk } from "./desk";
+import { useDesk, visit } from "./desk";
 import { usePref } from "./prefs";
 import { SymbolPick } from "./SymbolPick";
 
@@ -31,7 +31,7 @@ export function Watchlist() {
   const [menu, setMenu] = useState<MenuAt | null>(null), [row, setRow] = useState<{ at: MenuAt; i: number } | null>(null), [adding, setAdding] = useState<MenuAt | null>(null), [drag, setDrag] = useState<{ from: number; to: number } | null>(null), [shut, setShut] = useState<string[]>([]), box = useRef<HTMLDivElement>(null), now = parse(useDesk((s) => s.symbol)).name, ws = useDesk((s) => s.ws);
   const put = (l: Kept<List>, doc: List, name = l.name) => { qc.setQueryData(["charts", "lists"], (was: Kept<List>[] = []) => (was.some((x) => x.id === l.id) ? was.map((x) => (x.id === l.id ? { ...x, name, doc } : x)) : [{ ...l, name, doc }, ...was])); void kept.save("list", l.id, name, doc); }, edit = (r: string[]) => put(cur, { ...cur.doc, rows: r });
   const make = async (name: string, doc: List) => { const l = await kept.make("list", name, doc); qc.setQueryData(["charts", "lists"], (was: Kept<List>[] = []) => [l, ...was]); setOn(l.id); };
-  const go = (s: string) => ws?.active.setSymbol(s), value = (s: string, c: Column | "symbol") => (c === "symbol" ? s : (quotes.data?.get(s)?.[c] as number | null | undefined) ?? -Infinity);
+  const go = (s: string) => visit(s), value = (s: string, c: Column | "symbol") => (c === "symbol" ? s : (quotes.data?.get(s)?.[c] as number | null | undefined) ?? -Infinity);
   const shown = useMemo(() => { if (!sort) { let head = ""; return rows.map((r, i) => ({ r, i })).filter(({ r }) => { if (r.startsWith("#")) { head = r; return true; } return !shut.includes(head); }); } return rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.startsWith("#")).sort((a, b) => { const x = value(a.r, sort.by), y = value(b.r, sort.by); return (x < y ? -1 : x > y ? 1 : 0) * (sort.up ? 1 : -1); }); }, [rows, sort, quotes.data, shut]); // eslint-disable-line react-hooks/exhaustive-deps
   const keys = (e: React.KeyboardEvent) => { if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Delete") return; const list = shown.filter((x) => !x.r.startsWith("#")), at = list.findIndex((x) => x.r === now); e.preventDefault(); e.stopPropagation(); if (e.key === "Delete") { if (at >= 0) edit(rows.filter((_, i) => i !== list[at]!.i)); } else { const n = list[Math.max(0, Math.min(list.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) go(n.r); } };
   const cell = (q: Quote | undefined, c: Column) => { const v = q?.[c] as number | null | undefined; return <span key={c} data-tone={c === "last" || c === "volume" ? undefined : tone(v)}>{c === "last" ? price(v) : c === "volume" ? big(v) : c === "change" ? move(v, q?.last as number) : share(v)}</span>; };
