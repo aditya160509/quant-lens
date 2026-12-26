@@ -21,7 +21,8 @@ import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
 
-from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only
+from app.services.shared.grid import Grid, grid
+from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only, written
 
 from .performance import (
     _subset_frame,
@@ -191,6 +192,15 @@ def _market_anomalies_versioned(version: int) -> tuple[pl.DataFrame, dict[str, A
 
 def market_source_integrity() -> dict[str, Any]:
     return _market_anomalies_versioned(_path_version(MARKET_UNIVERSE))[1]
+
+
+def price_grid() -> Grid:
+    """The price file, cleaned as every reader of it expects, as tables."""
+    def read(names: list[str]) -> pl.DataFrame:
+        return _standardize_frame(load_market_frame().filter(only(names)).collect())[0]
+
+    market_source_integrity()  # a corrupt file must fail even when the names asked for are clean
+    return grid(_path_version(MARKET_UNIVERSE), lambda: sorted(n for n in written() if n), lambda: load_market_frame().select(pl.col("Date").unique().sort()).collect()["Date"].to_numpy(), read)
 
 
 def latest_market_date():
