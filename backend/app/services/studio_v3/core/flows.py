@@ -20,7 +20,7 @@ from . import compile as compiler
 from . import data, store, strategy_tests
 from .spec import Strategy
 
-STEPS = {"check": "Check the code", "tests": "Tests", "backtest": "Backtest", "optimise": "Optimise", "validate": "Validate", "golden": "Kept numbers", "approve": "Your approval", "flow": "Another workflow"}
+STEPS = {"check": "Check the code", "tests": "Tests", "backtest": "Backtest", "optimise": "Optimise", "validate": "Validate", "golden": "Kept numbers", "approve": "Your approval", "agent": "An agent", "flow": "Another workflow"}
 JOB = {"backtest": "st01", "optimise": "st02", "validate": "st03"}
 SIGNS: dict[str, Callable[[float, float], bool]] = {"above": lambda a, b: a > b, "below": lambda a, b: a < b}
 GRADES = "FDCBA"  # a condition reads them as 0 to 4
@@ -84,6 +84,17 @@ def _step(step: dict[str, Any], flow: dict[str, Any], start: Callable, look: Cal
     do = step["do"]
     if do == "approve":
         return _wait(kid, stopped)
+    if do == "agent":
+        from . import agents
+
+        t = agents.make(step.get("text") or "Check it and say what is wrong with it", flow["strategy"], None, step.get("agent") or "atlas", step.get("role") or "", "do", step.get("freedom") or "safe")
+        while (now := agents.one(t["id"]))["status"] != "idle" or now["queue"]:
+            if stopped():
+                agents.stop(t["id"])
+                return {"ok": False, "said": "Stopped", "values": {}}
+            time.sleep(0.5)
+        said = next((e["text"] for e in reversed(agents.events(t["id"])["events"]) if e["kind"] == "text"), "")
+        return {"ok": not now.get("error"), "said": (now.get("error") or said)[:300], "values": {k: v for k, v in ((now.get("proof") or {}).get("after") or {}).items() if v is not None}, "thread": t["id"]}
     if do == "golden":
         return _golden(flow, start, look, stopped)
     if do == "flow":
@@ -164,7 +175,7 @@ def go(kid: str, why: str, start: Callable, look: Callable) -> dict[str, Any]:
     with _lock:
         if kid in _now:
             raise ValueError("This workflow is running already")
-        _now[kid] = {"at": time.time(), "why": why, "version": version, "data": data.data_version(), "status": "running", "steps": [{x: s.get(x) for x in ("do", "gates", "settings", "flow")} | {"status": "waiting"} for s in flow["steps"]]}
+        _now[kid] = {"at": time.time(), "why": why, "version": version, "data": data.data_version(), "status": "running", "steps": [{x: s.get(x) for x in ("do", "gates", "settings", "flow", "text", "agent", "role", "freedom")} | {"status": "waiting"} for s in flow["steps"]]}
     Thread(target=_through, args=(kid, why, start, look), daemon=True).start()
     return _now[kid]
 

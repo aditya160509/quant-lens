@@ -1302,6 +1302,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
 
       <footer className="dv-status">
         <GitLine id={strategyId} version={version} />
+        {strategyId ? <Link href={`/studio/agents?strategy=${strategyId}`}>Agents</Link> : null}
         <button className="dv-sbtn" title="Problems" data-bad={errors ? "" : undefined} onClick={() => openTab("problems")}><CircleX size={13} aria-hidden />{errors}<TriangleAlert size={13} aria-hidden />{warnings}<span className="dv-sr">errors and warnings</span></button>
         <span className={`dv-save dv-save-${saved}`}>{{ saved: "Saved", draft: "Draft", saving: "Saving…", conflict: "Conflict: reload", new: "Not saved" }[saved]}</span>
         {prev?.settings_overrides && Object.keys(prev.settings_overrides).length ? <span className="dv-over" title={Object.entries(prev.settings_overrides).map(([k, v]) => `${k} = ${String(v)}`).join("\n")}>Code sets {Object.keys(prev.settings_overrides).join(", ")}</span> : null}

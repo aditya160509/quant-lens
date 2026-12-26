@@ -12,7 +12,7 @@ import { write } from "./shared";
 
 type Item = { id: string; kind: string; at: number; tone: string; text: string; detail: string; href: string; state: "open" | "later" | "done"; until?: number; retry?: boolean; job_id?: string; flow?: string };
 type Task = { id: string; text: string; due: number | null; href: string; done: number | null };
-const KIND: Record<string, string> = { approve: "Approvals", run: "Finished", failed: "Failed", alert: "Alerts", git: "Git", task: "Tasks" }, KEY = ["studio", "needs"];
+const KIND: Record<string, string> = { approve: "Approvals", agent: "Agents", run: "Finished", failed: "Failed", alert: "Alerts", git: "Git", task: "Tasks" }, KEY = ["studio", "needs"];
 const morning = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(8, 0, 0, 0); return d.getTime() / 1000; }, day = (t: number) => new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
 
 /** Everything that waits for a person. Settled work leaves the list; the rest can be put off. */
