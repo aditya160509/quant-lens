@@ -2,6 +2,7 @@
 
 import { Command as CommandIcon, BookmarkPlus, Code2, Download, GitBranch, GitCompare, GitMerge, Link2, MoreHorizontal, Save, Search, Settings2, Upload } from "@/kit/icons";
 import { useRouter } from "next/navigation";
+import { useDesk } from "@/modules/charts/desk";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import { defaultsFor } from "@/modules/research/StudyForm";
@@ -396,7 +397,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
       <PopMenu at={more} onClose={() => setMore(null)} width={220}>
         {projectActions.map(([icon, label, off, go]) => <MenuItem key={label} icon={icon} disabled={off} onClick={() => { setMore(null); go(); }}>{label}</MenuItem>)}
         <div className="sep" role="separator" />
-        <MenuItem icon={<Code2 size={13} />} onClick={() => { setMore(null); router.push("/studio/chart?pine"); }}>Pine script</MenuItem>
+        <MenuItem icon={<Code2 size={13} />} onClick={() => { setMore(null); if (useDesk.getState().ws) useDesk.setState({ dock: "editor" }); else router.push("/studio/chart?pine"); }}>Pine script</MenuItem>
         <MenuItem icon={<Search size={13} />} disabled={!!readOnly} onClick={() => { setMore(null); setDialog("find"); }}>Find rules…</MenuItem>
         <MenuItem icon={<CommandIcon size={13} />} hint="⇧⌘P" onClick={() => { setMore(null); setPalette(true); }}>Commands</MenuItem>
         <MenuItem icon={<Settings2 size={13} />} hint="⌘," onClick={() => { setMore(null); window.dispatchEvent(new CustomEvent(ui === "dev" ? "studio:dev" : "studio:settings", { detail: ui === "dev" ? "studio.settings" : "" })); }}>Settings…</MenuItem>

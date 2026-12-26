@@ -7,7 +7,8 @@ import { DatePick } from "@/kit/DatePick";
 import { Bug, CircleX, TriangleAlert, ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "@/kit/icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
-import { type IndicatorInfo, insertUse } from "./IndicatorPicker";
+import type { InCode } from "@/modules/charts/desk";
+import { insertUse } from "./useIndicator";
 import { SERIES } from "@/charts/core";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { DataTable } from "@/kit/DataTable";
@@ -357,7 +358,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
   const goNumbered = (n: number) => { const m = nbm[n]; if (m) goto(m.file, m.line); else toast(`No bookmark ${n}`); };
   const orderLines = prev?.order_lines;
   // Chart › Indicators: the picked indicator becomes a `self.use(ta.X, ...)` line in Strategy.init, so the code stays the one source.
-  const addRef = useRef<(ind: IndicatorInfo) => void>(() => {});
+  const addRef = useRef<(ind: InCode) => void>(() => {});
   addRef.current = (ind) => {
     if (readOnly) return void toast.error("Read-only: take over to edit");
     const next = insertUse(spec.code, ind);
@@ -365,7 +366,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
     edit({ code: next });
     toast.success(`${ind.title} added to Strategy.init`);
   };
-  const addIndicator = useCallback((ind: IndicatorInfo) => addRef.current(ind), []);
+  const addIndicator = useCallback((ind: InCode) => addRef.current(ind), []);
   const markToCode = useCallback((d: string) => { const o = orderLines?.find((x) => x.dates.some((y) => y.slice(0, 10) === d)); if (o) gotoRef.current(o.file, o.line); else toast(`No order line for ${d}`); }, [orderLines]);
   const bmJump = (dir: 1 | -1, line: number) => {
     const marks = [...(bms[active] ?? [])].sort((x, y) => x - y);

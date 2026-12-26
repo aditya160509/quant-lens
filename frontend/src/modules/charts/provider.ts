@@ -1,6 +1,6 @@
-import type { DataProvider } from "@luxalgo/vela";
+import { type DataProvider, DataUnavailableError } from "@luxalgo/vela";
 import type { Bar } from "@/pine/run";
-import { about, ask, everyName, getBars } from "./api";
+import { about, ask, everyName, getBars, seal } from "./api";
 import { make, parse } from "./bricks";
 
 /** Our prices as the chart library asks for them. Its days are "1D", its months "1M"; ours are "D" and "M". */
@@ -22,7 +22,10 @@ export class Prices implements DataProvider {
   async getBars(ticker: string, timeframe: string, range: { from?: number; to?: number; limit?: number; session?: string }): Promise<Bar[]> {
     const session = range.session === "all" ? "extended" : range.session ?? "regular", { name, how, raw } = parse(ticker), adjusted = !raw;
     if (how) { const a = await about(name), all = make(await getBars(name, ours(timeframe), { session, adjusted }), how, a.tick), from = range.from ?? -Infinity, to = range.to ?? Infinity, some = all.filter((b) => b.time >= from && b.time <= to); return range.limit ? some.slice(-range.limit) : some; }
-    const got = await getBars(name, ours(timeframe), { session, start: range.from, end: range.to, limit: range.limit, adjusted }), last = got.at(-1), key = `${name}|${timeframe}`; if (last && !(newest.get(key)?.time! > last.time)) newest.set(key, last); return got;
+    const got = await getBars(name, ours(timeframe), { session, start: range.from, end: range.to, limit: range.limit, adjusted });
+    // Minutes and hours go back about two years, so before a hold-out there may be none.
+    if (!got.length && seal.until && !/[DWM]$/i.test(timeframe) && !(range.to! < Date.parse(seal.until))) throw new DataUnavailableError({ reason: "timeframe", symbol: name, timeframe, finest: "1D", default: "1D" });
+    const last = got.at(-1), key = `${name}|${timeframe}`; if (last && !(newest.get(key)?.time! > last.time)) newest.set(key, last); return got;
   }
   /** The bar still forming, looked at every fifteen seconds while the page is on screen. */
   subscribe(ticker: string, timeframe: string, onBar: (b: Bar) => void, opts?: { session?: string }) {

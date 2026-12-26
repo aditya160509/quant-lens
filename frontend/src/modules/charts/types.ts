@@ -1,6 +1,6 @@
 import { registerChartType, registerRendererLayer, type RendererLayerDefinition, type SeriesDataEngine, type SeriesDataEngineHost, type SettingsRowDescriptor } from "@luxalgo/vela/plugin";
 import type { Bar } from "@/pine/run";
-import { getBars } from "./api";
+import { getBars, seal } from "./api";
 import { type Column, column, letter, letters, lopsided, round, sides, type Tpo, usual } from "./flow";
 import { parse } from "./bricks";
 import { ours } from "./provider";
@@ -32,7 +32,7 @@ const candle = ({ ctx, a, y, up, down }: Frame, i: number, x: number, w: number)
 const minutes = (tf: string) => { const m = /^(\d*)([DWM]?)$/.exec(ours(tf)); return Number(m?.[1] || 1) * (m?.[2] === "D" ? 1440 : m?.[2] === "W" ? 10080 : m?.[2] === "M" ? 43200 : 1); };
 const inside = (tf: string, want: string) => { const m = minutes(tf); if (want !== "auto") return [want]; return m <= 5 ? ["1"] : m <= 30 ? ["1", "5"] : m < 1440 ? ["1", "5", "60"].filter((t) => Number(t) < m) : m < 10080 ? ["5", "60"] : ["60", "D"]; };
 const held = new Map<string, { at: number; bars: Promise<Bar[]> }>();
-const small = (symbol: string, tf: string, session: string | undefined, start: number) => { const day = Math.floor(start / 864e5 / 30) * 30, k = `${symbol}|${tf}|${session}|${day}`; let q = held.get(k); if (!q || Date.now() - q.at > 30_000) { q = { at: Date.now(), bars: getBars(symbol, tf, { session, start: day * 864e5 }).catch(() => []) }; held.set(k, q); if (held.size > 24) held.delete(held.keys().next().value!); } return q.bars; };
+const small = (symbol: string, tf: string, session: string | undefined, start: number) => { const day = Math.floor(start / 864e5 / 30) * 30, k = `${symbol}|${tf}|${session}|${day}|${seal.until}`; let q = held.get(k); if (!q || Date.now() - q.at > 30_000) { q = { at: Date.now(), bars: getBars(symbol, tf, { session, start: day * 864e5 }).catch(() => []) }; held.set(k, q); if (held.size > 24) held.delete(held.keys().next().value!); } return q.bars; };
 type Fine = { bars: Bar[]; side: Int8Array };
 /** For a stretch of time the finest series that reaches back to it, and where it lies in it. */
 const reach = (series: Fine[], from: number, to: number): { f: Fine; i: number; j: number } | null => { for (const f of series) { if (!f.bars.length || f.bars[0]!.time > from) continue; const i = first(f.bars, from), j = first(f.bars, to); if (j > i) return { f, i, j }; } return null; };

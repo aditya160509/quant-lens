@@ -55,8 +55,7 @@ export async function runPython(j: Job): Promise<Answer> {
 const PYTHON_PROBE: Bar[] = Array.from({ length: 60 }, (_, i) => ({ ...PROBE[0]!, time: PROBE[0]!.time + i * 864e5 }));
 export class ScriptEngine implements ScriptingEngine {
   readonly language: string; readonly capabilities = { streaming: false, visibleRange: true, inputs: true, props: true }; private call: (j: Job, keep: Fetches) => Promise<Answer>;
-  /** For a chart that is given its bars and knows no symbol: what it shows. */ private named?: () => string;
-  constructor(language: "pine" | "python" = "pine", named?: () => string) { this.language = language; this.named = named; this.call = language === "python" ? (j) => runPython(j) : runJob; }
+  constructor(language: "pine" | "python" = "pine") { this.language = language; this.call = language === "python" ? (j) => runPython(j) : runJob; }
   async prepare(source: string, _id: string): Promise<PreparedScript> {
     const python = this.language === "python", a = await this.call({ source, bars: python ? PYTHON_PROBE : PROBE, tf: "D", symbol: { ticker: python ? "SPY" : "X" }, series: {}, figures: {}, libraries: {}, quiet: true, probe: true }, fetches);
     if (a.ok === false) throw Object.assign(new Error(`Line ${a.error?.line ?? 1}: ${a.error?.message ?? "This script could not be read"}`), a.error);
@@ -65,7 +64,7 @@ export class ScriptEngine implements ScriptingEngine {
   execute(req: ExecutionRequest, on: ExecutionHandlers): ExecutionSession {
     const { source, _id: id, inputs: form } = req.prepared.token as { source: string; _id: string; inputs: InputSchema[] }; let values = { ...(req.inputs ?? {}) } as Record<string, string | number | boolean>, props = { ...(req.props ?? {}) } as Record<string, string | number | boolean>, view = req.visibleRange as unknown as { from: number; to: number } | undefined, alive = true, busy = false, again = false, last: Done | null = null, wait: ReturnType<typeof setTimeout> | undefined; const got: Pick<Job, "series" | "figures" | "libraries"> = { series: {}, figures: {}, libraries: {} }, sent = new Set<string>(); let first = true, known = "", used = ""; const print = (m: ReturnType<typeof lines>) => Object.values(values).filter((v) => m.has(String(v))).map((v) => { const x = m.get(String(v))!.values; return `${v}${x.length}${x.slice(-3).join()}`; }).join("|");
     const run = async () => {
-      if (!alive) return; if (busy) { again = true; return; } busy = true; const bars = (req.getBars?.() ?? req.bars) as Bar[], symbol = this.named?.() ?? parse(req.market.symbol).name.split(";")[0]!, tf = ours(req.market.timeframe);
+      if (!alive) return; if (busy) { again = true; return; } busy = true; const bars = (req.getBars?.() ?? req.bars) as Bar[], symbol = parse(req.market.symbol).name.split(";")[0]!, tf = ours(req.market.timeframe);
       try {
         const facts = await about(symbol).then(forScripts).catch(() => ({ ticker: symbol })); if (!alive) return;
         const keep: Fetches = { bars: async (s, t, j) => (got.series[`${s}|${t}`] = await fetches.bars(s, t, j).catch(() => null)), figure: async (s, w) => (got.figures[`${s}|${w}`] = await fetches.figure(s, w).catch(() => null)), library: async (p) => (got.libraries[p] = await fetches.library(p)) };
@@ -76,7 +75,7 @@ export class ScriptEngine implements ScriptingEngine {
       } catch (e) { if (alive) on.onError?.(e as Error); } finally { busy = false; if (again) { again = false; void run(); } }
     };
     // a script that reads another study follows it, and any with a source learns of studies that come and go
-    const off = listen((k) => { if (k === id || !alive || !last?.asked.some((a) => a.kind === "source")) return; const m = lines(id, this.named?.() ?? parse(req.market.symbol).name, ours(req.market.timeframe)); if (print(m) !== used || [...m.keys()].join("|") !== known) { clearTimeout(wait); wait = setTimeout(run, 50); } });
+    const off = listen((k) => { if (k === id || !alive || !last?.asked.some((a) => a.kind === "source")) return; const m = lines(id, parse(req.market.symbol).name, ours(req.market.timeframe)); if (print(m) !== used || [...m.keys()].join("|") !== known) { clearTimeout(wait); wait = setTimeout(run, 50); } });
     if (req.historyState !== "backfill") void run();
     return {
       stop: () => { alive = false; off(); clearTimeout(wait); answers.delete(id); tell(id); }, update: (i, p) => { values = { ...values, ...i } as never; if (p) props = { ...props, ...p } as never; void run(); },

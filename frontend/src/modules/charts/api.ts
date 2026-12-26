@@ -20,7 +20,14 @@ type Columns = { t: number[]; o: number[]; h: number[]; l: number[]; c: number[]
 export const rows = (d: Columns): Bar[] => d.t.map((time, i) => ({ time, open: d.o[i]!, high: d.h[i]!, low: d.l[i]!, close: d.c[i]!, volume: d.v[i] ?? undefined }));
 const query = (o: Record<string, unknown>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)])).toString();
 
-export const getBars = async (symbol: string, tf: string, o: { session?: string; start?: number; end?: number; limit?: number; adjusted?: boolean } = {}) => rows(await ask<Columns>(`/bars?${query({ symbol, tf, ...o })}`));
+/** The last day the charts may show. Build sets it, so nothing on the chart of a strategy shows what its hold-out keeps sealed: no bar, no compared name, no other series a script asks for. */
+export const seal = { until: null as string | null };
+const DAY = 864e5, LONG: Record<string, number> = { D: 1, W: 7, M: 31 };
+/** When a bar has surely closed; intraday ones close within their day. */
+const closed = (t: number, tf: string) => { const m = /^(\d*)([DWM])$/i.exec(tf); return m ? t + (Number(m[1] || 1) * LONG[m[2]!.toUpperCase()]! - 1) * DAY : t; };
+export const getBars = async (symbol: string, tf: string, o: { session?: string; start?: number; end?: number; limit?: number; adjusted?: boolean } = {}) => {
+  const last = seal.until ? Date.parse(seal.until) + DAY - 1 : null, got = rows(await ask<Columns>(`/bars?${query({ symbol, tf, ...o, ...(last === null ? {} : { end: Math.min(o.end ?? last, last) }) })}`)); return last === null ? got : got.filter((b) => closed(b.time, tf) <= last);
+};
 const told = new Map<string, Promise<About>>();
 export const about = (symbol: string): Promise<About> => { const k = symbol.toUpperCase(); let p = told.get(k); if (!p) { p = ask<About>(`/about?${query({ symbol })}`); told.set(k, p); p.catch(() => told.delete(k)); } return p; };
 let names: Promise<Name[]> | null = null;

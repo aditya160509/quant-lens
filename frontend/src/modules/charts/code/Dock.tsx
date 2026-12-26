@@ -11,7 +11,7 @@ import { useStudies } from "@/modules/research/store";
 import { defaultsFor } from "@/modules/research/StudyForm";
 import { type MenuAt, MenuItem, PopMenu, Segmented } from "@/workspace/ui";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
-import { cv } from "@/modules/studio/chart/vela";
+import { cv } from "../ink";
 import { ask, kept, type Kept } from "../api";
 import { desk, useDesk } from "../desk";
 import { listen } from "../engine";

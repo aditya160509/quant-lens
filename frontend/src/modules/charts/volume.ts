@@ -1,7 +1,7 @@
-import type { Ohlcv } from "./bars";
+export type Ohlcv = { time: number; open: number; high: number; low: number; close: number; volume: number };
 
 /** Where the close sits in the bar's range, 0 (on the low) to 1 (on the high); a flat bar is 0.5. */
-export const closeShare = (b: Ohlcv) => (b.high > b.low ? (b.close - b.low) / (b.high - b.low) : 0.5);
+const closeShare = (b: Ohlcv) => (b.high > b.low ? (b.close - b.low) / (b.high - b.low) : 0.5);
 
 /** Volume over its trailing `n`-bar mean (the bar itself included); 1 while a bar has no volume to compare with. */
 export function relativeVolume(bars: readonly Ohlcv[], n = 20): Float32Array {
@@ -33,21 +33,6 @@ export function volumeMap(bars: readonly Ohlcv[], from: number, to: number, rows
     if (i >= from) out.set(acc, (i - from) * rows);
   }
   return out;
-}
-
-export type Profile = { up: Float64Array; down: Float64Array; max: number; poc: number; va: [number, number] };
-/** Volume by price over a range of bars, split by up and down days, with the busiest row and the rows around it that hold 70% of the volume. */
-export function volumeProfile(bars: readonly Ohlcv[], from: number, to: number, rows: number, row: (price: number) => number): Profile {
-  const up = new Float64Array(rows), down = new Float64Array(rows);
-  for (let i = Math.max(0, from); i <= to; i++) { const b = bars[i]!; spread(b.close >= b.open ? up : down, b, row); }
-  let max = 0, poc = 0, total = 0;
-  for (let r = 0; r < rows; r++) { const v = up[r]! + down[r]!; total += v; if (v > max) { max = v; poc = r; } }
-  let lo = poc, hi = poc, held = max;
-  while (held < total * 0.7 && (lo > 0 || hi < rows - 1)) {
-    const a = lo > 0 ? up[lo - 1]! + down[lo - 1]! : -1, b = hi < rows - 1 ? up[hi + 1]! + down[hi + 1]! : -1;
-    if (a >= b) held += up[--lo]! + down[lo]!; else held += up[++hi]! + down[hi]!;
-  }
-  return { up, down, max, poc, va: [lo, hi] };
 }
 
 export type Bubble = { time: number; price: number; size: number; share: number };

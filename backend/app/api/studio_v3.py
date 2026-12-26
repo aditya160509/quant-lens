@@ -134,6 +134,15 @@ def bars(symbols: str, tf: str = "1d", start: str | None = Query(None, alias="fr
     return {"tf": tf, "bars": out, "missing": [s for s in names if s not in out]}
 
 
+@router.get("/bars/seal")
+def bars_seal(symbol: str) -> dict[str, Any]:
+    """The last day a chart may show of a name a strategy is tuned on: the one before its hold-out. Null when the name is not held."""
+    try:
+        return {"last": str(backtest.prepare(Settings(symbols=[normalize_symbol(symbol)], benchmark="")).panel.dates[-1].date())}
+    except backtest.Refusal:
+        return {"last": None}
+
+
 @router.get("/bars/rank")
 def bars_rank(symbol: str, sealed: bool = False) -> dict[str, Any]:
     """Where a name's 12-month momentum (last month skipped) stands against every name held, 0 to 100, on each bar."""
