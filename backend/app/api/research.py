@@ -6,8 +6,10 @@ import io
 import json
 import re
 import secrets
+import sys
 import time
 import zipfile
+from importlib.metadata import version
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile
@@ -16,7 +18,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.services.research import studies
-from app.services.research.desk import advice, classes, commands, extras, figures, judge, library, store, work, writing
+from app.services.research.desk import advice, classes, commands, extras, figures, handing, judge, library, store, work, writing
 
 router = APIRouter(prefix="/labs/research", tags=["research"])
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -212,11 +214,13 @@ def _code(id: str) -> str:
 
 
 @router.get("/tables/{id}/file")
-async def table_file(id: str, kind: Literal["csv", "xlsx", "py", "dta", "parquet", "codebook"] = Query("csv", alias="as")) -> Response:
+async def table_file(id: str, kind: Literal["csv", "xlsx", "py", "dta", "parquet", "codebook", "madeup"] = Query("csv", alias="as")) -> Response:
     def go() -> Response:
         t = store.one("tables", id)
         if kind == "py":
             return _file(_code(id).encode(), "text/x-python", f"{t['name']}.py")
+        if kind == "madeup":
+            return _file(handing.same_shape(id).to_csv(index=False).encode(), "text/csv", f"{t['name']}, made up.csv")
         df, out = store.frame(id)[0].df, io.BytesIO()
         if kind == "codebook":
             extras.codebook(id).to_excel(out, index=False, engine="xlsxwriter")
@@ -373,6 +377,45 @@ async def paragraphs(id: str) -> dict[str, Any]:
     return await _do(judge.paragraphs, id)
 
 
+@router.get("/projects/{id}/search")
+async def search_all(id: str, q: str = Query(min_length=2, max_length=120)) -> dict[str, Any]:
+    return {"found": await _do(handing.search, id, q)}
+
+
+@router.get("/projects/{id}/statements")
+async def statements(id: str) -> dict[str, Any]:
+    return {"statements": await _do(handing.statements, id)}
+
+
+@router.get("/projects/{id}/plan.docx")
+async def plan_file(id: str, study: str, style: Literal["osf", "aea"] = "osf") -> Response:
+    return await _do(lambda: _file(handing.plan(id, study, style), WORD, f"Plan, {style.upper()}.docx"))
+
+
+class Letter(BaseModel):
+    text: str = Field(min_length=10, max_length=120_000)
+
+
+@router.post("/projects/{id}/referee")
+async def referee(id: str, body: Letter) -> dict[str, Any]:
+    """A letter of comments as separate points, added to those already here."""
+
+    def go() -> dict[str, Any]:
+        p = store.one("projects", id)
+        have = p["state"].get("referee") or []
+        old = {(r["who"], r["text"]) for r in have}
+        rows = [*have, *({"id": store.new_id(), **r} for r in handing.split_letter(body.text) if (r["who"], r["text"]) not in old)]
+        store.change("projects", id, state={**p["state"], "referee": rows})
+        return {"rows": rows}
+
+    return await _do(go)
+
+
+@router.get("/projects/{id}/referee.docx")
+async def referee_file(id: str) -> Response:
+    return await _do(lambda: _file(handing.answers(id), WORD, "Answers to the comments.docx"))
+
+
 @router.get("/tables/{id}/sees")
 async def sees(id: str) -> dict[str, Any]:
     return await _do(judge.sees, id)
@@ -395,9 +438,14 @@ async def chart_file(id: str, part: str, kind: Literal["svg", "png", "pdf"] = Qu
 
 
 @router.get("/runs/{id}/table/{part}")
-async def table_part(id: str, part: str, kind: Literal["csv", "xlsx", "docx", "tex"] = Query("xlsx", alias="as"), stars: bool = True, under: Literal["se", "t"] = "se") -> Response:
+async def table_part(id: str, part: str, kind: Literal["csv", "xlsx", "docx", "tex"] = Query("xlsx", alias="as"), stars: bool = True, under: Literal["se", "t"] = "se", hide: list[str] = Query([]), sort: str = "", down: bool = False) -> Response:
     def go() -> Response:
         t = _part(id, part, "tables")
+        t = {**t, "cols": [c for c in t["cols"] if c["key"] not in hide]}
+        if sort:
+            foot = next((i for i, r in enumerate(t["rows"]) if r.get("_foot") or r.get("_total")), len(t["rows"]))
+            have, none = [r for r in t["rows"][:foot] if r.get(sort) is not None], [r for r in t["rows"][:foot] if r.get(sort) is None]
+            t["rows"] = [*sorted(have, key=lambda r: r[sort] if isinstance(r[sort], (int, float)) else str(r[sort]), reverse=down), *none, *t["rows"][foot:]]
         rows = [[c["label"] for c in t["cols"]], *figures.grid(t, stars, under)]
         if kind == "csv":
             import csv
@@ -484,8 +532,11 @@ async def bring_word(id: str, file: UploadFile) -> dict[str, Any]:
         doc, old = extras.from_word(data), work.paper(id)
         work.save_paper(id, old["doc"], old["setup"])
         store.run_sql("UPDATE versions SET at = at - 301 WHERE project = ? AND id = (SELECT MAX(id) FROM versions WHERE project = ?)", id, id)
+        said = doc.pop("said", [])
         work.save_paper(id, doc, old["setup"])
-        return work.paper(id)
+        for c in said:
+            _comment(id, Said(text=(f"On \"{c['place']}\": " if c["place"] else "") + c["text"][:3800], who=c["who"][:60]))
+        return {**work.paper(id), "said": len(said)}
 
     return await _do(go)
 
@@ -500,8 +551,10 @@ async def new_outline(body: Outline) -> dict[str, Any]:
 
 
 @router.get("/projects/{id}/paper.{kind}")
-async def paper_file(id: str, kind: Literal["pdf", "docx", "tex", "pptx"], save: bool = False) -> Response:
+async def paper_file(id: str, kind: Literal["pdf", "docx", "tex", "pptx", "poster"], save: bool = False) -> Response:
     def go() -> Response:
+        if kind == "poster":
+            return _file(handing.poster(id), "application/vnd.openxmlformats-officedocument.presentationml.presentation", f"{store.one('projects', id)['name']}, poster.pptx")
         if kind == "pptx":
             return _file(extras.slides(id), "application/vnd.openxmlformats-officedocument.presentationml.presentation", f"{store.one('projects', id)['name']}, slides.pptx")
         p = work.settled(id)
@@ -527,7 +580,7 @@ async def look(id: str) -> dict[str, Any]:
 
     def go() -> dict[str, Any]:
         p = work.settled(id)
-        return {"notes": p.notes, "words": p.words(), "exhibits": [{"label": b.label, "caption": b.caption} for b in p.body if b.kind in ("table", "figure")]}
+        return {"notes": [*p.notes, *handing.looked(id, p)], "words": p.words(), "exhibits": [{"label": b.label, "caption": b.caption} for b in p.body if b.kind in ("table", "figure")]}
 
     return await _do(go)
 
@@ -562,45 +615,81 @@ async def write_chapter(id: str, body: Chapter) -> dict[str, Any]:
 
 
 @router.get("/projects/{id}/zip")
-async def everything(id: str) -> Response:
-    """The whole project as plain files that open without us."""
+async def everything(id: str, fixed: bool = False) -> Response:
+    """The whole project as plain files that open without us. `fixed` adds a date, the fingerprint of every file, and how to cite it."""
 
     def go() -> Response:
-        p, buf = store.one("projects", id), io.BytesIO()
+        p, files = store.one("projects", id), _everything(id)
+        if fixed:
+            files = handing.seal_files(id, files)
+        buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            readme = [f"# {p['name']}", "", "| File | What it is |", "|---|---|"]
-            for t in store.rows("SELECT * FROM tables WHERE project = ?", id):
-                name = re.sub(r"[^\w -]", "", t["name"]).strip() or t["id"]
-                if t["file"]:
-                    z.write(store.ROOT / "files" / t["file"], f"data/raw/{name}{t['file'][t['file'].rfind('.'):]}")
-                z.writestr(f"data/{name}, cleaned.csv", store.frame(t["id"])[0].df.to_csv(index=False))
-                z.writestr(f"code/{name}.py", _code(t["id"]))
-                readme += [f"| data/raw/{name} | The file as it came |", f"| data/{name}, cleaned.csv | After the steps in code/{name}.py |"]
-            for i, r in enumerate(reversed(store.rows("SELECT * FROM runs WHERE project = ? ORDER BY created DESC", id))):
-                v, a = work.shown(r), r["answer"]
-                head = f"# {v['question']}\n# {v['method']}\n# Settings: {json.dumps(r['options'], ensure_ascii=False)}\n# {a['write']}\n\n"
-                try:
-                    parts = work.package(r)
-                except (KeyError, ValueError):  # made from other results, or the data has changed since
-                    parts = {"run.py": head + a["code"] + "\n"}
-                for k, x in parts.items():
-                    z.writestr(f"code/results/{i + 1:02d}_{r['study']}/{k}", x)
-                for t in a["tables"]:
-                    z.writestr(f"tables/{i + 1:02d}_{t['id']}.csv", "\n".join(",".join(f'"{c}"' for c in row) for row in [[c["label"] for c in t["cols"]], *figures.grid(t)]))
-            try:
-                paper = work.settled(id)
-                z.writestr("paper/paper.pdf", writing.pdf(paper))
-                z.writestr("paper/paper.docx", writing.docx(paper))
-                src, art = writing.tex(paper)
-                z.writestr("paper/latex/paper.tex", src)
-                for k, v in art.items():
-                    z.writestr(f"paper/latex/{k}", v)
-            except ValueError as e:
-                z.writestr("paper/not made.txt", str(e))
-            z.writestr("README.md", "\n".join([*readme, "| code/results | One folder for each result: its script and the data it reads |", "| tables | Every table as CSV |", "| paper | PDF, Word and LaTeX |", ""]))
-        return _file(buf.getvalue(), "application/zip", f"{p['name']}.zip")
+            for k, v in files.items():
+                z.writestr(k, v)
+        return _file(buf.getvalue(), "application/zip", f"{p['name']}{f', fixed {time.strftime('%Y-%m-%d')}' if fixed else ''}.zip")
 
     return await _do(go)
+
+
+CHECK = '''"""Runs every script in this package in its own folder and looks for its main number in what it prints."""
+import re
+import subprocess
+import sys
+
+TESTS = @@
+bad = 0
+for folder, what, value in TESTS:
+    out = subprocess.run([sys.executable, "run.py"], cwd=folder, capture_output=True, text=True)
+    seen = [float(x) for x in re.findall(r"-?\\d+\\.?\\d*(?:e[-+]?\\d+)?", out.stdout)]
+    ok = any(abs(abs(x) - abs(value)) <= max(0.006 * abs(value), 0.00051) for x in seen)
+    state = "same" if ok else "did not run" if out.returncode else "ran, number not printed"
+    bad += bool(out.returncode)
+    print(f"{state:25} {folder}  {what} = {value:.4g}")
+sys.exit(bad > 0)
+'''
+
+
+def _everything(id: str) -> dict[str, bytes]:
+    p, files = store.one("projects", id), {}
+    put = lambda k, v: files.__setitem__(k, v.encode() if isinstance(v, str) else v)  # noqa: E731
+    readme, made, tests = [f"# {p['name']}", "", "| File | What it is |", "|---|---|"], [], []
+    for t in store.rows("SELECT * FROM tables WHERE project = ?", id):
+        name = re.sub(r"[^\w -]", "", t["name"]).strip() or t["id"]
+        if t["file"]:
+            put(f"data/raw/{name}{t['file'][t['file'].rfind('.'):]}", (store.ROOT / "files" / t["file"]).read_bytes())
+        put(f"data/{name}, cleaned.csv", store.frame(t["id"])[0].df.to_csv(index=False))
+        put(f"code/{name}.py", _code(t["id"]))
+        readme += [f"| data/raw/{name} | The file as it came |", f"| data/{name}, cleaned.csv | After the steps in code/{name}.py |"]
+    for i, r in enumerate(reversed(store.rows("SELECT * FROM runs WHERE project = ? ORDER BY created DESC", id))):
+        v, a = work.shown(r), r["answer"]
+        head = f"# {v['question']}\n# {v['method']}\n# Settings: {json.dumps(r['options'], ensure_ascii=False)}\n# {a['write']}\n\n"
+        try:
+            parts = work.package(r)
+        except (KeyError, ValueError):  # made from other results, or the data has changed since
+            parts = {"run.py": head + a["code"] + "\n"}
+        for k, x in parts.items():
+            put(f"code/results/{i + 1:02d}_{r['study']}/{k}", x)
+        made.append(f"| code/results/{i + 1:02d}_{r['study']} | {v['name'].replace('|', ',')} | {', '.join(f'{i + 1:02d}_{t["id"]}' for t in a['tables'])} | {r['seconds']:.1f} |")
+        if f := next((a["facts"][k] for k in judge.FIRST if isinstance(a["facts"].get(k, {}).get("value"), (int, float))), None):
+            tests.append((f"code/results/{i + 1:02d}_{r['study']}", f["label"], f["value"]))
+        for t in a["tables"]:
+            put(f"tables/{i + 1:02d}_{t['id']}.csv", "\n".join(",".join(f'"{c}"' for c in row) for row in [[c["label"] for c in t["cols"]], *figures.grid(t)]))
+    try:
+        paper = work.settled(id)
+        put("paper/paper.pdf", writing.pdf(paper))
+        put("paper/paper.docx", writing.docx(paper))
+        src, art = writing.tex(paper)
+        put("paper/latex/paper.tex", src)
+        for k, v in art.items():
+            put(f"paper/latex/{k}", v)
+    except ValueError as e:
+        put("paper/not made.txt", str(e))
+    put("check.py", CHECK.replace("@@", json.dumps(tests, ensure_ascii=False, indent=1)))
+    put("requirements.txt", "\n".join(f"{k}=={version(k)}" for k in ("pandas", "numpy", "scipy", "statsmodels", "linearmodels", "pyfixest", "scikit-learn", "semopy", "matplotlib")) + "\n")
+    readme += ["| code/results | One folder for each result: its script and the data it reads |", "| tables | Every table as CSV |", "| paper | PDF, Word and LaTeX |", "| check.py | Runs every script and looks for its main number |", "| requirements.txt | The versions used |"]
+    readme += ["", "## To run it", "", f"Python {sys.version_info.major}.{sys.version_info.minor}. Then `pip install -r requirements.txt` and `python check.py`. Draws by chance start from fixed seeds written in the scripts.", "", "## Which script makes which table", "", "| Script | Result | Tables | Seconds here |", "|---|---|---|---|", *made, ""]
+    put("README.md", "\n".join(readme))
+    return files
 
 
 # --- showing it to someone -----------------------------------------------------------------------
@@ -647,7 +736,7 @@ async def opened(token: str) -> dict[str, Any]:
         since = link["seen"] or 0
         store.run_sql("UPDATE links SET seen = ? WHERE token = ?", time.time(), token)
         runs = [{**work.shown(r), "options": r["options"]} for r in store.rows("SELECT * FROM runs WHERE project = ? ORDER BY created", id)]
-        steps = [{"name": t["name"], "rows": len(store.frame(t["id"])[0].df), "steps": [s["said"] for s in store.frame(t["id"])[1] if s.get("said")]} for t in store.rows("SELECT * FROM tables WHERE project = ?", id)]
+        steps = [{"id": t["id"], "columns": [{"key": c, "label": store.frame(t["id"])[0].label(c), "kind": store.frame(t["id"])[0].kind(c)} for c in store.frame(t["id"])[0].df], "name": t["name"], "rows": len(store.frame(t["id"])[0].df), "steps": [s["said"] for s in store.frame(t["id"])[1] if s.get("said")]} for t in store.rows("SELECT * FROM tables WHERE project = ?", id)]
         return {"name": p["name"], "role": link["role"], "runs": runs, "data": steps, "notes": work.settled(id).notes, "comments": store.rows("SELECT * FROM comments WHERE project = ? ORDER BY at", id), "changed": store.rows("SELECT what, said, at FROM diary WHERE project = ? AND at > ? ORDER BY at DESC LIMIT 40", id, since)}
 
     return await _do(go)
@@ -668,6 +757,25 @@ async def opened_page(token: str, mark: str, n: int) -> Response:
 @router.get("/open/{token}/paper.pdf")
 async def opened_paper(token: str) -> Response:
     return await _do(lambda: _file(writing.pdf(work.settled(_open(token)["project"])), "application/pdf", "paper.pdf"))
+
+
+class Try(BaseModel):
+    options: dict[str, Any]
+
+
+@router.post("/open/{token}/try/{run}")
+async def try_opened(token: str, run: str, body: Try) -> dict[str, Any]:
+    """A reader turns a setting and sees the answer move. Nothing is kept, and only studies that answer at once can be turned."""
+
+    def go() -> dict[str, Any]:
+        r = store.one("runs", run)
+        if r["project"] != _open(token)["project"] or r["study"] not in studies.STUDIES:
+            raise KeyError("This result is not here")
+        if r["seconds"] > 3:
+            raise studies.Cannot("This one takes too long to turn here")
+        return studies.run(r["study"], store.frame(r["tab"])[0] if r["tab"] else None, body.options)
+
+    return await _do(go)
 
 
 class Said(BaseModel):

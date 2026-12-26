@@ -13,7 +13,7 @@ from numba import prange
 from app.services.factor_lab.core import build as B
 from app.services.factor_lab.core import library, own, statements
 from app.services.factor_lab.core.market import Market, View, looking, market
-from app.services.factor_lab.core.scores import Scores
+from app.services.factor_lab.core.scores import SD, Scores
 from app.services.shared.cores import every_core
 from app.services.shared.french import factor_returns
 from app.services.shared.prices import normalize_symbol
@@ -47,6 +47,7 @@ class Work:
     name: str
     factor: library.Factor | None
     end: np.ndarray  # the last day each month's groups are held
+    delay: int  # days from the score to the purchase
     sized: np.ndarray  # months with market values; in the others dollars traded stand in
 
     @cached_property
@@ -62,7 +63,7 @@ class Work:
         except FileNotFoundError:
             raise Cannot("The returns of the known factors are not on this computer") from None
         total = np.vstack([np.zeros(7), np.cumsum(np.log1p(f.fillna(0).to_numpy()), axis=0)])
-        start = np.minimum(self.at + 1, len(self.m.dates) - 1)
+        start = np.minimum(self.at + self.delay, len(self.m.dates) - 1)
         end = self.end
         out = np.expm1(total[end + 1] - total[start + 1])
         out[end > np.flatnonzero(f["Mkt-RF"].notna().to_numpy())[-1]] = np.nan  # French publishes some weeks later
@@ -74,6 +75,13 @@ class Work:
         x = self.s.spread()
         middle = np.nanmedian(np.where(self.ok, x, np.nan), axis=1, keepdims=True)
         return np.maximum(np.where(np.isfinite(x), x, middle), 1e-4) / 2
+
+    @cached_property
+    def wild(self) -> np.ndarray:
+        """The usual swing of a day over the past year, the middle name's where it is not known."""
+        x = self.s.window(252, SD)
+        middle = np.nanmedian(np.where(self.ok, x, np.nan), axis=1, keepdims=True)
+        return np.where(np.isfinite(x), x, np.nan_to_num(middle, nan=0.02))
 
     @cached_property
     def large(self) -> np.ndarray:
@@ -91,14 +99,14 @@ class Work:
         return f"Weighted by market value from {self.dates[int(np.argmax(self.sized))]:%Y-%m} on, and by dollars traded before, when market values are not known."
 
 
-def signal(s: dict[str, Any], delay: int = 1) -> Work:
-    """The reader's signal worked out. What the Factors lab refuses is said in its words."""
+def signal(s: dict[str, Any], delay: int = 1, shift: int = 0) -> Work:
+    """The reader's signal worked out, on the last day of each month or `shift` trading days later. What the Factors lab refuses is said in its words."""
     names = tuple(normalize_symbol(n) for n in s["names"] or [])
     day = lambda v: str(pd.Timestamp(v).date()) if v else ""  # noqa: E731
     try:
         with looking(View(day(s["since"]), day(s["until"]), names)):
             m = market()
-            at = B.changes(m.dates, "month")
+            at = B.changes(m.dates, "month") + shift
             w = scored(s, m, at[(at >= max(60, m.begin)) & (at + delay < len(m.dates) - 1)], delay)
             cut = {k: getattr(w, k)[:-1] for k in ("at", "x", "ok", "value", "made", "end", "sized")}  # the last month is still running
             return replace(w, s=Scores(m, cut["at"]), **cut)
@@ -122,7 +130,7 @@ def scored(s: dict[str, Any], m: Market, at: np.ndarray, delay: int = 1) -> Work
     sized = (np.isfinite(value) & ok).sum(1) >= 0.7 * np.maximum(ok.sum(1), 1)
     value = np.where(sized[:, None], value, dollars)
     lib = library.ALL.get(s["signal"])
-    return Work(m, at[first:], np.where(have, raw, np.nan)[first:], ok[first:], value[first:], B.between(m, at, delay)[first:], Scores(m, at[first:]), lib.name if lib else "Your signal", lib, np.r_[at[1:] + delay, len(m.dates) - 1][first:], sized[first:])
+    return Work(m, at[first:], np.where(have, raw, np.nan)[first:], ok[first:], value[first:], B.between(m, at, delay)[first:], Scores(m, at[first:]), lib.name if lib else "Your signal", lib, np.r_[at[1:] + delay, len(m.dates) - 1][first:], delay, sized[first:])
 
 
 def split(w: Work, who: np.ndarray, breaks: str, groups: int) -> np.ndarray:
@@ -155,18 +163,36 @@ def gap(w: Work, **how: Any) -> np.ndarray:
     return r[:, -1] - r[:, 0]
 
 
-def costs(w: Work, g: np.ndarray, share: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def booked(w: Work, side: np.ndarray, hold: int = 1) -> np.ndarray:
+    """The shares held of one side when groups are kept for `hold` months and a part of the money is renewed each month (Jegadeesh and Titman 1993)."""
+    out = side.copy()
+    for k in range(1, hold):
+        out[k:] += side[:-k]
+    out = np.where(np.isfinite(w.made), out, 0.0)
+    return out / np.maximum(out.sum(1, keepdims=True), 1e-300)
+
+
+def earned(w: Work, side: np.ndarray) -> np.ndarray:
+    """What one side made each month. A month in which nothing is held is missing."""
+    return np.where(side.any(1), (side * np.nan_to_num(w.made)).sum(1), np.nan)
+
+
+def trades(w: Work, side: np.ndarray) -> np.ndarray:
+    """What is bought or sold of each name at each change, as a share of the side, after a month of drifting."""
+    grown = side * (1 + np.nan_to_num(w.made))
+    kept = np.vstack([np.zeros(side.shape[1]), (grown / np.maximum(grown.sum(1, keepdims=True), 1e-300))[:-1]])
+    return np.abs(side - kept)
+
+
+def costs(w: Work, up: np.ndarray, down: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """For the bought and the sold side together: the cost of each month's trades at each name's own half spread, and the share of a side that is traded."""
-    cost, turn = np.zeros(len(g)), np.zeros(len(g))
-    made = np.nan_to_num(w.made)
-    for k in (0, 4):
-        now = np.where(g == k, share, 0.0)
-        grown = now * (1 + made)
-        kept = np.vstack([np.zeros(now.shape[1]), (grown / np.maximum(grown.sum(1, keepdims=True), 1e-300))[:-1]])
-        trade = np.abs(now - kept)
-        cost += (trade * np.nan_to_num(w.spread)).sum(1)
-        turn += trade.sum(1) / 4  # two sides, and each dollar moved is a sale and a purchase
-    return cost, turn
+    trade = trades(w, up) + trades(w, down)
+    return (trade * np.nan_to_num(w.spread)).sum(1), trade.sum(1) / 4  # two sides, and each dollar moved is a sale and a purchase
+
+
+def ends(w: Work, g: np.ndarray, v: np.ndarray, groups: int = 5) -> tuple[np.ndarray, np.ndarray]:
+    """The shares of the top and of the bottom group, by `v`."""
+    return tuple(x / np.maximum(x.sum(1, keepdims=True), 1e-300) for x in (np.where(g == k, v, 0.0) for k in (groups - 1, 0)))
 
 
 def mean(r: np.ndarray, x: np.ndarray | None = None) -> dict[str, float]:

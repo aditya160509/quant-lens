@@ -130,7 +130,9 @@ def from_word(data: bytes) -> dict[str, Any]:
     """Headings, words with their bold and italics, lists and tables. Pictures stay in the Word file."""
     from docx import Document
     from docx.table import Table
+    from docx.oxml.ns import qn
     from docx.text.paragraph import Paragraph
+    from docx.text.run import Run
 
     try:
         d = Document(io.BytesIO(data))
@@ -140,7 +142,8 @@ def from_word(data: bytes) -> dict[str, Any]:
 
     def words(p: Any) -> list[dict[str, Any]]:
         got = []
-        for r in p.runs:
+        # Words added with changes tracked count as written; words struck out are gone.
+        for r in (Run(e, p) for e in p._p.iter(qn("w:r"))):
             if r.text:
                 marks = [{"type": k} for k, on in (("bold", r.bold), ("italic", r.italic), ("underline", r.underline)) if on]
                 got.append({"type": "text", "text": r.text, **({"marks": marks} if marks else {})})
@@ -171,7 +174,19 @@ def from_word(data: bytes) -> dict[str, Any]:
                 out.append({"type": "table", "content": rows})
     if not out:
         raise Cannot("The Word file is empty")
-    return {"type": "doc", "content": out}
+    # What each comment was written on, so that it still makes sense here.
+    on: dict[str, list[str]] = {}
+    live: set[str] = set()
+    for e in d.element.body.iter():
+        if e.tag == qn("w:commentRangeStart"):
+            live.add(e.get(qn("w:id")))
+        elif e.tag == qn("w:commentRangeEnd"):
+            live.discard(e.get(qn("w:id")))
+        elif e.tag == qn("w:t"):
+            for i in live:
+                on.setdefault(i, []).append(e.text or "")
+    said = [{"who": c.author or "Guide", "text": c.text.strip(), "place": "".join(on.get(str(c.comment_id), []))[:110]} for c in d.comments if c.text.strip()]
+    return {"type": "doc", "content": out, "said": said}
 
 
 # --- the code book -----------------------------------------------------------------------------

@@ -57,11 +57,14 @@ def _when(f: Frame, v: Any, col: str) -> pd.Series:
     return out
 
 
-def panel(f: Frame, s: dict[str, Any]) -> Panel:
+def panel(f: Frame, s: dict[str, Any], leave: set | None = None) -> Panel:
+    """The reader's columns as units by times. `leave` holds units that must stay out."""
     y, unit, time, treat, how = s["y"], s["unit"], s["time"], s["treat"], s["how"]
     if len({y, unit, time, treat}) < 4:
         raise Cannot("The outcome, the unit, the time and the treatment must be four different columns")
     t = pd.DataFrame({"unit": f.df[unit], "time": _when(f, f.df[time], time), "y": f.number(y)}).dropna(subset=["unit", "time"])
+    if leave:
+        t = t[~t["unit"].isin(leave)]
     if t.empty:
         raise Cannot(f"{f.label(time)} does not hold dates or numbers")
     if t.duplicated(["unit", "time"]).any():

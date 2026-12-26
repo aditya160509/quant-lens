@@ -12,7 +12,7 @@ from scipy import stats
 from threadpoolctl import threadpool_limits
 
 from . import _synth
-from ._did import PANEL, Panel, average, bar, cells, events, freedom, imputed, old_way, panel, possible, stacked, whole_path
+from ._did import PANEL, _when, Panel, average, bar, cells, events, freedom, imputed, old_way, panel, possible, stacked, whole_path
 from .base import NUMERIC, Answer, Cannot, Frame, In, hand, num, p_text, study
 
 FEW = 6  # below this many treated or untreated units a clustered error bar means nothing
@@ -20,6 +20,7 @@ CS = "Callaway, B., & Sant'Anna, P. H. C. (2021). Difference-in-differences with
 RR = "Rambachan, A., & Roth, J. (2023). A more credible approach to parallel trends. Review of Economic Studies, 90(5), 2555-2591."
 ROTH = "Roth, J. (2022). Pretest with caution: Event-study estimates after testing for parallel trends. American Economic Review: Insights, 4(3), 305-322."
 ABADIE = "Abadie, A. (2021). Using synthetic controls: Feasibility, data requirements, and methodological aspects. Journal of Economic Literature, 59(2), 391-425."
+ROMANO = "Romano, J. P., & Wolf, M. (2005). Stepwise multiple testing as formalized data snooping. Econometrica, 73(4), 1237-1282."
 MISTAKES = ("Choosing the untreated group after seeing the result.", "Using units that felt the change too, such as rivals or neighbours, as the untreated group.", "Counting rows instead of treated units. Ten firms over 100 months are ten cases, not 1,000.")
 
 
@@ -120,10 +121,21 @@ def _controls(f: Frame, s: dict[str, Any], p: Panel) -> np.ndarray | None:
     return out
 
 
-@study("cause_did", "causal", "Before and after, treated and not", "Did the change move the outcome of those it hit?", "Difference in differences (Callaway and Sant'Anna, with six others)", (*PANEL, CONTROLS, AGAINST), mistakes=(*MISTAKES, "Reading the old two-way regression when units start at different times. It uses units already treated as a comparison."), words="DiD diff-in-diff staggered two-way fixed effects TWFE event study Sun Abraham Borusyak Gardner did2s stacked")
+@study("cause_did", "causal", "Before and after, treated and not", "Did the change move the outcome of those it hit?", "Difference in differences (Callaway and Sant'Anna, with six others)", (
+    *PANEL, CONTROLS, AGAINST,
+    In("others", "Other outcomes tried on the same change", "columns", takes=NUMERIC, optional=True, more=True, help="Each look is one more chance to find something by luck. All are corrected together"),
+    In("close", "Close to a treated unit", takes=("yesno", "number", "scale"), optional=True, more=True, help="Yes for rivals, suppliers or neighbours. They leave the comparison and are shown apart")), mistakes=(*MISTAKES, "Reading the old two-way regression when units start at different times. It uses units already treated as a comparison."), words="DiD diff-in-diff staggered two-way fixed effects TWFE event study Sun Abraham Borusyak Gardner did2s stacked")
 def cause_did(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Compares how the outcome changed for treated units with how it changed for units not treated at that time. It fits when some units are hit, at one date or at several, and others are not. Seven estimators are shown, because when they disagree the design is in trouble."""
-    p = panel(f, s)
+    looks = [(c, panel(f, {**s, "y": c})) for c in s["others"] or []]  # before the main panel, which is the one the code reads
+    near = set()
+    if s["close"]:
+        whole = panel(f, s)
+        said_ = f.number(s["close"]).groupby(f.df[s["unit"]]).max().reindex(whole.units) == 1
+        near = set(whole.units[said_.to_numpy() & ~whole.treated])
+        if not near:
+            raise Cannot(f"No untreated unit is marked in {f.label(s['close'])}. Treated ones count as treated, whatever it says")
+    p = panel(f, s, near)
     possible(p)
     n1, n0 = _who(a, p)
     n1 -= int((p.g == 0).sum())
@@ -180,6 +192,39 @@ def cause_did(f: Frame, s: dict[str, Any], a: Answer) -> None:
                 k = int((p.g == g).sum())
                 by.append({"g": p.times[g], "n": k, **bar(*average(c, m, p.g), None if few or k < FEW else p.g)})
         a.table("cohorts", "By start", [("g", "First treated time", "text"), ("n", "Units", "n"), ("est", "Effect", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("p", "p", "p")], by)
+    if near:
+        g = whole.g.copy()
+        g[np.isin(whole.units, list(near))] = whole.starts[whole.starts > 0].min()
+        g[whole.treated] = 0  # out of the way: only the close ones against those left alone
+        there = cells(Panel(whole.y, g, whole.units, whole.times, whole.dates, 0), None, "never" if n0 >= 2 else "notyet")
+        spill = bar(*average(there, there["t"] >= there["g"], g), g if min(len(near), n0) >= FEW else None)
+        kept = cells(whole, None, against)
+        both = bar(*average(kept, kept["t"] >= kept["g"], whole.g), None if few else whole.g)
+        a.table("close", "Rivals and neighbours", [("what", "", "text"), ("est", "Effect", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("p", "p", "p"), ("n", "Units", "n")], [{"what": w, **{k: q[k] for k in ("est", "lo", "hi", "p")}, "n": n} for w, q, n in (("The treated, against units far away", main, n1), ("The close ones, against units far away", spill, len(near)), ("The treated, had the close ones stayed in the comparison", both, n1))], "The close ones count from the first start of any treated unit. If they moved too, comparing with them hides a part of the effect, or adds to it.")
+        moved = spill["p"] is not None and spill["p"] < 0.05
+        a.check("The change did not spill over", None if spill["p"] is None else not moved, f"Units close to the treated changed by {fig(spill['est'])}" + (f" ({p_text(spill['p'])})." if spill["p"] is not None else ". Too few of them for an error bar."), "Then the whole effect is wider than the one on the treated. Report both." if moved else "")
+    if looks and not few:
+        got = [(f.label(c), *average(q, q["t"] >= q["g"], z.g), z) for c, z in looks for q in [cells(z, None, against)]]
+        got.insert(0, (y, *average(c, post, p.g), p))
+        order = pd.Index(sorted({u for *_, z in got for u in z.units}, key=str))
+        pull = np.zeros((len(got), len(order)))
+        for i, (_, _, v, z) in enumerate(got):
+            pull[i, order.get_indexer(z.units)] = v
+        alone = [bar(e, v, z.g) for _, e, v, z in got]
+        ts = np.array([abs(q["t"]) if q["t"] is not None else 0.0 for q in alone])
+        sd = np.sqrt((pull**2).sum(1))
+        luck = np.abs(np.random.default_rng(1).multivariate_normal(np.zeros(len(got)), (pull / sd[:, None]) @ (pull / sd[:, None]).T, 9999, method="eigh"))
+        luck = np.abs(stats.t.ppf(stats.norm.cdf(luck), min(q["df"] or 1 for q in alone)))
+        fixed, last = {}, 0.0
+        down = np.argsort(-ts)
+        for k, i in enumerate(down):  # the largest against the largest of all, the next against the largest of the rest (Romano and Wolf 2005)
+            last = max(last, float((1 + (luck[:, down[k:]].max(1) >= ts[i]).sum()) / 10000))
+            fixed[i] = last
+        rows_ = [{"what": n, "est": q["est"], "lo": q["lo"], "hi": q["hi"], "p": q["p"], "all": fixed[i]} for i, ((n, *_), q) in enumerate(zip(got, alone, strict=True))]
+        a.table("others", "All outcomes tried on this change", [("what", "Outcome", "text"), ("est", "Effect", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("p", "p alone", "p"), ("all", "p for all tried", "p")], rows_, f"{len(got)} outcomes. The last column keeps the chance of even one false find at 5%, and knows that outcomes move together (Romano and Wolf).")
+        gone = [r["what"] for r in rows_ if r["p"] is not None and r["p"] < 0.05 <= r["all"]]
+        a.check("It holds after counting every outcome tried", not gone, "Nothing that looked clear by itself is lost." if not gone else f"No longer clear: {', '.join(gone)}.", "" if not gone else "Report the last column. Others may have used the same change before you too, and those looks count as well.")
+        a.fact("p_all", f"p for all {len(got)} outcomes", fixed[0], "p")
     a.chart("path", "Effect by time since the start", "path", series=[{"label": "Effect", "points": sorted(points, key=lambda q: q["x"])}], xlabel="Periods since the start", ylabel=y, event={"x": 0, "label": "Start"}, ribbon=True)
     a.chart("estimates", "The same question to each estimator", "forest", rows=[{"label": r["name"], "estimate": r["est"], "lo": r["lo"], "hi": r["hi"]} for r in rows], ref=0, xlabel=y)
     a.check("Enough units on each side", not few, f"{n1} treated and {n0} never treated.", "" if not few else "Use fake units and fake dates instead of an error bar.", "cause_few")
@@ -215,7 +260,128 @@ for start in sorted(g.dropna().unique()):
         if others.sum() < 2: continue
         effect.append(change[g == start].mean() - change[others].mean()); n.append((g == start).sum())
 print(np.average(effect, weights=n))  # Callaway and Sant'Anna, without controls and gaps"""
-    a.sources = [CS, "Sun, L., & Abraham, S. (2021). Estimating dynamic treatment effects in event studies with heterogeneous treatment effects. Journal of Econometrics, 225(2), 175-199.", "Borusyak, K., Jaravel, X., & Spiess, J. (2024). Revisiting event-study designs: Robust and efficient estimation. Review of Economic Studies, 91(6), 3253-3285.", "Gardner, J. (2022). Two-stage differences in differences. arXiv:2207.05943.", "Cengiz, D., Dube, A., Lindner, A., & Zipperer, B. (2019). The effect of minimum wages on low-wage jobs. Quarterly Journal of Economics, 134(3), 1405-1454.", "de Chaisemartin, C., & D'Haultfoeuille, X. (2020). Two-way fixed effects estimators with heterogeneous treatment effects. American Economic Review, 110(9), 2964-2996."]
+    a.sources = [CS, "Sun, L., & Abraham, S. (2021). Estimating dynamic treatment effects in event studies with heterogeneous treatment effects. Journal of Econometrics, 225(2), 175-199.", "Borusyak, K., Jaravel, X., & Spiess, J. (2024). Revisiting event-study designs: Robust and efficient estimation. Review of Economic Studies, 91(6), 3253-3285.", "Gardner, J. (2022). Two-stage differences in differences. arXiv:2207.05943.", "Cengiz, D., Dube, A., Lindner, A., & Zipperer, B. (2019). The effect of minimum wages on low-wage jobs. Quarterly Journal of Economics, 134(3), 1405-1454.", "de Chaisemartin, C., & D'Haultfoeuille, X. (2020). Two-way fixed effects estimators with heterogeneous treatment effects. American Economic Review, 110(9), 2964-2996."] + ([ROMANO] if looks else [])
+
+
+@study("cause_amount", "causal", "Before and after, treated and not", "The treatment came in amounts, or went on and off. What did one more of it do?", "Switchers against stayers (de Chaisemartin and D'Haultfoeuille)", (PANEL[0], PANEL[1], PANEL[2], In("amount", "Amount of treatment", takes=NUMERIC, help="Any number, or 1 and 0 when it goes on and off")), mistakes=("Turning an amount into yes or no at a line chosen after looking.", "Reading the two-way regression with amounts as an average effect. Some units can count with the wrong sign."), words="continuous treatment dose response intensity on off switching exposure shift tax rate dividend")
+def cause_amount(f: Frame, s: dict[str, Any], a: Answer) -> None:
+    """From one time to the next, compares units whose amount changed with units whose amount stayed the same and had been alike before. It fits taxes, prices, ratings, or anything that goes up and down, when the effect shows by the next time."""
+    y, unit, time, amount = s["y"], s["unit"], s["time"], s["amount"]
+    if len({y, unit, time, amount}) < 4:
+        raise Cannot("The outcome, the unit, the time and the amount must be four different columns")
+    t = pd.DataFrame({"unit": f.df[unit], "time": _when(f, f.df[time], time), "y": f.number(y), "amount": f.number(amount)}).dropna(subset=["unit", "time"])
+    if t.duplicated(["unit", "time"]).any():
+        raise Cannot("A unit has more than one row for the same time. Keep one row for each unit and time")
+    Y, D = (t.pivot(index="unit", columns="time", values=c).to_numpy(float) for c in ("y", "amount"))
+    n, periods = Y.shape
+    if n < 10 or periods < 2:
+        raise Cannot(f"The data hold {n} units and {periods} times. Ten units and two times are the least")
+    dy, dd, was = np.diff(Y, axis=1), np.diff(D, axis=1), D[:, :-1]
+    ok = np.isfinite(dy) & np.isfinite(dd)
+    if not (np.abs(dd[ok]) > 0).any():
+        raise Cannot(f"{f.label(amount)} never changes within a unit, so no change can be compared. If units differ from the start, compare them as groups with matching")
+    levels = np.unique(was[ok])
+    exact = len(levels) <= 20
+    still = np.abs(dd) <= (0 if exact or (dd[ok] == 0).mean() > 0.05 else 0.1 * np.std(dd[ok]))  # with amounts that always move a little, a tenth of the usual change counts as staying
+    kind = np.searchsorted(levels, was) if exact else np.searchsorted(np.quantile(was[ok], [0.2, 0.4, 0.6, 0.8]), was)
+
+    def switch(change: np.ndarray, use: np.ndarray) -> tuple[float, np.ndarray, int, int]:
+        """The change of switchers less that of stayers who stood at the same amount, for one more of it, and each unit's pull."""
+        top, size, pull, own, count, left = 0.0, 0.0, np.zeros(n), np.zeros(n), 0, 0
+        for j in range(change.shape[1]):
+            for k in np.unique(kind[use[:, j], j]):
+                here = use[:, j] & (kind[:, j] == k)
+                move, stay = here & ~still[:, j], here & still[:, j]
+                if not move.any():
+                    continue
+                if stay.sum() < 2:
+                    left += int(move.sum())
+                    continue
+                sg = np.sign(dd[move, j])
+                m = change[stay, j].mean()
+                top += (sg * (change[move, j] - m)).sum()
+                size += np.abs(dd[move, j]).sum()
+                pull[move] += sg * (change[move, j] - m)
+                own[move] += np.abs(dd[move, j])
+                pull[stay] -= sg.sum() / stay.sum() * (change[stay, j] - m) * np.sqrt(stay.sum() / (stay.sum() - 1))
+                count += int(move.sum())
+        if not size:
+            raise Cannot("No unit that changed its amount has units beside it that stood at the same amount and kept it. Then nobody shows what would have happened")
+        est = top / size
+        return est, (pull - est * own) / size, count, left
+
+    moved = (ok & ~still).any(1)
+    est, psi, count, lost = switch(dy, ok)
+    main = bar(est, psi * np.sqrt(n / (n - 1)), moved.astype(int))
+    few = min(moved.sum(), n) < FEW
+    # the plain way: changes on changes within each time
+    def plain(change: np.ndarray, use: np.ndarray) -> dict[str, Any]:
+        x, z = (np.where(use, v, 0.0) - np.where(use, v, 0.0).sum(0) / np.maximum(use.sum(0), 1) for v in (dd, change))
+        x, z = np.where(use, x, 0.0), np.where(use, z, 0.0)
+        b = float((x * z).sum() / (x**2).sum())
+        return bar(b, (x * (z - b * x)).sum(1) / (x**2).sum() * np.sqrt(n / (n - 1)), moved.astype(int))
+
+    rows = [{"what": "Those that changed against those that stayed", **main}, {"what": "Changes on changes, a straight line", **plain(dy, ok)}]
+    for name, sign in (("Only when it went up", 1), ("Only when it went down", -1)):
+        use = ok & (still | (np.sign(dd) == sign))
+        try:
+            e, v, c, _ = switch(dy, use)
+        except Cannot:
+            continue
+        if c >= 5:
+            rows.append({"what": name, **bar(e, v * np.sqrt(n / (n - 1)), moved.astype(int))})
+    before = None
+    if periods >= 3:  # the change of the outcome one step earlier, for units whose amount had not moved then
+        use = ok & np.column_stack([np.zeros(n, bool), ok[:, :-1] & still[:, :-1]])
+        try:
+            e, v, c, _ = switch(np.column_stack([np.full(n, np.nan), dy[:, :-1]]), use)
+            before = bar(e, v * np.sqrt(n / (n - 1)), moved.astype(int)) | {"count": c}
+            rows.append({"what": "The step before the change, where nothing should show", **before})
+        except Cannot:
+            pass
+    out, what = f.label(y), f.label(amount)
+    a.said = f"One more of {what} moved {out} by {fig(est)} by the next time" + (f", {between(main['lo'], main['hi'])}, if units that changed would otherwise have moved like those that stood at the same amount and stayed. {chance(main['p'])}" if not few else f". Only {int(moved.sum())} units ever changed, too few for an error bar.")
+    a.write = f"Comparing switchers with stayers at the same baseline level (de Chaisemartin & D'Haultfoeuille), a one-unit increase in {what} changed {out} by {fig(est)}" + ("" if few else f", 95% CI [{fig(main['lo'])}, {fig(main['hi'])}], {p_text(main['p'])}") + f" ({count} switches in {int(moved.sum())} of {n} units, standard errors clustered by unit)."
+    if few:
+        rows = [{**r, "se": None, "lo": None, "hi": None, "p": None} for r in rows]
+    a.table("effect", f"What one more of {what} did by the next time", [("what", "", "text"), ("est", "Effect", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("p", "p", "p")], [{k: r[k] for k in ("what", "est", "lo", "hi", "p")} for r in rows], f"{count} changes of the amount have stayers to compare with" + (f", {lost} have none and are left out" if lost else "") + ("." if exact else ". Units are alike when they stood in the same fifth of the amounts."))
+    net = np.where(ok, dy, 0.0) - np.where(ok, dy, 0.0).sum(0) / np.maximum(ok.sum(0), 1)
+    v, z = dd[ok & ~still], net[ok & ~still]
+    base = net[ok & still].mean() if (ok & still).any() else 0.0
+    cuts = np.array_split(np.argsort(v, kind="stable"), min(20, max(1, len(v) // 5)))
+    a.chart("amounts", "By how much the amount changed", "xy", points=[{"x": float(v[c].mean()), "y": float(z[c].mean() - base)} for c in cuts] + [{"x": 0.0, "y": 0.0}], xlabel=f"Change of {what}", ylabel=f"Change of {out}, against those that stayed", lines=[{"label": "One more of it", "points": [{"x": float(u), "y": float(est * u)} for u in (min(v.min(), 0), max(v.max(), 0))]}])
+    a.chart("effect", f"One more of {what}", "forest", rows=[{"label": r["what"], "estimate": r["est"], "lo": r["lo"], "hi": r["hi"]} for r in rows], ref=0, xlabel=out)
+    a.check("Enough units changed", not few and moved.sum() >= 20, f"{int(moved.sum())} of {n} units changed their amount at least once.", "" if not few and moved.sum() >= 20 else "The range rests on few units.")
+    a.check("Most changes have somebody to compare with", count >= lost, f"{count} have, {lost} have not." + ("" if exact or not lost else " Amounts here nearly always move, so few units stay where they were."), "" if count >= lost else "Read the straight line beside it, which uses all of them but needs the effect to be the same everywhere.")
+    a.check("Nothing showed one step before", None if before is None or before["p"] is None else before["p"] >= 0.05, "There is no earlier step to look at." if before is None or before["p"] is None else f"One step before the change the outcome moved by {fig(before['est'])} ({p_text(before['p'])}).", "" if before is None or before["p"] is None or before["p"] >= 0.05 else "Units that were about to change were already moving. The effect holds that too.")
+    ups = [r for r in rows if r["what"].startswith("Only")]
+    if len(ups) == 2:
+        same = np.sign(ups[0]["est"]) == np.sign(ups[1]["est"])
+        a.check("Up and down do the same in reverse", same or None, f"One more on the way up: {fig(ups[0]['est'])}. On the way down: {fig(ups[1]['est'])}.", "" if same else "What is done may not come undone. Report both.")
+    a.check("The effect shows by the next time", None, "A slower effect is counted as part of what later changes meet, and bends the answer. Use longer steps if it takes time.")
+    a.check("Nobody was moved for a reason tied to the outcome", None, "No number can tell. Write down who set the amount, and why it changed then.")
+    a.fact("b", "Effect of one more", est, "d3")
+    a.fact("lo", "Low end", main["lo"] if not few else None, "d3")
+    a.fact("hi", "High end", main["hi"] if not few else None, "d3")
+    a.fact("p", "p", main["p"] if not few else None, "p")
+    a.fact("units", "Units that changed", int(moved.sum()), "n")
+    a.limits = ["It is the effect on units that changed, at the times they changed.", "It takes each more of the amount to do the same. The picture shows whether that is so."]
+    hand("data", lambda: t[["unit", "time", "y", "amount"]].assign(alike=t["amount"] if exact else np.nan).dropna(subset=["y", "amount"]))
+    a.code = f"""import pandas as pd, numpy as np
+d = pd.read_csv("data.csv")
+y, m = (d.pivot(index="unit", columns="time", values=c).to_numpy(float) for c in ("y", "amount"))
+dy, dm, was = np.diff(y), np.diff(m), m[:, :-1]
+ok = np.isfinite(dy) & np.isfinite(dm)
+still = np.abs(dm) <= {"0" if exact or (dd[ok] == 0).mean() > 0.05 else "0.1 * np.std(dm[ok])"}
+kind = {"was" if exact else "np.searchsorted(np.quantile(was[ok], [.2, .4, .6, .8]), was)"}
+top = size = 0
+for j in range(dy.shape[1]):
+    for k in np.unique(kind[ok[:, j], j]):
+        here = ok[:, j] & (kind[:, j] == k); move, stay = here & ~still[:, j], here & still[:, j]
+        if move.any() and stay.sum() > 1:
+            top += (np.sign(dm[move, j]) * (dy[move, j] - dy[stay, j].mean())).sum(); size += np.abs(dm[move, j]).sum()
+print(top / size)  # what one more of it did"""
+    a.sources = ["de Chaisemartin, C., & D'Haultfoeuille, X. (2020). Two-way fixed effects estimators with heterogeneous treatment effects. American Economic Review, 110(9), 2964-2996.", "de Chaisemartin, C., D'Haultfoeuille, X., Pasquier, F., Sow, D., & Vazquez-Bare, G. (2024). Difference-in-differences for continuous treatments and instruments with stayers. Working paper.", "Callaway, B., Goodman-Bacon, A., & Sant'Anna, P. H. C. (2024). Difference-in-differences with a continuous treatment. NBER Working Paper 32117."]
 
 
 @study("cause_pretrends", "causal", "Before and after, treated and not", "Were they already drifting apart before?", "Honest pre-trends (Roth; Rambachan and Roth)", (*PANEL, AGAINST), mistakes=("Writing that the test for equal trends was passed. With few units it passes almost anything.", "Dropping the test when it fails."), words="parallel trends pre-trend test HonestDiD sensitivity relative magnitudes power")

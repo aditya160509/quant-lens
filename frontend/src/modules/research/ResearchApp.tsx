@@ -10,7 +10,8 @@ import { MenuItem } from "@/workspace/ui";
 import { ALL_REGIONS, useLayout } from "@/workspace/layout";
 import { useWorkspace } from "@/workspace/WorkspaceShell";
 import { useDo, useMeta, useOpen, useProject, useProjects, type PageId, type Project } from "./api";
-import { Home } from "./home/Home";
+import { ago } from "./format";
+import { Home, openRun } from "./home/Home";
 import { Join } from "./home/Join";
 import { Start } from "./home/Start";
 import { hrefOf, PAGES, STUDY_PAGES } from "./pages";
@@ -29,7 +30,7 @@ export function ResearchApp() {
   const here = (PAGES.find((p) => p.id === slug)?.id ?? "home") as PageId;
   const mounted = useSyncExternalStore(never, () => true, () => false);
   const id = useOpen((s) => s.project), project = useProject(mounted ? id : null), meta = useMeta();
-  const { registerPalette, setCrumb } = useWorkspace();
+  const { registerPalette, setCrumb } = useWorkspace(), open = project.data, act = useDo();
 
   useEffect(() => { useLayout.setState({ regions: [] }); return () => { useLayout.setState({ regions: ALL_REGIONS }); }; }, []);
   useEffect(() => { setCrumb(PAGES.find((p) => p.id === here)?.label ?? ""); }, [here, setCrumb]);
@@ -39,9 +40,12 @@ export function ResearchApp() {
     registerPalette("research", [
       ...PAGES.map((p) => ({ id: `rs-${p.id}`, group: "Research", label: p.label, icon: p.icon, meta: p.ask, run: () => router.push(hrefOf(p.id)) })),
       ...(meta.data?.studies ?? []).map((s) => ({ id: `rs-study-${s.id}`, group: "Studies", label: s.question, icon: FlaskConical, meta: s.method, keywords: [s.method, s.words], run: () => router.push(hrefOf(s.page, `/${s.id}`)) })),
+      ...(open ? open.runs.slice(0, 200).map((r) => ({ id: `rs-run-${r.id}`, group: "Your results", label: r.title || r.name, icon: FlaskConical, meta: ago(r.created), keywords: [r.said, r.question], run: () => { openRun(open.id, r); router.push(hrefOf(r.page, `/${r.study}`)); } })) : []),
+      ...(open ? open.tables.map((t) => ({ id: `rs-table-${t.id}`, group: "Your data", label: t.name, icon: FolderKanban, meta: `${t.rows.toLocaleString("en-US")} rows`, run: () => { useOpen.getState().pick(open.id, t.id); router.push("/research/data"); } })) : []),
+      ...(open ? [{ id: "rs-note", group: "Research", label: "Note a thought in the diary", icon: Plus, meta: "", keywords: ["quick note"], run: () => { const text = window.prompt("Your note")?.trim(); if (text) void act.change(open.id, { state: { diary: [...((open.state.diary as object[] | undefined) ?? []), { at: Date.now() / 1000, text }] } }); } }] : []),
     ]);
     return () => registerPalette("research", []);
-  }, [registerPalette, router, meta.data]);
+  }, [registerPalette, router, meta.data, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const code = useSearchParams()?.get("join");
   const waiting = !mounted || (id && project.isLoading);

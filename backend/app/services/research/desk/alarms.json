@@ -240,9 +240,9 @@
   "note": "the gain after a year"
  },
  "signal_when": {
-  "rate": 0.09,
-  "draws": 962,
-  "note": "any of the splits"
+  "rate": 0.106,
+  "draws": 282,
+  "note": "any of nine splits, for signals that change slowly; 7% for fast ones"
  },
  "many_results": {
   "rate": 0.0575,
@@ -253,5 +253,30 @@
   "rate": 0.047,
   "draws": 300,
   "note": "20 studies that differ, with no effect on average"
+ },
+ "signal_model": {
+  "rate": 0.062,
+  "draws": 227,
+  "note": "differences between the groups, with a made-up signal"
+ },
+ "signal_two": {
+  "rate": 0.028,
+  "draws": 289,
+  "note": "what one adds beside the other"
+ },
+ "cause_amount": {
+  "rate": 0.053,
+  "draws": 797,
+  "note": "a treatment that goes on and off; 3.9% for amounts"
+ },
+ "ts_states": {
+  "rate": 0.0625,
+  "draws": 400,
+  "note": "any of five states, in a series with calm and wild spells"
+ },
+ "gaps": {
+  "rate": 0.042,
+  "draws": 120,
+  "note": "a third of one column missing, more often for some people than for others"
  }
 }

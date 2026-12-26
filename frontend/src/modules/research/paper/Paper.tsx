@@ -19,7 +19,7 @@ import { NODES, PaperDesk, partKey, type Desk } from "./nodes";
 
 type Setup = Record<string, string | number | boolean | null>;
 type Doc = { doc: JSONContent; setup: Setup; updated: number };
-type Side = "pages" | "results" | "setup" | "check";
+type Side = "pages" | "results" | "setup" | "check" | "letter";
 
 export function Paper({ project }: { project: Project }) {
   const paper = useQuery({ queryKey: ["research", "paper", project.id], queryFn: () => call<Doc>("GET", `/projects/${project.id}/paper`), staleTime: 0, refetchOnWindowFocus: false });
@@ -75,14 +75,14 @@ function Desk0({ project, start, reload }: { project: Project; start: Doc; reloa
       <div className="rs-desk">
         <header className="rs-bar rs-pad-x">{editor ? <Tools editor={editor} project={project} refs={refs.data} /> : null}<span className="rs-gap" />
           <span className="rs-faint rs-saved" role="status">{state === "saved" ? "Saved" : state === "saving" ? "Saving" : "Not saved"}</span>
-          <input ref={word} type="file" hidden accept=".docx" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const form = new FormData(); form.append("file", f); clearTimeout(wait.current); void push().then(() => call("POST", `/projects/${project.id}/paper/word`, form)).then(() => { dirty.current = false; toast.success("Opened. The paper as it was is among the earlier versions"); reload(); }, act.tell); } e.target.value = ""; }} />
+          <input ref={word} type="file" hidden accept=".docx" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const form = new FormData(); form.append("file", f); clearTimeout(wait.current); void push().then(() => call<{ said?: number }>("POST", `/projects/${project.id}/paper/word`, form)).then((r) => { dirty.current = false; toast.success(`Opened. The paper as it was is among the earlier versions${r.said ? `. ${r.said} comments are on Home` : ""}`); void act.fresh("project"); reload(); }, act.tell); } e.target.value = ""; }} />
           <Versions project={project} reload={reload} onWord={() => word.current?.click()} />
-          <Menu className="btn primary" width={200} label={<><Download size={14} />Save as</>}><MenuItem onClick={() => void file("pdf")}>PDF</MenuItem><MenuItem onClick={() => void file("docx")}>Word</MenuItem><MenuItem onClick={() => void file("tex")}>LaTeX, with its figures</MenuItem><hr /><MenuItem onClick={() => void file("pptx")}>Slides for the viva</MenuItem></Menu></header>
+          <Menu className="btn primary" width={200} label={<><Download size={14} />Save as</>}><MenuItem onClick={() => void file("pdf")}>PDF</MenuItem><MenuItem onClick={() => void file("docx")}>Word</MenuItem><MenuItem onClick={() => void file("tex")}>LaTeX, with its figures</MenuItem><hr /><MenuItem onClick={() => void file("pptx")}>Slides for the viva</MenuItem><MenuItem onClick={() => void file("poster")}>Poster, one A1 sheet</MenuItem></Menu></header>
         <div className="rs-desk-b">
           <div className="rs-scroll rs-paper"><EditorContent editor={editor} /></div>
           <aside className="rs-right wide">
-            <Tabs<Side> value={side} onChange={setSide} tabs={[{ id: "pages", label: "Pages" }, { id: "results", label: "Results" }, { id: "setup", label: "Layout" }, { id: "check", label: "Check" }]} />
-            <div className="rs-right-b">{side === "pages" ? <Pages project={project.id} at={saved} /> : side === "results" ? <Results project={project} editor={editor} reload={reload} before={push} /> : side === "setup" ? <Layout setup={setup} set={set} /> : <CheckIt project={project} at={saved} editor={editor} open={desk.openRun} />}</div>
+            <Tabs<Side> value={side} onChange={setSide} tabs={[{ id: "pages", label: "Pages" }, { id: "results", label: "Results" }, { id: "setup", label: "Layout" }, { id: "check", label: "Check" }, { id: "letter", label: "Corrections" }]} />
+            <div className="rs-right-b">{side === "pages" ? <Pages project={project.id} at={saved} /> : side === "results" ? <Results project={project} editor={editor} reload={reload} before={push} /> : side === "setup" ? <Layout setup={setup} set={set} /> : side === "letter" ? <Letter project={project} doc={doc} /> : <CheckIt project={project} at={saved} editor={editor} open={desk.openRun} />}</div>
           </aside>
         </div>
       </div>
@@ -169,6 +169,7 @@ function Layout({ setup, set }: { setup: Setup; set: (k: string, v: string | num
     <div className="rs-two-f">{pick("font", "Font", "Times New Roman", [["Times New Roman", "Times New Roman"], ["Arial", "Arial"], ["Computer Modern", "Computer Modern"]])}{pick("size", "Size", "12", [["10", "10"], ["11", "11"], ["12", "12"], ["13", "13"]])}
       {pick("spacing", "Lines", "1.5", [["1", "Single"], ["1.25", "1.25"], ["1.5", "1.5"], ["2", "Double"]])}{pick("left", "Left margin", "1.5", [["1", "1 inch"], ["1.25", "1.25 inch"], ["1.5", "1.5 inch"]])}
       {pick("paper", "Sheet", "a4", [["a4", "A4"], ["letter", "Letter"]])}{pick("under", "In brackets", "se", [["se", "Standard error"], ["t", "t-value"]])}</div>
+    <label className="field"><span>Words allowed<em className="rs-faint">optional</em></span><input className="input" inputMode="numeric" value={String(setup.most ?? "")} onChange={(e) => set("most", Number(e.target.value.replace(/\D/g, "")) || "")} /></label>
     <div className="rs-flag"><span>Stars for significance</span><button type="button" className="toggle" aria-label="Stars for significance" aria-pressed={setup.stars !== false} onClick={() => set("stars", setup.stars === false)} /></div>
   </div>;
 }
@@ -180,7 +181,41 @@ function CheckIt({ project: whole, at, editor, open }: { project: Project; at: n
   if (!got.data) return <Busy />;
   return <><p>{got.data.words.toLocaleString("en-US")} words, {got.data.exhibits.length} tables and charts.</p>{got.data.notes.length ? <ul className="rs-faults">{got.data.notes.map((n) => <li key={n} data-level={2}><p>{n}</p></li>)}</ul> : <p className="rs-faint">Nothing is wrong with the numbers, tables or citations.</p>}
     <section><h3>Written from what you did</h3><div className="rs-row"><button type="button" className="btn sm" onClick={() => put("method")}>Put in the method</button><button type="button" className="btn sm" onClick={() => put("limits")}>Put in the limits</button></div></section>
+    <Statements project={whole} editor={editor} />
     {viva.data?.length ? <section><h3>What you may be asked</h3><div className="rs-viva">{viva.data.map((v, i) => <details key={i}><summary>{v.q}</summary><p>{v.a}</p>{v.run ? <button type="button" className="link" onClick={() => open(v.run!)}>Open the result</button> : null}</details>)}</div></section> : null}</>;
+}
+
+const SAMPLE = [["who", "Who answered", "users of a payment app"], ["where", "Where", "Pune"], ["when", "When", "August 2026"], ["how", "How you reached them", "a form sent to three groups"], ["beyond", "Whom it does not speak for", "older users"]] as const;
+type SampleRow = Partial<Record<(typeof SAMPLE)[number][0], string>> & { random?: boolean };
+
+/** Paragraphs a college or a journal asks for, filled from what was done. */
+function Statements({ project: p, editor }: { project: Project; editor: Editor | null }) {
+  const act = useDo(), got = useQuery({ queryKey: ["research", "statements", p.id, p.updated, JSON.stringify([p.state.sample, p.state.ai])], queryFn: () => call<{ statements: { id: string; name: string; text: string }[] }>("GET", `/projects/${p.id}/statements`).then((r) => r.statements), placeholderData: (o) => o }), kept = (p.state.sample as SampleRow | undefined) ?? {}, [s, setS] = useState<SampleRow>(kept);
+  const put = (next: SampleRow) => { setS(next); void act.change(p.id, { state: { sample: next } }); };
+  return <section><h3>Statements</h3>
+    <details className="rs-sample"><summary>Who you asked</summary><div className="rs-form">{SAMPLE.map(([k, n, hint]) => <label key={k} className="field"><span>{n}</span><input className="input" value={s[k] ?? ""} placeholder={hint} onChange={(e) => setS({ ...s, [k]: e.target.value })} onBlur={() => put(s)} /></label>)}
+      <div className="rs-flag"><span>They were drawn by chance from a list</span><button type="button" className="toggle" aria-label="They were drawn by chance from a list" aria-pressed={Boolean(s.random)} onClick={() => put({ ...s, random: !s.random })} /></div></div></details>
+    <label className="field"><span>AI was used for</span><select className="input" value={String(p.state.ai ?? "")} onChange={(e) => void act.change(p.id, { state: { ai: e.target.value || null } })}><option value="">Choose, so that it can be said</option><option value="none">Nothing</option><option value="words">Wording</option><option value="code">Code</option></select></label>
+    <ul className="rs-state">{got.data?.map((x) => <li key={x.id}><div><b>{x.name}</b><p>{x.text}</p></div><button type="button" className="btn sm" onClick={() => editor?.chain().focus().insertContent([{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: x.name }] }, { type: "paragraph", content: [{ type: "text", text: x.text }] }]).run()}>Put in</button></li>)}</ul>
+    <p className="rs-faint">Read each before you put it in, and change what is not true of your work.</p></section>;
+}
+
+type Point = { id: string; who: string; text: string; answer?: string; run?: string; where?: string; done?: boolean };
+
+/** What the guide or a referee asked for, point by point, each with the answer and the result it rests on. */
+function Letter({ project: p, doc }: { project: Project; doc: JSONContent }) {
+  const act = useDo(), rows = (p.state.referee as Point[] | undefined) ?? [], [text, setText] = useState(""), [open, setOpen] = useState<string | null>(null), left = rows.filter((r) => !r.done).length;
+  const put = (id: string, change: Partial<Point> | null) => void act.change(p.id, { state: { referee: change ? rows.map((r) => (r.id === id ? { ...r, ...change } : r)) : rows.filter((r) => r.id !== id) } });
+  const heads = (doc.content ?? []).filter((n) => n.type === "heading").map((n) => n.content?.map((c) => c.text ?? "").join("") ?? "").filter(Boolean);
+  return <>
+    {rows.length ? <><div className="rs-row"><p>{left ? `${left} of ${rows.length} still to answer` : `All ${rows.length} answered`}</p><span className="rs-gap" /><button type="button" className="btn sm" onClick={() => void save(`/projects/${p.id}/referee.docx`)}><Download size={13} />Answers in Word</button></div>
+      <ul className="rs-points">{rows.map((r) => <li key={r.id} data-done={r.done || undefined}><button type="button" className="rs-res" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}><ChevronRight size={12} /><span><b>{r.text}</b><em>{[r.who, r.answer].filter(Boolean).join(". ")}</em></span></button>
+        {open === r.id ? <div className="rs-form"><label className="field"><span>Your answer</span><textarea className="input" rows={4} defaultValue={r.answer ?? ""} onBlur={(e) => { if (e.target.value !== (r.answer ?? "")) put(r.id, { answer: e.target.value }); }} /></label>
+          <label className="field"><span>Shown by</span><select className="input" value={r.run ?? ""} onChange={(e) => put(r.id, { run: e.target.value })}><option value="">No result</option>{p.runs.map((x) => <option key={x.id} value={x.id}>{x.title || x.name}</option>)}</select></label>
+          <label className="field"><span>Where in the paper</span><select className="input" value={r.where ?? ""} onChange={(e) => put(r.id, { where: e.target.value })}><option value="">Nowhere</option>{heads.map((h, i) => <option key={i} value={h}>{h}</option>)}</select></label>
+          <div className="rs-row"><button type="button" className="btn sm primary" onClick={() => { put(r.id, { done: !r.done }); setOpen(null); }}>{r.done ? "Open again" : "Done"}</button><button type="button" className="btn sm ghost" onClick={() => put(r.id, null)}>Take out</button></div></div> : null}</li>)}</ul></> : null}
+    <section><label className="field"><span>{rows.length ? "More comments" : "Paste their letter, or your guide's list"}</span><textarea className="input" rows={rows.length ? 3 : 9} value={text} onChange={(e) => setText(e.target.value)} /></label>
+      <button type="button" className="btn" disabled={text.trim().length < 10} onClick={() => void call("POST", `/projects/${p.id}/referee`, { text }).then(() => { setText(""); return act.fresh("project"); }, act.tell)}>Split into points</button></section></>;
 }
 
 function Versions({ project, reload, onWord }: { project: Project; reload: () => void; onWord: () => void }) {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowRight, Check, Copy, Download, MoreHorizontal, Trash2, X } from "@/kit/icons";
+import { ArrowDown, ArrowRight, ArrowUp, Check, Copy, Download, FileText, Lock, MoreHorizontal, Search, Trash2, X } from "@/kit/icons";
 import { DatePick } from "@/kit/DatePick";
 import { Dot, MenuItem, Tabs } from "@/workspace/ui";
 import { call, save, useDo, useOpen, type Project, type RunRow } from "../api";
@@ -17,11 +17,14 @@ import { Figure } from "../study/Figure";
 import { formKey, useForms } from "../study/forms";
 import { useGo } from "../study/StudyPage";
 
-type Tab = "results" | "steps" | "diary" | "comments" | "share";
+type Tab = "results" | "claims" | "steps" | "diary" | "comments" | "share";
+type Hit = { kind: string; name: string; said: string; go: string; run?: string; table?: string };
 
 /** Inside a project: what to do now, what has been found, what others said. */
 export function Home({ project: p }: { project: Project }) {
-  const act = useDo(), router = useRouter(), go = useGo(p), [tab, setTab] = useState<Tab>("results");
+  const act = useDo(), router = useRouter(), go = useGo(p), [tab, setTab] = useState<Tab>("results"), [q, setQ] = useState(""), pick = useOpen((s) => s.pick);
+  const found = useQuery({ queryKey: ["research", "search", p.id, q.trim(), p.updated], enabled: q.trim().length > 1, queryFn: () => call<{ found: Hit[] }>("GET", `/projects/${p.id}/search?q=${encodeURIComponent(q.trim())}`).then((r) => r.found), placeholderData: (o) => o });
+  const visit = (h: Hit) => { const r = h.run ? p.runs.find((x) => x.id === h.run) : undefined; if (r) openRun(p.id, r); if (h.table) pick(p.id, h.table); if (h.go) router.push(`/research/${h.go}`); else { setTab(h.kind === "Comment" ? "comments" : h.kind === "Claim" ? "claims" : "diary"); setQ(""); } };
   const next = () => {
     const n = p.next;
     if (n.go === "again") void act.allAgain(p.id).then((r) => r && toast.success(`${r.runs.length} results are up to date${r.failed.length ? `, ${r.failed.length} could not be run` : ""}`));
@@ -34,13 +37,16 @@ export function Home({ project: p }: { project: Project }) {
   return (
     <div className="rs-scroll"><div className="rs-page">
       <header className="rs-head"><EditText className="rs-title" label="Name of the project" value={p.name} onSave={(name) => name && void act.change(p.id, { name })} />
+        <label className="search-in rs-find"><Search size={13} /><input value={q} placeholder="Find anything in this project" aria-label="Find anything in this project" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }} /></label>
         <Menu className="btn icon ghost" title="More" width={240} label={<MoreHorizontal size={16} />}>
-          <MenuItem icon={<Download size={14} />} onClick={() => void save(`/projects/${p.id}/zip`)}>Everything as plain files</MenuItem><hr />
+          <MenuItem icon={<Download size={14} />} onClick={() => void save(`/projects/${p.id}/zip`)}>Everything as plain files</MenuItem>
+          <MenuItem icon={<Lock size={14} />} onClick={() => void save(`/projects/${p.id}/zip?fixed=true`).then(() => act.fresh("project"))}>A fixed copy, dated and with fingerprints</MenuItem><hr />
           <MenuItem danger icon={<Trash2 size={14} />} onClick={() => { if (window.confirm(`Delete ${p.name}, with its data, results and paper? This cannot be undone.`)) void act.remove(p.id); }}>Delete the project</MenuItem></Menu></header>
       {typeof p.state.task === "string" && p.state.task ? <p className="rs-task">{p.state.task}</p> : null}
+      {q.trim().length > 1 ? <ul className="rs-runs rs-hits">{found.data?.map((h, i) => <li key={i}><button type="button" onClick={() => visit(h)}><div><b>{h.name}</b><p>{h.said}</p></div><em>{h.kind}</em></button></li>)}{found.data && !found.data.length ? <Nothing said={`Nothing in this project holds ${q.trim()}.`} /> : null}</ul> : <>
       <button type="button" className="rs-next" onClick={next}><div><b>{p.next.said}</b><span>{p.next.why}</span></div><ArrowRight size={18} /></button>
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "results", label: "Results" }, { id: "steps", label: "Steps" }, { id: "diary", label: "Diary" }, { id: "comments", label: talk ? `Comments, ${talk} open` : "Comments" }, { id: "share", label: "Share" }]} />
-      {tab === "results" ? <Results project={p} /> : tab === "steps" ? <Steps project={p} /> : tab === "diary" ? <Diary project={p} /> : tab === "comments" ? <Comments project={p} /> : <Share project={p} />}
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "results", label: "Results" }, { id: "claims", label: "Claims" }, { id: "steps", label: "Steps" }, { id: "diary", label: "Diary" }, { id: "comments", label: talk ? `Comments, ${talk} open` : "Comments" }, { id: "share", label: "Share" }]} />
+      {tab === "results" ? <Results project={p} /> : tab === "claims" ? <Claims project={p} /> : tab === "steps" ? <Steps project={p} /> : tab === "diary" ? <Diary project={p} /> : tab === "comments" ? <Comments project={p} /> : <Share project={p} />}</>}
     </div></div>
   );
 }
@@ -83,9 +89,51 @@ function Diary({ project: p }: { project: Project }) {
   </>;
 }
 
+type Claim = { id: string; text: string; runs: string[]; refs: string[] };
+
+/** What the work claims, in order, each with the results and papers that carry it. It becomes the draft. */
+function Claims({ project: p }: { project: Project }) {
+  const act = useDo(), rows = (p.state.claims as Claim[] | undefined) ?? [], [text, setText] = useState(""), refs = useQuery({ queryKey: ["research", "refs", p.id], queryFn: () => call<{ refs: { key: string; short: string }[] }>("GET", `/projects/${p.id}/refs`).then((r) => new Map(r.refs.map((x) => [x.key, x.short]))), staleTime: 60_000 });
+  const put = (claims: Claim[]) => void act.change(p.id, { state: { claims } }), change = (id: string, next: Partial<Claim>) => put(rows.map((c) => (c.id === id ? { ...c, ...next } : c))), move = (i: number, by: number) => { const n = [...rows], [x] = n.splice(i, 1); n.splice(i + by, 0, x!); put(n); };
+  const draft = async () => {
+    try {
+      const paper = await call<{ doc: { content: unknown[] }; setup: object; updated: number }>("GET", `/projects/${p.id}/paper`), word = (t: string) => ({ type: "text", text: t });
+      const nodes = rows.flatMap((c) => [{ type: "heading", attrs: { level: 2 }, content: [word(c.text)] }, ...c.runs.flatMap((id) => { const r = p.runs.find((x) => x.id === id); return r ? [{ type: "paragraph", content: [word(`${r.said} `), ...(r.tables[0] ? [word("See "), { type: "ref", attrs: { run: r.id, part: `table:${r.tables[0].id}` } }, word(".")] : [])] }, ...(r.tables[0] ? [{ type: "exhibit", attrs: { run: r.id, part: `table:${r.tables[0].id}`, caption: "" } }] : [])] : []; }), ...(c.refs.length ? [{ type: "paragraph", content: [word("This agrees or disagrees with "), { type: "cite", attrs: { ids: c.refs, page: "" } }, word(".")] }] : [])]);
+      await call("PUT", `/projects/${p.id}/paper`, { doc: { type: "doc", content: [...paper.doc.content, ...nodes] }, setup: paper.setup, seen: paper.updated });
+      void act.fresh("project", "paper"); toast.success(`${rows.length} claims are at the end of the paper`);
+    } catch (e) { act.tell(e); }
+  };
+  return <>
+    <form className="rs-say" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { put([...rows, { id: crypto.randomUUID().slice(0, 8), text: text.trim(), runs: [], refs: [] }]); setText(""); } }}><input className="input" value={text} placeholder="One sentence your work will stand behind" aria-label="One sentence your work will stand behind" onChange={(e) => setText(e.target.value)} /><button className="btn" disabled={!text.trim()}>Add</button></form>
+    {rows.length ? <ol className="rs-claims">{rows.map((c, i) => <li key={c.id}>
+      <EditText multiline label="Claim" value={c.text} onSave={(t) => t && change(c.id, { text: t })} />
+      <div className="rs-carry">{c.runs.map((id) => { const r = p.runs.find((x) => x.id === id); return <span key={id} className="rs-token"><Link href={r ? hrefOf(r.page, `/${r.study}`) : "#"} onClick={() => r && openRun(p.id, r)}>{r ? r.title || r.name : "A result that was deleted"}</Link><button type="button" aria-label="Take out this result" onClick={() => change(c.id, { runs: c.runs.filter((x) => x !== id) })}><X size={11} /></button></span>; })}
+        {c.refs.map((k) => <span key={k} className="rs-token"><span>{refs.data?.get(k) ?? k}</span><button type="button" aria-label="Take out this paper" onClick={() => change(c.id, { refs: c.refs.filter((x) => x !== k) })}><X size={11} /></button></span>)}
+        {!c.runs.length && !c.refs.length ? <span className="rs-bare"><Dot tone="warn" /> Nothing carries it yet</span> : null}
+        <Menu className="btn sm ghost" width={320} label="Carried by">{p.runs.filter((r) => !c.runs.includes(r.id)).slice(0, 30).map((r) => <MenuItem key={r.id} hint="Result" onClick={() => change(c.id, { runs: [...c.runs, r.id] })}>{r.title || r.name}</MenuItem>)}{[...(refs.data ?? [])].filter(([k]) => !c.refs.includes(k)).slice(0, 40).map(([k, v]) => <MenuItem key={k} hint="Paper" onClick={() => change(c.id, { refs: [...c.refs, k] })}>{v}</MenuItem>)}</Menu>
+      </div>
+      <div className="rs-claim-do"><button type="button" className="btn icon sm ghost" aria-label="Earlier" disabled={!i} onClick={() => move(i, -1)}><ArrowUp size={13} /></button><button type="button" className="btn icon sm ghost" aria-label="Later" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} /></button><button type="button" className="btn icon sm ghost" aria-label="Take out" onClick={() => put(rows.filter((x) => x.id !== c.id))}><X size={13} /></button></div></li>)}</ol> : <Nothing said="Write what you want to be able to say at the end. Each claim then needs a result or a paper behind it." />}
+    {rows.length ? <button type="button" className="btn" onClick={() => void draft()}><FileText size={14} />Put them into the paper</button> : null}
+  </>;
+}
+
+type Held = { at: number; agreed: string };
+
+/** What to bring to the next meeting with a guide, and what was agreed at the last ones. */
+function Meeting({ project: p }: { project: Project }) {
+  const act = useDo(), held = (p.state.meetings as Held[] | undefined) ?? [], last = held.at(-1), since = last?.at ?? 0, [text, setText] = useState(""), day = (t: number) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  const fresh = p.runs.filter((r) => r.created > since), main = [...fresh.filter((r) => r.mark === "main"), ...fresh.filter((r) => r.mark !== "main" && r.mark !== "mistake")].slice(0, 3), open = p.comments.filter((c) => !c.done).length;
+  return <details className="rs-meet"><summary>For the next meeting</summary>
+    {last ? <section><h2>Agreed on {day(last.at)}</h2><p>{last.agreed}</p></section> : null}
+    <section><h2>{last ? "Since then" : "So far"}</h2>{main.length ? <ul>{main.map((r) => <li key={r.id}><Link href={hrefOf(r.page, `/${r.study}`)} onClick={() => openRun(p.id, r)}>{r.said}</Link></li>)}</ul> : <p>No new result.</p>}<p className="rs-faint">{fresh.length} results, {p.words.toLocaleString("en-US")} words in the paper, {open} open {open === 1 ? "comment" : "comments"}.</p></section>
+    <form className="rs-say" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void act.change(p.id, { state: { meetings: [...held, { at: Date.now() / 1000, agreed: text.trim() }] } }).then(() => setText("")); }}><input className="input" value={text} placeholder="What was agreed today" aria-label="What was agreed today" onChange={(e) => setText(e.target.value)} /><button className="btn" disabled={!text.trim()}>Keep it</button></form>
+    {held.length > 1 ? <section><h2>Earlier</h2><ul>{held.slice(0, -1).reverse().map((h) => <li key={h.at}>{day(h.at)}. {h.agreed}</li>)}</ul></section> : null}</details>;
+}
+
 function Comments({ project: p }: { project: Project }) {
   const act = useDo(), [text, setText] = useState("");
   return <>
+    <Meeting project={p} />
     <form className="rs-say" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void act.comment(p.id, text.trim()).then(() => setText("")); }}><input className="input" value={text} placeholder="Write a comment" aria-label="Write a comment" onChange={(e) => setText(e.target.value)} /><button className="btn" disabled={!text.trim()}>Send</button></form>
     <ul className="rs-talk">{[...p.comments].reverse().map((c) => <li key={c.id} data-done={c.done || undefined}><div><b>{c.who}</b><time>{ago(c.at)}</time>{c.place ? <span>{p.runs.find((r) => r.id === c.place)?.name ?? c.place}</span> : null}<p>{c.text}</p></div><button type="button" className="btn sm ghost" onClick={() => void act.settle(c.id, !c.done)}>{c.done ? "Open again" : <><Check size={13} />Done</>}</button></li>)}</ul>
     {p.comments.length ? null : <Nothing said="No comments yet. They come here from the people you share with." />}

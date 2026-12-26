@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { Lock } from "@/kit/icons";
-import { call, useDo, type Answer, type Project, type Run, type Study, type Table } from "../api";
+import { call, save, useDo, type Answer, type Project, type Run, type Study, type Table } from "../api";
 import { show } from "../format";
 import { Busy } from "../parts";
 import { AnswerView } from "./AnswerView";
@@ -48,7 +48,8 @@ export function PlanView({ study, project, table, run }: { study: Study; project
       {sees.data && study.needs_data ? <section><h3>What {sees.data.rows.toLocaleString("en-US")} rows can show</h3><p>Two equal groups must differ by {show(sees.data.difference, "d2")} standard deviations, or two numbers be linked by {show(sees.data.link, "d2")}, to be found four times in five. Smaller effects would mostly be missed.</p></section> : null}
       {typeof fact?.value === "number" && small > 0 ? <section><h3>Against what would matter</h3><p>{fact.label} is {show(fact.value, fact.as)}. You said {plan.smallest} would matter, so it {Math.abs(fact.value) >= small ? "is large enough to matter" : "is too small to matter, even if it is real"}.</p></section> : null}
       <section>{plan.signed ? <><h3><Lock size={13} /> Signed on {new Date(plan.signed.at * 1000).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}</h3><p>{plan.signed.looks ? `This was after ${plan.signed.looks} ${plan.signed.looks === 1 ? "look" : "looks"} at the result, so it is not a plan made beforehand.` : "This was before any result was seen."}</p>{moved ? <><p>It has been changed since. As signed:</p><pre className="rs-code">{plan.signed.text}</pre></> : null}</>
-        : <><button type="button" className="btn" disabled={!plan.claim} onClick={() => put({ ...plan, ...draft, signed: { at: Date.now() / 1000, text: text({ ...plan, ...draft }), looks } })}><Lock size={13} />Sign the plan</button><p className="rs-faint">It can be changed later, and what was signed stays beside it.</p></>}</section>
+        : <><button type="button" className="btn" disabled={!plan.claim} onClick={() => put({ ...plan, ...draft, signed: { at: Date.now() / 1000, text: text({ ...plan, ...draft }), looks } })}><Lock size={13} />Sign the plan</button><p className="rs-faint">It can be changed later, and what was signed stays beside it.</p></>}
+        {plan.claim && run ? <div className="rs-row"><button type="button" className="btn sm" onClick={() => void save(`/projects/${project.id}/plan.docx?study=${study.id}&style=osf`)}>In the layout of OSF</button><button type="button" className="btn sm" onClick={() => void save(`/projects/${project.id}/plan.docx?study=${study.id}&style=aea`)}>In the layout of the AEA registry</button></div> : null}</section>
     </div>
   );
 }

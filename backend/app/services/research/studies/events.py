@@ -177,6 +177,10 @@ def event_average(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.table("windows", "Average move beyond normal", [("days", "Days", "text"), ("mean", "Average (%)", "d2"), ("lo", "Low", "d2"), ("hi", "High", "d2"), ("median", "Middle (%)", "d2"), ("up", "Rises", "pct"), ("t", "t", "d2"), ("p", "p", "p")], rows, f"{n} events on {d} dates. The range is for the plain average. t and p weigh each event by its own usual swing and allow for shared days, so the two can differ a little.")
     a.table("days", "Day by day", [("day", "Day", "n"), ("ar", "Average that day (%)", "d2"), ("total", "Total so far (%)", "d2"), ("lo", "Low", "d2"), ("hi", "High", "d2")], [{"day": q["x"], "ar": m.ar[:, i].mean() * 100, "total": q["y"], "lo": q["lo"], "hi": q["hi"]} for i, q in enumerate(_path(m)["points"])])
     _single(a, m, lo, hi)
+    order = np.argsort(-m.car(lo, hi))
+    order = order[np.unique(np.linspace(0, n - 1, min(n, 200)).astype(int))]  # all of them, or 200 spread evenly from the best to the worst
+    paths = np.round(np.cumsum(m.ar, axis=1) * 100, 2)
+    a.more["each"] = [{"ticker": m.ev["ticker"][i], "date": _day(m.ev["date"][i]), "move": round(float(m.car(lo, hi)[i]) * 100, 2), "points": [[int(k), float(v)] for k, v in zip(range(m.lo, m.hi + 1), paths[i], strict=True)]} for i in order]
     _dropped(a, m)
     a.chart("path", "Average total move beyond normal", "path", series=[_path(m)], xlabel="Trading days from the date", ylabel="%", event={"x": 0, "label": "The date"}, ribbon=True)
     a.chart("spread", "Every event", "hist", values=(m.car(lo, hi) * 100).round(3).tolist(), xlabel="Move beyond normal (%)", normal=False, mark=r["mean"] * 100)
@@ -714,6 +718,11 @@ def event_find(f: Frame, s: dict[str, Any], a: Answer) -> None:
         rows = [{"days": f"{x} to {y}" if x != y else str(x), "mean": k["mean"] * 100, "lo": k["lo"] * 100, "hi": k["hi"] * 100, "p": k["p"] if y != 0 or kind not in ("up", "down") else None} for x, y in ((-10, -1), (0, 0), (1, 10)) for k in [lead(m, x, y)]]
         a.table("after", "What prices did around them", [("days", "Days", "text"), ("mean", "Average (%)", "d2"), ("lo", "Low", "d2"), ("hi", "High", "d2"), ("p", "p", "p")], rows, "Day 0 has no test: these days were picked because of their move." if kind in ("up", "down") else "")
         a.chart("path", "Average total move", "path", series=[_path(m)], xlabel="Trading days from the date", ylabel="%", event={"x": 0, "label": "The date"}, ribbon=True)
+        if kind not in ("up", "down"):  # a figure can matter without a direction: is the day itself wilder than others?
+            log = lambda v: np.log(np.maximum(np.abs(v), 1e-5))  # noqa: E731
+            q = by_date(log(m.ar[:, m.part(0, 0)][:, 0]) - np.nanmean(log(m.resid), axis=1), m.ev["p"].to_numpy())
+            a.table("wild", "How large the move of the day is, whichever way", [("what", "", "text"), ("v", "Value", "d2"), ("lo", "Low", "d2"), ("hi", "High", "d2"), ("p", "p", "p")], [{"what": "Times a usual day's move", "v": np.exp(q["mean"]), "lo": np.exp(q["lo"]), "hi": np.exp(q["hi"]), "p": q["p"]}], "1.00 is a usual day. Dates count once, however many firms are looked at." + (" What had been expected is not in the files on this computer, so the surprise in each figure is not known." if kind != "earnings" else ""))
+            a.fact("wild", "Size of the day's move, times a usual day", float(np.exp(q["mean"])))
         a.fact("after", "Ten days after, %", r["mean"] * 100)
         a.fact("p", "p of the ten days after", r["p"], "p")
     except Cannot as e:

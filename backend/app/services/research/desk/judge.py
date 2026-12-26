@@ -20,6 +20,8 @@ LIMIT = 6.0  # seconds all other versions may take together
 
 # The number each study is judged by, and the column that is shuffled to see what luck gives.
 MAIN = {"regression": ("b", "y"), "two_groups": ("diff", "by"), "two_groups_ranks": ("r", "by"), "before_after": ("diff", None), "more_groups": ("eta", "by"), "more_groups_ranks": ("h", "by"), "two_answers": ("v", "col"), "together": ("r", "cols"), "yes_no": ("b", "y"), "panel": ("b", "y"), "each_date": ("b", "y"), "through": ("indirect", "y"), "depends": ("interaction", "y"), "reliability": ("alpha", None), "quantiles": ("median", "y"), "until": ("hr", None), "many_controls": ("b", "y"), "past_matters": ("b", None)}
+# The numbers looked for first when one stands for a whole answer.
+FIRST = ("b", "t", "diff", "indirect", "att", "jump", "m", "alpha", "w", "u", "h", "f", "chi2", "r", "highest", "mean", "top_share", "gap")
 OTHER = {"two_groups": "two_groups_ranks", "more_groups": "more_groups_ranks", "before_after": "before_after_ranks"}
 
 

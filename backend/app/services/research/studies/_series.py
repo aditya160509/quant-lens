@@ -125,6 +125,23 @@ def _give(z: Series, s: dict[str, Any], cols: list[str]) -> None:
     hand("data", lambda: pd.DataFrame(dates | {k: z.d.iloc[:, i].to_numpy() for i, pair_ in enumerate(zip(z.d.columns, cols, strict=True)) for k in pair_}))
 
 
+def economy(when: pd.DatetimeIndex) -> list[tuple[str, str, str, np.ndarray]]:
+    """States of the economy on some dates, from figures that were out by then: what is asked, the two answers, and 1, 0 or missing. The figures are today's versions, and a recession is only dated about a year later."""
+    path = FILES / "macro.parquet"
+    if not path.exists():
+        raise Cannot("Rates and other figures are not on this computer, so the states of the economy are not known")
+    m = pd.read_parquet(path).set_index("date")
+    end = lambda c: m[c].dropna().resample("ME").last()  # noqa: E731
+    above = lambda v: (v > v.expanding(24).median()).astype(float).where(v.expanding(24).median().notna())  # noqa: E731
+    bill, price = end("dgs3mo"), end("cpiaucsl").pct_change(12).shift(1)  # prices are published a month later
+    got = [
+        ("Interest rates over the past year", "Rising", "Falling", (bill > bill.shift(12)).astype(float).where(bill.shift(12).notna())), ("Inflation", "Above 3%", "3% or less", (price > 0.03).astype(float).where(price.notna())),
+        ("The economy", "In recession", "Growing", end("usrec")), ("Fear (VIX)", "Above its middle so far", "Below it", above(end("vixcls"))), ("Weak less safe borrowers' rate", "Above its middle so far", "Below it", above(end("baa10y"))),
+    ]
+    at = lambda v: pd.Series(v.dropna().to_numpy(), v.dropna().index).reindex(when, method="ffill", tolerance=pd.Timedelta(days=70)).to_numpy(float)  # noqa: E731
+    return [(k, yes, no, at(v)) for k, yes, no, v in got]
+
+
 def one(f: Frame, s: dict[str, Any], least: int = 40) -> tuple[Series, str, np.ndarray]:
     """One series: with its dates, its name and its values, without missing ones."""
     z = mine(f, [s["y"]], s["date"]) if s["source"] == "mine" else ours([s["name"]], s["every"], s["take"])

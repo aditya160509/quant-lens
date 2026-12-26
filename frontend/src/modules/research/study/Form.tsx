@@ -45,7 +45,7 @@ function Field({ input: i, table, value, options, set }: { input: Input; table?:
       case "names": return <NamesInput value={(value as string[] | null) ?? []} onChange={set} label={i.label} />;
       default: return i.key === "model" && table ? <Ideas table={table} value={(value as string) ?? ""} onChange={set} /> : i.key === "arrows" ? <Drawing table={table} value={(value as string) ?? ""} onChange={set} /> : typeof options.arrows === "string" && (i.key === "x" || i.key === "y") ? <select className="input" aria-label={i.label} value={(value as string) ?? ""} onChange={(e) => set(e.target.value)}><option value="">Choose from your drawing</option>{[...new Set(readArrows(options.arrows).flat())].map((n) => <option key={n}>{n}</option>)}</select>
         : i.key === "paths" ? <Arrows model={(options.model as string) ?? ""} value={(value as string) ?? ""} onChange={set} />
-        : <LineInput value={(value as string) ?? ""} onChange={set} label={i.label} placeholder={i.help} code={i.key === "line"} />;
+        : <LineInput value={(value as string) ?? ""} onChange={set} label={i.label} placeholder={i.help} rows={i.key === "questions" ? 8 : i.key === "line" ? 2 : 1} />;
     }
   };
   return <div className="field"><span>{i.label}{i.optional ? <em className="rs-faint">optional</em> : null}</span>{body()}{i.help && i.kind !== "text" ? <span className="hint">{i.help}</span> : null}</div>;
@@ -78,9 +78,9 @@ function NumberInput({ value, onChange, input: i }: { value: number | null; onCh
   return <input className="input" inputMode="decimal" aria-label={i.label} value={text ?? (value ?? "")} placeholder={i.optional ? "Not set" : ""} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const s = i.step ?? 1; onChange(Math.min(i.hi ?? Infinity, Math.max(i.lo ?? -Infinity, Number(text ?? value ?? 0) + (e.key === "ArrowUp" ? s : -s)))); setText(null); } }} />;
 }
 
-function LineInput({ value, onChange, label, placeholder, code }: { value: string; onChange: (v: string) => void; label: string; placeholder?: string; code?: boolean }) {
+function LineInput({ value, onChange, label, placeholder, rows }: { value: string; onChange: (v: string) => void; label: string; placeholder?: string; rows: number }) {
   const [text, setText] = useState<string | null>(null), done = () => { if (text !== null) onChange(text); setText(null); };
-  return <textarea className="input" rows={code ? 2 : 3} aria-label={label} placeholder={placeholder} value={text ?? value} spellCheck={false} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter" && (code || e.metaKey || e.ctrlKey)) { e.preventDefault(); done(); } }} />;
+  return <textarea className="input" rows={rows} aria-label={label} placeholder={placeholder} value={text ?? value} spellCheck={false} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter" && (rows < 3 || e.metaKey || e.ctrlKey)) { e.preventDefault(); done(); } }} />;
 }
 
 export function NamesInput({ value, onChange, label }: { value: string[]; onChange: (v: string[]) => void; label: string }) {

@@ -17,8 +17,10 @@ from statsmodels.tsa.exponential_smoothing.ets import ETSModel
 from statsmodels.tsa.stattools import acf, adfuller, kpss
 from threadpoolctl import threadpool_limits
 
-from ._series import MINE, ONE, PAIR, best_cuts, clark_west, draw, fit_memory, hac, long_run, mine, one, pair, replay, shake, steps, sup_break, t_p, unseen, usual_lags
-from .base import NUMERIC, Answer, Cannot, Frame, In, num, p_text, study
+from app.services.shared.french import factor_returns
+
+from ._series import MINE, ONE, PAIR, best_cuts, clark_west, draw, economy, fit_memory, hac, long_run, mine, one, pair, replay, shake, steps, sup_break, t_p, unseen, usual_lags
+from .base import NUMERIC, Answer, Cannot, Frame, In, hand, num, p_text, study
 from .causal import fig, more
 
 NW = "Newey, W. K., & West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. Econometrica, 55(3), 703-708."
@@ -106,6 +108,7 @@ def ts_kind(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.sources = ["Dickey, D. A., & Fuller, W. A. (1979). Distribution of the estimators for autoregressive time series with a unit root. Journal of the American Statistical Association, 74(366), 427-431.", "Kwiatkowski, D., Phillips, P. C. B., Schmidt, P., & Shin, Y. (1992). Testing the null hypothesis of stationarity against the alternative of a unit root. Journal of Econometrics, 54(1-3), 159-178.", "Elliott, G., Rothenberg, T. J., & Stock, J. H. (1996). Efficient tests for an autoregressive unit root. Econometrica, 64(4), 813-836.", "Phillips, P. C. B., & Perron, P. (1988). Testing for a unit root in time series regression. Biometrika, 75(2), 335-346."]
 
 
+RETURN = In("worth", "Y is a return in percent, over cash", "flag", False, when=MINE, help="Then what the forecast is worth to an investor is worked out too")
 FIRST = In("first", "Learn from this share before the first forecast", "number", 0.4, lo=0.2, hi=0.8, step=0.05, more=True)
 
 
@@ -117,7 +120,35 @@ def _slow(a: Answer, x: np.ndarray, u: np.ndarray, name: str) -> None:
     a.check("X is not a slow predictor tied to Y", not trap, f"{name} keeps {b[1]:.0%} of its level from one row to the next, and its surprises go with those of Y at {num(link)}.", "" if not trap else "Then the slope is bent and p is too small. Use the tests made for slow predictors.", "" if not trap else "ts_slow")
 
 
-@study("ts_predict", "timeseries", "Prediction", "Does X predict Y one step ahead?", "Predictive regression, in and out of sample", (*PAIR, FIRST), needs_data=False, mistakes=("Using X from the same date as Y. That is a link, not a forecast.", "Reporting only the fit on all the data. Most predictors of the market fail on unseen years.", "Using figures before they were published."), words="return predictability out-of-sample R2 Goyal Welch Campbell Thompson equity premium forecast")
+def _cash(z: Any) -> np.ndarray:
+    """The return on cash over the same months, in percent. The last known one stands in for months not published yet."""
+    rf = np.log1p(factor_returns()["RF"].dropna())
+    return (np.expm1(rf.resample("ME").sum()) * 100).reindex(z.d.index).ffill().bfill().to_numpy()
+
+
+CARE, FEE, MOST = 3, 0.1, 1.5  # how much the investor minds swings, cost of each trade in percent, the largest share held
+
+
+def _worth(a: Answer, z: Any, y: np.ndarray, cash: np.ndarray, big: np.ndarray, small: np.ndarray, start: int) -> None:
+    """What the forecasts are worth to somebody who puts between nothing and one and a half times their money in Y, less when it swings more (Campbell and Thompson 2008)."""
+    late = (y - cash)[start:]
+    wild = pd.Series(y).rolling(60, min_periods=20).var().to_numpy()[start - 1 : -1] / 100  # known before each date
+    held, rows, paths = {}, [], {}
+    for name, f in (("With the forecast", big - cash[start:]), ("With the plain average", small - cash[start:]), ("Always all in", None)):
+        w = np.ones(len(late)) if f is None else np.clip(f / (CARE * wild), 0, MOST)
+        r = w * late - FEE * np.abs(np.diff(w, prepend=w[0]))
+        worth = r - CARE / 2 * (r - r.mean()) ** 2 / 100
+        held[name], paths[name] = worth, np.cumsum(r)
+        rows.append({"what": name, "mean": r.mean() * z.year, "sd": r.std(ddof=1) * z.year**0.5, "sharpe": r.mean() / r.std(ddof=1) * z.year**0.5 if r.std() > 0 else None, "worth": worth.mean() * z.year, "held": float(w.mean())})
+    b, v, _ = hac(held["With the forecast"] - held["With the plain average"], np.empty((len(late), 0)), usual_lags(len(late)))
+    gain, p = float(b[0] * z.year), t_p(b[0] / v[0, 0] ** 0.5, len(late) - 1) if v[0, 0] > 0 else 1.0
+    a.table("worth", "What it is worth to an investor", [("what", "", "text"), ("mean", "Return a year over cash (%)", "d2"), ("sd", "Swing a year (%)", "d2"), ("sharpe", "Sharpe", "d2"), ("worth", "Worth a year (%)", "d2"), ("held", "Held on average", "pct")], rows, f"On the {len(late)} unseen dates. \"Worth\" is the sure return that would please the investor as much. The share held lies between 0 and {MOST:.0%}, and each trade costs {FEE}% of what is moved. The forecast is worth {num(gain)}% a year against the plain average ({p_text(p)}).")
+    draw(a, "worth", "Return over cash, added up", z, paths, "%", start)
+    a.check("It is worth something after costs", gain > 0 and p < 0.05, f"{num(gain)}% a year against the plain average ({p_text(p)}).", "" if gain > 0 and p < 0.05 else "A small R2 can be worth money, but here it is not shown to be.")
+    a.fact("worth", "Worth a year against the plain average, %", gain)
+
+
+@study("ts_predict", "timeseries", "Prediction", "Does X predict Y one step ahead?", "Predictive regression, in and out of sample", (*PAIR, RETURN, FIRST), needs_data=False, mistakes=("Using X from the same date as Y. That is a link, not a forecast.", "Reporting only the fit on all the data. Most predictors of the market fail on unseen years.", "Using figures before they were published."), words="return predictability out-of-sample R2 Goyal Welch Campbell Thompson equity premium forecast")
 def ts_predict(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Relates Y to the value of X one row earlier, first on all the data, then the way a person would have had to do it: each forecast uses only the past, and has to beat the plain average of the past."""
     z, ny, nx, y0, x0 = pair(f, s)
@@ -150,6 +181,8 @@ def ts_predict(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.table("answer", f"Does {nx} predict {ny}?", [("where", "", "text"), ("v", "Value", "d3"), ("p", "p", "p")], [{"where": "Slope, all the data", "v": b[1], "p": p}, {"where": "One usual step of X gives", "v": step, "p": p}, {"where": "R2, all the data (%)", "v": r2 * 100, "p": None}, {"where": "R2, unseen dates against the plain average (%)", "v": out * 100, "p": cw}, {"where": "Slope, first half", "v": hac(y[: n // 2], x[: n // 2], L)[0][1], "p": None}, {"where": "Slope, second half", "v": hac(y[n // 2 :], x[n // 2 :], L)[0][1], "p": None}], f"Newey-West errors with {L} lags. The p for unseen dates is Clark and West's, one-sided.")
     draw(a, "score", "Running score against the plain average", z, {"Gain so far": score}, "Up is better than the average", first + 1)
     draw(a, "forecast", "Forecasts, each from the past only", z, {f"With {nx}": big, "Plain average": small}, ny, first + 1)
+    if s["source"] == "ours" or s["worth"]:
+        _worth(a, z, y0, np.zeros(len(y0)) if s["source"] == "mine" else _cash(z), big, small, first + 1)
     a.check("It beats the plain average on unseen dates", out > 0 and cw < 0.05, f"R2 on unseen dates is {num(out * 100)}%, {p_text(cw)}.", "" if out > 0 and cw < 0.05 else "Do not call it a predictor. Say that it fits the past only, or not even that.")
     third = np.array_split(gain, 3)
     steady = all(q.sum() > 0 for q in third) or out <= 0
@@ -279,6 +312,93 @@ y, x, nxt = y[1:], x[:-1], x[1:]; n = len(y)
 r = np.polyfit(x, nxt, 1)[0]; r += (1 + 3 * r) / n + 3 * (1 + 3 * r) / n**2
 print(sm.OLS(y, sm.add_constant(np.column_stack([x, nxt - r * x]))).fit().params[1])  # corrected slope"""
     a.sources = [STAMBAUGH, "Amihud, Y., & Hurvich, C. M. (2004). Predictive regressions: A reduced-bias estimation method. Journal of Financial and Quantitative Analysis, 39(4), 813-841.", "Kostakis, A., Magdalinos, T., & Stamatogiannis, M. P. (2015). Robust econometric inference for stock return predictability. Review of Financial Studies, 28(5), 1506-1553."]
+
+
+def _gaps(u: np.ndarray, d: np.ndarray, x: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
+    """With the calendar of states moved by 0, 1, 2, ... rows: the average (or slope) in one state less the other, and the log of how much wilder it is. All moves at once, by Fourier transform."""
+    turn = np.conj(np.fft.rfft(d))
+    n, m = d.sum(), len(d)
+
+    def both(v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """The average of v in each state."""
+        a = np.fft.irfft(np.fft.rfft(v) * turn, m)
+        return a / n, (v.sum() - a) / (m - n)
+
+    (ma, mb), (qa, qb) = both(u), both(u**2)
+    wild = 0.5 * np.log(np.maximum(qa - ma**2, 1e-300) / np.maximum(qb - mb**2, 1e-300))
+    if x is None:
+        return ma - mb, wild
+    x = x - x.mean()
+    (xa, xb), (sa, sb), (ca, cb) = both(x), both(x**2), both(u * x)
+    return (ca - ma * xa) / (sa - xa**2) - (cb - mb * xb) / (sb - xb**2), wild
+
+
+@study("ts_states", "timeseries", "One series", "Is it different in good and bad times?", "Means and slopes by state of the economy", (*ONE, In("x", "Or its link with", takes=NUMERIC, optional=True, when=MINE, help="Empty: its average")), needs_data=False, mistakes=("Saying it works in recessions because t is above 2 there. The difference between the two states has to be tested.", "Naming the states after looking.", "Using the recession dates as if they were known at the time. They come about a year later."), words="recession expansion regime interest rates inflation VIX state dependent conditional business cycle")
+def ts_states(f: Frame, s: dict[str, Any], a: Answer) -> None:
+    """Splits a series by five states of the economy, each as it was known one step before, and tests whether its average, its swing, or its link with another series differs between them. The splits are fixed beforehand and corrected for how many there are."""
+    if s.get("x"):
+        z, name, other, y, x = pair(f, s)
+    else:
+        z, name, y = one(f, s, 60)
+        x, other = None, ""
+    if z.every in ("row", "year"):
+        raise Cannot("States of the economy change within years, so this needs dated values by quarter or more often")
+    states = economy(pd.DatetimeIndex(z.d.index))
+    rows, tests, luck = [], [], []
+    slide = np.random.default_rng(1).uniform(0, 1, 1999)  # one set for all splits, so that they are allowed for together
+    for kind, yes, no, on in states:
+        on = np.r_[np.nan, on[:-1]]  # as it stood one step before
+        ok = np.isfinite(on)
+        if min((on[ok] == 1).sum(), (on[ok] == 0).sum()) < 20:
+            continue
+        u, d, w_ = y[ok], on[ok], None if x is None else x[ok]
+        m = len(u)
+        gap, wild = _gaps(u - u.mean(), d, w_)
+        at = (slide * (m - 1)).astype(int) + 1
+        gaps_, wilds = gap[at], wild[at]
+        sd, ws = float(np.nanstd(gaps_)), float(np.nanstd(wilds))
+        luck.append((np.abs(gaps_) / sd, np.abs(wilds) / ws))
+        reach = float(np.nanquantile(np.abs(gaps_), 0.95))
+        tests.append({"kind": kind, "diff": float(gap[0]), "lo": float(gap[0]) - reach, "hi": float(gap[0]) + reach, "z": abs(float(gap[0])) / sd, "p": float((1 + (np.abs(gaps_) >= abs(gap[0])).sum()) / 2000), "wild": float(np.exp(wild[0])), "zw": abs(float(wild[0])) / ws, "pw": float((1 + (np.abs(wilds) >= abs(wild[0])).sum()) / 2000)})
+        long = max(usual_lags(m), int(1.3 * m**0.5))
+        for label, k in ((yes, d == 1), (no, d == 0)):
+            q, w, _ = hac(u[k], np.empty((k.sum(), 0)) if x is None else w_[k], long)
+            c = 0 if x is None else 1
+            h = stats.t.ppf(0.975, k.sum() - c - 1) * w[c, c] ** 0.5
+            rows.append({"kind": kind, "what": label, "v": q[c], "lo": q[c] - h, "hi": q[c] + h, "sd": float(u[k].std(ddof=1)), "n": int(k.sum())})
+    if not tests:
+        raise Cannot("In none of the states are there 20 dates of each kind. Use a longer series")
+    most, mostw = (np.nanmax([q[i] for q in luck], axis=0) for i in (0, 1))
+    for q in tests:
+        q["all"], q["allw"] = float((1 + (most >= q["z"]).sum()) / 2000), float((1 + (mostw >= q["zw"]).sum()) / 2000)
+    clear = [q for q in tests if q["all"] < 0.05]
+    top = min(tests, key=lambda q: q["p"])
+    pair_ = [r for r in rows if r["kind"] == top["kind"]]
+    what = f"The average of {name}" if x is None else f"The slope of {name} on {other}"
+    first = top["kind"][0].lower() + top["kind"][1:]
+    a.said = (f"{what} differs by {first}: {fig(pair_[0]['v'])} ({pair_[0]['what'].lower()}) against {fig(pair_[1]['v'])} ({pair_[1]['what'].lower()}), by more than chance after counting all {len(tests)} splits." if clear else f"{what} does not clearly differ in any of the {len(tests)} splits. The largest gap is by {first}: {fig(pair_[0]['v'])} ({pair_[0]['what'].lower()}) against {fig(pair_[1]['v'])} ({pair_[1]['what'].lower()}), which could be chance.") + (" Its swings do change: " + ", ".join(f"{num(q['wild'], 1)} times as wide by {q['kind'][0].lower() + q['kind'][1:]}" for q in tests if q["pw"] < 0.05 / len(tests)) + "." if any(q["pw"] < 0.05 / len(tests) for q in tests) else "")
+    a.write = f"{what} was compared across {len(tests)} states of the economy known one period earlier (circular-shift test, 1,999 shifts, largest gap over all splits). " + ("The clearest difference was by " if clear else "No difference was significant; the largest was by ") + f"{first}, {fig(top['diff'])}, 95% CI [{fig(top['lo'])}, {fig(top['hi'])}], corrected {p_text(top['all'])}."
+    a.table("states", "In each state", [("kind", "Split", "text"), ("what", "State", "text"), ("v", "Average" if x is None else "Slope", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("sd", "Swing", "d3"), ("n", "Dates", "n")], rows, "The state is the one a person could see one step earlier, but the figures are today's versions, and a recession is only dated about a year later.")
+    a.table("differ", "Do the two states differ?", [("kind", "Split", "text"), ("diff", "Difference", "d3"), ("lo", "Low", "d3"), ("hi", "High", "d3"), ("p", "p alone", "p"), ("all", "p for all splits", "p"), ("wild", "Swing, times the other", "d2"), ("allw", "p of the swing, all splits", "p")], tests, "The p-values slide the calendar of states along the series and ask how often a misplaced one does as well. That keeps the long spells of both.")
+    a.chart("states", what, "forest", rows=[{"label": f"{r['kind']}: {r['what'].lower()}", "estimate": r["v"], "lo": r["lo"], "hi": r["hi"]} for r in rows], ref=0, xlabel=name)
+    a.check("A difference holds after counting all splits", bool(clear), "; ".join(f"{q['kind']} ({p_text(q['all'])})" for q in clear) + "." if clear else "None does.", "" if clear else "Do not write that it works in one state and not in the other.")
+    few = min(r["n"] for r in rows)
+    a.check("Enough dates in each state", few >= 40, f"The smallest has {few}.", "" if few >= 40 else "Few dates in a state often mean one or two spells, such as one recession. Say which.")
+    a.fact("diff", "Largest difference", float(top["diff"]), "d3")
+    a.fact("kind", "By", top["kind"], "text")
+    a.fact("p", "p for all splits", float(top["all"]), "p")
+    a.limits = ["A state is not a cause. Much else is different in a recession.", "The dates in one state come in a few long spells, so they are worth fewer than they look."]
+    on = np.r_[np.nan, next(v for k, _, _, v in states if k == top["kind"])[:-1]]
+    hand("states", lambda: pd.DataFrame({"y": y, "state": on} | ({"x": x} if x is not None else {})).dropna())
+    a.code = f"""import pandas as pd, numpy as np
+d = pd.read_csv("states.csv")  # the split by {first}, as it stood one step before
+def gap(state):
+    a, b = d[state == 1], d[state == 0]
+    return {'a.y.mean() - b.y.mean()' if x is None else 'np.polyfit(a.x, a.y, 1)[0] - np.polyfit(b.x, b.y, 1)[0]'}
+real = gap(d.state.to_numpy())
+moved = [gap(np.roll(d.state.to_numpy(), s)) for s in range(1, len(d))]
+print(real, np.mean(np.abs(moved) >= abs(real)))  # p of this split alone"""
+    a.sources = [NW, "Holm, S. (1979). A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics, 6(2), 65-70.", "Cochrane, J. H. (2017). Macro-finance. Review of Finance, 21(3), 945-985."]
 
 
 @study("ts_breaks", "timeseries", "One series", "Did something change, and when?", "Structural breaks (Bai and Perron) with bootstrap tests", (*ONE, In("driver", "Breaks in its link with", takes=NUMERIC, optional=True, when=MINE, help="Empty: breaks in its average"), In("most", "At most this many breaks", "number", 3, lo=1, hi=5, step=1, more=True), In("least", "Shortest spell, as a share of the data", "number", 0.15, lo=0.05, hi=0.3, step=0.05, more=True)), needs_data=False, mistakes=("Choosing the date by eye and then testing it. That test is far too easy to pass.", "Using errors without memory. Slow series then break everywhere.", "Testing prices. A wandering series always looks broken."), words="Bai Perron Andrews sup F Chow regime change structural change")

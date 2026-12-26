@@ -14,7 +14,8 @@ function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refL
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const ROW = 34;
-  const slim = width < 460, longest = Math.max(...rows.map((x) => x.label.length), 1) * 6.4 + 12, LABEL = slim ? Math.min(width * 0.46, longest) : Math.min(200, Math.max(110, width * 0.26));
+  const slim = width < 460, longest = Math.max(...rows.map((x) => x.label.length), 1) * 6.4 + 12, LABEL = slim ? Math.min(width * 0.46, longest) : Math.min(width * 0.4, Math.max(110, longest));
+  const fit = (s: string) => { const n = Math.max(6, Math.floor((LABEL - 8) / 6.4)); return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s; };
   const VALUE = slim ? 48 : Math.min(190, Math.max(130, width * 0.24));
   const height = rows.length * ROW + 26;
   const vals = rows.flatMap((r) => [r.estimate, r.lo ?? r.estimate, r.hi ?? r.estimate]).concat(refX === null ? [] : [refX]).filter(Number.isFinite);
@@ -50,7 +51,7 @@ function ForestImpl({ rows, format = (v: number) => v.toFixed(4), refX = 0, refL
             return (
               <g key={i} onPointerEnter={() => setHover(i)}>
                 <rect x={0} y={y - ROW / 2} width={width} height={ROW} rx={6} fill={hover === i ? "var(--panel-2)" : "transparent"} />
-                <text x={4} y={r.sub ? y - 2 : y} dy="0.32em" fontSize={12.5} fill="var(--text)" fontWeight={r.bold ? 600 : 450} style={{ fontFamily: "var(--font)" }}>{r.label}</text>
+                <text x={4} y={r.sub ? y - 2 : y} dy="0.32em" fontSize={12.5} fill="var(--text)" fontWeight={r.bold ? 600 : 450} style={{ fontFamily: "var(--font)" }}><title>{r.label}</title>{fit(r.label)}</text>
                 {r.sub ? <text x={4} y={y + 11} dy="0.32em" fontSize={10.5} fill="var(--text-3)" style={{ fontFamily: "var(--font)" }}>{r.sub}</text> : null}
                 {r.lo !== null && r.hi !== null ? <line x1={xs(r.lo)} x2={xs(r.hi)} y1={y} y2={y} stroke={c} strokeWidth={2.2} strokeLinecap="round" strokeOpacity={0.55} /> : null}
                 <rect x={xs(r.estimate) - 4.5} y={y - 4.5} width={9} height={9} rx={2} fill={c} transform={`rotate(45 ${xs(r.estimate)} ${y})`} />

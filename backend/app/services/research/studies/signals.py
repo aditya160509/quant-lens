@@ -15,9 +15,11 @@ from app.services.factor_lab.core import published, record, statements
 from app.services.factor_lab.core.scores import BETA
 from app.services.factor_lab.pages.shelf import _months
 
-from ._series import hac, usual_lags
-from ._signals import FACTORS, LARGE, SIGNAL, Work, costs, gap, lagged, mean, random_gaps, returns, scored, sides, signal, split, survivors
-from .base import Answer, Cannot, Frame, hand, num, p_text, study
+from ._published import abroad as published_abroad
+from ._published import agrees, everyone, mixed, one_by_one, place
+from ._series import economy, hac, usual_lags
+from ._signals import FACTORS, LARGE, SIGNAL, Work, booked, costs, earned, ends, gap, lagged, mean, random_gaps, returns, scored, sides, signal, split, survivors
+from .base import Answer, Cannot, Frame, In, hand, num, p_text, study
 
 MODELS = {"The market": 1, "Three factors": 3, "Five factors": 5, "Six factors": 6}
 HLZ = "Harvey, C. R., Liu, Y., & Zhu, H. (2016). ... and the cross-section of expected returns. Review of Financial Studies, 29(1), 5-68."
@@ -26,6 +28,11 @@ NMV = "Novy-Marx, R., & Velikov, M. (2016). A taxonomy of anomalies and their tr
 FM = "Fama, E. F., & MacBeth, J. D. (1973). Risk, return, and equilibrium: Empirical tests. Journal of Political Economy, 81(3), 607-636."
 MP = "McLean, R. D., & Pontiff, J. (2016). Does academic research destroy stock return predictability? Journal of Finance, 71(1), 5-32."
 WWW = "Walter, D., Weber, R., & Weiss, P. (2024). Methodological uncertainty in portfolio sorts. Working paper."
+BOOK = (
+    In("shift", "Trading days after the month's end to form on", "number", 0, lo=0, hi=20, step=1, more=True),
+    In("delay", "Trading days to wait before buying", "number", 1, lo=1, hi=60, step=1, more=True),
+    In("hold", "Months to hold", "number", 1, lo=1, hi=36, step=1, more=True, help="With more than one, a part of the money is renewed each month"),
+)
 MISTAKES = ("Weighing all names alike and reporting small, costly names as if they could be traded.", "Leaving out how many signals were tried before this one.", "Using figures before the day they were filed.")
 MEAN = [("mean", "A month (%)", "d2"), ("lo", "Low", "d2"), ("hi", "High", "d2"), ("t", "t", "d2"), ("p", "p", "p"), ("n", "Months", "n")]
 CODE = """import pandas as pd, statsmodels.api as sm
@@ -60,17 +67,19 @@ def _grown(a: Answer, w: Work, rows: dict[str, np.ndarray], title: str, muted: t
     a.chart("grown", title, "line", rows=[{"date": d.strftime("%Y-%m-%d")} | {f"s{i}": float(v[j]) for i, v in enumerate(got.values())} for j, d in enumerate(w.dates)], series=[{"key": f"s{i}", "label": k, "muted": k in muted} for i, k in enumerate(got)], ylabel="Months added up (%)")
 
 
-@study("signal_report", "signals", "Does it pay", "Do shares with a high signal earn more?", "Portfolio sorts, factor alphas and trading costs", SIGNAL, mistakes=MISTAKES, words="anomaly factor quintile long short alpha turnover backtest return predictability", needs_data=False)
+@study("signal_report", "signals", "Does it pay", "Do shares with a high signal earn more?", "Portfolio sorts, factor alphas and trading costs", (*SIGNAL, *BOOK), mistakes=MISTAKES, words="anomaly factor quintile long short alpha turnover backtest return predictability", needs_data=False)
 def signal_report(f: Frame, s: dict[str, Any], a: Answer) -> None:
     """Sorts shares into five groups each month and follows them for a month. Four numbers first: all names and large ones, before 2006 and since. Then the five groups with what known factors leave, then what trading costs. It names the first gate at which the signal fails."""
-    w = signal(s)
+    w, hold = signal(s, int(s["delay"]), int(s["shift"])), int(s["hold"])
     g, share = sides(w)
-    r = returns(w, g, share)
+    held = [booked(w, np.where(g == k, share, 0.0), hold) for k in range(5)]
+    r = np.stack([earned(w, h) for h in held], axis=1)
     diff = r[:, -1] - r[:, 0]
-    big = gap(w, who=w.large)
+    g2, share2 = sides(w, who=w.large)
+    big = np.subtract(*(earned(w, booked(w, np.where(g2 == k, share2, 0.0), hold)) for k in (4, 0)))
     old = w.dates.year < 2006
     four = [_row(f"{n}, {when}", mean(np.where(k, v, np.nan))) for n, v in (("All names", diff), (f"The {LARGE} largest", big)) for when, k in (("all years", np.ones(len(old), bool)), ("before 2006", old), ("since 2006", ~old))]
-    a.table("four", "The four numbers first: the top fifth less the bottom fifth", [("what", "", "text"), *MEAN], four, f"{w.weights} Groups are made on the last day of a month and bought at the close of the next day. Edges are set by the half of the names that trades most.")
+    a.table("four", "The four numbers first: the top fifth less the bottom fifth", [("what", "", "text"), *MEAN], four, f"{w.weights} Groups are made {'on the last day of a month' if not s['shift'] else f'{s["shift"]:.0f} trading days after the end of a month'}, bought at the close {'of the next day' if s['delay'] == 1 else f'{s["delay"]:.0f} trading days later'} and held for {'a month' if hold == 1 else f'{hold} months, a part of the money renewed each month'}. Edges are set by the half of the names that trades most.")
     x = w.known[FACTORS].to_numpy()
     cash = w.known["RF"].to_numpy()
     names = ["Lowest", "Second", "Middle", "Fourth", "Highest"]
@@ -80,7 +89,7 @@ def signal_report(f: Frame, s: dict[str, Any], a: Answer) -> None:
         its = (g == 0) | (g == 4) if k == 5 else g == k
         rows.append({"what": "Highest less lowest" if k == 5 else names[k], "ret": mean(own)["mean"], "t": mean(own)["t"], **{f"a{m}": mean(own, x[:, :m])["mean"] for m in (1, 3, 5, 6)}, "t6": mean(own, x)["t"], "count": float(its.sum(1).mean()), "size": float(np.nanmedian(np.where(its, w.value, np.nan)) / 1e6)})
     a.table("groups", "Five groups: return over cash, and what factors leave", [("what", "Group", "text"), ("ret", "Return a month (%)", "d2"), ("t", "t", "d2"), *((f"a{m}", f"After {n[0].lower() + n[1:]}", "d2") for n, m in MODELS.items()), ("t6", "t after six", "d2"), ("count", "Names", "n"), ("size", "Middle size ($M)", "n")], rows, "The size is the market value where it is known, else the dollars traded a day.")
-    cost, turn = costs(w, g, share)
+    cost, turn = costs(w, held[4], held[0])
     net, six = mean(diff - cost), mean(diff, x)
     left = mean(diff - cost, x)
     a.table("costs", "After what trading costs", [("what", "", "text"), *MEAN], [_row("Before costs", mean(diff)), _row("After costs", net), _row("After costs and six factors", left)], f"{turn.mean():.0%} of each side is traded a month. Each name pays its own spread, worked out from its daily highs and lows (Corwin and Schultz), {_pct(float(np.nanmedian(np.where(g >= 0, w.spread, np.nan))) * 200)} for the middle one. Borrowing shares and moving the price are not in it.")
@@ -88,7 +97,7 @@ def signal_report(f: Frame, s: dict[str, Any], a: Answer) -> None:
     fine = np.isfinite(r).all(1)
     up, p_up = record.rising(r[fine], draws=1000, block=3)
     gates = [
-        ("It pays at all", whole["t"] >= 2, f"t is {num(whole['t'])}"), (f"It pays in the {LARGE} largest companies", four[3]["t"] >= 2, f"t is {num(four[3]['t'])} there"), ("It has paid since 2006", four[2]["t"] >= 2, f"t is {num(four[2]['t'])} since then"),
+        ("It pays at all", whole["t"] >= 2, f"t is {num(whole['t'])}"), (f"It pays in the {LARGE} largest companies", four[3]["t"] >= 2, f"t is {num(four[3]['t'])} among them"), ("It has paid since 2006", four[2]["t"] >= 2, f"t is {num(four[2]['t'])} since then"),
         ("Known factors do not explain it", six["t"] >= 2, f"t is {num(six['t'])} after six factors"), ("It pays after costs", net["t"] >= 2, f"t is {num(net['t'])} after costs"), ("Groups rise in order", up and p_up < 0.05, "each group earned more than the one below" + ("" if p_up < 0.05 else ", but that could be chance") if up else "they do not rise step by step"),
         ("It clears the higher bar for tried ideas", whole["t"] >= 3, f"t is {num(whole['t'])}, against 3")]
     out = next((q for q in gates if not q[1]), None)
@@ -109,7 +118,7 @@ def signal_report(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("net", "After costs, % a month", net["mean"])
     a.fact("turn", "Traded a month, each side", float(turn.mean()), "pct")
     a.fact("gate", "First gate failed", out[0] if out else "None", "text")
-    a.limits.append("This is not the full published protocol. Its place among all published signals is not shown here.")
+    a.limits.append("This is not the full published protocol. Its place among published signals is under \"Is this new\".")
     a.code = CODE + "print(sm.OLS(m.gap, [1] * len(m)).fit(**hac(m)).summary())\nk = m.dropna()\nprint(sm.OLS(k.gap, sm.add_constant(k[['MktRF', 'SMB', 'HML', 'RMW', 'CMA', 'Mom']])).fit(**hac(k)).summary())"
     a.sources = [HXZ, NMV, HLZ, "Fama, E. F., & French, K. R. (2018). Choosing factors. Journal of Financial Economics, 128(2), 234-252.", "Corwin, S. A., & Schultz, P. (2012). A simple way to estimate bid-ask spreads from daily high and low prices. Journal of Finance, 67(2), 719-760.", "Patton, A. J., & Timmermann, A. (2010). Monotonicity in asset returns. Journal of Financial Economics, 98(3), 605-625."]
 
@@ -153,6 +162,18 @@ def signal_new(f: Frame, s: dict[str, Any], a: Answer) -> None:
     near = rows[0]
     a.table("left", "What is left of the gap", [("what", "Taken out", "text"), *MEAN], tests)
     copy = abs(near["link"]) >= 0.7
+    many = everyone(y.index)
+    many = many[many.columns[many.notna().sum() >= max(36, 0.7 * len(y))]]
+    stand = place(y, many, t[six].to_numpy())
+    a.table("place", f"Its place among {many.shape[1]} published factors, over the same months", [("what", "", "text"), ("mine", "This one", "d2"), ("low", "1 in 10 is below", "d2"), ("mid", "Middle", "d2"), ("high", "1 in 10 is above", "d2"), ("above", "It beats", "pct")], stand, "Before costs. The published ones hold thousands of names, ours only those on this computer.")
+    each = one_by_one(y, many)
+    held = [q for q in each if abs(q["t"]) >= 1.96]
+    a.table("each", "Against each of them alone: the ten that leave least", [("what", "Published factor", "text"), ("theme", "Kind", "text"), ("link", "Moves with it", "d2"), ("mean", "Left after it (% a month)", "d2"), ("t", "t", "d2")], [{k: q[k] for k in ("what", "theme", "link", "mean", "t")} for q in each[:10]], f"After {len(held)} of {len(each)} something is left that is clear of 0. Were there nothing in it, luck alone would leave about {0.05 * len(each):.0f}, though often none or many at once, since all are judged on the same months.")
+    a.chart("each", "t of what is left after each published factor alone", "hist", values=[round(q["t"], 3) for q in each], xlabel="t", normal=False, mark=1.96)
+    if mix := mixed(y, many):
+        a.table("mix", "Does a mix of all known kinds get better with it?", [("what", "How they are mixed", "text"), ("without", "Sharpe without it", "d2"), ("with", "Sharpe with it", "d2"), ("gain", "Gain", "d2"), ("p", "p", "p")], [{k: q[k] for k in ("what", "without", "with", "gain", "p")} for q in mix], f"{mix[0]['kinds']} kinds of published factors. Weights are set each January from earlier months only, and judged on the {mix[0]['n']} months after. Before costs.")
+        good = [q for q in mix if q["gain"] > 0 and q["p"] < 0.05 / len(mix)]
+        a.check("A mix of all known kinds gets better with it", bool(good), f"The Sharpe ratio changes by {num(min(q['gain'] for q in mix))} to {num(max(q['gain'] for q in mix))}, on months not used to make the mix.", "" if good else "Someone who already holds the known ones gains nothing clear from it.")
     a.said = f"It moves most like \"{near['what']}\" ({num(near['link'])}), " + ("which makes them nearly the same bet. " if copy else "but is not a copy of it. ") + f"The six closest explain {told:.0%} of its moves. What is left after them is {_pct(last['mean'])} a month, likely between {_pct(last['lo'])} and {_pct(last['hi'])}. " + (("That is more than chance, so something in it is new." if last["mean"] > 0 else "That is below 0 by more than chance: the closest ones do the job better.") if last["p"] < 0.05 else "That could be chance, so nothing shows that it is new.")
     a.write = f"The high-minus-low return on {w.name.lower()} correlated {num(near['link'])} with {near['what']} ({near['paper']}). Regressed on its six closest published factors (R2 = {num(told)}), the alpha was {_pct(last['mean'])} per month, t = {num(last['t'])}, {p_text(last['p'])}, N = {last['n']}; against the five factors and momentum it was {_pct(tests[2]['mean'])}, t = {num(tests[2]['t'])}."
     a.chart("left", "What is left a month", "forest", rows=[{"label": q["what"], "estimate": q["mean"], "lo": q["lo"], "hi": q["hi"]} for q in tests], ref=0, xlabel="A month (%)")
@@ -249,7 +270,25 @@ def signal_slopes(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.check("Small and large names agree", same, "Both slopes have the same sign." if same else "They have opposite signs.", "" if same else "Say for which names it holds.")
     kept = rows[3]["mean"] * plain["mean"] > 0 and abs(rows[3]["mean"]) > 0.5 * abs(plain["mean"])
     a.check("It holds beside beta, size and the past year", kept, f"The slope goes from {_pct(plain['mean'])} to {_pct(rows[3]['mean'])}.", "" if kept else "Much of it was one of these.")
-    a.check("A straight line fits", None, "A line can miss a signal that works only in one end. Compare with the five groups.", "", "signal_report")
+    # the shape: a line, a bend and a twist fitted each month, or a line with steps at the two ends
+    line = [mean(q) for q in slopes([me, 6 * me**2 - 0.5, 20 * me**3 - 3 * me], False, all_).T]
+    end = [mean(q) for q in slopes([me, (me > 0.4) * 1.0, (me < -0.4) * 1.0], False, all_).T]
+    curve = slopes([me, 6 * me**2 - 0.5, 20 * me**3 - 3 * me], False, all_)
+    grid = np.linspace(-0.475, 0.475, 20)
+    fitted = [mean(curve @ np.array([u, 6 * u**2 - 0.5, 20 * u**3 - 3 * u])) for u in grid]
+    inside = np.isfinite(me) & np.isfinite(w.made)
+    even = np.where(inside, w.made - np.nansum(np.where(inside, w.made, 0), axis=1, keepdims=True) / np.maximum(inside.sum(1, keepdims=True), 1), np.nan)
+    place = np.minimum(np.nan_to_num(me + 0.5) * 20, 19).astype(int)
+    dots = [mean(np.where((k := inside & (place == b)).any(1), np.where(k, even, 0).sum(1) / np.maximum(k.sum(1), 1), np.nan))["mean"] for b in range(20)]
+    ok = np.isfinite(curve).all(1)
+    b, v = curve[ok].mean(0)[1:], np.cov(curve[ok].T)[1:, 1:] / ok.sum()
+    bent = float(stats.f.sf(b @ np.linalg.solve(v, b) / 2, 2, int(ok.sum()) - 2))
+    steps = min(end[1]["p"], end[2]["p"]) * 2
+    shape = "It lives in the ends: the outer tenths step away from the line." if steps < 0.025 else "It is curved." if bent < 0.025 else "It is a straight line, as far as can be told." if abs(plain["t"]) >= 2 else "There is no slope, no bend and no step at the ends that is clear of chance."
+    a.table("shape", "The shape", [("what", "", "text"), *MEAN], [_row("Straight line, lowest to highest", line[0]), _row("Bend: the ends against the middle", line[1]), _row("Twist: one half steeper", line[2]), _row("Step up in the highest tenth, beside a line", end[1]), _row("Step in the lowest tenth, beside a line", end[2])], f"{shape} Bend and twist together: {p_text(bent)}. All names alike.")
+    a.chart("shape", "Next month's return by place, against the average name", "xy", points=[{"x": (b + 0.5) * 5, "y": q} for b, q in enumerate(dots)], xlabel="Place by the signal, lowest to highest (%)", ylabel="A month (%)", lines=[{"label": "Fitted curve", "points": [{"x": (u + 0.5) * 100, "y": q["mean"]} for u, q in zip(grid, fitted, strict=True)]}], band=[{"x": (u + 0.5) * 100, "lo": q["lo"], "hi": q["hi"]} for u, q in zip(grid, fitted, strict=True)])
+    fits = min(steps, bent) >= 0.025  # two ways to miss a line are looked at
+    a.check("A straight line fits", fits, shape, "" if fits else "Do not describe it by one slope. Compare with the five groups.", "" if fits else "signal_report")
     survivors(a, w)
     _months_table(a, w, got[0][:, 0])
     a.fact("plain", "Slope, all alike, %", plain["mean"])
@@ -346,13 +385,37 @@ def signal_when(f: Frame, s: dict[str, Any], a: Answer) -> None:
     middle = np.array([np.nanmedian(swing[: i + 1]) for i in range(len(swing))])  # the middle of what had been seen by then
     seen = np.isfinite(swing) & (np.arange(len(swing)) >= 12)
     split("Swings over the past quarter", [("Calmer than usual so far", seen & (swing <= middle)), ("Wilder than usual so far", seen & (swing > middle))])
+    month = w.dates.month.to_numpy()
+    split("Season", [("February to December", month != 1), ("January", month == 1)])
+    for kind, yes, no, v in economy(w.m.dates[w.at]):
+        split(kind, [(no, v == 0), (yes, v == 1)])
     need = 0.05 / len(tests) if tests else 0.05
     real = [q for q in tests if q["p"] < need]
     after = next((r for r in rows if r["what"].startswith("After ")), None)
-    a.said = f"Over all months the gap was {_pct(whole['mean'])} (t = {num(whole['t'])}). " + (f"Since it was published in {w.factor.year} it was {_pct(after['mean'])} (t = {num(after['t'])}). " if after else "") + (f"It differs by more than chance by: {', '.join(q['kind'].lower() for q in real)}." if real else f"None of the {len(tests)} splits shows a difference that is more than chance, so do not claim that it works better in some times.")
+    a.said = f"Over all months the gap was {_pct(whole['mean'])} (t = {num(whole['t'])}). " + (f"Since it was published in {w.factor.year} it was {_pct(after['mean'])} (t = {num(after['t'])}). " if after and after["n"] < whole["n"] else f"All of them come after it was published in {w.factor.year}. " if after else "") + (f"It differs by more than chance by: {', '.join(q['kind'].lower() for q in real)}." if real else f"None of the {len(tests)} splits shows a difference that is more than chance, so do not claim that it works better in some times.")
     a.write = (f"The high-minus-low return on {w.name.lower()} was {_pct(after['mean'])} per month (t = {num(after['t'])}) after publication, against {_pct(whole['mean'])} over all months. " if after else f"The high-minus-low return on {w.name.lower()} was {_pct(whole['mean'])} per month. ") + "Tests of equal means: " + "; ".join(f"{q['kind'].lower()} {p_text(q['p'])}" for q in tests) + f" (Newey-West errors, {len(tests)} splits tried)."
-    a.table("when", "Top fifth less bottom fifth", [("kind", "Split", "text"), ("what", "", "text"), *MEAN], rows, f"The state of the market is the one known on the day the groups were made. {w.weights}")
+    a.table("when", "Top fifth less bottom fifth", [("kind", "Split", "text"), ("what", "", "text"), *MEAN], rows, f"The state is the one known on the day the groups were made, but the figures are today's versions, and a recession is only dated about a year later. {w.weights}")
     a.table("differ", "Do the parts differ?", [("kind", "Split", "text"), ("diff", "Last part less first (%)", "d2"), ("p", "p", "p")], tests, f"With {len(tests)} splits a p below {need:.3f} counts as clear. Even so, on made-up signals at least one split was called clear about 9 times in 100, so take a p just below it as a hint.")
+    # the same shares, with each day cut at the open: what they made while the market was shut and while it was open
+    g, share = sides(w)
+    with np.errstate(all="ignore"):
+        full = np.log1p(np.asarray(w.m.r, float))
+        night = np.full(full.shape, np.nan)
+        night[1:] = np.log(np.asarray(w.m.open[1:], float) / np.asarray(w.m.close[:-1], float))
+    fine = np.isfinite(full) & (np.abs(night) < 0.7)
+    runs = [np.vstack([np.zeros(fine.shape[1]), np.cumsum(np.where(fine, v, 0.0), axis=0)]) for v in (night, full - night)]
+    apart = [np.expm1(c[w.end + 1] - c[w.at + 2]) for c in runs]
+    apart = [(np.where(g == 4, share, 0) * v).sum(1) - (np.where(g == 0, share, 0) * v).sum(1) for v in apart]
+    a.table("night", "While the market was shut, and while it was open", [("what", "", "text"), *MEAN], [_row("Overnight, close to open", mean(apart[0])), _row("In the day, open to close", mean(apart[1])), _row("Overnight less day", mean(apart[0] - apart[1]))], "On made-up signals the difference was called clear 7 times in 100, and 11 times for slow signals, not 5. The two parts do not add up exactly, because each is compounded by itself. A signal paid only overnight must be held at the close and at the open, which costs more than a daily price shows.")
+    days = [_row("The last day of the month" if not shift else f"{shift} trading days later", mean(d if not shift else gap(signal(s, 1, shift)))) for shift in (0, 5, 10, 15)]
+    a.table("days", "Formed on another day of the month", [("what", "", "text"), *MEAN], days, "The same groups, made anew each month on that day.")
+    calendar = pd.Series(d, w.dates)
+    if far := published_abroad(s["signal"], calendar):
+        a.table("abroad", f"The published version (\"{far['name']}\"), with every US share, and in India", [("what", "", "text"), *MEAN], [_row(q["what"], q) for q in far["rows"]], "From Global Factor Data, which keeps firms that failed, so it does not suffer from our list. Its size in other countries is not in the files on this computer.")
+        if far["ours"]:
+            word = agrees(far["link"], far["apart"])
+            theirs = next(q for q in far["rows"] if "our months" in q["what"])
+            a.check("Ours is the published one", word == "Matches" or None, f"{word}. Month by month the two go together at {num(far['link'])}. Over the same months ours made {_pct(far['ours']['mean'])} and theirs {_pct(theirs['mean'])}.", "" if word == "Matches" else "Ours holds fewer names, all of them still around, and weighs by size. Trust the published one for the long past.")
     a.chart("when", "The gap in each part", "forest", rows=[{"label": r["what"], "estimate": r["mean"], "lo": r["lo"], "hi": r["hi"], "note": r["kind"]} for r in rows], ref=0, xlabel="A month (%)")
     _grown(a, w, {w.name: d}, "Top fifth less bottom fifth")
     if w.factor:
@@ -360,7 +423,7 @@ def signal_when(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.check("It has paid since publication", None if after is None else after["t"] >= 2, "No paper goes with your own formula." if not w.factor else f"All our months are {'before' if w.dates[-1].year <= w.factor.year else 'after'} it was out." if after is None else f"t is {num(after['t'])} since then.", "" if after is None or after["t"] >= 2 else "The published gain is not what a reader could have earned.")
     if w.factor and w.dates[0].year > w.factor.sample[1]:
         a.check("The paper's own years are in our data", False, f"Our prices begin in {w.dates[0].year}, the paper looked at {w.factor.sample[0]} to {w.factor.sample[1]}.", "This cannot show a drop, only what came after.")
-    a.check("The states were not picked", None, "They are two plain ones, set before looking. Any other you try counts as one more look.")
+    a.check("The states were not picked", None, f"All {len(tests)} splits are plain ones, set before looking. Any other you try counts as one more look.")
     survivors(a, w)
     a.fact("all", "All months, %", whole["mean"])
     a.fact("t", "t", whole["t"])
@@ -512,6 +575,36 @@ def signal_versions(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.write = f"Across {len(specs)} specifications the high-minus-low return on {w.name.lower()} had a median of {_pct(middle)} per month (range {_pct(est[0])} to {_pct(est[-1])}); {same:.0%} shared its sign and {clear:.0%} had |t| of 1.96 or more in that direction, {float((t * way >= 3).mean()):.0%} of 3 or more. The non-standard error was {_pct(sd)}, against a median standard error of {_pct(se)}."
     a.table("versions", "All versions together", [("what", "", "text"), ("v", "Value", "d2")], [{"what": "Middle version, % a month", "v": middle}, {"what": "The usual version, % a month", "v": yours["estimate"]}, {"what": "Its t", "v": yours["t"]}, {"what": "Share with the same sign, %", "v": same * 100}, {"what": "Share clear of 0 (t of 1.96), %", "v": clear * 100}, {"what": "Share past t of 3, %", "v": float((t * way >= 3).mean()) * 100}, {"what": "Spread from choices, % a month", "v": sd}, {"what": "Spread from luck, % a month", "v": se}])
     a.table("moves", "Which choice matters most", [("what", "Choice", "text"), ("share", "Of the differences", "pct"), ("apart", "Best less worst (%)", "d2"), ("best", "Highest with", "text"), ("worst", "Lowest with", "text")], moves)
+    v = np.nan_to_num(w.value)
+    who_usual = counts["1,000 most traded"] & valued
+    place = statements.ranks(np.where(who_usual, w.x, np.nan))
+    ways = [(n, *ends(w, split(w, who_usual, how, k), u, k)) for n, how, k, u in (("Fifths by size, edges by the half that trades most", "large", 5, v), ("Fifths by size, edges by all names", "all", 5, v), ("Fifths, all names alike", "all", 5, np.ones_like(v)), ("Tenths by size", "large", 10, v))]
+    lean = np.where(np.isfinite(place) & np.isfinite(w.made), place - 0.5, 0.0)
+    ways.append(("All names, by how high they rank", *(x / np.maximum(x.sum(1, keepdims=True), 1e-300) for x in (np.maximum(lean, 0), np.maximum(-lean, 0)))))
+    rows = []
+    for n, up, down in ways:
+        d, (cost, turn) = earned(w, up) - earned(w, down), costs(w, up, down)
+        before, after = mean(d), mean(d - cost)
+        rows.append({"what": n, "mean": before["mean"], "t": before["t"], "net": after["mean"], "tn": after["t"], "turn": float(turn.mean())})
+    a.table("five", "The gap built five ways, before and after costs", [("what", "", "text"), ("mean", "Before costs (%)", "d2"), ("t", "t", "d2"), ("net", "After costs (%)", "d2"), ("tn", "t ", "d2"), ("turn", "Traded a month", "pct")], rows, "Among the 1,000 most traded names, bought after a day, held for a month. Each name pays its own spread.")
+    _, up, down = ways[0]
+    full, year = earned(w, up) - earned(w, down), w.dates.year.to_numpy()
+    base, made_ = mean(full), np.nan_to_num(w.made)
+    pull = np.sign(base["mean"]) * full
+    by_year = pd.Series(pull).groupby(year).sum()
+    part = np.sign(base["mean"]) * ((up - down) * (made_ - earned(w, down + up)[:, None] / 2)).sum(0)
+    stars = np.argsort(-part)[:10]
+    without = [("All of it", full), (f"Without the best month ({w.dates[int(np.nanargmax(pull))]:%Y-%m})", np.where(np.arange(len(full)) == np.nanargmax(pull), np.nan, full)), (f"Without the best year ({by_year.idxmax()})", np.where(year == by_year.idxmax(), np.nan, full))]
+    keep = np.ones(len(w.m.names), bool)
+    keep[stars] = False
+    cut = lambda k: np.subtract(*(earned(w, x) for x in ends(w, split(w, who_usual & k, "large", 5), v)))  # noqa: E731
+    without.append(("Without the ten names that helped most", cut(keep)))
+    without += [(f"Without {n}", cut(w.m.sectors != i)) for i, n in enumerate(w.m.sector_names)]
+    lines = [_row(n, mean(q)) for n, q in without]
+    a.table("without", "The usual version without its best parts", [("what", "", "text"), *MEAN], lines, "The ten names: " + ", ".join(w.m.names[j].replace("_", "-") for j in stars) + ". Taking the best part away always lowers a result. The question is whether it is gone.")
+    flips = [r["what"] for r in lines[1:] if r["mean"] * base["mean"] <= 0]
+    lost = [r["what"] for r in lines[1:] if abs(base["t"]) >= 2 > abs(r["t"])]
+    a.check("No month, year, name or sector carries it", not flips and not lost, "The sign and its clearness stay whatever is taken out." if not flips and not lost else f"{'The sign turns' if flips else 'It is no longer clear'} {'; '.join(q[0].lower() + q[1:] for q in (flips or lost)[:4])}.", "" if not flips and not lost else "Say what it hangs on.")
     a.chart("versions", "Every version in order", "specs", specs=[{k: v for k, v in q.items() if k != "t"} | {"yours": q is yours} for q in specs], dimensions=[{"key": k, "label": v} for k, v in dims.items()], ylabel="A month (%)")
     hand("versions", lambda: pd.DataFrame([{k: v for k, v in q.items() if k != "choices"} | q["choices"] for q in specs]))
     a.check("The sign does not depend on choices", same >= 0.95, f"{same:.0%} have the same sign.", "" if same >= 0.95 else "Even the direction is a choice. Do not claim one.")
@@ -573,3 +666,6 @@ def signal_coverage(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("kept", "Order left after a month", first["left"])
     a.code = "import pandas as pd\nx = pd.read_csv('signal.csv', index_col=0)  # month by name\nr = x.rank(axis=1)\nprint(x.notna().sum(axis=1).mean(), r.corrwith(r.shift(1), axis=1).mean())"
     a.sources = [HXZ, WWW]
+
+
+from . import _beyond  # noqa: E402, F401  the studies of several signals, of factor models, of money and of the published ones register themselves here
