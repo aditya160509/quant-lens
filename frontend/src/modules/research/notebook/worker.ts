@@ -23,6 +23,14 @@ class _Atlas:
         got = json.loads(x.responseText)
         if x.status != 200: raise ValueError(got.get("detail", "It did not run"))
         return Result(got)
+    def alarm(self, test, data, shuffle, times=300, level=0.05):
+        """How often your own test cries wolf. test(df) gives a p-value; the shuffled column has nothing left to find. atlas.alarm(my_test, df, "group")"""
+        rng, p = np.random.default_rng(0), []
+        for _ in range(times):
+            p.append(float(test(data.assign(**{shuffle: rng.permutation(data[shuffle].to_numpy())}))))
+        p = np.array(p); rate = float(np.mean(p < level)); lo, hi = level - 1.96 * (level * (1 - level) / times) ** .5, level + 1.96 * (level * (1 - level) / times) ** .5
+        print(f"With nothing to find it said there was something in {rate:.1%} of {times} tries. {level:.0%} is what it promises. " + ("That is what an honest test does." if lo <= rate <= hi else "It cries wolf too often. Do not trust its p-values here." if rate > hi else "It is shy: it will miss real things."))
+        return rate
     def studies(self):
         return pd.DataFrame(json.loads(_studies))
 

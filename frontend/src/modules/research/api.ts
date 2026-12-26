@@ -11,7 +11,7 @@ export const BASE = `${API_BASE_URL}/labs/research`;
 export const call = caller(BASE);
 
 export type Kind = "number" | "scale" | "group" | "yesno" | "date" | "text" | "id";
-export type Column = { key: string; label: string; kind: Kind; missing: number; different: number; counts?: [string, number][]; bins?: [number[], [number, number]]; mean?: number; sd?: number; min?: number | string; median?: number; max?: number | string; words?: Record<string, string>; many?: boolean; from?: string[]; formula?: string; reversed?: boolean };
+export type Column = { key: string; label: string; kind: Kind; missing: number; different: number; counts?: [string, number][]; bins?: [number[], [number, number]]; mean?: number; sd?: number; dp?: number; min?: number | string; median?: number; max?: number | string; words?: Record<string, string>; many?: boolean; from?: string[]; formula?: string; reversed?: boolean };
 export type Step = { op: string; off?: boolean; why?: string; did?: { said: string; code: string; error?: string; rows?: number; lost?: number; off?: boolean } } & Record<string, unknown>;
 export type Aim = { said: string; study: string; settings: Record<string, unknown> };
 export type Table = { id: string; project: string; name: string; source: string; sheets: string[]; sheet: string; file: boolean; rows: number; raw_rows: number; columns: Column[]; steps: Step[]; faults: { level: number; col: string | null; said: string; steps: { label: string; step: Step }[]; rows: number[] }[]; shape: { kind: string; said: string; time: string | null; unit: string | null; pages: string[] }; aims: Aim[]; print: string };
@@ -33,7 +33,7 @@ export type Comment = { id: string; place: string; who: string; text: string; do
 export type Card = { id: string; name: string; kind: string; updated: number; tables: number; runs: number; words: number | null };
 export type Project = { id: string; name: string; kind: string; state: Record<string, unknown>; created: number; updated: number; tables: { id: string; name: string; source: string; rows: number; created: number }[]; runs: RunRow[]; words: number; refs: number; next: Next; diary: { what: string; said: string; place: string; at: number }[]; comments: Comment[]; groups: { code: string; secret: string; name: string; task: string; exercise: number }[]; links: { token: string; role: string; name: string; created: number; seen: number }[] };
 export type PageId = "home" | "library" | "data" | "notebook" | "regression" | "survey" | "events" | "causal" | "timeseries" | "signals" | "paper";
-export type Meta = { studies: Study[]; goals: { id: string; said: string }[]; shelf: { id: string; name: string; about: string; source: string; asks: string[] }[]; templates: { id: string; name: string }[]; alarms: Record<string, { rate: number; draws: number; note: string }> };
+export type Meta = { examples: { id: string; name: string; about: string; data: string }[]; studies: Study[]; goals: { id: string; said: string }[]; shelf: { id: string; name: string; about: string; source: string; asks: string[] }[]; templates: { id: string; name: string }[]; alarms: Record<string, { rate: number; draws: number; note: string }> };
 
 /** The project every page is about, and the table each project was last working on. Kept in this browser. */
 export const useOpen = create<{ project: string | null; table: Record<string, string>; open: (project: string | null) => void; pick: (project: string, table: string) => void }>()(persist((set) => ({
@@ -73,7 +73,7 @@ export function useDo() {
   return {
     client, fresh, tell,
     create: async (name: string, kind: string) => { try { const p = await call<Card>("POST", "/projects", { name, kind }); useOpen.getState().open(p.id); await fresh("projects"); return p; } catch (e) { return tell(e); } },
-    example: async () => { try { const p = await call<Card>("POST", "/example"); useOpen.getState().open(p.id); await fresh("projects"); return p; } catch (e) { return tell(e); } },
+    example: async (which = "survey") => { try { const p = await call<Card>("POST", `/example?which=${which}`); useOpen.getState().open(p.id); await fresh("projects"); return p; } catch (e) { return tell(e); } },
     change: async (id: string, body: Record<string, unknown>) => { try { await call("PATCH", `/projects/${id}`, body); await fresh("project", "projects"); return true; } catch (e) { return tell(e); } },
     remove: async (id: string) => { try { await call("DELETE", `/projects/${id}`); if (useOpen.getState().project === id) useOpen.getState().open(null); await fresh("projects"); return true; } catch (e) { return tell(e); } },
     upload: (project: string, file: File, sheet?: string) => { const f = new FormData(); f.append("file", file); return table(call<Table>("POST", `/projects/${project}/tables${sheet ? `?sheet=${encodeURIComponent(sheet)}` : ""}`, f)); },

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pandas as pd
+
 from ..studies.base import Cannot, Frame
 from . import faults, store
 
@@ -23,7 +25,17 @@ def which(f: Frame, goal: str, main: str | None, others: list[str]) -> dict[str,
     n = lambda c: int(f.df[c].nunique())  # noqa: E731
 
     def give(study: str, settings: dict[str, Any], why: str, other: str = "", other_why: str = "") -> dict[str, Any]:
-        return {"study": study, "settings": settings, "why": why, "other": other, "other_why": other_why}
+        # What would make the same question say more than "goes with".
+        stronger, go = "", ""
+        if goal == "explain" and faults.shape(f)["kind"] == "panel":
+            stronger, go = "This shows what goes together. If something changed for some units at a known date, comparing them with the others before and after comes closer to a cause.", "cause_did"
+        elif goal in ("explain", "link"):
+            stronger, go = "This shows what goes together, not what causes what. Draw what leads to what first, and it tells you what to hold constant.", "drawn"
+        elif goal == "compare" and study in ("two_groups", "two_groups_ranks"):
+            stronger, go = "If people chose their own group, the groups differ in other ways too. Comparing only people who are alike is fairer.", "cause_match"
+        elif goal == "change":
+            stronger, go = "Without people who had no change in between, you cannot tell it from time passing. Add a group that was left alone.", ""
+        return {"study": study, "settings": settings, "why": why, "other": other, "other_why": other_why, "stronger": stronger, "go": go}
 
     if goal == "describe":
         cols = [c for c in [main, *others] if c]
@@ -100,6 +112,13 @@ def which(f: Frame, goal: str, main: str | None, others: list[str]) -> dict[str,
     raise Cannot("Choose what you want to do")
 
 
+def _turns_on(f: Frame, c: str, unit: str, time: str) -> bool:
+    d = pd.DataFrame({"u": f.df[unit], "t": f.df[time], "v": f.number(c)}).dropna().sort_values(["u", "t"])
+    g = d.groupby("u")["v"]
+    ever, first = g.max() == 1, g.first() == 0
+    return bool((ever & first).any() and (~ever).any() and not (g.diff() < 0).any())
+
+
 def objectives(f: Frame) -> list[dict[str, Any]]:
     """Aims this data can answer, for someone who does not know where to begin."""
     kinds = {c: f.kind(c) for c in f.df}
@@ -128,6 +147,12 @@ def objectives(f: Frame) -> list[dict[str, Any]]:
         add(f"Does {f.label(by[1])} depend on {f.label(by[0])}?", "two_answers", row=by[0], col=by[1])
     if len(scores) > 1:
         add(f"What explains {f.label(scores[-1])}?", "regression", y=scores[-1], x=scores[:1], controls=scores[1:-1][:5], **({"unit": sh["unit"], "time": sh["time"], "fe": [sh["unit"], sh["time"]]} if sh["kind"] == "panel" else {}))
+    if sh["kind"] == "panel":
+        values = [c for c in nums if c not in (sh["unit"], sh["time"])]
+        # A yes or no that turns on for some units and stays on is a treatment.
+        on = next((c for c in f.df if kinds[c] == "yesno" and _turns_on(f, c, sh["unit"], sh["time"])), None)
+        if on and values:
+            out.insert(0, {"said": f"Did {f.label(on)} change {f.label(values[0])}?", "study": "cause_did", "settings": {"y": values[0], "unit": sh["unit"], "time": sh["time"], "treat": on}})
     if sh["kind"] == "panel" and nums:
         add("Compare units with each other, or each with itself?", "panel", y=nums[-1], x=nums[:1], unit=sh["unit"], time=sh["time"])
     return out[:6]

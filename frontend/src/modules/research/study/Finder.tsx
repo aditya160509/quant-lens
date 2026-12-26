@@ -5,7 +5,7 @@ import { ArrowRight } from "@/kit/icons";
 import { call, useDo, useMeta, type Meta, type Table } from "../api";
 import { ColumnSelect, ColumnsPick, type Options } from "./Form";
 
-type Advice = { study: string; settings: Options; why: string; other: string; other_why: string };
+type Advice = { study: string; settings: Options; why: string; other: string; other_why: string; stronger: string; go: string };
 const ASK: Record<string, [string, string | null]> = { describe: ["", "Which questions"], compare: ["What did you measure", "Which groups"], change: ["First measure", "Second measure"], link: ["First thing", "Second thing"], explain: ["What to explain", "What may explain it"], scale: ["", "Questions of one idea"], model: ["", null], rank: ["", "One column for each thing ranked"] };
 
 /** Which test: from the aim and the columns, with the reason to give in the viva. */
@@ -28,7 +28,8 @@ export function Finder({ table, goals, onGo }: { table: Table; goals: Meta["goal
       </div> : null}
       {error ? <p className="rs-faint" role="alert">{error}</p> : null}
       {got ? <div className="rs-advice"><p><b>{name(got.study)}.</b> {got.why}</p><button type="button" className="btn primary" onClick={() => onGo(got.study, got.settings)}>Run it<ArrowRight size={14} /></button>
-        {got.other ? <p className="rs-faint">Or <button type="button" className="link" onClick={() => onGo(got.other, got.settings)}>{name(got.other)}</button>. {got.other_why}</p> : null}</div> : null}
+        {got.other ? <p className="rs-faint">Or <button type="button" className="link" onClick={() => onGo(got.other, got.settings)}>{name(got.other)}</button>. {got.other_why}</p> : null}
+        {got.stronger ? <p className="rs-faint">{got.stronger} {got.go ? <button type="button" className="link" onClick={() => onGo(got.go, {})}>{meta.data?.studies.find((s) => s.id === got.go)?.question}</button> : null}</p> : null}</div> : null}
     </section>
   );
 }

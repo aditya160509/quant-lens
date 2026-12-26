@@ -39,7 +39,7 @@ export function AnswerView({ run, answer: a, meta, onGo }: { run?: string; answe
   );
 }
 
-const wide = (t?: AnswerTable) => Boolean(t && (t.cols.length > 5 || t.rows.some((r) => String(r[t.cols[0]?.key ?? ""] ?? "").length > 46)));
+const wide = (t?: AnswerTable) => Boolean(t && (t.cols.length > 5 || t.rows.some((r) => t.cols.reduce((n, c) => n + (typeof r[c.key] === "string" ? String(r[c.key]).length : 6), 0) > 84) || t.rows.some((r) => String(r[t.cols[0]?.key ?? ""] ?? "").length > 46)));
 
 /** A term with what it means behind it. */
 function Word({ text }: { text: string }) {

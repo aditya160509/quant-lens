@@ -530,3 +530,11 @@ input.rs-edit, textarea.rs-edit { background: var(--fill); }
 .rs-each svg path { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .rs-open details .link { margin-right: 12px; }
 .rs-form textarea[rows="1"] { height: 32px; min-height: 32px; resize: none; }
+.rs-near { display: grid; gap: 8px; line-height: 1.5; }
+.rs-near ul { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.rs-near label { display: flex; gap: 8px; align-items: flex-start; }
+.rs-near em { display: block; font-style: normal; color: var(--text-3); }
+.rs-two.one { grid-template-columns: minmax(0, 1fr); }
+.rs-form, .rs-ideas { grid-template-columns: minmax(0, 1fr); }
+.rs-token span svg { display: inline; vertical-align: -1px; }
+.rs-arrow-in .input { width: 0; }

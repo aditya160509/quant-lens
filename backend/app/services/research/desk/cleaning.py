@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import operator
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -402,9 +403,53 @@ def long(w: Work, keep: list[str], cols: list[str], name: str = "item", value: s
     w.code = [f"df = df.melt(id_vars={keep}, value_vars={cols}, var_name={_q(name)}, value_name={_q(value)})"]
 
 
+ENDINGS = re.compile(r"\b(incorporated|inc|corporation|corp|company|co|limited|ltd|plc|llc|lp|sa|ag|nv|se|asa|ab|spa|gmbh|holdings?|group|the|pvt|private|cl(ass)? [abc]|com|common stock)\b")
+
+
+def plain(name: Any) -> str:
+    """A name without case, points, accents and the endings that companies carry."""
+    t = unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode().lower().replace("&", " and ")
+    t = " ".join(re.sub(r"[^a-z0-9 ]", " ", re.sub(r"[.']", "", t)).split())
+    return " ".join(ENDINGS.sub(" ", t).split()) or t
+
+
+def near(a: pd.Series, b: pd.Series) -> dict[str, Any]:
+    """Each name of `a` with the closest name of `b`. Alike once made plain is sure; the rest is measured by the letters they share, and shown for a yes or no."""
+    ours, theirs = [str(v) for v in pd.unique(a.dropna())], [str(v) for v in pd.unique(b.dropna())]
+    if len(ours) > 20000 or len(theirs) > 20000:
+        raise Cannot("More than 20,000 different names are too many to compare")
+    known, same = set(theirs), {}
+    by: dict[str, list[str]] = {}
+    for t in theirs:
+        by.setdefault(plain(t), []).append(t)
+    left = []
+    for n in ours:
+        if n in known:
+            continue
+        got = by.get(plain(n), [])
+        if len(got) == 1:
+            same[n] = got[0]
+        else:
+            left.append(n)
+    doubt, alone = [], []
+    if left and theirs:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+
+        v = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True)
+        T = v.fit_transform([plain(t) for t in theirs])
+        L = v.transform([plain(n) for n in left])
+        for s in range(0, len(left), 500):
+            m = (L[s : s + 500] @ T.T).toarray()
+            for i, row in enumerate(m):
+                j = int(row.argmax())
+                (doubt if row[j] >= 0.35 else alone).append({"a": left[s + i], "b": theirs[j], "like": round(float(row[j]), 2)})
+    doubt.sort(key=lambda r: -r["like"])
+    return {"exact": sum(n in known for n in ours), "same": same, "doubt": doubt[:300], "alone": [r["a"] for r in alone][:300], "all": len(ours)}
+
+
 @op
-def join(w: Work, table: str, on: list[list[str]], how: str = "left") -> None:
-    """Another table beside this one. Counts what matched, what was lost and what was doubled."""
+def join(w: Work, table: str, on: list[list[str]], how: str = "left", same: dict[str, str] | None = None) -> None:
+    """Another table beside this one. Counts what matched, what was lost and what was doubled. `same` holds names of the first key that are written differently there."""
     if not w.other:
         raise Cannot("There is no other table here")
     b = w.other(table)
@@ -418,6 +463,9 @@ def join(w: Work, table: str, on: list[list[str]], how: str = "left") -> None:
             raise Cannot(f"{w.name(x)} and {b.label(y)} are not the same kind, one is a date")
         if not pd.api.types.is_datetime64_any_dtype(a[x]) and a[x].dtype != d[y].dtype:
             a, d = a.assign(**{x: a[x].map(lambda v: None if pd.isna(v) else _word(v))}), d.assign(**{y: d[y].map(lambda v: None if pd.isna(v) else _word(v))})
+    asked = a[left[0]]
+    if same:
+        a = a.assign(_asked=asked, **{left[0]: asked.map(lambda v: same.get(str(v), v))})
     doubled = int(d.duplicated(right).sum())
     got = a.merge(d, how=how, left_on=left, right_on=right, suffixes=("", "_2"), indicator="_seen")
     both, alone = int((got["_seen"] == "both").sum()), int((got["_seen"] == "left_only").sum())
@@ -426,7 +474,10 @@ def join(w: Work, table: str, on: list[list[str]], how: str = "left") -> None:
     w.df = got.drop(columns=["_seen", *[c for c in right if c not in left and c in got]])
     lost = f", {alone} found no match" if how == "left" else f", {len(a) - a.merge(d[right].drop_duplicates(), left_on=left, right_on=right).shape[0]} rows found no match and are left out"
     w.said = f"Joined: {both} rows matched{lost}" + (f", and {len(got) - len(a)} rows were doubled because the other table repeats {doubled} keys" if doubled and len(got) > len(a) else "")
-    w.code = [f"df = df.merge(other, how={_q(how)}, left_on={left}, right_on={right})"]
+    if same:  # the reader's own spelling stays in the table
+        w.df = w.df.assign(**{left[0]: w.df["_asked"]}).drop(columns="_asked")
+        w.said += f". {len(same)} names were matched although written differently"
+    w.code = [*([f"df[{_q(left[0])}] = df[{_q(left[0])}].replace({same})"] if same else []), f"df = df.merge(other, how={_q(how)}, left_on={left}, right_on={right})"]
 
 
 @op

@@ -100,6 +100,12 @@ def column(f: Frame, c: str) -> dict[str, Any]:
             top = top.reindex([f.words(c).get(v, v) for v in f.levels(c)])
         out["counts"] = [[str(k), int(v)] for k, v in top.head(12).items()]
     if pd.api.types.is_numeric_dtype(s) and len(held) and kind != "id":
+        # One number of decimals for the whole column: as many as were written, up to four, else enough for three figures.
+        v = held.to_numpy(float)
+        v = v[np.isfinite(v)][:5000]
+        few = next((k for k in range(5) if len(v) and np.allclose(np.round(v, k), v, rtol=0, atol=1e-9)), None)
+        size = float(np.median(np.abs(v[v != 0]))) if (v != 0).any() else 1.0
+        out["dp"] = few if few is not None else int(np.clip(2 - np.floor(np.log10(size)), 0, 6))
         out |= {"mean": held.mean(), "sd": held.std(), "min": held.min(), "median": held.median(), "max": held.max()}
         if kind == "number":
             count, edge = np.histogram(held.clip(held.quantile(0.01), held.quantile(0.99)).astype(float), bins=16)

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { FlaskConical, Search, Upload } from "@/kit/icons";
+import { Search, Upload } from "@/kit/icons";
 import { useDo, useMeta, useOpen, useProjects } from "../api";
 import { ago } from "../format";
 import { hrefOf } from "../pages";
@@ -29,11 +29,11 @@ export function Start() {
       <button type="button" className="rs-drop" data-over={over || undefined} disabled={Boolean(busy)} onClick={() => input.current?.click()} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void begin(f); }}>
         {busy ? <Busy said={busy} /> : <><Upload size={22} /><b>I have data</b><span>Drop an Excel, CSV, Google Forms, SPSS or Stata file</span></>}</button>
       <input ref={input} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void begin(f); e.target.value = ""; }} />
-      <div className="rs-two">
+      <div className="rs-two one">
         <div className="rs-choice"><label><Search size={16} /><input value={q} placeholder="I have a question" aria-label="Your question" onChange={(e) => setQ(e.target.value)} /></label>
           {hits.length ? <ul>{hits.map(({ s }) => <li key={s.id}><button type="button" onClick={() => void act.create(q.trim() || s.question, kind).then((p) => p && router.push(hrefOf(s.page, `/${s.id}`)))}><b>{s.question}</b><span>{s.method}</span></button></li>)}</ul> : null}</div>
-        <button type="button" className="rs-choice" disabled={Boolean(busy)} onClick={() => { setBusy("Opening"); void act.example().then((p) => { setBusy(""); if (p) router.push("/research"); }); }}><FlaskConical size={16} /><b>Show me a finished one</b></button>
       </div>
+      <section className="rs-group rs-done"><h2>Finished ones to take apart</h2><ul>{meta.data?.examples.map((e) => <li key={e.id}><button type="button" disabled={Boolean(busy)} onClick={() => { setBusy("Making it"); void act.example(e.id).then((p) => { setBusy(""); if (p) router.push("/research"); }); }}><b>{e.name}</b><span>{e.about}</span><em>{e.data}</em></button></li>)}</ul></section>
       {list.data?.length ? <section className="rs-group"><h2>Your projects</h2><ul>{list.data.map((p) => <li key={p.id}><button type="button" onClick={() => { open(p.id); router.push("/research"); }}><b>{p.name}</b><span>{p.runs} results{p.words ? `, ${p.words.toLocaleString("en-US")} words` : ""}</span><em>{ago(p.updated)}</em></button></li>)}</ul></section> : null}
     </div></div>
   );

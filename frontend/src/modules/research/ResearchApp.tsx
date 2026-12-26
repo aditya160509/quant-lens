@@ -85,14 +85,14 @@ function Nav({ here, project }: { here: PageId; project?: Project }) {
 }
 
 function Picker({ project }: { project?: Project }) {
-  const list = useProjects(), act = useDo(), router = useRouter(), open = useOpen((s) => s.open);
+  const list = useProjects(), router = useRouter(), open = useOpen((s) => s.open);
   const go = (id: string | null) => { open(id); router.push("/research"); };
   return (
     <Menu className="rs-pick" width={280} title="Project" label={<><span>{project?.name ?? "No project"}</span><ChevronDown size={13} /></>}>
       {(list.data ?? []).slice(0, 12).map((p) => <MenuItem key={p.id} icon={<FolderKanban size={14} />} onClick={() => go(p.id)}>{p.name}</MenuItem>)}
       {list.data?.length ? <hr /> : null}
       <MenuItem icon={<Plus size={14} />} onClick={() => go(null)}>New project</MenuItem>
-      <MenuItem icon={<FlaskConical size={14} />} onClick={() => void act.example().then((p) => p && router.push("/research"))}>Open a finished example</MenuItem>
+      <MenuItem icon={<FlaskConical size={14} />} onClick={() => go(null)}>Open a finished example</MenuItem>
     </Menu>
   );
 }

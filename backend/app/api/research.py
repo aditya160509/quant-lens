@@ -18,7 +18,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.services.research import studies
-from app.services.research.desk import advice, classes, commands, extras, figures, handing, judge, library, store, work, writing
+from app.services.research.desk import advice, classes, cleaning, commands, examples, extras, figures, handing, judge, library, store, work, writing
 
 router = APIRouter(prefix="/labs/research", tags=["research"])
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -45,7 +45,7 @@ def _file(data: bytes, kind: str, name: str = "") -> Response:
 
 @router.get("/studies")
 def all_studies() -> dict[str, Any]:
-    return {"studies": studies.manifest(), "goals": [{"id": k, "said": v} for k, v in advice.GOALS], "alarms": extras.alarms(), "shelf": work.SHELF, "templates": [{"id": k, "name": v["name"]} for k, v in writing.TEMPLATES.items()]}
+    return {"studies": studies.manifest(), "goals": [{"id": k, "said": v} for k, v in advice.GOALS], "alarms": extras.alarms(), "examples": [dict(zip(("id", "name", "about", "data"), e, strict=True)) for e in examples.LIST], "shelf": work.SHELF, "templates": [{"id": k, "name": v["name"]} for k, v in writing.TEMPLATES.items()]}
 
 
 @router.get("/styles")
@@ -88,8 +88,8 @@ async def new_project(body: NewProject) -> dict[str, Any]:
 
 
 @router.post("/example")
-async def example() -> dict[str, Any]:
-    return await _do(work.example)
+async def example(which: Literal["survey", "events", "factor", "policy"] = "survey") -> dict[str, Any]:
+    return await _do(examples.make, which)
 
 
 @router.get("/projects/{id}")
@@ -282,6 +282,23 @@ async def side(id: str, body: Side) -> dict[str, Any]:
 
 class Lines(BaseModel):
     text: str = Field(max_length=200_000)
+
+
+class Near(BaseModel):
+    col: str
+    table: str
+    other: str
+
+
+@router.post("/tables/{id}/near")
+async def near_names(id: str, body: Near) -> dict[str, Any]:
+    """Names of two tables that are written differently: the sure ones, and those that want a yes or a no."""
+
+    def go() -> dict[str, Any]:
+        a, b = store.frame(id)[0], store.frame(body.table)[0]
+        return cleaning.near(a.need(body.col)[body.col], b.need(body.other)[body.other])
+
+    return await _do(go)
 
 
 @router.post("/tables/{id}/commands")

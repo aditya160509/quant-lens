@@ -116,7 +116,7 @@ def drawn(f: Frame, o: dict[str, Any], a: Answer) -> None:
             break
     others = [v for v in names if v not in (x, y)]
     middle = {v for v in down if y in _after(arrows, v)}
-    say = {}
+    say, best_ = {}, bool(sets)
     needed = set(sets[0]) if sets else set()
     for v in others:
         both = {p for p, q in arrows if q == v}
@@ -135,8 +135,8 @@ def drawn(f: Frame, o: dict[str, Any], a: Answer) -> None:
         elif cut(open_ | set(), v, y, needed) and v in _before(arrows, {x}):
             say[v] = ("Leave out", f"It moves {x} only. Holding it constant makes the answer less exact, and worse if something is missing.")
         else:
-            say[v] = ("Not needed", "The controls above already take care of it.")
-    rank = {"Hold constant": 0, "Leave out": 1, "May be added": 2, "Not needed": 3, "Not measured": 4}
+            say[v] = ("Not needed", "The controls above already take care of it.") if best_ else ("Does not repair it", "Holding it constant leaves another way open.")
+    rank = {"Hold constant": 0, "Leave out": 1, "May be added": 2, "Not needed": 3, "Does not repair it": 3, "Not measured": 4}
     a.table("roles", "What to do with each", [("what", "", "text"), ("do", "", "text"), ("why", "Why", "text")], [{"what": v, "do": s, "why": w} for v, (s, w) in sorted(say.items(), key=lambda q: (rank[q[1][0]], q[0]))] or [{"what": "Nothing else is drawn", "do": "", "why": ""}])
     a.chart("drawing", "The drawing", "model", nodes=[{"id": v, "label": v} for v in names], edges=[{"from": p, "to": q, "value": None, "p": 0.0 if (p, q) == (x, y) or {p, q} <= middle | {x, y} else 1.0} for p, q in sorted(arrows)])
     best = sets[0] if sets else None
