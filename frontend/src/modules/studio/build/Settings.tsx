@@ -7,7 +7,7 @@ import { Segmented } from "@/workspace/ui";
 import { paletteOrder } from "./BlockRows";
 import { EDITOR_FONTS, REBINDABLE } from "./CodeEditor";
 import { EXITS, FieldSection, Num, Row, Section } from "./fields";
-import { FIXED, conflictWith } from "./keymap";
+import { FIXED, conflictWith, fromVsCode } from "./keymap";
 import { useServerPref } from "./serverPref";
 import { BLANK, PROFILE_KEYS, readDefaults, writeDefaults, type Defaults, type Profile, type Spec, type Values } from "./strategySpec";
 import "./settings.css";
@@ -81,6 +81,8 @@ export function SettingsDialog({ spec, onClose, sections = [], start, font, onFo
         <label className="bd-num"><span>Run and Debug lenses above Strategy</span><input type="checkbox" checked={!!d.lens} onChange={(e) => setD({ ...d, lens: e.target.checked })} /></label>
       </div> : null}
       {show("Keybindings") ? <div className="bd-nums">
+        <label className="bd-num"><span>Editor keys</span><Segmented<string> label="Editor keys" value={d.keymap ?? "usual"} onChange={(k) => setD({ ...d, keymap: k === "usual" ? undefined : (k as "vim" | "emacs") })} options={[{ value: "usual", label: "Usual" }, { value: "vim", label: "Vim" }, { value: "emacs", label: "Emacs" }]} /></label>
+        <div className="bd-num"><span>From VS Code</span><button type="button" className="btn sm" onClick={() => { const i = document.createElement("input"); i.type = "file"; i.accept = ".json,.jsonc"; i.onchange = () => void i.files?.[0]?.text().then((t) => { try { const { keys, left } = fromVsCode(t); setD({ ...d, keys: { ...d.keys, ...keys } }); toast.success(`${Object.keys(keys).length} taken over${left ? `, ${left} have no match here` : ""}`); } catch { toast.error("This is not a keybindings.json"); } }); i.click(); }}>Choose keybindings.json</button></div>
         <div className="bd-num"><div className="bd-keys">
           <div className="km-bar"><input className="input" aria-label="Search shortcuts" type="search" placeholder="Search" value={kq} onChange={(e) => setKq(e.target.value)} /><button type="button" className="btn" onClick={() => setD({ ...d, keys: {} })}>Reset</button></div>
           {FIXED.filter(([, l, k]) => `${l} ${k}`.toLowerCase().includes(kq.toLowerCase())).map(([kid, l, k]) => <div key={kid} className="km-fixed"><span>{l}</span><kbd>{k}</kbd></div>)}

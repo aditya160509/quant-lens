@@ -16,7 +16,7 @@ import { DataTable } from "@/kit/DataTable";
 import { studio, usePyTemplates } from "../api";
 import { RECIPES } from "./recipes";
 import { useLayout } from "@/workspace/layout";
-import { CodeEditor, type EditorAction, type Problem } from "./CodeEditor";
+import { CodeEditor, type EditorAction, type Problem, userKeys } from "./CodeEditor";
 import { useServerPref } from "./serverPref";
 import { useStyleFilter } from "./StyleFilter";
 import "./dev.css";
@@ -26,6 +26,7 @@ import { RunConfigsEditor, useRunConfigs } from "./RunConfigs";
 import { AppearanceSettings } from "@/workspace/WorkspaceShell";
 import { fitWorkspace, LayoutsDialog, targets, useWorkspaces, WorkspaceItems, type PanelId } from "./Workspace";
 import { DevRobust } from "./DevRobust";
+import { Against, Harder, ReadsSheet } from "./Harder";
 import { DevRuns, type RunEntry } from "./DevRuns";
 import { DevTearsheet } from "./DevTearsheet";
 import { PaneBoundary } from "./PaneBoundary";
@@ -435,6 +436,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
       ...order.map((f, i) => item("File", f, f, 1, 1, i >= 5)),
       ...flat(outline).map((x) => item("Outline", x.name, active, x.line, x.column, true)),
       ...projSyms.map((x) => item("Symbol", `${x.name}  ${x.file}:${x.line}`, x.file, x.line, x.column, true)),
+      ...actionsRef.current.filter((a) => !/^studio\.(nbm|recent)/.test(a.id)).map((a) => { const [g, ...l] = a.label.split(": "), own = userKeys()[a.id]; return { id: a.id, group: l.length ? g! : "Go", label: `${(l.join(": ") || a.label).replace(/^./, (x) => x.toUpperCase())}${own ? `  ${own}` : ""}`, hidden: true }; }),
     ] }));
   }, [files, recent, outline, projSyms, active]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent("studio:devitems", { detail: [] })); }, []);
@@ -555,6 +557,17 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
       setTests((old) => (only ? old.map((t) => got.find((g) => g.file === t.file && g.name === t.name) ?? t) : got));
     }, (e: Error) => toast.error(e.message)).finally(() => setTesting(false));
   };
+  // Watching runs the test files an edit can reach: those that import the open file, or the open test file itself.
+  const [watch, setWatch] = useState(false), watched = useRef<string | null>(null);
+  useEffect(() => {
+    const now = files[active] ?? ""; if (!watch || watched.current === `${active}\n${now}`) return;
+    const t = setTimeout(() => {
+      watched.current = `${active}\n${now}`; const reach = new Set([active.replace(/\.py$/, "")]), py = Object.entries(files).filter(([f]) => f.endsWith(".py"));
+      for (let grew = true; grew;) { grew = false; for (const [f, src] of py) { const stem = f.replace(/\.py$/, ""); if (!reach.has(stem) && [...src.matchAll(/^\s*(?:from\s+(\w+)\s+import|import\s+(\w+))/gm)].some((m) => reach.has(m[1] ?? m[2] ?? ""))) { reach.add(stem); grew = true; } } }
+      for (const f of testFiles) if (reach.has(f.replace(/\.py$/, ""))) runTestFile(f);
+    }, 700); return () => clearTimeout(t);
+  }, [watch, files, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [against, setAgainst] = useState<{ clip: string | null } | null>(null), [readsOpen, setReadsOpen] = useState(false);
   const runTestFile = (file: string) => {
     setTesting(true);
     void studio<{ tests: TestRow[] }>("POST", "/build/test", { code: spec.code, files: spec.files ?? {}, file }).then((r) => setTests((old) => [...old.filter((t) => t.file !== file), ...r.tests]), (e: Error) => toast.error(e.message)).finally(() => setTesting(false));
@@ -782,6 +795,9 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
     { id: "studio.runonsave", label: `Run: run on save ${rc.runOnSave ? "(on)" : "(off)"}`, run: () => rc.setRunOnSave(!rc.runOnSave) },
     { id: "studio.newfile", label: "File: new", run: () => addFile() },
     { id: "studio.comparefile", label: "File: compare with another file", run: () => compareFile() },
+    { id: "studio.compareclip", label: "File: compare with the clipboard", run: () => void navigator.clipboard.readText().then((clip) => setAgainst({ clip }), () => toast.error("The browser did not allow reading the clipboard")) },
+    { id: "studio.comparestrategy", label: "File: compare with another strategy", run: () => setAgainst({ clip: null }) },
+    { id: "studio.reads", label: "Strategy: what it reads", run: () => setReadsOpen(true) },
     { id: "studio.newscratch", label: "File: new scratch file", run: () => addScratch() },
     { id: "studio.bm", label: "Bookmark: toggle", keys: (m) => [m.KeyMod.CtrlCmd | m.KeyMod.Alt | m.KeyCode.KeyK], run: (line) => toggleBm(line) },
     { id: "studio.bmnext", label: "Bookmark: next", keys: (m) => [m.KeyMod.CtrlCmd | m.KeyMod.Alt | m.KeyCode.Period], run: (line) => bmJump(1, line) },
@@ -1089,6 +1105,8 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
                   ))}
                 </div>
               ))}
+              {testFiles.length ? <label className="dv-strict"><input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} />Run as I type</label> : null}
+              <Harder payload={{ spec, strategy_id: strategyId, symbols: [symbol] }} code={spec.code} files={spec.files ?? {}} hasTests={testFiles.length > 0} goto={goto} />
               <h4 className="dv-sub">Snapshot</h4>
               {snap ? <div className="dv-tests"><div className="dv-file"><span className="dv-item" data-st={!nowSnap || stale ? undefined : snapSame ? "passed" : "failed"}><i aria-hidden />{!nowSnap || stale ? "Preview is out of date" : snapSame ? "Results unchanged" : `Changed: return ${pct(snap.total_return)} → ${pct(nowSnap.total_return)}, trades ${snap.trades} → ${nowSnap.trades}${snap.orders !== nowSnap.orders ? ", orders differ" : ""}`}</span>
                 <button className="icon-btn" aria-label="Clear snapshot" onClick={() => pinSnap(null)}><X size={11} /></button></div></div> : null}
@@ -1324,6 +1342,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
         <span title={[prev?.warmup ? `Warm-up ${prev.warmup.bars} bars${prev.warmup.first_eligible_date ? `, trades from ${prev.warmup.first_eligible_date}` : ""}` : "", lastPreview ? `Preview ran at ${lastPreview}` : "", prev?.usage ? `${prev.usage.seconds} s of ${prev.usage.seconds_limit} s, ${Math.round(prev.usage.memory_mb)} MB of ${(prev.usage.memory_limit_mb / 1024).toFixed(0)} GB` : ""].filter(Boolean).join("\n") || undefined}>{!prev ? "No preview" : prev.status !== "ok" ? "Preview failed" : prev.bars?.length ? `Data to ${prev.bars.at(-1)!.date}` : symbol}</span><NotifyBell />
       </footer>
 
+      {against ? <Against file={active} text={files[active] ?? ""} clip={against.clip} close={() => setAgainst(null)} /> : null}{readsOpen ? <ReadsSheet payload={{ spec, strategy_id: strategyId }} close={() => setReadsOpen(false)} /> : null}
       <dialog ref={qcRef} className="sh-import" aria-label="Open a QuantConnect algorithm" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <b style={{ fontSize: 15 }}>Open a QuantConnect algorithm</b>
         <textarea className="input" id="dv-qc" placeholder={"class MyAlgo(QCAlgorithm):\n    def initialize(self):\n        …"} spellCheck={false} onChange={() => setQc(null)} />

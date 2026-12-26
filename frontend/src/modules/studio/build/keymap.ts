@@ -46,3 +46,14 @@ export function conflictWith(id: string, text: string, user: Record<string, stri
 /** First steps of all two-step chords, to know when to show the waiting hint. */
 export const chordStarts = (user: Record<string, string>, fixed = FIXED): Set<string> =>
   new Set([...fixed.map((f) => f[2]), ...Object.values(user).map((k) => splitWhen(k).keys)].map(normChord).filter((c) => c.length > 1).map((c) => c[0]));
+
+/** The commands of VS Code that mean the same here. */
+const VSCODE: Record<string, string> = { "workbench.action.debug.start": "studio.debug", "workbench.action.debug.continue": "studio.debug", "editor.debug.action.toggleBreakpoint": "studio.bp", "workbench.action.debug.stepOver": "studio.step", "workbench.action.debug.stepInto": "studio.stepline", "workbench.action.debug.stepBack": "studio.stepback",
+  "workbench.action.togglePanel": "studio.panel", "workbench.action.toggleSidebarVisibility": "studio.rail", "workbench.action.quickOpen": "studio.files", "workbench.action.findInFiles": "studio.search", "editor.action.showHover": "studio.docs", "workbench.action.debug.run": "studio.quickrun", "workbench.action.tasks.build": "studio.fullrun", "workbench.action.tasks.test": "studio.fullrun" };
+/** Reads a keybindings.json (comments and last commas allowed). `left` counts those for things that are not here. */
+export function fromVsCode(text: string): { keys: Record<string, string>; left: number } {
+  const plain = text.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, s) => s ?? "").replace(/,(\s*[\]}])/g, "$1"), rows = JSON.parse(plain) as { key?: string; command?: string }[]; if (!Array.isArray(rows)) throw new Error("not a list");
+  const keys: Record<string, string> = {}; let left = 0;
+  for (const r of rows) { if (!r.key || !r.command || r.command.startsWith("-")) continue; const id = VSCODE[r.command]; if (id) keys[id] = r.key.split(/\s+/).map((c) => c.split("+").map((k) => k.replace(/^./, (x) => x.toUpperCase())).join("+")).join(" "); else left++; }
+  return { keys, left };
+}

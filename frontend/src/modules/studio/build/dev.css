@@ -82,3 +82,5 @@
 .dv-verdict { margin: 0; max-width: 72ch; font-size: 13px; line-height: 1.5; color: var(--text); }
 .dv-tear { position: relative; display: grid; gap: 16px; }
 .dv-first { position: absolute; inset: 0; z-index: 4; border-radius: 8px; overflow: hidden; }
+.dv-monaco { position: relative; } .dv-keyline { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; gap: 10px; padding: 3px 12px; background: var(--raise); color: var(--text-2); font: 12px var(--font-mono, ui-monospace, monospace); } .dv-keyline:empty { display: none; } .dv-keyline input { border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+.dv-why { display: block; width: 100%; margin: 0; padding: 3px 8px 5px 32px; font-size: 12px; line-height: 1.4; text-align: left; color: var(--text-3); overflow-wrap: anywhere; } .dv-why b { font-weight: 500; color: var(--text-2); } button.dv-why:hover { background: var(--line); border-radius: 7px; }

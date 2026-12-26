@@ -18,7 +18,7 @@ from app.services.charts import alerts, keep
 
 from . import compile as compiler
 from . import data, store, strategy_tests
-from .spec import Strategy
+from .spec import Settings, Strategy
 
 STEPS = {"check": "Check the code", "tests": "Tests", "backtest": "Backtest", "optimise": "Optimise", "validate": "Validate", "golden": "Kept numbers", "approve": "Your approval", "agent": "An agent", "flow": "Another workflow"}
 JOB = {"backtest": "st01", "optimise": "st02", "validate": "st03"}
@@ -80,6 +80,14 @@ def keep_numbers(sid: str, meta: dict[str, Any], within: float) -> dict[str, Any
     return kept
 
 
+def gaps(sid: str, spec: Strategy) -> list[dict[str, str]]:
+    """What the projects a strategy is in ask for and it does not have."""
+    from . import hard, honest
+
+    asked = {m for p in keep.listing("project", True) if sid in p["doc"].get("strategies", []) for m in p["doc"].get("must") or []}
+    return hard.lacks(spec, Settings(), sorted(asked), len(honest.ideas(sid))) if asked else []
+
+
 def _step(step: dict[str, Any], flow: dict[str, Any], start: Callable, look: Callable, stopped: Callable[[], bool], kid: str = "", deep: int = 0) -> dict[str, Any]:
     do = step["do"]
     if do == "approve":
@@ -111,7 +119,8 @@ def _step(step: dict[str, Any], flow: dict[str, Any], start: Callable, look: Cal
     if do == "check":
         got = compiler.compile_spec(spec)
         bad = [f for f in got.get("findings", []) if f.get("severity") == "error"]
-        return {"ok": bool(got["ok"]), "said": bad[0]["message"] if bad else "No problems", "values": {}}
+        broken = [] if bad else gaps(flow["strategy"], spec)
+        return {"ok": bool(got["ok"]) and not broken, "said": bad[0]["message"] if bad else "Missing: " + "; ".join(x["text"].lower() for x in broken) if broken else "No problems", "values": {}}
     if do == "tests":
         got = strategy_tests.run(spec.project_files())
         rows = got["tests"]
@@ -289,7 +298,7 @@ def files_of(kid: str) -> tuple[dict[str, str], dict[str, str]]:
             else:
                 plain = {a: b for a, b in body.items() if a not in ("history", "strategy")} | ({"strategy": folder_of.get(body.get("strategy"), "")} if kind == "workflows" else {})
                 out[f"{kind}/{file}.json"] = json.dumps(plain, indent=2, sort_keys=True) + "\n"
-    out["project.json"] = json.dumps({"name": k["name"], "kind": "studio project", "version": 2, "names": called, "ids": ids, **{x: doc[x] for x in ("ideas", "log") if doc.get(x)}}, indent=2, sort_keys=True) + "\n"
+    out["project.json"] = json.dumps({"name": k["name"], "kind": "studio project", "version": 2, "names": called, "ids": ids, **{x: doc[x] for x in ("ideas", "log", "must", "rules") if doc.get(x)}}, indent=2, sort_keys=True) + "\n"
     return out, ids
 
 
@@ -309,7 +318,7 @@ def bring(files: dict[str, str], actor: str = "human", onto: str | None = None, 
         raise ValueError("There is no project.json in these files")
     head = json.loads(files["project.json"])
     called, theirs, known = head.get("names") or {}, head.get("ids") or {}, known or {}
-    doc: dict[str, Any] = {"strategies": [], "scripts": [], "layouts": [], "workflows": [], "notes": files.get("NOTES.md", ""), **{x: head[x] for x in ("ideas", "log") if isinstance(head.get(x), list)}}
+    doc: dict[str, Any] = {"strategies": [], "scripts": [], "layouts": [], "workflows": [], "notes": files.get("NOTES.md", ""), **{x: head[x] for x in ("ideas", "log", "must") if isinstance(head.get(x), list)}, **({"rules": head["rules"]} if isinstance(head.get("rules"), str) else {})}
     here: dict[str, str] = {}
     made: dict[str, str] = {}
 

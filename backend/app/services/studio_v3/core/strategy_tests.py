@@ -241,12 +241,35 @@ def _child(payload: dict, todo: list) -> list[dict]:
     return out
 
 
-def _bars(n=100, seed=0, symbol="TEST"):
+def _cases(*rows):
+    """A test run once for each row: @cases((1, 2), (3, 4)) above def test_sum(a, b)."""
+    def mark(fn):
+        fn.cases = rows
+        return fn
+
+    return mark
+
+
+def _bars(n=100, seed=0, symbol="TEST", kind="random"):
+    """Made-up prices: random, trend, crash (a third lost halfway), gap (a jump halfway), flat, chop (up and down in turn)."""
     import numpy as np
 
     rng = np.random.default_rng(seed)
-    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
+    if kind not in ("random", "trend", "crash", "gap", "flat", "chop"):
+        raise ValueError(f"bars has no kind {kind!r}")
+    moves = rng.normal(0, 0.01, n)
+    if kind == "trend":
+        moves = moves * 0.3 + 0.003
+    elif kind == "flat":
+        moves = moves * 0.0
+    elif kind == "chop":
+        moves = np.where(np.arange(n) % 2, 0.02, -0.02)
+    elif kind in ("crash", "gap"):
+        moves[n // 2] = -0.4 if kind == "crash" else 0.2
+    close = 100 * np.exp(np.cumsum(moves))
     open_ = np.r_[close[0], close[:-1]]
+    if kind == "gap":
+        open_[n // 2] = close[n // 2]  # the jump is over before the day begins
     high = np.maximum(open_, close) * (1 + rng.uniform(0, 0.005, n))
     low = np.minimum(open_, close) * (1 - rng.uniform(0, 0.005, n))
     return {"open": open_, "high": high, "low": low, "close": close, "volume": rng.integers(1_000, 100_000, n).astype(float)}
@@ -277,7 +300,7 @@ def _child_main() -> None:
         fromlist = tuple(fromlist or ())
         if not level and name == fixture:
             module = ModuleType(name)
-            module.bars = _bars
+            module.bars, module.cases = _bars, _cases
             return module
         if not level and name + ".py" in sources and not any(i == "*" or i.startswith("_") for i in fromlist):
             return load(name)
@@ -302,7 +325,15 @@ def _child_main() -> None:
                     loaded[file] = e
             if isinstance(loaded[file], BaseException):
                 raise loaded[file]
-            loaded[file].__dict__[test]()
+            fn = loaded[file].__dict__[test]
+            row["cases"] = len(getattr(fn, "cases", ())) or None
+            for at in getattr(fn, "cases", ((),)):
+                try:
+                    fn(*(at if isinstance(at, tuple) else (at,)))
+                except BaseException as e:
+                    if at != ():
+                        e.args = (f"With {', '.join(map(repr, at)) if isinstance(at, tuple) else repr(at)}: {e}" if str(e) else f"With {at!r}",)
+                    raise
         except BaseException as e:  # noqa: BLE001 report to the parent
             frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.startswith("<studio:")]
             row["status"] = "failed" if isinstance(e, AssertionError) else "error"

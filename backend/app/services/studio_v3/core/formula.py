@@ -27,6 +27,13 @@ MAX_WINDOW = 2000
 FIELDS = {"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume", "returns": "Close-to-close return", "market": "SPY close (the market), same on every name"}
 
 
+def known() -> dict[str, str]:
+    """Every field a rule can read: prices, and the columns of your own tables."""
+    from . import own
+
+    return FIELDS | own.fields()
+
+
 def _df(x) -> pd.DataFrame:
     return pd.DataFrame(x)
 
@@ -173,7 +180,7 @@ def expand(expr: str) -> str:
         for name, body in names.items():
             line = re.sub(rf"\b{name}\b", f"({body})", line)
         match = _ASSIGN.fullmatch(line)
-        if match and match.group(1) not in OPERATORS and match.group(1) not in FIELDS:
+        if match and match.group(1) not in OPERATORS and match.group(1) not in known():
             names[match.group(1)] = match.group(2)
         else:
             result = line
@@ -199,7 +206,7 @@ def parse(expr: str, params: dict[str, float] | None = None) -> ast.Expression:
                 raise SignalError(f"Look-ahead: '{n.func.id}' reads bars after the current one", *span)
             if n.func.id == "delay" and len(n.args) == 2 and isinstance(n.args[1], ast.UnaryOp) and isinstance(n.args[1].op, ast.USub):
                 raise SignalError("Look-ahead: delay with a negative lag reads a later bar", *span)
-    return _parse(expr, set(FIELDS) | set(params or {}), OPERATORS, ARITY, max_nodes=1000)
+    return _parse(expr, set(known()) | set(params or {}), OPERATORS, ARITY, max_nodes=1000)
 
 
 @lru_cache(maxsize=512)
@@ -399,5 +406,5 @@ def research_signals() -> list[dict[str, str]]:
 
 
 def catalogue() -> dict[str, Any]:
-    return {"research": research_signals(), "fields": [{"name": k, "doc": v} for k, v in FIELDS.items()],
+    return {"research": research_signals(), "fields": [{"name": k, "doc": v} for k, v in known().items()],
             "operators": [{"name": k, "args": v[1], "doc": v[2], "example": v[3]} for k, v in OPERATORS.items()]}

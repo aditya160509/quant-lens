@@ -344,7 +344,7 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
   const applyTemplate = (t: { spec: Record<string, unknown> }) => { edit({ ...BLANK, ...(t.spec as Partial<Spec>) }); if (mode === "english") setMode("blocks"); };
 
   const blank = !loaded && !spec.code.trim() && ROLES.every(([r]) => !(spec[r] as string).trim());
-  const commands: Command[] = [
+  const all: Command[] = [
     ...(ui === "dev" ? devItems.map((d) => ({ ...d, run: () => window.dispatchEvent(new CustomEvent("studio:dev", { detail: d.id })) })) : []),
     ...(ui === "dev" ? [{ id: "line", group: "Go", label: "Go to line", ask: "Line number", run: (n?: string) => window.dispatchEvent(new CustomEvent("studio:dev", { detail: `line:${n}` })) }] : []),
     { id: "lift", group: "Edit", label: "Lift number to parameter", ask: "Parameter name for the number at the cursor", run: (n) => lift(n) },
@@ -363,7 +363,8 @@ function BuildEditor({ features, id }: { features: FeatureSpec[]; id?: string })
     ...(ui === "simple" ? [{ id: "run", group: "Strategy", label: "Open in Backtest", run: () => void run() }] : []),
     { id: "new", group: "Strategy", label: "New blank strategy", run: () => router.push("/studio/build") },
     ...(templates.data ?? []).map((t) => ({ id: `t-${t.name}`, group: "Template", label: `${t.name}: ${t.rule}`, run: () => applyTemplate(t) })),
-  ];
+  ];  const commands = all.filter((c, i) => !c.id.startsWith("studio.") || !all.some((x, k) => k !== i && !x.id.startsWith("studio.") && x.label.toLowerCase() === c.label.toLowerCase()));
+
   const name = symbol.trim().toUpperCase();
   const canRun = !!spec.code.trim() || ROLES.some(([role]) => !!String(spec[role] ?? "").trim());
   const previewing = !prev && !!compiled?.ok && auto && canRun;

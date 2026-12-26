@@ -18,7 +18,7 @@ import pandas as pd
 from app.services.screener_v2.core import data_loader
 from app.services.shared import metrics as M
 
-from . import analyse, data, doctor, engine, formula, limits, paths, pycode, report
+from . import analyse, data, doctor, engine, formula, limits, own, paths, pycode, report
 from . import compile as C
 from .spec import FILLS, Settings, Strategy, engine_params
 
@@ -108,6 +108,12 @@ def prepare(settings: Settings, *, include_holdout: bool = False) -> Prepared:
         earlier = {f: _fill_gaps(getattr(before, f), live) for f in ("open", "high", "low", "close")} | {"volume": np.where(live, np.nan_to_num(before.volume), np.nan)}
         spy = pd.Series(m.close[:, 0], index=m.dates).reindex(before.dates, method="ffill").to_numpy() if len(m.dates) else np.full(len(before.dates), np.nan)
         earlier["market"] = np.repeat(spy[:, None], len(p.symbols), axis=1)
+    if own.listing():  # placed on one line of days, so a value from before the run still counts in it
+        lead = before.dates if before is not None else p.dates[:0]
+        for k, v in own.onto(lead.append(p.dates), p.symbols).items():
+            sig_bars[k] = v[len(lead):]
+            if earlier is not None:
+                earlier[k] = v[:len(lead)]
     sig_bars = formula.History(sig_bars, earlier, before.dates if before is not None else None)
     bench = bench_before = None
     if settings.benchmark:

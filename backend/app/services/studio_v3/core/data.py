@@ -32,7 +32,9 @@ class Panel:
 
 
 def data_version() -> str:
-    return format(performance._market_version(), "x")[-8:]
+    from . import own
+
+    return format(performance._market_version(), "x")[-8:] + own.stamp()
 
 
 @lru_cache(maxsize=4)
