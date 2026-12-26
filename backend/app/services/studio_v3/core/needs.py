@@ -7,7 +7,7 @@ import uuid
 
 from app.services.charts import alerts, keep
 
-from . import flows, repo, store
+from . import agents, flows, repo, store
 from .runs import KINDS
 
 DAYS = 14
@@ -42,6 +42,11 @@ def items(cards: list[dict], attention: list[dict], jobs: list[dict]) -> list[di
             if h["status"] != "passed" and h["ended"] >= since:
                 step = next((s for s in h["steps"] if s["status"] in ("failed", "stopped")), {})
                 add(f"flow:{k['id']}:{h['at']:.0f}", "failed", h["ended"], "down", f"{k['name']}: workflow stopped", step.get("said") or "", "/studio/projects")
+    for t in agents.listing() if not agents.off() else []:
+        if t["waits"]:
+            add(f"agent:{t['id']}:{t['updated']:.0f}", "approve", t["updated"], "warn", f"{t['title']}: an agent waits for you", "", f"/studio/agents?thread={t['id']}", strategy_id=t["strategy"])
+        elif t["status"] == "idle" and t["changed"] and not t["settled"] and t["updated"] >= since:
+            add(f"agent:{t['id']}:{t['updated']:.0f}", "agent", t["updated"], "up", f"{t['title']}: ready to look at", "", f"/studio/agents?thread={t['id']}", strategy_id=t["strategy"])
     for a in alerts.log():
         if a["at"] >= since:
             add(f"alert:{a['id']}:{a['at']:.0f}", "alert", a["at"], "warn", f"{a.get('symbol') or 'Alert'}: {a['said']}", "", f"/studio/chart?symbol={a.get('symbol', '')}")

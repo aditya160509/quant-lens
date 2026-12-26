@@ -12,8 +12,8 @@ import time
 import numpy as np
 import pandas as pd
 
-from app.services.shared.stats import deflated_sharpe_hurdle
 from app.services.shared import metrics as M
+from app.services.shared.stats import deflated_sharpe_hurdle
 
 from . import compile as C
 from . import engine

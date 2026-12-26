@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 2 | 2 |
 | Chart | 80 | 2 | 3 | 4 |
 | Charts and Build, second pass | 54 | 4 | 0 | 0 |
-| Advanced development | 31 | 13 | 51 | 61 |
+| Advanced development | 44 | 38 | 51 | 23 |
 | Backtest | 124 | 1 | 0 | 0 |
 | Optimise | 149 | 1 | 0 | 3 |
 | Validate | 80 | 0 | 0 | 1 |
@@ -34,7 +34,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Review fixes | 17 | 0 | 6 | 0 |
 | Checks | 32 | 11 | 14 | 0 |
 | Owner decisions | 2 | 0 | 3 | 1 |
-| **Total** | 856 | 91 | 108 | 80 |
+| **Total** | 869 | 116 | 108 | 42 |
 
 ## Next
 
@@ -691,7 +691,7 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-77 Time at price and session profile as studies over any chart type, not only as a chart type
 - [ ] DV-78 The code panel floating, at the right, at the bottom or in its own window
 
-### Agents (all Later, on the user's own plan or key)
+### Agents (on the user's own plan)
 
 Read for this part on 2026-12-26: T3 Code (user and internal docs), Synara, Amp, Orca, Cursor, Claude Code, VS Code agents, QuantConnect agents (their pages on the main features, not every page), the Agent Client Protocol, three feature matrices, posts by people who run many agents, and the abstracts and parts of six papers of 2026 on agents that look for strategies. T3 Code and Synara are under the MIT licence: code can be used if its notice stays; their names and logos cannot.
 
@@ -699,88 +699,88 @@ What people who run many agents say goes wrong: they become the queue for review
 
 #### Your own agent and account
 
-- [ ] DV-80 Use the Claude, ChatGPT or other plan you already pay for: an agent on your own computer connects to ATLAS and nothing is billed here. Works first with T3 Code, Claude Code, Codex and Cursor **Later.**
+- [ ] DV-80 Use the Claude, ChatGPT or other plan you already pay for: an agent on your own computer connects to ATLAS and nothing is billed here. Works first with T3 Code, Claude Code, Codex and Cursor. **Partly.** Claude Code works inside with the sign-in it has on the computer; any other connects by the MCP address. Checked with a stand-in that speaks its format, not yet with the real one.
 - [ ] DV-93 What an outside agent can do here over MCP: read and write files, scripts, projects, branches and runs, check Python and Pine code, start a run and be told when it ends, take a chart as a picture. Nine tools exist **Later.**
 - [ ] DV-114 Sign-in for outside agents with a level each (read, change code, run, all), an end date, and one click to take it back **Later.**
 - [ ] DV-115 Any agent that speaks the Agent Client Protocol runs inside our window, from its public list **Later.**
-- [ ] DV-116 Own API key for those without a plan: kept locked, never shown again, never sent to the browser; also a local model or a company gateway **Later.**
-- [ ] DV-117 Change the model or the agent in the middle of a task; the next one gets the task, the decisions and the state of the code **Later.**
-- [ ] DV-118 What each agent used: tokens, estimated cost, plan limits and when they reset; a cap by day, project and task **Later.**
+- [ ] DV-116 Own API key for those without a plan: kept locked, never shown again, never sent to the browser; also a local model or a company gateway **Later.** Left out on purpose: nothing here asks for, reads or keeps a key.
+- [ ] DV-117 Change the model or the agent in the middle of a task; the next one gets the task, the decisions and the state of the code. **Partly.** The agent, role and model can be changed at any turn; the next gets the work as it stands. Left: it does not get the talk.
+- [ ] DV-118 What each agent used: tokens, estimated cost, plan limits and when they reset; a cap by day, project and task. **Partly.** Tokens and estimated cost by thread, caps on tries and time. Left: plan limits, a cap on money, totals by day.
 
 #### Talking to it
 
-- [ ] DV-81 Threads beside the code: ask, plan or do. Files, lines, runs, trades, bars, a stretch of the chart and other threads are added with `@` or dragged in **Later.**
-- [ ] DV-119 Send while it works: steer now or wait in line; edit, reorder and drop what waits; draft kept for later **Later.**
-- [ ] DV-120 Plan first: it asks its questions, writes a plan you can edit and comment on, and starts on your yes. The plan stays with the project **Later.**
-- [ ] DV-121 A goal that it works towards over many turns until a check passes, with pause, change, a limit on turns, and "stuck" said aloud after three tries **Later.**
-- [ ] DV-122 Side question that does not enter the main thread; go back to an earlier message and take another way; copy a thread from any point **Later.**
+- [ ] DV-81 Threads beside the code: ask, plan or do. Files, lines, runs, trades, bars, a stretch of the chart and other threads are added with `@` or dragged in. **Partly.** Ask, plan or do; files and runs with `@`. Left: beside the code in Build; trades, bars, a stretch of the chart, other threads.
+- [x] DV-119 Send while it works: steer now or wait in line; edit, reorder and drop what waits; draft kept for later
+- [x] DV-120 Plan first: it asks its questions, writes a plan you can edit and comment on, and starts on your yes. The plan stays with the project. Kept with the thread
+- [x] DV-121 A goal that it works towards over many turns until a check passes, with pause, change, a limit on turns, and "stuck" said aloud after three tries
+- [ ] DV-122 Side question that does not enter the main thread; go back to an earlier message and take another way; copy a thread from any point. **Partly.** Back to an earlier message and say it anew. Left: side question, copy of a thread.
 - [ ] DV-82 Suggestions as you type, an edit of the selected lines, and the next edit offered. With B-140 **Later.**
 - [ ] DV-123 Answers can hold live charts, tables, runs and buttons, not only text; a note or report fills in as it is written **Later.**
 - [ ] DV-96 Voice, pictures, and a drawn region of a chart as the question; answers read aloud **Later.**
 - [ ] DV-124 Explain anything pointed at: a line, a trade, a paused bar, a number of a report (EX-29) **Later.**
-- [ ] DV-125 Long threads are shortened by themselves without losing decisions; a recap, search in all threads, pins, export **Later.**
+- [ ] DV-125 Long threads are shortened by themselves without losing decisions; a recap, search in all threads, pins, export. **Partly.** Search by title, pins, export. Left: shortening, recap, search in the talk.
 
 #### Its work and yours
 
-- [ ] DV-83 Changes as a diff to take or refuse by block or line, beside the backtest before and after: return, Sharpe, fall, trades gained and lost, grade **Later.**
-- [ ] DV-126 Comments on a changed line, a trade or a point of the equity curve go back to it in one message **Later.**
-- [ ] DV-84 A point to go back to before each turn, for code, settings and the talk itself (DV-97) **Later.**
-- [ ] DV-127 It proves its work: check, tests, a run and a picture of the chart are attached before it may say done; the check is done by the app and not by its word **Later.**
-- [ ] DV-128 Four levels of freedom: ask for all, edit freely, safe steps freely, all. Set by project, and by kind of step **Later.**
-- [ ] DV-88 Walls that no level opens: Live and money, the hold-out, other projects, deleting, the network outside a list. Kept by the server and not by the prompt **Later.**
-- [ ] DV-129 What it does is seen as it goes, folded to one line for each step, with quiet, normal and full views **Later.**
-- [ ] DV-94 Record of each turn: steps, files, runs, tries, cost, and playback **Later.**
+- [x] DV-83 Changes as a diff to take or refuse by block or line, beside the backtest before and after: return, Sharpe, fall, trades gained and lost, grade. The grade when it was validated
+- [ ] DV-126 Comments on a changed line, a trade or a point of the equity curve go back to it in one message. **Partly.** A line. Left: a trade, a point of the curve.
+- [x] DV-84 A point to go back to before each turn, for code, settings and the talk itself (DV-97)
+- [x] DV-127 It proves its work: check, tests, a run and a picture of the chart are attached before it may say done; the check is done by the app and not by its word. Code, tests and a backtest before and after; it is refused until they pass. Without a picture of the chart
+- [ ] DV-128 Four levels of freedom: ask for all, edit freely, safe steps freely, all. Set by project, and by kind of step. **Partly.** Four levels and by kind of step, for each thread. Left: set once for a project.
+- [x] DV-88 Walls that no level opens: Live and money, the hold-out, other projects, deleting, the network outside a list. Kept by the server and not by the prompt. It has 16 tools and none of them reaches these
+- [x] DV-129 What it does is seen as it goes, folded to one line for each step, with quiet, normal and full views
+- [ ] DV-94 Record of each turn: steps, files, runs, tries, cost, and playback. **Partly.** Steps, runs, tries, tokens. Left: playback.
 
 #### Many at once
 
-- [ ] DV-85 Several agents, each on its own copy (DV-98) and branch; a list and a board say working, needs you, ready to look at, done **Later.**
+- [ ] DV-85 Several agents, each on its own copy (DV-98) and branch; a list and a board say working, needs you, ready to look at, done. **Partly.** Each on its own copy, in a list and on a board. Left: a git branch for each.
 - [ ] DV-130 Before they start, each task names the files and settings it owns; two that touch the same ones are put one after the other **Later.**
 - [ ] DV-131 A decision made in one thread reaches the others that depend on it **Later.**
-- [ ] DV-86 The same task to several models or agents: results in one table on the same data, keep one, drop the rest. All tries of all of them count **Later.**
+- [x] DV-86 The same task to several models or agents: results in one table on the same data, keep one, drop the rest. All tries of all of them count. Side by side in the thread
 - [ ] DV-132 One agent hands parts to helpers with their own talk and limits, waits without spending, and puts the parts together **Later.**
-- [ ] DV-133 A script or drawing of steps with agents, code, questions and approvals in it, that survives a restart. The workflow page (DV-57) with an agent as a step **Later.**
+- [ ] DV-133 A script or drawing of steps with agents, code, questions and approvals in it, that survives a restart. The workflow page (DV-57) with an agent as a step. **Partly.** An agent is a step of a workflow. Left: loops, and going on after a restart.
 - [ ] DV-134 One merge line: agents deliver, the app tests each against the newest main and shows only what passed (DV-99) **Later.**
-- [ ] DV-91 Agents that start on a time, new data, a finished run, an alert, a card moved on the board, a pull request or a web hook; quiet when nothing changed **Later.**
+- [ ] DV-91 Agents that start on a time, new data, a finished run, an alert, a card moved on the board, a pull request or a web hook; quiet when nothing changed. **Partly.** Through a workflow: a time, new prices, an alert, a saved version, another workflow. Left: a finished run, the board, pull requests and web hooks.
 
 #### Roles made for trading
 
-- [ ] DV-135 Researcher: reads papers and posts, writes the idea with its source, why it should work, and what would prove it wrong (DV-109) **Later.**
-- [ ] DV-136 Builder: writes the strategy and its tests from that page **Later.**
-- [ ] DV-87 Doubter: a second agent, of another make if you have one, that only tries to break it: look-ahead, costs, one lucky trade, one lucky year, crowding, a factor in disguise **Later.**
-- [ ] DV-137 Debugger: makes the fault happen first, names causes and rules them out with the debugger, repairs the smallest one, plays it again (DV-103) **Later.**
-- [ ] DV-138 Tuner that works from the run doctor (DV-54) and stops when more tries would only fit the past **Later.**
+- [ ] DV-135 Researcher: reads papers and posts, writes the idea with its source, why it should work, and what would prove it wrong (DV-109). **Partly.** The role is written, not yet tried with a model. Left: reading papers.
+- [ ] DV-136 Builder: writes the strategy and its tests from that page. **Partly.** The role is written, not yet tried with a model.
+- [ ] DV-87 Doubter: a second agent, of another make if you have one, that only tries to break it: look-ahead, costs, one lucky trade, one lucky year, crowding, a factor in disguise. **Partly.** Works without a model: check, tests, run, faults, grade. Its role for a model is not yet tried.
+- [ ] DV-137 Debugger: makes the fault happen first, names causes and rules them out with the debugger, repairs the smallest one, plays it again (DV-103). **Partly.** The role is written, not yet tried with a model. Left: the debugger as a tool.
+- [ ] DV-138 Tuner that works from the run doctor (DV-54) and stops when more tries would only fit the past. **Partly.** The role is written, not yet tried with a model.
 - [ ] DV-139 Watcher of paper and live runs: says when results leave the expected band, and proposes; it never trades **Later.**
-- [ ] DV-140 Translator: Pine, MetaTrader, NinjaTrader, QuantConnect and plain words to a strategy here, trade by trade compared with the original **Later.**
-- [ ] DV-141 Roles of your own: name, task, tools, model, limits, memory **Later.**
+- [ ] DV-140 Translator: Pine, MetaTrader, NinjaTrader, QuantConnect and plain words to a strategy here, trade by trade compared with the original. **Partly.** The role is written, not yet tried with a model. Left: trade by trade against the original.
+- [ ] DV-141 Roles of your own: name, task, tools, model, limits, memory. **Partly.** Name and task. Left: tools, model, limits and memory of its own.
 
 #### Honest results (what no other agent tool has)
 
 - [ ] DV-142 Look-ahead cannot be written: an agent only gets fields and calls that carry their date. Counting tries does not catch a leak (Gencay 2026: a leaking signal passed every luck test) **Later.**
-- [ ] DV-143 It never sees numbers of the hold-out, only pass or fail, a few times (DV-108). Today our tool shows them on each of three looks. Agents told to raise a validation score reached t = 15.7 on pure noise in a minute (Sobti 2026) **Later.**
-- [ ] DV-144 Every run of every agent, model and helper is counted against the idea, also the failed and thrown away ones **Later.**
-- [ ] DV-145 The same number of random tries is run beside it (DV-106). In one study agents did no better than that (Li 2026) **Later.**
-- [ ] DV-146 The model has read the past: each result says how much of the test lies after the training date of the model used, and only that part counts as new **Later.**
-- [ ] DV-147 Names and dates can be hidden from the agent, so it cannot use what it remembers of a company or a year **Later.**
+- [x] DV-143 It never sees numbers of the hold-out, only pass or fail, a few times (DV-108). Today our tool shows them on each of three looks. Agents told to raise a validation score reached t = 15.7 on pure noise in a minute (Sobti 2026). The numbers are refused by the server, also over MCP
+- [x] DV-144 Every run of every agent, model and helper is counted against the idea, also the failed and thrown away ones
+- [ ] DV-145 The same number of random tries is run beside it (DV-106). In one study agents did no better than that (Li 2026). **Partly.** Beside each sweep it runs. Left: beside its single runs.
+- [ ] DV-146 The model has read the past: each result says how much of the test lies after the training date of the model used, and only that part counts as new. **Partly.** The date you give for its model stands on the result. Left: the share of the test after it.
+- [ ] DV-147 Names and dates can be hidden from the agent, so it cannot use what it remembers of a company or a year. **Partly.** In what runs and the strategy say. Left: names written in the files themselves.
 - [ ] DV-148 Finds are locked with a date and followed on new days; a page shows how past finds of each model and role held up **Later.**
 - [ ] DV-149 Test set of tasks with known answers, false ideas among them, to compare models and roles before trusting them **Later.**
 
 #### What it knows
 
-- [ ] DV-89 Rules, skills and memory by project, in files you can read, change and keep in git; `AGENTS.md` and `CLAUDE.md` are read as they are **Later.**
-- [ ] DV-150 It reads our own docs, the field list and the examples through tools and not from memory; made-up calls are caught before you see them **Later.**
-- [ ] DV-151 Memory of what was tried and why it failed, so the same dead idea is not tested again **Later.**
+- [ ] DV-89 Rules, skills and memory by project, in files you can read, change and keep in git; `AGENTS.md` and `CLAUDE.md` are read as they are. **Partly.** Rules by project. Left: skills, and `AGENTS.md` read as it is.
+- [x] DV-150 It reads our own docs, the field list and the examples through tools and not from memory; made-up calls are caught before you see them
+- [x] DV-151 Memory of what was tried and why it failed, so the same dead idea is not tested again. It reads the log of the project and earlier runs, and writes what it learnt
 - [ ] DV-90 Hooks: a check that runs before or after a step and can stop it (no trade without a stop, format, tests) **Later.**
 - [ ] DV-92 Other tools and data through MCP, web search and papers, each allowed by name and by project; what comes from outside is treated as text, never as orders **Later.**
 - [ ] DV-152 Saved prompts with blanks, as commands and as links; share with the team **Later.**
 
 #### Everywhere
 
-- [ ] DV-95 Phone: read, answer, approve, stop, see the before and after; a notice when one needs you **Later.**
+- [ ] DV-95 Phone: read, answer, approve, stop, see the before and after; a notice when one needs you. **Partly.** All of it fits a phone. Left: a notice with the page closed.
 - [ ] DV-153 It goes on when the computer is off, in a closed machine of its own with only this project and a limit on time and money **Later.**
 - [ ] DV-154 Start and answer from Slack, Discord, Telegram, mail or a GitHub comment **Later.**
 - [ ] DV-155 The same from the command line and from code: start, wait, read, answer (`atlas agent`) **Later.**
 - [ ] DV-156 Several people in one thread, with whose key pays and who may approve **Later.**
-- [ ] DV-157 AI can be turned off for a person, a project or a company, and then nothing of it shows **Later.**
+- [ ] DV-157 AI can be turned off for a person, a project or a company, and then nothing of it shows. **Partly.** One switch for all. Left: by person or project, and taking the page out of the menu.
 
 ### Order
 

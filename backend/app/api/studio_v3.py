@@ -22,8 +22,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from app.api.page_jobs import keep, with_result
-from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 from app.services.shared.formula import SignalError
+from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 from app.services.studio.jobs import JobStore
 from app.services.studio_v3.core import (
     analyse,

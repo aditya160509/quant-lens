@@ -110,6 +110,7 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Portfolio: bars of 5 names (asked for as the file writes them, so only their part of it is read) | 0.44 s | 0.03 s | Same rows |
 | ML: bars of 5 names, the same way | 0.68 s | 0.06 s | Same rows |
 | Charts: 78 Pine formulas over 2,000 daily bars (ours, compiled to JavaScript and run in a web worker) | not there | 0.42 s | 77 of 78 equal to PyneCore; one differs on the first bar only |
+| Data: a picture of each column of all 8.2 million daily prices | 5.1 s | 0.85 s | Pictures from 200,000 rows evenly apart; counts, lowest and highest from all rows |
 
 The whole app, four shared cores, 2026-12-26. Every page, study and read endpoint was run on the old and the new code and its answer compared: equal, or the same to 13 digits.
 

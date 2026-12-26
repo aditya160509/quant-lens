@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import difflib
 import json
 import platform
 from functools import lru_cache
@@ -12,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from . import data, engine, store
+from .repo import blocks
 from .spec import Settings
 from .workspace import _origin
 
@@ -144,11 +144,6 @@ def compare(folder: Path, ids: list[str]) -> dict:
             "lines": [{"date": str(d), **{i: round(float(v), 5) for i, v in r.items()}} for d, r in lines.iloc[::step].iterrows()], "drawn": list(lines.columns),
             "together": [[round(float(x), 3) if np.isfinite(x) else None for x in row] for row in moves.corr().to_numpy()] if len(moves) > 2 else [],
             "code": code, "trades": [{"run": i, "all": len(trades[i]), "shared": len(base & _trades(trades[i])), "only": len(_trades(trades[i]) - base), "parts": part(i)} for i in ids]}
-
-
-def blocks(old: str, new: str) -> list[dict]:
-    a, b = old.splitlines(True), new.splitlines(True)
-    return [{"from": i, "to": j, "new_from": k, "new_to": m, "old": "".join(a[i:j]), "new": "".join(b[k:m])} for tag, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if tag != "equal"]
 
 
 def tree(strategies: list[str] | None = None) -> list[dict]:
