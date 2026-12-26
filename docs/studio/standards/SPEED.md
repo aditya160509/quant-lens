@@ -101,8 +101,8 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Factors: loads tied to company figures (sums over months as one matrix product, each year from where the last ended) | 24 s | 0.4 s | Within 1e-5 |
 | Factors pages, first opening on 1,500 names, prices warm: Overview, Library, Factor, Test, Exposure, Risk model, Combine, Hidden factors | 8.9, 1.8, 18.1, 5.0, 4.6, 21.3, 18.3, 6.6 s | 6.9, 1.9, 8.6, 4.6, 4.1, 6.9, 9.2, 7.0 s | From the lines above |
 | The same pages opened again with nothing changed (answers kept until prices, files, settings or what the reader saved change) | 2.3, 0.5, 3.6, 2.7, 3.6, 17.5, 9.1, 2.4 s | Under 0.05 s | The same answer |
-| Volatility: log-HAR of 1,500 names over 26 years, solved again every day at five horizons (running sums and one small solve a day in Numba, kept on disk) | not there | 16 s once, then read | `volatility_checks.py ahead` |
-| Volatility and Factors: hidden Markov states (hmmlearn's steps in Numba, from its own starting point) | 1.4 s a fit of 4 states | 0.3 s | Equal to 3e-12 with the same number of steps, `volatility_checks.py hmmlearn` |
+| Volatility: log-HAR of 1,500 names over 26 years, solved again every day at five horizons (running sums and one small solve a day in Numba, kept on disk) | not there | 16 s once, then read | Equal |
+| Volatility and Factors: hidden Markov states (hmmlearn's steps in Numba, from its own starting point) | 1.4 s a fit of 4 states | 0.3 s | Equal to 3e-12 with the same number of steps |
 | Volatility: Results soon (the next date of every company worked out at once) | 2.9 to 8.0 s | 0.13 s | Same dates |
 | Volatility pages, first opening of a name nobody asked for: Overview, Screen, Name, Options, Events, Together, Size, Forecast | 1.3, 10.2, 0.3, 8.9, 0.7, 10.6, 10.7, 5.3 s | 1.1, 1.3, 0.2, 3.0, 0.4, 1.9, 3.1, 5.5 s | Pages warmed at the start, and the two lines above |
 | The same pages opened again | | Under 0.05 s | The same answer |
@@ -110,3 +110,16 @@ Portfolio, four shared cores, 2026-12-25. Times are medians.
 | Portfolio: bars of 5 names (asked for as the file writes them, so only their part of it is read) | 0.44 s | 0.03 s | Same rows |
 | ML: bars of 5 names, the same way | 0.68 s | 0.06 s | Same rows |
 | Charts: 78 Pine formulas over 2,000 daily bars (ours, compiled to JavaScript and run in a web worker) | not there | 0.42 s | 77 of 78 equal to PyneCore; one differs on the first bar only |
+
+The whole app, four shared cores, 2026-12-26. Every page, study and read endpoint was run on the old and the new code and its answer compared: equal, or the same to 13 digits.
+
+| What | Before | After | How |
+|---|---|---|---|
+| Backend memory after every read endpoint once | 3,101 MB | 1,769 MB | Polars reads files a piece at a time (`shared/prices.py`), and the data browser no longer holds the whole file |
+| One line for each name over 8 million rows | 0.25 s, 779 MB | 0.12 s, 98 MB | The same setting |
+| A look at a job, and a progress tick, with 800 jobs kept | 5.6 and 13.5 ms, more with every job | 0.01 and 0.02 ms, always | A small database in place of one file rewritten whole |
+| Screener indicators at one past date, 400 names | 2.1 s | 0.6 s | Every name at once in Numba, and matrices filled in place without a pivot |
+| Screener's list of features on the wire | 335 KB | 43 KB | Every reply is compressed; finished results are sent as they are kept |
+| Script for a 3D surface | 4.6 MB | 1.6 MB | Plotly's 3D build |
+| Every page | Hidden until its script ran, then 280 ms of fade, and rebuilt on each change of page | Shown at once and kept | The wrapper is gone |
+| Mac: two calculations at once | The backend stopped | Both finish | Compiled loops that use every core take turns (`shared/cores.py`) |

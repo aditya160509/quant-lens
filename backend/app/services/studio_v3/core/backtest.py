@@ -740,7 +740,7 @@ def resolve_universe(attribute: list[str] | str | None, fallback: list[str], lim
         item = library.get(attribute)
     except KeyError:
         item = None
-    if item and item.get("kind") == "universe":
+    if item and item["type"] == "universe":
         return library._pool(library.UniverseBody(**item["body"]))[:limit]
     try:
         return list(data_loader.parse_symbols({"universe": attribute, "primary_only": True}, max_symbols=limit))[:limit]
