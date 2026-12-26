@@ -76,13 +76,6 @@ def frame_to_pandas(frame: pl.DataFrame) -> pd.DataFrame:
     return out
 
 
-def pivot_last(raw: pd.DataFrame, field: str) -> pd.DataFrame:
-    """Date-by-ticker matrix; the loader guarantees one row per ticker and date."""
-    if raw.empty:
-        return raw.pivot_table(index="Date", columns="Ticker", values=field, aggfunc="last").sort_index()
-    return raw.pivot(index="Date", columns="Ticker", values=field).dropna(how="all").dropna(axis=1, how="all").sort_index()
-
-
 _OHLCV = ["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]
 _PIT_MEMO = ContextVar("screener_pit_memo", default=None)
 
@@ -162,19 +155,29 @@ def _ohlcv_subset(symbols: tuple[str, ...], lookback_days: int | None = None, ve
     return frame_to_pandas(out) if out.height else pd.DataFrame(columns=_OHLCV)
 
 
-def _matrix(symbols: tuple[str, ...], lookback: int, field: str) -> pd.DataFrame:
-    """Date-by-ticker matrix built in Polars, unwindowed: a union-calendar tail would make windows depend on the requested set."""
-    raw = _subset_frame(symbols, max(lookback + 260, lookback), ("Ticker", "Date", field), None)
+def wide(raw: pl.DataFrame, fields: Iterable[str]) -> list[pd.DataFrame]:
+    """One date-by-ticker matrix for each field. The rows come sorted by ticker and date, so each value's place is known and no pivot is needed."""
     if not raw.height:
-        return pd.DataFrame()
-    # raw is sorted by Ticker and Date; filling an array directly avoids Polars pivot, which took 12 s per full-universe field.
+        return [pd.DataFrame() for _ in fields]
     runs = raw["Ticker"].cast(pl.String).rle().struct.unnest()
     stamps = raw["Date"].to_numpy()
-    dates = np.unique(stamps)
-    values = np.full((len(dates), runs.height), np.nan)
-    values[np.searchsorted(dates, stamps), np.repeat(np.arange(runs.height), runs["len"].to_numpy())] = raw[field].cast(pl.Float64).to_numpy()
-    out = pd.DataFrame(values, index=pd.DatetimeIndex(dates, name="Date"), columns=pd.Index(runs["value"].to_list(), dtype=object, name="Ticker"))
-    return out.reindex(columns=sorted(out.columns)).dropna(axis=1, how="all")
+    dates = raw["Date"].unique().sort().to_numpy()
+    at = np.searchsorted(dates, stamps), np.repeat(np.arange(runs.height), runs["len"].to_numpy())
+    names = np.array(runs["value"].to_list(), dtype=object)
+    order = np.argsort(names, kind="stable")
+    out = []
+    for field in fields:
+        values = np.full((len(dates), runs.height), np.nan)
+        values[at] = raw[field].cast(pl.Float64).to_numpy()
+        values, there = values[:, order], ~np.isnan(values[:, order])
+        days, some = there.any(1), there.any(0)
+        out.append(pd.DataFrame(values[np.ix_(days, some)] if not (days.all() and some.all()) else values, index=pd.DatetimeIndex(dates[days], name="Date"), columns=pd.Index(names[order][some].tolist(), name="Ticker")))
+    return out
+
+
+def _matrix(symbols: tuple[str, ...], lookback: int, field: str) -> pd.DataFrame:
+    """Unwindowed: a union-calendar tail would make windows depend on the requested set."""
+    return wide(_subset_frame(symbols, max(lookback + 260, lookback), ("Ticker", "Date", field), None), [field])[0]
 
 
 @lru_cache(maxsize=6)

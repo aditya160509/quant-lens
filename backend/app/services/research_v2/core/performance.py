@@ -6,8 +6,7 @@ of the feature logic. They are intentionally dependency-light and deterministic.
 
 from __future__ import annotations
 
-from functools import lru_cache
-from typing import Any, Callable
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -89,19 +88,6 @@ def _fm_kernel(y: np.ndarray, x: np.ndarray, min_obs: int) -> tuple[np.ndarray, 
         except Exception:  # pragma: no cover
             _FM_JIT = _fm_kernel_py
     return _FM_JIT(y, x, min_obs)
-
-
-@lru_cache(maxsize=1)
-def cached_data_inventory(loader_token: str = "default") -> dict[str, Any]:
-    """Session-level inventory cache.
-
-    The token argument is present so callers can intentionally invalidate from
-    tests or fetcher flows without changing the public analytics response shape.
-    """
-
-    from .data_loader import data_inventory
-
-    return data_inventory()
 
 
 def acf_frame(series: pd.Series, max_lag: int = 21) -> pd.DataFrame:

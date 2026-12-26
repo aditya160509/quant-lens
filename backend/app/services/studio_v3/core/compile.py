@@ -231,27 +231,6 @@ def warmup_bars(spec: Strategy) -> int:
     return needs
 
 
-def data_used(spec: Strategy) -> list[dict]:
-    """Per rule: the price fields it reads and the literal windows it asks for."""
-    params = spec.values()
-    rows = []
-    for role in ROLES:
-        text = getattr(spec, role).strip()
-        if not text:
-            continue
-        try:
-            parsed = formula.parse(text, params)
-        except SignalError:
-            continue
-        names, _ = formula.tokens(parsed)
-        windows = sorted({
-            arg.value for node in ast.walk(parsed) if isinstance(node, ast.Call)
-            for arg in node.args if isinstance(arg, ast.Constant) and type(arg.value) is int
-        })
-        rows.append({"role": role, "fields": sorted(names & set(formula.FIELDS)), "windows": windows})
-    return rows
-
-
 def _pct(v: float) -> str:
     return f"{v * 100:g}%"
 

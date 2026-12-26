@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.services.ml_v2.core.performance import normalize_payload
 from typing import Any
 from .inputs import inputs, outputs, validate
 
@@ -51,14 +52,9 @@ IMPLEMENTATION_NOTES = ['Labels use actual high/low paths; ambiguous same-bar or
 INPUTS = inputs(INPUT_CONTRACT, DEFAULTS)
 OUTPUTS = outputs(OUTPUT_CONTRACT, FEATURE_ID)
 
-def normalize_feature_payload(payload: dict[str, Any] | None) -> dict[str, Any]:
-    from app.services.ml_v2.core.performance import normalize_payload
-    return normalize_payload(payload, defaults=DEFAULTS, aliases=ALIASES)
-
-
 def run(payload=None):
     from app.services.ml_v2.core.barriers import run_triple_barrier
-    normalized = validate(normalize_feature_payload(payload), INPUTS)
+    normalized = validate(normalize_payload(payload, defaults=DEFAULTS, aliases=ALIASES), INPUTS)
     if normalized.get("upload_id") or normalized.get("artifact_id"):
         from app.services.ml_v2.core.validate_engine import run_meta_label_upload
         result = run_meta_label_upload(normalized)

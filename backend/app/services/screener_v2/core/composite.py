@@ -70,11 +70,10 @@ def component_scores(panel: pd.DataFrame, components: list[dict[str, Any]] | dic
         weight = float(item.get("weight", 0)) / total_weight
         if field not in panel.columns:
             raise ValueError(f"Unknown component field: {field}")
-        else:
-            values = _normalized_component(panel, field, config)
-            if weight < 0:
-                values = -values
-                weight = abs(weight)
+        values = _normalized_component(panel, field, config)
+        if weight < 0:
+            values = -values
+            weight = abs(weight)
         out[name] = values
         out["composite_score"] += values * weight
         decomposition.append({"component": name, "field": field, "weight": weight, "mean_score": float(values.mean())})

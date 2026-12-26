@@ -293,7 +293,7 @@ def money(spec: Strategy, settings: Settings, fall: float = 0.2, chance: float =
     grown = np.cumprod(np.maximum(1 + s * r[pick[:400, :days]], 1e-6), 1)
     at_days = np.unique(np.linspace(0, days - 1, 60).astype(int))
     fan = np.percentile(grown[:, at_days], (5, 25, 50, 75, 95), axis=0)
-    paths = [{"day": 0, **{k: 1.0 for k in ("p5", "p25", "p50", "p75", "p95")}}, *({"day": int(d) + 1, **{k: float(fan[j, n]) for j, k in enumerate(("p5", "p25", "p50", "p75", "p95"))}} for n, d in enumerate(at_days))]
+    paths = [{"day": 0, **dict.fromkeys(("p5", "p25", "p50", "p75", "p95"), 1.0)}, *({"day": int(d) + 1, **{k: float(fan[j, n]) for j, k in enumerate(("p5", "p25", "p50", "p75", "p95"))}} for n, d in enumerate(at_days))]
     traded = np.unique(run.base.trades[:, engine.T_SYM].astype(int))
     price = run.prep.panel.close[-1, traded]
     price = price[np.isfinite(price)]

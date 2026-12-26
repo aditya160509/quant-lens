@@ -7,12 +7,12 @@ import sqlite3
 import threading
 import time
 import uuid
-from contextlib import contextmanager
 from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.services.shared.sqlite import opened
 from .data_loader import BACKEND_DATA
 
 DB_PATH = BACKEND_DATA / "portfolio_v2" / "portfolios.sqlite"
@@ -151,18 +151,8 @@ class Portfolio(_Model):
         return any(h.weight is not None for h in self.holdings)
 
 
-@contextmanager
 def db():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with _LOCK:
-        con = sqlite3.connect(DB_PATH)
-        con.row_factory = sqlite3.Row
-        try:
-            con.executescript(_SCHEMA)
-            yield con
-            con.commit()
-        finally:
-            con.close()
+    return opened(DB_PATH, _SCHEMA, _LOCK)
 
 
 class Changed(ValueError):

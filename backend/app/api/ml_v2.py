@@ -13,8 +13,10 @@ from app.services.ml_v2.features.inputs import DEPRECATED_INPUTS, validate
 from app.services.ml_v2.registry import CONTRACT_VERSION, feature_manifest, get_ml_v2_feature, run_feature
 from app.api.page_jobs import keep, with_result
 from app.services.ml_v2.core.data_loader import available_symbols, parse_symbols
+from app.services.ml_v2.core.performance import normalize_payload
 from app.services.shared.prices import BACKEND_DATA
 from app.services.studio.jobs import JobStore
+from datetime import UTC
 
 router = APIRouter(prefix="/ml/v2")
 ROOT = BACKEND_DATA / "ml_v2"
@@ -26,7 +28,7 @@ def _feature_module(feature_id: str):
 
 def _validated(feature_id: str, payload: dict) -> dict:
     module = _feature_module(feature_id)
-    checked = validate(module.normalize_feature_payload(payload), module.INPUTS)
+    checked = validate(normalize_payload(payload, defaults=module.DEFAULTS, aliases=module.ALIASES), module.INPUTS)
     if feature_id in ("validate", "04") and not checked.get("upload_id") and not checked.get("artifact_id") and not checked.get("source_result"):
         if feature_id == "validate":
             raise ValueError("Upload your returns, predictions, feature panel or trial matrix first")
@@ -155,7 +157,7 @@ VERIFIED = ROOT / "verified"
 def verify_job(payload: dict = Body(...)):
     import hashlib
     import re
-    from datetime import datetime, timezone
+    from datetime import datetime
     job_id = str(payload.get("job_id", ""))
     job = JOBS.get(job_id)
     if job is None:
@@ -172,7 +174,7 @@ def verify_job(payload: dict = Body(...)):
     VERIFIED.mkdir(parents=True, exist_ok=True)
     path = VERIFIED / f"{vid}.json"
     if not path.exists():
-        record = {"id": vid, "sha256": digest, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "job_id": job_id, "result": result}
+        record = {"id": vid, "sha256": digest, "created_at": datetime.now(UTC).isoformat(timespec="seconds"), "job_id": job_id, "result": result}
         path.write_text(json.dumps(record, default=str))
     return {"id": vid, "sha256": digest}
 

@@ -18,7 +18,7 @@ type Clash = { path: string; gone: "ours" | "theirs" | null; parts: Part[] };
 type Merged = { done: boolean; text?: string; conflicts: Clash[]; changes?: Change[]; commits?: Commit[] };
 const ago = (t: number) => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }), pct = (v: number | null) => (v == null ? "" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
 export const gitKey = (pid: string) => ["studio", "git", pid];
-export const useGit = (pid: string) => useQuery({ queryKey: gitKey(pid), queryFn: () => studio<Status>("GET", `/projects/${pid}/git`), refetchInterval: 15_000 });
+export const useGit = (pid: string) => useQuery({ queryKey: gitKey(pid), enabled: !!pid, queryFn: () => studio<Status>("GET", `/projects/${pid}/git`), refetchInterval: 15_000 });
 /** One step of git on a project; what the app holds may change with it, so everything about it is read again. */
 export function useStep(pid: string) {
   const qc = useQueryClient(), [busy, setBusy] = useState("");

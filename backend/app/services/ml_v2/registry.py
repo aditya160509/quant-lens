@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import importlib
 from dataclasses import dataclass
-from typing import Any, Callable, Dict
+from typing import Any
+from collections.abc import Callable
 
 
 @dataclass(frozen=True)
@@ -15,7 +16,7 @@ class MLFeature:
     status: str = "backend_ready"
 
 
-ML_V2_FEATURES: Dict[str, MLFeature] = {
+ML_V2_FEATURES: dict[str, MLFeature] = {
     "01": MLFeature("01", "Purged K-Fold and CPCV Engine", "feature_01"),
     "02": MLFeature("02", "Gradient-Boosted Alpha Engine with Attribution", "feature_02"),
     "03": MLFeature("03", "Multi-Horizon Volatility Forecasting Engine", "feature_03"),

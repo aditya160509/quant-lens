@@ -14,7 +14,7 @@ import multiprocessing
 import uuid
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import pandas as pd
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
@@ -43,15 +43,15 @@ ALIASES = {"symbol": "ticker", "asset": "ticker", "rank": "signal", "score": "si
 
 
 class RunRequest(BaseModel):
-    payload: Dict[str, Any] = Field(default_factory=dict)
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class LockRequest(BaseModel):
-    spec: Dict[str, Any]
+    spec: dict[str, Any]
     note: str = ""
 
 
-def _clean(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _clean(payload: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in payload.items() if v not in ("", None, [])}
 
 
@@ -66,7 +66,7 @@ def _pool() -> ProcessPoolExecutor:
     return _POOL
 
 
-def _execute(job_id: str, feature_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+def _execute(job_id: str, feature_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     store, pid = get_store(), payload.get("project_id")
     run_payload = {**payload, "_sealed_after": store.sealed_after(pid)} if pid else payload
     try:
@@ -84,12 +84,12 @@ def _execute(job_id: str, feature_id: str, payload: Dict[str, Any]) -> Dict[str,
 
 
 @router.get("/features")
-def list_features() -> Dict[str, Any]:
+def list_features() -> dict[str, Any]:
     return {"status": "ok", "features": feature_manifest()}
 
 
 @router.get("/symbols")
-def search_symbols(q: str = Query("", max_length=40), limit: int = Query(20, ge=1, le=100)) -> Dict[str, Any]:
+def search_symbols(q: str = Query("", max_length=40), limit: int = Query(20, ge=1, le=100)) -> dict[str, Any]:
     query = q.strip().upper().replace(".", "_").replace("-", "_")
     sectors = static_sectors()
     hits = [s for s in available_symbols() if s.startswith(query)] if query else []
@@ -98,14 +98,14 @@ def search_symbols(q: str = Query("", max_length=40), limit: int = Query(20, ge=
 
 
 @router.get("/universe")
-def universe() -> Dict[str, Any]:
+def universe() -> dict[str, Any]:
     """US common equities in coverage order with their sector, for building custom universes in the UI."""
     sectors = static_sectors()
     return {"symbols": [{"ticker": s, "sector": sectors.get(s), "rank": i + 1} for i, s in enumerate(us_equity_symbols())]}
 
 
 @router.post("/uploads")
-async def upload(kind: str = Query(..., pattern="^(signal|event|instrument|factors)$"), file: UploadFile = File(...)) -> Dict[str, Any]:
+async def upload(kind: str = Query(..., pattern="^(signal|event|instrument|factors)$"), file: UploadFile = File(...)) -> dict[str, Any]:
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in {".csv", ".parquet"}:
         raise HTTPException(status_code=422, detail="Upload a .csv or .parquet file.")
@@ -130,7 +130,7 @@ async def upload(kind: str = Query(..., pattern="^(signal|event|instrument|facto
 
 
 @router.post("/feature/{feature_id}/jobs")
-def create_job(feature_id: str, request: RunRequest) -> Dict[str, Any]:
+def create_job(feature_id: str, request: RunRequest) -> dict[str, Any]:
     try:
         feature = get_feature(feature_id)
     except KeyError as exc:
@@ -163,7 +163,7 @@ def job_status(job_id: str) -> Any:
 
 
 @router.post("/jobs/{job_id}/cancel")
-def cancel_job(job_id: str) -> Dict[str, Any]:
+def cancel_job(job_id: str) -> dict[str, Any]:
     job = JOBS.cancel(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Unknown job")
@@ -171,12 +171,12 @@ def cancel_job(job_id: str) -> Dict[str, Any]:
 
 
 @router.delete("/holdouts/{study_key:path}")
-def release_holdout(study_key: str) -> Dict[str, Any]:
+def release_holdout(study_key: str) -> dict[str, Any]:
     if not release_window(study_key):
         raise HTTPException(status_code=404, detail="No protected window for that study")
     return {"released": study_key}
 
 
 @router.post("/locks")
-def create_lock(request: LockRequest) -> Dict[str, Any]:
+def create_lock(request: LockRequest) -> dict[str, Any]:
     return lock_specification(request.spec, request.note)

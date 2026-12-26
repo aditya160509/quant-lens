@@ -201,43 +201,22 @@ def load_instrument_upload(path_value: Any) -> pd.DataFrame:
     return out.dropna(subset=["date", "instrument"]).sort_values(["date", "ticker"])
 
 
-def load_fundamentals() -> pd.DataFrame:
-    if not MASTER_FUNDAMENTALS.exists():
-        return pd.DataFrame(columns=["ticker"])
-    df = pd.read_parquet(MASTER_FUNDAMENTALS, engine="pyarrow")
-    if "ticker" not in df.columns:
-        return pd.DataFrame(columns=["ticker"])
-    out = df.copy(deep=False)
-    out["ticker"] = out["ticker"].map(normalize_symbol)
-    if "reportDate" in out.columns:
-        out["reportDate"] = pd.to_datetime(out["reportDate"], errors="coerce")
-    return out.dropna(subset=["ticker"])
-
-
 def _fundamentals_cols(columns: list[str], symbols: Iterable[str] | None = None) -> pd.DataFrame:
     """Selected fundamentals columns (optionally only some tickers), tickers normalized."""
 
     if not MASTER_FUNDAMENTALS.exists():
         return pd.DataFrame(columns=["ticker"])
-    if pl is not None:
-        try:
-            lf = pl.scan_parquet(str(MASTER_FUNDAMENTALS))
-            have = set(lf.collect_schema().names())
-            if "ticker" not in have:
-                return pd.DataFrame(columns=["ticker"])
-            lf = lf.select([c for c in columns if c in have])
-            lf = lf.with_columns(pl.col("ticker").cast(pl.Utf8).str.strip_chars().str.to_uppercase().str.replace_all(r"[.\-]", "_"))
-            if symbols is not None:
-                lf = lf.filter(pl.col("ticker").is_in([normalize_symbol(s) for s in symbols]))
-            out = lf.drop_nulls(["ticker"]).collect().to_pandas()
-            if "reportDate" in out.columns:
-                out["reportDate"] = pd.to_datetime(out["reportDate"], errors="coerce")
-            return out
-        except Exception:  # noqa: BLE001, S110
-            pass
-    df = load_fundamentals()
-    df = df[[c for c in columns if c in df.columns]]
-    return df if symbols is None else df[df["ticker"].isin([normalize_symbol(s) for s in symbols])]
+    lf = pl.scan_parquet(MASTER_FUNDAMENTALS)
+    have = set(lf.collect_schema().names())
+    if "ticker" not in have:
+        return pd.DataFrame(columns=["ticker"])
+    lf = lf.select([c for c in columns if c in have]).with_columns(pl.col("ticker").cast(pl.String).str.strip_chars().str.to_uppercase().str.replace_all(r"[.\-]", "_"))
+    if symbols is not None:
+        lf = lf.filter(pl.col("ticker").is_in([normalize_symbol(s) for s in symbols]))
+    out = lf.drop_nulls(["ticker"]).collect().to_pandas()
+    if "reportDate" in out.columns:
+        out["reportDate"] = pd.to_datetime(out["reportDate"], errors="coerce")
+    return out
 
 
 @lru_cache(maxsize=1)
@@ -406,6 +385,7 @@ def load_macro() -> pd.DataFrame:
     return out.drop_duplicates("Date")
 
 
+@lru_cache(maxsize=1)
 def data_inventory() -> dict[str, Any]:
     n_symbols = len(available_symbols())
     n_rows = market_summary()[1]

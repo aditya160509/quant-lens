@@ -24,13 +24,14 @@ import pyarrow.parquet as pq
 from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only
 
 from .performance import (
+    _subset_frame,
     _path_version,
     cached_close_matrix,
     cached_fundamental_history,
     cached_volume_matrix,
     frame_to_pandas,
-    pivot_last,
     symbol_key,
+    wide,
 )
 
 CATEGORY7_MACRO = FACTORS_DATA / "processed" / "category7_macro_regime.parquet"
@@ -330,6 +331,11 @@ def parse_symbols(payload: dict | None, default_limit: int = 500, max_symbols: i
     return requested[:cap]
 
 
+def rows_for(symbols: Iterable[str], lookback_days: int | None = None) -> pl.DataFrame:
+    """Rows of these names up to the active date, sorted by ticker and date."""
+    return _subset_frame(tuple(sorted({normalize_symbol(s) for s in symbols if str(s).strip()})), lookback_days, None, AS_OF.get())
+
+
 def ohlcv_for_symbols(symbols: Iterable[str], lookback_days: int | None = None) -> pd.DataFrame:
     normalized = {normalize_symbol(s) for s in symbols if str(s).strip()}
     from .performance import _ohlcv_subset
@@ -357,15 +363,13 @@ def _session_matrix(frame, lookback_days):
 
 def close_matrix(symbols: Iterable[str], lookback_days: int = 756) -> pd.DataFrame:
     if AS_OF.get() is not None:
-        raw = ohlcv_for_symbols(symbols, int(lookback_days))
-        return _session_matrix(pivot_last(raw, "Close"), lookback_days)
+        return _session_matrix(wide(rows_for(symbols, int(lookback_days)), ["Close"])[0], lookback_days)
     return _session_matrix(cached_close_matrix(symbol_key(symbols), int(lookback_days)).copy(deep=False), lookback_days)
 
 
 def volume_matrix(symbols: Iterable[str], lookback_days: int = 756) -> pd.DataFrame:
     if AS_OF.get() is not None:
-        raw = ohlcv_for_symbols(symbols, int(lookback_days))
-        return _session_matrix(pivot_last(raw, "Volume"), lookback_days)
+        return _session_matrix(wide(rows_for(symbols, int(lookback_days)), ["Volume"])[0], lookback_days)
     return _session_matrix(cached_volume_matrix(symbol_key(symbols), int(lookback_days)).copy(deep=False), lookback_days)
 
 

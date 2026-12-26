@@ -11,7 +11,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from typing import Any
 
 import pandas as pd
@@ -57,7 +57,7 @@ def reserve_window(key: str, start: pd.Timestamp, months: int) -> dict[str, Any]
     data = _read()
     if key in data:
         return data[key]
-    data[key] = {"start": pd.Timestamp(start).strftime("%Y-%m-%d"), "months": int(months), "reserved_at": datetime.now(timezone.utc).isoformat(), "evaluations": []}
+    data[key] = {"start": pd.Timestamp(start).strftime("%Y-%m-%d"), "months": int(months), "reserved_at": datetime.now(UTC).isoformat(), "evaluations": []}
     _write(data)
     return data[key]
 
@@ -66,7 +66,7 @@ def record_evaluation(key: str) -> dict[str, Any]:
     data = _read()
     if key not in data:
         raise KeyError(key)
-    data[key]["evaluations"].append(datetime.now(timezone.utc).isoformat())
+    data[key]["evaluations"].append(datetime.now(UTC).isoformat())
     _write(data)
     return data[key]
 
@@ -106,16 +106,12 @@ def lock_specification(spec: dict[str, Any], note: str = "") -> dict[str, Any]:
     locks = _read_locks()
     key = spec_hash(spec)
     if key not in locks:
-        locks[key] = {"spec": spec, "note": note, "locked_at": datetime.now(timezone.utc).isoformat()}
+        locks[key] = {"spec": spec, "note": note, "locked_at": datetime.now(UTC).isoformat()}
         LOCKS.parent.mkdir(parents=True, exist_ok=True)
         tmp = LOCKS.with_suffix(".tmp")
         tmp.write_text(json.dumps(locks, indent=2, default=str))
         tmp.replace(LOCKS)
     return {"hash": key, **locks[key]}
-
-
-def all_locks() -> dict[str, Any]:
-    return _read_locks()
 
 
 def locked(spec: dict[str, Any]) -> dict[str, Any] | None:

@@ -15,7 +15,7 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 
-from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle, haircut_t
+from app.services.shared.stats import deflated_sharpe_hurdle, haircut_t
 from app.services.shared import metrics as M
 
 from . import compile as C

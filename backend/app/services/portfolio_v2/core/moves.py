@@ -125,7 +125,7 @@ def holds(r: dict, price: pd.Series) -> pd.Series:
 
         c = price.to_numpy(float)[:, None]
         try:
-            got = formula.evaluate(r["text"], {k: c for k in ("open", "high", "low", "close")} | {"volume": np.full_like(c, np.nan)}, price.index)[:, 0]
+            got = formula.evaluate(r["text"], dict.fromkeys(("open", "high", "low", "close"), c) | {"volume": np.full_like(c, np.nan)}, price.index)[:, 0]
         except Exception as e:  # noqa: BLE001 whatever the formula engine says is what its writer needs
             raise ValueError(f"The formula could not be read: {e}") from None
         return pd.Series(np.nan_to_num(np.asarray(got, float)) != 0, index=price.index)

@@ -7,7 +7,7 @@ from __future__ import annotations
 import hashlib
 import math
 from itertools import combinations
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd

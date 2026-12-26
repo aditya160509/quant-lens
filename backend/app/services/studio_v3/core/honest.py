@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle
+from app.services.shared.stats import deflated_sharpe_hurdle
 
 from . import engine, store
 from .backtest import Refusal

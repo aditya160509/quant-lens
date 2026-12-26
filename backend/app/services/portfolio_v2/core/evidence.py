@@ -8,6 +8,7 @@ import numpy as np
 from numba import njit
 from scipy import stats
 
+from app.services.shared.stats import luckiest_sharpe
 from app.services.shared import metrics as M
 
 
@@ -84,10 +85,7 @@ def deflated(sharpe_daily: float, returns: np.ndarray, tried: list[float]) -> fl
     n = len(tried)
     if n < 2:
         return M.psr(returns)
-    spread = float(np.std(tried, ddof=1))
-    e = 0.5772156649
-    bar = spread * ((1 - e) * stats.norm.ppf(1 - 1 / n) + e * stats.norm.ppf(1 - 1 / (n * math.e)))
-    return M.psr(returns, benchmark_sharpe=bar * math.sqrt(252))
+    return M.psr(returns, benchmark_sharpe=luckiest_sharpe(n, float(np.std(tried, ddof=1))) * math.sqrt(252))
 
 
 @njit(cache=True, nogil=True)

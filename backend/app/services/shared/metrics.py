@@ -34,11 +34,6 @@ def max_drawdown(equity: np.ndarray | pd.Series | Iterable) -> float:
     return float((arr / np.where(running_max > 1e-12, running_max, 1.0) - 1.0).min())
 
 
-def equity_from_returns(returns: np.ndarray | pd.Series | Iterable) -> np.ndarray:
-    arr = np.asarray(returns, dtype=np.float64).ravel()
-    return np.cumprod(1.0 + np.where(np.isfinite(arr), arr, 0.0))
-
-
 def _num(x: Any) -> float | None:
     x = float(x)
     return x if math.isfinite(x) else None

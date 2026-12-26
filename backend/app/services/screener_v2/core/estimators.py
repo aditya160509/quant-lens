@@ -7,15 +7,17 @@ from typing import Any
 import numba
 import numpy as np
 import pandas as pd
+import polars as pl
 
 from .data_loader import (
     close_matrix,
     load_factor_returns,
     normalize_symbol,
     ohlcv_for_symbols,
+    rows_for,
     volume_matrix,
 )
-from .performance import pivot_last
+from .performance import wide
 from .stats import TRADING_DAYS, _safe_div, rank_pct, wilder_smooth
 
 
@@ -75,15 +77,18 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     cross_lookback = max(1, min(252, int(periods.get("cross_lookback_days", 20))))
     requested_symbols = [normalize_symbol(s) for s in symbols]
     fetch_symbols = list(dict.fromkeys(requested_symbols + ["SPY"]))
-    raw_ohlcv = ohlcv_for_symbols(fetch_symbols, lookback_days=max(lookback_days, 300))
+    raw = rows_for(fetch_symbols, max(lookback_days, 300))
     as_of_date = pd.to_datetime(periods.get("as_of_date"), errors="coerce") if periods.get("as_of_date") else None
-    if as_of_date is None or pd.isna(as_of_date) or raw_ohlcv.empty:
+    dated = as_of_date is not None and not pd.isna(as_of_date) and raw.height
+    if dated:
+        raw = raw.filter(pl.col("Date") <= as_of_date)
+    opens, highs, lows, prices, volumes = wide(raw, ["Open", "High", "Low", "Close", "Volume"])
+    del raw
+    if dated:
+        volumes = volumes.reindex(prices.index)
+    else:
         prices = close_matrix(fetch_symbols, lookback_days=max(lookback_days, 260))
         volumes = volume_matrix(fetch_symbols, lookback_days=max(lookback_days, 260))
-    else:
-        raw_ohlcv = raw_ohlcv[raw_ohlcv["Date"] <= as_of_date]
-        prices = pivot_last(raw_ohlcv, "Close")
-        volumes = pivot_last(raw_ohlcv, "Volume").reindex(prices.index)
     from .currency import CONFIG
     config = CONFIG.get()
     calendar_symbol = config.get("calendar_ticker", "SPY")
@@ -94,14 +99,10 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
         session_dates = pd.DatetimeIndex(calendar_quotes.Date.drop_duplicates().sort_values().tail(max(lookback_days, 260)))
         prices = prices.reindex(session_dates)
         volumes = volumes.reindex(session_dates)
-        raw_ohlcv = raw_ohlcv[raw_ohlcv.Date.isin(session_dates)]
     if prices.empty:
         return pd.DataFrame(columns=["ticker"])
     volumes = volumes.reindex(prices.index) if not volumes.empty else pd.DataFrame(index=prices.index, columns=prices.columns)
-    highs = _pivot_ohlc_field(raw_ohlcv, "High", prices.index) if not raw_ohlcv.empty else pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
-    lows = _pivot_ohlc_field(raw_ohlcv, "Low", prices.index) if not raw_ohlcv.empty else pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
-    opens = _pivot_ohlc_field(raw_ohlcv, "Open", prices.index) if not raw_ohlcv.empty else pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
-    del raw_ohlcv
+    opens, highs, lows = (x.reindex(prices.index).dropna(axis=1, how="all") for x in (opens, highs, lows))
     rets = prices.pct_change(fill_method=None)
     latest = prices.iloc[-1]
     out = pd.DataFrame(index=prices.columns)
@@ -285,12 +286,6 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     out["beta_effective"] = out["beta_252"]
     out["beta_effective_source"] = np.where(out["beta_252"].notna(), "spy_true_beta", "unavailable")
     return out
-
-
-def _pivot_ohlc_field(raw_ohlcv: pd.DataFrame, field: str, index_like: pd.Index) -> pd.DataFrame:
-    if raw_ohlcv.empty:
-        return pd.DataFrame(index=index_like)
-    return pivot_last(raw_ohlcv, field).reindex(index_like)
 
 
 def _ages(found: np.ndarray, columns: pd.Index) -> pd.Series:

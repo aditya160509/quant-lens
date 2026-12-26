@@ -254,7 +254,7 @@ def point_in_time_fundamentals(fields: Iterable[str], symbols: Iterable[str], da
         grid = dates.union(pd.DatetimeIndex(sub["available"].unique())).sort_values()
         values = sub.pivot(index="available", columns="ticker", values="value").reindex(grid).ffill()
         stamp = sub.assign(stamp=sub["available"]).pivot(index="available", columns="ticker", values="stamp").reindex(grid).ffill()
-        age = (pd.DataFrame({c: grid for c in stamp.columns}, index=grid) - stamp).apply(lambda col: col.dt.days)
+        age = (pd.DataFrame(dict.fromkeys(stamp.columns, grid), index=grid) - stamp).apply(lambda col: col.dt.days)
         out[field] = values.where(age <= max_age_days).reindex(index=dates, columns=symbols)
     return out
 
