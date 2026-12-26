@@ -165,17 +165,17 @@ def print_of(t: dict[str, Any], seen: frozenset[str] = frozenset()) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
-def frame(id: str, seen: frozenset[str] = frozenset()) -> tuple[Frame, list[dict[str, Any]]]:
-    """The table after its steps, and what each step did."""
+def frame(id: str, seen: frozenset[str] = frozenset(), opened: bool = False) -> tuple[Frame, list[dict[str, Any]]]:
+    """The table after its steps, and what each step did. `opened` gives the rows that were sealed, and only those."""
     if id in seen:
         raise Cannot("Two tables are joined to each other")
     t = one("tables", id)
-    key = f"{id}:{print_of(t)}"
+    key = f"{id}:{print_of(t)}:{opened}"
     with _LOCK:
         if key in _frames:
             _frames.move_to_end(key)
             return _frames[key]
-    got = cleaning.run(pd.read_parquet(_path(id)), t["info"], t["steps"], lambda other: frame(other, seen | {id})[0])
+    got = cleaning.run(pd.read_parquet(_path(id)), t["info"], t["steps"], lambda other: frame(other, seen | {id})[0], opened)
     with _LOCK:
         _frames[key] = got
         while len(_frames) > KEEP:

@@ -14,7 +14,7 @@ import pandas as pd
 
 from .base import _HANDED, PAGES, STUDIES, Answer, Cannot, Frame, Study
 
-for _name in ("describe", "compare", "scales", "models", "sample", "regression", "events", "causal", "timeseries", "signals"):
+for _name in ("describe", "compare", "scales", "models", "sample", "regression", "events", "causal", "timeseries", "signals", "combine", "drawn"):
     import_module(f"{__name__}.{_name}")
 
 __all__ = ["PAGES", "STUDIES", "Answer", "Cannot", "Frame", "code_with_data", "manifest", "run"]

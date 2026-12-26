@@ -325,7 +325,9 @@ def _model(ax: Any, c: dict[str, Any], plt: Any) -> None:
     for e in c["edges"]:
         a, b = at[e["from"]], at[e["to"]]
         sure = (e.get("p") if e.get("p") is not None else 1) < 0.05
-        ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=9, shrinkA=26, shrinkB=30, color=INK if sure else "#a0a0a0", lw=0.9, ls="-" if sure else "--"))
+        ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=9, shrinkA=26, shrinkB=30, color=INK if sure else "#a0a0a0", lw=0.9, ls="-" if sure or e.get("value") is None else "--"))
+        if e.get("value") is None:
+            continue
         t = 0.5 if not small else 0.62
         ax.text(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, f"{show(e['value'], 'd2')}{stars(e.get('p'))}", fontsize=7 if small else 8, ha="center", va="center", bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
     for n in c["nodes"]:

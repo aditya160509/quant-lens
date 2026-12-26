@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { Lock } from "@/kit/icons";
 import { call, useDo, type Answer, type Project, type Run, type Study, type Table } from "../api";
@@ -13,7 +14,22 @@ export function Stress({ run }: { run: Run }) {
   const got = useQuery({ queryKey: ["research", "stress", run.id, run.created, run.stale], queryFn: () => call<Answer>("POST", `/runs/${run.id}/stress`), staleTime: Infinity, retry: false });
   if (got.isLoading) return <div><Busy said="Trying it in other ways" /></div>;
   if (!got.data) return <p className="rs-faint" role="alert">{got.error?.message}</p>;
-  return <AnswerView answer={got.data} />;
+  return <><AnswerView answer={got.data} /><Sealed run={run} /></>;
+}
+
+type Seal = { rows: number; difference: number; link: number; signed: boolean; opened: { at: number; question: string; claim: string; said: string; rows: { label: string; as: string; was: number | string | null; now: number | string | null }[] } | null };
+
+/** The rows put away on the Data page, opened once for one signed claim. */
+function Sealed({ run }: { run: Run }) {
+  const act = useDo(), key = ["research", "sealed", run.id], got = useQuery({ queryKey: key, queryFn: () => call<Seal>("GET", `/runs/${run.id}/sealed`) }), s = got.data, [sure, setSure] = useState(false);
+  if (!s?.rows) return run.table ? <p className="rs-note">To test this once on data nobody has seen, seal a part of the table first: <Link className="link" href="/research/data">Data, Clean, Seal a part</Link>.</p> : null;
+  const open = () => void call<Seal>("POST", `/runs/${run.id}/sealed`).then((r) => { act.client.setQueryData(key, r); void act.fresh("project"); }, act.tell);
+  return <section className="rs-seal"><h3><Lock size={13} /> The sealed part, {s.rows.toLocaleString("en-US")} rows</h3>
+    {s.opened ? <><p>Opened on {new Date(s.opened.at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} for: {s.opened.question}</p><p className="rs-said">{s.opened.said}</p>
+      <table className="tbl"><thead><tr><th /><th className="r">Before</th><th className="r">Sealed part</th></tr></thead><tbody>{s.opened.rows.map((r) => <tr key={r.label}><td>{r.label}</td><td className="r">{show(r.was, r.as)}</td><td className="r">{show(r.now, r.as)}</td></tr>)}</tbody></table><blockquote>{s.opened.claim}</blockquote></>
+      : <><p>It can show two groups that differ by {show(s.difference, "d2")} standard deviations, or a link of {show(s.link, "d2")}. Smaller effects would mostly be missed.</p>
+        {!s.signed ? <p className="rs-faint">Sign the plan first.</p> : sure ? <div className="rs-row"><button type="button" className="btn primary" onClick={open}>Open it now, for this claim only</button><button type="button" className="btn ghost" onClick={() => setSure(false)}>Not yet</button></div> : <button type="button" className="btn" onClick={() => setSure(true)}>Open the seal</button>}</>}
+  </section>;
 }
 
 type Plan = { claim?: string; who?: string; wrong?: string; smallest?: string; signed?: { at: number; text: string; looks: number } };

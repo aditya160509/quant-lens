@@ -13,6 +13,7 @@ import { ago, show } from "../format";
 import { hrefOf } from "../pages";
 import { EditText, Menu, Nothing } from "../parts";
 import { copy } from "../study/AnswerView";
+import { Figure } from "../study/Figure";
 import { formKey, useForms } from "../study/forms";
 import { useGo } from "../study/StudyPage";
 
@@ -47,18 +48,30 @@ export function Home({ project: p }: { project: Project }) {
 /** Shows a run with its own settings and its own table. */
 export function openRun(project: string, r: RunRow) { if (r.table) useOpen.getState().pick(project, r.table); const k = formKey(project, r.study); useForms.getState().set(k, r.options); useForms.getState().show(k, r.id); }
 
-type Tries = { said: string; n: number; rows: { id: string; title: string; versions: number; p: number; holm: number; bh: number }[]; false: { belief: string; chance: number }[] };
+type Tries = { said: string; n: number; notes: string[]; z: number[]; fits: Record<string, string>; rows: ({ id: string; title: string; versions: number; p: number } & Record<string, string | number>)[]; false: { belief: string; chance: number }[] };
 
 function Results({ project: p }: { project: Project }) {
   const act = useDo(), old = p.runs.filter((r) => r.stale).length, tries = useQuery({ queryKey: ["research", "tries", p.id, p.runs.length, p.updated], queryFn: () => call<Tries>("GET", `/projects/${p.id}/tries`), staleTime: Infinity, placeholderData: (o) => o });
   if (!p.runs.length) return <Nothing said="No results yet." />;
   return <>
     {old ? <div className="rs-old"><span>{old} made before the data changed</span><button type="button" className="btn sm" onClick={() => void act.allAgain(p.id)}>Run them again</button></div> : null}
-    {tries.data && tries.data.n > 1 ? <details className="rs-tries"><summary>{tries.data.said}</summary><table className="tbl"><thead><tr><th>Idea</th><th className="r">Versions</th><th className="r">p</th><th className="r">Allowing for all tries (Holm)</th><th className="r">False discovery rate</th></tr></thead><tbody>{tries.data.rows.map((r) => <tr key={r.id}><td className="strong">{r.title || p.runs.find((x) => x.id === r.id)?.name}</td><td className="r">{r.versions}</td><td className="r">{show(r.p, "p")}</td><td className="r">{show(r.holm, "p")}</td><td className="r">{show(r.bh, "p")}</td></tr>)}</tbody></table>
-      <p className="rs-note">{tries.data.false.map((f) => `${f.belief}: ${show(f.chance, "pct0")} of clear results are false`).join(". ")}. A result marked as a check or a mistake does not count.</p></details> : null}
+    {tries.data && tries.data.n > 1 ? <Pile data={tries.data} project={p} /> : null}
     <ul className="rs-runs">{p.runs.map((r) => <li key={r.id}><Link href={hrefOf(r.page, `/${r.study}`)} onClick={() => openRun(p.id, r)}>
       <div><b>{r.title || r.name}</b><p>{r.said}</p></div><span>{r.p === null ? "" : `p ${show(r.p, "p")}`}</span><em>{r.stale ? <><Dot tone="warn" /> Old data</> : r.mark && r.mark !== "main" ? r.mark : ago(r.created)}</em></Link></li>)}</ul>
   </>;
+}
+
+const FIT_NAMES: Record<string, string> = { holm: "Holm", bonf: "Bonferroni", bh: "Benjamini-Hochberg", by: "Benjamini-Yekutieli", storey: "Storey" };
+
+/** All tests of the project as one pile: which stand once all are allowed for, and whether the pile looks honest. */
+function Pile({ data: d, project: p }: { data: Tries; project: Project }) {
+  const [fit, setFit] = useState("holm");
+  return <details className="rs-tries"><summary>{d.said}</summary>
+    {d.notes.length ? <ul className="rs-pile">{d.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
+    {d.z.length ? <Figure chart={{ id: "pile", title: "", kind: "hist", values: d.z, xlabel: "How strong each result is (z). Past 1.96 is p below .05", mark: 1.96 }} /> : null}
+    <div className="rs-row"><label className="field"><span>Allow for all tries by</span><select className="input" value={fit} onChange={(e) => setFit(e.target.value)}>{Object.keys(d.fits).map((k) => <option key={k} value={k}>{FIT_NAMES[k]}</option>)}</select></label><p className="rs-faint">{d.fits[fit]?.split(": ").slice(1).join(": ")}</p></div>
+    <table className="tbl"><thead><tr><th>Idea</th><th className="r">Versions</th><th className="r">p</th><th className="r">p, all allowed for</th></tr></thead><tbody>{d.rows.map((r) => <tr key={r.id}><td className="strong">{r.title || p.runs.find((x) => x.id === r.id)?.name}</td><td className="r">{r.versions}</td><td className="r">{show(r.p, "p")}</td><td className="r">{show(r[fit], "p")}</td></tr>)}</tbody></table>
+    <p className="rs-note">{d.false.map((f) => `${f.belief}: ${show(f.chance, "pct0")} of clear results are false`).join(". ")}. A result marked as a check or a mistake does not count.</p></details>;
 }
 
 function Diary({ project: p }: { project: Project }) {

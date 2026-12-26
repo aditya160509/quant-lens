@@ -122,7 +122,7 @@ input.rs-edit, textarea.rs-edit { background: var(--fill); }
 
 /* a study: settings beside the answer */
 .rs-study { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px minmax(0, 1fr); }
-.rs-side { min-height: 0; overflow: auto; display: grid; grid-auto-rows: max-content; align-content: start; gap: 16px; padding: 16px; box-shadow: inset -1px 0 0 var(--line); }
+.rs-side { min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 16px; padding: 16px; box-shadow: inset -1px 0 0 var(--line); }
 .rs-back { display: inline-flex; align-items: center; gap: 5px; justify-self: start; font-size: 12px; }
 .rs-method { margin-top: -12px; color: var(--text-3); }
 .rs-form { display: grid; gap: 14px; }
@@ -472,3 +472,13 @@ input.rs-edit, textarea.rs-edit { background: var(--fill); }
 .rs-out-l, .rs-out-e { line-height: 1.55; }
 .rs-out-l { color: var(--text-3); }
 .rs-out code { display: block; font: 12px/1.6 var(--code); color: var(--text-2); }
+.rs-pile { display: grid; gap: 6px; margin: 12px 0; padding-left: 18px; line-height: 1.55; }
+.rs-tries .rs-row { align-items: center; margin-top: 12px; }
+.rs-tries .rs-row p { flex: 1; min-width: 220px; line-height: 1.5; }
+.rs-seal { display: grid; gap: 10px; justify-items: start; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line-2); max-width: 720px; }
+.rs-seal h3 { display: flex; align-items: center; gap: 6px; }
+.rs-seal .tbl { width: auto; min-width: 380px; }
+.rs-seal blockquote { margin: 0; padding-left: 12px; box-shadow: inset 2px 0 0 var(--line-3); color: var(--text-3); white-space: pre-line; }
+.rs-arrow-in { flex-wrap: nowrap; align-items: center; width: 100%; }
+.rs-arrow-in .input { flex: 1; min-width: 0; }
+.rs-arrow-in svg { flex: none; color: var(--text-3); }

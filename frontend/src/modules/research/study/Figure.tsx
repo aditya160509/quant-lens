@@ -60,7 +60,7 @@ function Stacked({ rows, order }: { rows: { label: string; parts: Record<string,
 }
 
 type Node = { id: string; label: string; r2?: number | null };
-type Edge = { from: string; to: string; value: number; p?: number | null };
+type Edge = { from: string; to: string; value: number | null; p?: number | null };
 
 /** Where each box stands: causes at the left, results at the right. The same rule as `places` in figures.py. */
 function places(nodes: Node[], edges: Edge[]) {
@@ -78,13 +78,13 @@ export function Model({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
   const at = places(nodes, edges), W = 720, tall = Math.max(...[0, 1].map((x) => nodes.filter((n) => at.get(n.id)?.[0] === x).length), 1), H = Math.max(230, tall * 46), bw = 150, bh = 40;
   const x = (id: string) => bw / 2 + 4 + (at.get(id)?.[0] ?? 0) * (W - bw - 8), y = (id: string) => 24 + (at.get(id)?.[1] ?? 0) * (H - 48);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="rs-model" role="img" aria-label={edges.map((e) => `${nodes.find((n) => n.id === e.from)?.label} to ${nodes.find((n) => n.id === e.to)?.label} ${show(e.value, "d2")}`).join("; ")}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="rs-model" role="img" aria-label={edges.map((e) => `${nodes.find((n) => n.id === e.from)?.label} to ${nodes.find((n) => n.id === e.to)?.label}${e.value === null ? "" : ` ${show(e.value, "d2")}`}`).join("; ")}>
       <defs><marker id="rs-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="context-stroke" /></marker></defs>
       {edges.map((e) => {
         const sure = (e.p ?? 1) < 0.05, a = [x(e.from) + bw / 2, y(e.from)], b = [x(e.to) - bw / 2 - 3, y(e.to)], tone = sure ? "var(--text-2)" : "var(--text-4)";
-        const t = edges.length > 8 ? 0.62 : 0.5, mx = a[0] + (b[0] - a[0]) * t, my = a[1] + (b[1] - a[1]) * t, text = `${show(e.value, "d2")}${stars(e.p)}`;
-        return <g key={`${e.from}-${e.to}`}><line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={tone} strokeWidth={1.3} strokeDasharray={sure ? undefined : "4 3"} markerEnd="url(#rs-arrow)" />
-          <rect x={mx - text.length * 3.6 - 3} y={my - 9} width={text.length * 7.2 + 6} height={18} fill="var(--panel)" /><text x={mx} y={my + 4} textAnchor="middle" className="rs-model-n" fill={sure ? "var(--text)" : "var(--text-3)"}>{text}</text></g>;
+        const t = edges.length > 8 ? 0.62 : 0.5, mx = a[0] + (b[0] - a[0]) * t, my = a[1] + (b[1] - a[1]) * t, text = e.value === null ? "" : `${show(e.value, "d2")}${stars(e.p)}`;
+        return <g key={`${e.from}-${e.to}`}><line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={tone} strokeWidth={1.3} strokeDasharray={sure || e.value === null ? undefined : "4 3"} markerEnd="url(#rs-arrow)" />
+          {text ? <><rect x={mx - text.length * 3.6 - 3} y={my - 9} width={text.length * 7.2 + 6} height={18} fill="var(--panel)" /><text x={mx} y={my + 4} textAnchor="middle" className="rs-model-n" fill={sure ? "var(--text)" : "var(--text-3)"}>{text}</text></> : null}</g>;
       })}
       {nodes.map((n) => (
         <g key={n.id}><rect x={x(n.id) - bw / 2} y={y(n.id) - bh / 2} width={bw} height={bh} rx={8} fill="var(--panel-2)" />

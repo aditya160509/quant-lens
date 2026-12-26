@@ -23,6 +23,7 @@ class Work:
     df: pd.DataFrame
     info: dict[str, dict[str, Any]]
     other: Callable[[str], Frame] | None = None  # another table of the project, for a join
+    opened: bool = False  # the rows a seal put away, in place of the others
     said: str = ""
     code: list[str] = field(default_factory=list)
 
@@ -46,9 +47,9 @@ def op(fn: Callable) -> Callable:
     return fn
 
 
-def run(df: pd.DataFrame, info: dict[str, dict[str, Any]], steps: list[dict[str, Any]], other: Callable[[str], Frame] | None = None) -> tuple[Frame, list[dict[str, Any]]]:
+def run(df: pd.DataFrame, info: dict[str, dict[str, Any]], steps: list[dict[str, Any]], other: Callable[[str], Frame] | None = None, opened: bool = False) -> tuple[Frame, list[dict[str, Any]]]:
     """The table after every step that is on, and what each did. A step that cannot run says why and is passed over."""
-    w, log = Work(df.copy(deep=False), {k: dict(v) for k, v in info.items()}, other), []
+    w, log = Work(df.copy(deep=False), {k: dict(v) for k, v in info.items()}, other, opened=opened), []
     for step in steps:
         rows, w.said, w.code = len(w.df), "", []
         before, about = w.df, {k: dict(v) for k, v in w.info.items()}
@@ -189,6 +190,33 @@ def keep(w: Work, col: str, test: str, value: Any = None) -> None:
         raise Cannot("No row would be left")
     w.said = f"Kept rows where {w.name(col)} {test} {', '.join(map(str, value)) if isinstance(value, list) else value}"
     w.df = w.df[hit.astype(bool)]
+
+
+@op
+def seal(w: Work, share: float = 0.2, how: str = "last", col: str | None = None) -> None:
+    """Puts a part of the rows away until one claim is signed: the latest dates, whole units, or rows by lot. The lot is the same every time."""
+    n = len(w.df)
+    if how == "last":
+        if not col:
+            raise Cannot("Choose the date column")
+        s = w.col(col)
+        days = s.dropna().sort_values().unique()
+        away = s >= days[int(np.clip(round(len(days) * (1 - share)), 1, len(days) - 1))] if len(days) > 1 else pd.Series(False, index=s.index)
+        what = f"the last dates of {w.name(col)}"
+    elif how == "units":
+        if not col:
+            raise Cannot("Choose the column that names the unit")
+        ids = w.col(col).dropna().unique()
+        gone = set(np.random.default_rng(20260101).permutation(ids)[: max(1, round(len(ids) * share))])
+        away, what = w.col(col).isin(gone), f"whole units of {w.name(col)}, by lot"
+    else:
+        gone = np.random.default_rng(20260101).permutation(n)[: max(1, round(n * share))]
+        away, what = pd.Series(np.isin(np.arange(n), gone), index=w.df.index), "rows by lot"
+    if not away.any() or away.all():
+        raise Cannot("This would seal nothing, or everything")
+    w.said = f"{int(away.sum()):,} rows sealed: {what}"
+    w.df = w.df[away if w.opened else ~away]
+    w.code = [f"# {w.said}"]
 
 
 @op

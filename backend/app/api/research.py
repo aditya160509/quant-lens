@@ -169,6 +169,9 @@ class Steps(BaseModel):
 async def set_steps(id: str, body: Steps) -> dict[str, Any]:
     def go() -> dict[str, Any]:
         t = store.one("tables", id)
+        shut = lambda steps: [s for s in steps if s.get("op") == "seal" and not s.get("off")]  # noqa: E731
+        if len(shut(body.steps)) < len(shut(t["steps"])):
+            store.tell(t["project"], "sealed", "The seal was taken off without a signed claim. The rows are now like all others", id)
         store.change("tables", id, steps=[{k: v for k, v in s.items() if k != "did"} for s in body.steps])
         v = work.view(id)
         last = v["steps"][-1] if v["steps"] else None
@@ -342,6 +345,17 @@ async def all_again(id: str) -> dict[str, Any]:
 async def stress(id: str) -> dict[str, Any]:
     """The same question asked in other sensible ways, and with the answers shuffled."""
     return await _do(lambda: judge.stress(store.one("runs", id)))
+
+
+@router.get("/runs/{id}/sealed")
+async def sealed(id: str) -> dict[str, Any]:
+    return await _do(lambda: judge.sealed(store.one("runs", id)))
+
+
+@router.post("/runs/{id}/sealed")
+async def open_sealed(id: str) -> dict[str, Any]:
+    """One signed claim on the rows that were put away. Once."""
+    return await _do(lambda: judge.open_sealed(store.one("runs", id)))
 
 
 @router.get("/projects/{id}/tries")

@@ -243,5 +243,15 @@
   "rate": 0.09,
   "draws": 962,
   "note": "any of the splits"
+ },
+ "many_results": {
+  "rate": 0.0575,
+  "draws": 400,
+  "note": "any of eight results that move together, with none true"
+ },
+ "many_studies": {
+  "rate": 0.047,
+  "draws": 300,
+  "note": "20 studies that differ, with no effect on average"
  }
 }

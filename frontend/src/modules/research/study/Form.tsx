@@ -43,7 +43,8 @@ function Field({ input: i, table, value, options, set }: { input: Input; table?:
       case "number": return <NumberInput value={value as number | null} onChange={set} input={i} />;
       case "date": return <DatePick label={i.label} value={(value as string) ?? ""} onChange={set} empty={i.optional ? "Any" : null} />;
       case "names": return <NamesInput value={(value as string[] | null) ?? []} onChange={set} label={i.label} />;
-      default: return i.key === "model" && table ? <Ideas table={table} value={(value as string) ?? ""} onChange={set} /> : i.key === "paths" ? <Arrows model={(options.model as string) ?? ""} value={(value as string) ?? ""} onChange={set} />
+      default: return i.key === "model" && table ? <Ideas table={table} value={(value as string) ?? ""} onChange={set} /> : i.key === "arrows" ? <Drawing table={table} value={(value as string) ?? ""} onChange={set} /> : typeof options.arrows === "string" && (i.key === "x" || i.key === "y") ? <select className="input" aria-label={i.label} value={(value as string) ?? ""} onChange={(e) => set(e.target.value)}><option value="">Choose from your drawing</option>{[...new Set(readArrows(options.arrows).flat())].map((n) => <option key={n}>{n}</option>)}</select>
+        : i.key === "paths" ? <Arrows model={(options.model as string) ?? ""} value={(value as string) ?? ""} onChange={set} />
         : <LineInput value={(value as string) ?? ""} onChange={set} label={i.label} placeholder={i.help} code={i.key === "line"} />;
     }
   };
@@ -123,5 +124,19 @@ function Arrows({ model, value, onChange }: { model: string; value: string; onCh
       {arrows.map(([x, y], n) => <span key={`${x}${y}`} className="rs-token"><span>{x} <ArrowRight size={11} aria-label="leads to" /> {y}</span><button type="button" aria-label={`Take out the arrow from ${x} to ${y}`} onClick={() => put(arrows.filter((_, k) => k !== n))}><X size={11} /></button></span>)}
       <div className="rs-row">{pick(from, setFrom, "From")}{pick(to, setTo, "To")}<button type="button" className="btn sm" disabled={!from || !to || from === to || arrows.some(([x, y]) => x === from && y === to)} onClick={() => { put([...arrows, [from, to]]); setTo(""); }}>Add</button></div>
     </div>
+  );
+}
+
+/** What leads to what, among the columns and anything else the reader names. */
+function Drawing({ table, value, onChange }: { table?: Table; value: string; onChange: (v: string) => void }) {
+  const arrows = readArrows(value), [from, setFrom] = useState(""), [to, setTo] = useState(""), names = [...new Set([...arrows.flat(), ...(table?.columns ?? []).filter((c) => c.kind !== "text" && c.kind !== "id").map((c) => c.label)])];
+  const put = (a: [string, string][]) => onChange(a.map(([x, y]) => `${x} -> ${y}`).join("\n")), tidy = (v: string) => v.replace(/->|\n/g, " ").trim(), ready = tidy(from) && tidy(to) && tidy(from) !== tidy(to) && !arrows.some(([x, y]) => x === tidy(from) && y === tidy(to));
+  const add = () => { if (!ready) return; put([...arrows, [tidy(from), tidy(to)]]); setFrom(""); setTo(""); };
+  return (
+    <form className="rs-ideas" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <datalist id="rs-drawn">{names.map((n) => <option key={n} value={n} />)}</datalist>
+      {arrows.map(([x, y], n) => <span key={`${x}>${y}`} className="rs-token"><span>{x} <ArrowRight size={11} aria-label="leads to" /> {y}</span><button type="button" aria-label={`Take out the arrow from ${x} to ${y}`} onClick={() => put(arrows.filter((_, k) => k !== n))}><X size={11} /></button></span>)}
+      <div className="rs-row rs-arrow-in"><input className="input sm" list="rs-drawn" aria-label="From" placeholder="This" value={from} onChange={(e) => setFrom(e.target.value)} /><ArrowRight size={13} aria-hidden /><input className="input sm" list="rs-drawn" aria-label="To" placeholder="moves this" value={to} onChange={(e) => setTo(e.target.value)} /><button className="btn sm" disabled={!ready}>Add</button></div>
+    </form>
   );
 }
