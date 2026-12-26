@@ -8,8 +8,13 @@ import pandas as pd
 
 from .common import clean_json
 from .data_loader import close_matrix
-from .estimators import sma_cross_event
 from .stats import wilder_smooth
+
+
+def sma_cross_event(short: pd.DataFrame, long: pd.DataFrame) -> pd.DataFrame:
+    """1 on the day the short mean goes above the long one, -1 on the day it goes below."""
+    above = (short > long).astype(float).where(short.notna() & long.notna())
+    return above.diff()
 
 
 def alert_precision_backtest(panel: pd.DataFrame, alert_type_field_map: dict[str, str], forward_days: tuple[int, ...] = (1, 5, 21)) -> list[dict[str, Any]]:

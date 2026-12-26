@@ -2,6 +2,7 @@ import logging
 import logging.handlers
 import os
 import threading
+from os.path import commonpath
 from pathlib import Path
 
 import uvicorn
@@ -9,6 +10,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from starlette.routing import BaseRoute, Match
 
 # Load environment variables from project root .env
 env_path = Path(__file__).parent.parent / '.env'
@@ -92,8 +94,15 @@ app.add_middleware(
 )
 
 
+def _only_under(router: BaseRoute, prefix: str) -> None:
+    look = router.matches
+    router.matches = lambda scope: look(scope) if scope["path"].startswith(prefix) else (Match.NONE, {})
+
+
 for module in (research_v2, research_v2_reports, research_v2_signals, research_v2_projects, screener_v2, studio_v3, studio_sweeps, studio_validate, studio_outputs, studio_asks, studio_flows, studio_runs, studio_agents, studio_tools, ml_v2, portfolio_v2, factor_lab, vol_lab, charts):
     app.include_router(module.router, prefix="/api", tags=[module.__name__.rpartition(".")[2]])
+    # Every address of a router begins the same way: one look at that, and only its own addresses are gone through.
+    _only_under(app.router.routes[-1], f"/api{commonpath([route.path for route in module.router.routes])}")
 app.router.on_startup.append(lambda: threading.Thread(target=studio_engine.warm, daemon=True).start())
 
 
