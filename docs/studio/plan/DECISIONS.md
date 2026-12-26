@@ -48,7 +48,7 @@ What the data can and cannot support, and what Studio does about it. Source: `li
 - 2026-11-17 (owner):
   - Live in v3 is paper trading plus an order CSV. Broker execution comes after launch (OD-6).
   - Manual replay and journal are out of v3 (OD-7).
-  - The AI assistant and experiment agent come later, off by default (OD-11).
+  - The AI assistant and experiment agent come later, off by default, and run on a key the user brings (OD-11).
   - No notebook inside Studio; the Research lab covers it (OD-10).
   - Work goes one page at a time.
   - OD-8 closed 2026-12-24: Live refuses to run while the data is stale and says why.
