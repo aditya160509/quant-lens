@@ -24,6 +24,39 @@ Many tools do a part of the first. Prism and Overleaf write, Zotero reads, Stata
 3. **AI stays quiet.** Threads that smell of an AI product are removed or mocked. More than half of what scientists send to ChatGPT is about reading and writing ([study by its maker](https://nature.com/articles/d41586-026-03898-z)), so the help is wanted, but asked for, on their own plan, never in front.
 4. **The writing room alone is not a moat.** OpenAI gives away a LaTeX workspace with no limit on co-authors ([Prism](https://openai.com/index/introducing-prism)). Overleaf's free plan has one co-author and a 10 second limit ([limits, by a rival](https://letx.app/blog/overleaf-free-plan-limits-2026)). Neither can run a test, hold the data, or know that a number changed. The join is ours.
 
+## The first release: twelve things, one road
+
+The whole list is what the lab may become. **This is what gets built first, and nothing else until five real students have finished something with it.**
+
+What stops people, from 7 more searches on 2026-12-26 (Reddit threads and studies, mostly read as summaries):
+
+| What stops them | Seen in | What removes it |
+|---|---|---|
+| Data collected, deadline near, no idea what comes next, and the guide does not answer | [this](https://reddit.com/r/Dissertation/comments/1awde7x/in_desperate_need_of_help_with_my_data_analysis), [this](https://reddit.com/r/Dissertation/comments/1evopea/stuck_at_data_analysis), and many like them | 1, 2 |
+| Which test? | the commonest question on r/spss | 5 |
+| Fear of reading the output. Studies call it interpretation anxiety, and it [pushes students away](https://www.cell.com/heliyon/fulltext/S2405-8440(23)07631-4) from doing numbers at all | several studies | 7, 8 |
+| "My supervisor strictly asked me to use SPSS" | [r/PhD](https://www.reddit.com/r/PhD/comments/1cmm99b/my_supervisor_tells_me_to_use_spss_im_in_social/) | 9 |
+| ChatGPT gives numbers nobody can trust or explain, and [teachers have noticed](https://reddit.com/r/Professors/comments/1ql7xua/struggling_with_ai_misuse_at_graduate_level) | r/AskStatistics, r/Professors | 9, 12 |
+| Gaps in the data found two days before the end | [this](https://reddit.com/r/CollegeHomeworkTips/comments/1u6i2tq/i_completely_choked_on_my_data_section_but_here) | 3 |
+| Copying tables by hand, then doing it again after each change | everywhere | 10, 11 |
+
+One road, in order. Each is in the pages below in full.
+
+1. **Start**: "I have data", "I have a question", or "show me a finished one". No sign-in.
+2. **What next?** One line at the top, always: the next step, and why.
+3. **Drop the file.** Its faults are marked, and what can still be asked of it.
+4. **Clean by clicking.** The raw file is never touched, every step can be undone.
+5. **Which test?** From the objective, with the reason, in words for the viva.
+6. **Run it**: tables by question, group differences, links, reliability, regression. The everyday dozen, not more.
+7. **Read it**: one sentence of what it says, how large, how sure, and what it does not say.
+8. **Not significant?** That is a result, and here is how to write it.
+9. **The same number as SPSS**: every test checked against SPSS or R, shown to the last printed digit, and the SPSS table layout for guides who want it.
+10. **The chapter**: table, chart, reading, numbered, in the college's layout.
+11. **Out to Word and PDF.** When the data changes, the numbers in the text change.
+12. **Show the guide**: a link that opens the work and the steps behind each number, so the student can prove it and explain it.
+
+Left for after: Library, Notebook, classes, structural models, Events, Causal, Time series, Signals, LaTeX as a full editor. All good. None of them is what stops the first student.
+
 ## The menu
 
 | Group | Pages |
@@ -74,15 +107,15 @@ There is no page for the question and none for robustness: they are the first an
 
 | Step | What | For whom | Done when |
 |---|---|---|---|
-| 1 | **The spine**: Home, Data, Regression, and in Paper the linked table and the PDF. With Plan, Result and the checks on empty data | Everyone | A student opens an Excel file and leaves with a correct table in a PDF. When the data changes, the table does |
-| 2 | **Survey**, and the college layout in Paper | MBA and commerce students | A real questionnaire becomes a finished analysis chapter in an afternoon, and the student can defend each test |
+| 1 | **The first release**, above: parts of Home, Data, Regression, Survey and Paper | MBA and commerce students, and their guides | Five students take their own file to a finished chapter, and their guides accept it |
+| 2 | What those five asked for, then the rest of Regression and Survey | All | |
 | 3 | **Classes and supervisors**, in Home | Teachers, supervisors | A teacher runs one exercise with a real class |
 | 4 | **Library**, the rest of Paper | All | A chapter is read for, written and checked without leaving |
 | 5 | **Notebook**, `.do` files, rerun | Research assistants | An old project runs again from raw data with one button |
 | 6 | **Events**, then **Causal**, with Stress | All | A random firm on a random date is called significant 5% of the time, not 85% |
 | 7 | **Time series**, then **Signals**, with Tries | Independent researchers, finance students | A known signal gets the verdict of the published protocol |
 
-Signals was third and is now last. It is the deepest part and our strongest claim, but four of the five groups never test a trading signal. If students do not come back after step 2, the rest should not be built as written.
+Signals was third and is now last. It is the deepest part and our strongest claim, but four of the five groups never test a trading signal. If students do not come back after step 1, the rest should not be built as written.
 
 ## Who does what, so nothing is built twice
 
