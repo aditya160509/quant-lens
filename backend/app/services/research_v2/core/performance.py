@@ -6,12 +6,65 @@ of the feature logic. They are intentionally dependency-light and deterministic.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import numpy as np
 import pandas as pd
+from numba import njit
 
-def _fm_kernel_py(y: np.ndarray, x: np.ndarray, min_obs: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+
+@njit(cache=True, nogil=True)
+def _solve(x, y, beta):
+    """Least squares by Cholesky on scaled columns, then once more on what is left, which gives back the digits squaring loses. False when columns nearly repeat each other."""
+    n, k = x.shape
+    size, a, low = np.empty(k), np.empty((k, k)), np.zeros((k, k))
+    for i in range(k):
+        size[i] = np.sqrt((x[:, i] * x[:, i]).sum())
+        if size[i] == 0:
+            return False
+    for i in range(k):
+        for j in range(i + 1):
+            s = 0.0
+            for r in range(n):
+                s += x[r, i] * x[r, j]
+            a[i, j] = s / (size[i] * size[j])
+    for i in range(k):
+        for j in range(i + 1):
+            s = a[i, j]
+            for m in range(j):
+                s -= low[i, m] * low[j, m]
+            if i == j:
+                if s < 1e-7:
+                    return False
+                low[i, i] = np.sqrt(s)
+            else:
+                low[i, j] = s / low[j, j]
+    left, g = y.copy(), np.empty(k)
+    beta[:] = 0.0
+    for _ in range(2):
+        for i in range(k):
+            s = 0.0
+            for r in range(n):
+                s += x[r, i] * left[r]
+            s /= size[i]
+            for m in range(i):
+                s -= low[i, m] * g[m]
+            g[i] = s / low[i, i]
+        for i in range(k - 1, -1, -1):
+            s = g[i]
+            for m in range(i + 1, k):
+                s -= low[m, i] * g[m]
+            g[i] = s / low[i, i]
+        for i in range(k):
+            beta[i] += g[i] / size[i]
+        for r in range(n):
+            s = y[r]
+            for i in range(k):
+                s -= x[r, i] * beta[i]
+            left[r] = s
+    return True
+
+
+@njit(cache=True, nogil=True)
+def _fm_kernel(y: np.ndarray, x: np.ndarray, min_obs: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     t_count = y.shape[0]
     n_assets = y.shape[1]
     k = x.shape[2]
@@ -51,9 +104,11 @@ def _fm_kernel_py(y: np.ndarray, x: np.ndarray, min_obs: int) -> tuple[np.ndarra
                     xx[pos, j] = x[t, i, j]
                 pos += 1
         # Rank-deficient cross-sections (collinear regressors) have no unique slope; leave the month missing
-        beta, _, rank, _ = np.linalg.lstsq(xx, yy, 1e-10)
-        if rank < k:
-            continue
+        beta = np.empty(k)
+        if not _solve(xx, yy, beta):
+            beta, _, rank, _ = np.linalg.lstsq(xx, yy, 1e-10)
+            if rank < k:
+                continue
         pred = xx @ beta
         resid = yy - pred
         rss = 0.0
@@ -71,23 +126,6 @@ def _fm_kernel_py(y: np.ndarray, x: np.ndarray, min_obs: int) -> tuple[np.ndarra
         r2[t] = 1.0 - rss / tss if tss > 0 else np.nan
         nobs[t] = float(valid_count)
     return coefs, r2, nobs
-
-
-_FM_JIT: Callable | None = None
-
-
-def _fm_kernel(y: np.ndarray, x: np.ndarray, min_obs: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Compile the kernel on first use so importing this module does not load numba (no fastmath: it breaks np.isfinite)."""
-
-    global _FM_JIT
-    if _FM_JIT is None:
-        try:
-            from numba import njit
-
-            _FM_JIT = njit(cache=True)(_fm_kernel_py)
-        except Exception:  # pragma: no cover
-            _FM_JIT = _fm_kernel_py
-    return _FM_JIT(y, x, min_obs)
 
 
 def acf_frame(series: pd.Series, max_lag: int = 21) -> pd.DataFrame:

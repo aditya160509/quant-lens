@@ -10,7 +10,8 @@ import pandas as pd
 from .estimators import fm_slopes, sort_portfolios
 from .holdout import get_window, record_evaluation, reserve_window, study_key
 from .panel import PRICE_SIGNALS, Panel, build_panel
-from .stats import auto_nw_lag, fisher_stouffer, mean_test, ols, two_sided_power
+from .performance import _fm_kernel
+from .stats import auto_nw_lag, fisher_stouffer, mean_test, nw_se, ols, two_sided_power
 
 SIGNAL_LOOKBACK_MONTHS = {"momentum": 12, "reversal": 1, "low_vol": 12, "yang_zhang_vol": 3, "garman_klass_vol": 3, "beta": 36, "ivol": 36}
 
@@ -116,17 +117,21 @@ def _fm_signal(panel: Panel, signal: pd.DataFrame, controls: list[str], lag: int
 
 def _permutation_null(panel: Panel, controls: list[str], reps: int, lag: int, seed: int = 3) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    base = panel.signal.to_numpy()
+    base, y = panel.signal.to_numpy(np.float64), panel.dependent.to_numpy(np.float64)
+    known = [np.flatnonzero(np.isfinite(row)) for row in base]
+    x = np.ones((*base.shape, len(controls) + 2))
+    x[:, :, 1] = base
+    for j, name in enumerate(controls, start=2):
+        x[:, :, j] = panel.controls[name].reindex(index=panel.dates, columns=panel.symbols).to_numpy(np.float64)
     out = []
     for _ in range(int(reps)):
-        shuffled = base.copy()
-        for i in range(shuffled.shape[0]):
-            row = shuffled[i]
-            finite = np.isfinite(row)
-            row[finite] = rng.permutation(row[finite])
-        res = _fm_signal(panel, pd.DataFrame(shuffled, index=panel.dates, columns=panel.symbols), controls, lag)
-        if np.isfinite(res["t"]):
-            out.append(res["t"])
+        for i, at in enumerate(known):
+            x[i, at, 1] = base[i, at[rng.permutation(len(at))]]
+        coef, _, count = _fm_kernel(y, x, 20)
+        slopes = coef[count >= 20, 1]
+        se = nw_se(slopes, lag) if len(slopes) >= 6 else np.nan
+        if se and np.isfinite(se):
+            out.append(float(np.nanmean(slopes)) / se)
     return np.asarray(out)
 
 

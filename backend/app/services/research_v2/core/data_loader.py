@@ -18,7 +18,8 @@ import pandas as pd
 
 import polars as pl
 
-from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, normalize_symbol, only
+from app.services.shared.market import matrix
+from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, normalize_symbol
 
 FF5_DAILY = BACKEND_DATA / "factors_us" / "ff5_daily.csv"
 MOM_DAILY = BACKEND_DATA / "factors_us" / "momentum_daily.csv"
@@ -97,22 +98,6 @@ def parse_symbols(payload: dict | None, default_limit: int = 500, max_symbols: i
     if missing:
         raise UnknownSymbolsError(missing)
     return list(dict.fromkeys(requested))[:cap]
-
-
-def ohlcv_for_symbols(symbols: Iterable[str], lookback_days: int | None = None) -> pd.DataFrame:
-    normalized = {normalize_symbol(s) for s in symbols if str(s).strip()}
-    values = ["Open", "High", "Low", "Close", "Volume"]
-    if not MARKET_UNIVERSE.exists():
-        return pd.DataFrame(columns=["Ticker", "Date", *values])
-    lf = pl.scan_parquet(MARKET_UNIVERSE).select("Ticker", "Date", *values).filter(only(normalized)).drop_nulls(["Ticker", "Date", "Close"])
-    if lookback_days:
-        # The latest date among the requested symbols, less twice the lookback.
-        latest = lf.select(pl.col("Date").max()).collect().item()
-        if latest is not None:
-            lf = lf.filter(pl.col("Date") >= pl.lit(latest) - pl.duration(days=int(lookback_days) * 2))
-    out = lf.with_columns(pl.col(values).cast(pl.Float32)).collect().to_pandas()
-    out["Ticker"] = out["Ticker"].map(normalize_symbol).astype("category")
-    return out.sort_values(["Ticker", "Date"])
 
 
 UPLOAD_DIR = BACKEND_DATA / "research_v2" / "uploads"
@@ -296,11 +281,11 @@ def fundamentals_coverage_start() -> pd.Timestamp | None:
 
 def ohlcv_matrices(symbols: Iterable[str], lookback_days: int = 2520) -> dict[str, pd.DataFrame]:
     """Daily Open/High/Low/Close/Volume matrices (dates x tickers)."""
-
-    df = ohlcv_for_symbols(symbols, lookback_days)
-    if df.empty:
+    if not MARKET_UNIVERSE.exists():
         return {}
-    return {col: df.pivot_table(index="Date", columns="Ticker", values=col, aggfunc="last", observed=True).sort_index() for col in ["Open", "High", "Low", "Close", "Volume"]}
+    names = list(symbols)
+    out = {field: matrix(names, field, 2 * int(lookback_days) if lookback_days else None).astype(np.float32) for field in ("Open", "High", "Low", "Close", "Volume")}
+    return {} if out["Close"].empty else out
 
 
 def _parse_ken_french_csv(path: Path) -> pd.DataFrame:
@@ -350,7 +335,7 @@ def monthly_factor_returns() -> pd.DataFrame:
     df = load_factor_returns()
     if df.empty:
         return df
-    out = df.set_index("date").resample("ME").apply(lambda x: (1 + x).prod() - 1 if x.notna().any() else np.nan).reset_index()
+    out = ((1 + df.set_index("date")).resample("ME").prod(min_count=1) - 1).reset_index()
     return out.rename(columns={"date": "Date"})
 
 

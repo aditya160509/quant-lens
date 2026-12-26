@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from app.services.shared.market import _path_version
 from app.services.shared.prices import normalize_symbol
 
 
@@ -34,15 +35,6 @@ def _lookback_key(lookback_days: int | None, floor: int = 1) -> int:
     except (TypeError, ValueError):
         value = floor
     return max(floor, value)
-
-
-def _path_version(path: Path | None) -> int:
-    if path is None:
-        return 0
-    try:
-        return path.stat().st_mtime_ns
-    except OSError:
-        return 0
 
 
 def _market_source_path() -> Path | None:

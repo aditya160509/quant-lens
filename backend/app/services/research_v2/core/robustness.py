@@ -17,7 +17,8 @@ import pandas as pd
 from .common import latex_table
 from .estimators import fm_slopes, sort_portfolios
 from .panel import CONTROL_SETS, Panel, _transform_frame, _weights, build_panel, control_for
-from .stats import auto_nw_lag, mean_test
+from .performance import _fm_kernel
+from .stats import auto_nw_lag, mean_test, nw_se
 
 CRISES = {
     "exclude_gfc": ("2008-01-01", "2009-12-31"),
@@ -249,6 +250,48 @@ def robustness_from_panel(panel: Panel, payload: dict[str, Any]) -> dict[str, An
     return {"summary": summary, "charts": charts, "tables": tables, "meta": {"config": panel.config, "research_caveats": panel.caveats}}
 
 
+class _Curve:
+    """The t statistic of every specification for one shuffle of the signal. Specifications that differ only in the months they use share their monthly slopes."""
+
+    def __init__(self, ev: SpecEvaluator, specs: list[Spec]):
+        p = ev.panel
+        self.lag, dates, cols = p.holding_months, p.dates, p.dependent.columns
+        self.y = p.dependent.to_numpy(np.float64)
+        self.fits, self.uses = {}, []
+        for spec in specs:
+            key = (spec.controls, spec.transform, spec.universe)
+            if key not in self.fits:
+                names = ev.base_controls if spec.controls == "base" else [c for c in CONTROL_SETS[spec.controls] if c != p.config["signal"]]
+                x = np.ones((len(dates), len(cols), len(names) + 2))
+                for j, name in enumerate(names, start=2):
+                    x[:, :, j] = ev.controls[name].reindex(index=dates, columns=cols).to_numpy(np.float64)
+                kept = ev.asset_mask(spec)
+                # Ranks and scores within a month move with the shuffle, so they are worked out once.
+                signal = p.signal if spec.transform == "raw" else _transform_frame(p.signal, spec.transform)
+                self.fits[key] = x, signal.to_numpy(np.float64), None if kept is None else kept.reindex(index=dates, columns=cols).to_numpy(bool)
+            self.uses.append((key, ev.date_mask(spec).to_numpy(), spec.standard_errors))
+
+    def __call__(self, moved: list[tuple[np.ndarray, np.ndarray]]) -> float:
+        slopes = {}
+        for key, (x, signal, kept) in self.fits.items():
+            for i, (to, of) in enumerate(moved):
+                x[i, :, 1] = signal[i]
+                x[i, to, 1] = signal[i, of]
+            if kept is not None:
+                x[:, :, 1][~kept] = np.nan
+            coef, _, count = _fm_kernel(self.y, x, 20)
+            slopes[key] = coef[:, 1], count >= 20
+        return float(np.nanmedian(np.abs([self._t(slopes[key][0][months & slopes[key][1]], se) for key, months, se in self.uses])))
+
+    def _t(self, x: np.ndarray, how: str) -> float:
+        if len(x) < 12:
+            return np.nan
+        lag = max(auto_nw_lag(len(x)) if how == "nw_auto" else int(how.split("_")[1]), self.lag)
+        x = x[~np.isnan(x)]
+        se = nw_se(x, lag)
+        return float(x.mean()) / se if np.isfinite(se) and se > 0 else np.nan
+
+
 def joint_permutation_test(ev: SpecEvaluator, specs: list[Spec], reps: int, seed: int = 7) -> dict[str, Any]:
     """Curve-level permutation test (Simonsohn, Simmons & Nelson 2020 style).
 
@@ -263,16 +306,9 @@ def joint_permutation_test(ev: SpecEvaluator, specs: list[Spec], reps: int, seed
         return {"p_value": np.nan, "replications": 0}
     observed = float(np.nanmedian(np.abs([ev.evaluate(s, with_spread=False)["t_stat"] for s in specs])))
     rng = np.random.default_rng(seed)
-    base = ev.panel.signal.to_numpy()
-    null = []
-    for _ in range(int(reps)):
-        shuffled = base.copy()
-        for i in range(shuffled.shape[0]):
-            row = shuffled[i]
-            finite = np.isfinite(row)
-            row[finite] = rng.permutation(row[finite])
-        sig = pd.DataFrame(shuffled, index=ev.panel.dates, columns=ev.panel.symbols)
-        null.append(float(np.nanmedian(np.abs([ev.evaluate(s, signal=sig, with_spread=False)["t_stat"] for s in specs]))))
+    known = [np.flatnonzero(np.isfinite(row)) for row in ev.panel.signal.to_numpy(np.float64)]
+    curve = _Curve(ev, specs)
+    null = [curve([(at, at[rng.permutation(len(at))]) for at in known]) for _ in range(int(reps))]
     null_arr = np.asarray(null)
     return {
         "statistic": "median |t| across specifications",

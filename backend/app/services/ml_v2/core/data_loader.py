@@ -16,7 +16,8 @@ import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
 
-from app.services.shared.prices import MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only
+from app.services.shared.market import bars
+from app.services.shared.prices import MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol
 
 AS_OF_DATE = ContextVar("ml_v2_as_of_date", default=None)
 
@@ -57,27 +58,6 @@ def _symbol_counts(cutoff: pd.Timestamp | None) -> tuple[str, ...]:
     counts = (lazy.filter(pl.col("Close") > 0).with_columns(NORMALIZED_TICKER)
               .group_by("Ticker").agg(pl.col("Date").n_unique().alias("n")).sort(["n", "Ticker"], descending=[True, False]).collect())
     return tuple(counts["Ticker"].to_list())
-
-
-def load_market_ohlcv(symbols: Iterable[str] | None = None) -> pd.DataFrame:
-    """Validated daily OHLCV for `symbols` (all symbols when None); only requested symbols are materialised."""
-    columns = ["Ticker", "Date", *_PRICE_COLUMNS]
-    if not MARKET_UNIVERSE.exists():
-        return pd.DataFrame(columns=columns)
-    lazy = pl.scan_parquet(str(MARKET_UNIVERSE)).select(columns)
-    if symbols is not None:
-        lazy = lazy.filter(only(sorted({normalize_symbol(s) for s in symbols})))
-    df = lazy.with_columns(NORMALIZED_TICKER).collect().to_pandas()
-    df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
-    for col in _PRICE_COLUMNS:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-    df.loc[~(df["Close"] > 0), _PRICE_COLUMNS] = np.nan
-    keys = ["Ticker", "Date"]
-    observations = df.dropna(subset=keys)
-    duplicate = observations.duplicated(keys, keep=False)
-    if duplicate.any() and observations.loc[duplicate].drop_duplicates().duplicated(keys, keep=False).any():
-        raise ValueError("Conflicting price observations after ticker normalization")
-    return observations.drop_duplicates(keys).sort_values(keys)
 
 
 def available_symbols(limit: int | None = None, frequency: str = "daily") -> list[str]:
@@ -167,10 +147,7 @@ def parse_symbols(payload: dict | None, default_limit: int = 80, max_symbols: in
 
 def ohlcv_for_symbols(symbols: Iterable[str], lookback_days: int | None = None, frequency: str = "daily") -> pd.DataFrame:
     normalize_frequency(frequency)
-    out = dated(load_market_ohlcv(list(symbols)), "Date")
-    if lookback_days and not out.empty:
-        out = out[out["Date"] >= out["Date"].max() - pd.Timedelta(days=int(lookback_days) * 2)]
-    return out.sort_values(["Ticker", "Date"])
+    return bars(symbols, 2 * int(lookback_days) if lookback_days else None, AS_OF_DATE.get())
 
 
 def _wide(ohlcv: pd.DataFrame, field: str) -> pd.DataFrame:

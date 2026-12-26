@@ -24,7 +24,8 @@ from scipy import stats
 def nw_se(series: pd.Series | np.ndarray, lag: int = 4) -> float:
     """Newey-West standard error of the sample mean."""
 
-    x = pd.Series(series).dropna().astype(float).to_numpy()
+    x = np.asarray(series, dtype=float)
+    x = x[~np.isnan(x)]
     n = len(x)
     if n < 3:
         return np.nan
