@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.api import studio_v3 as studio
 from app.services.charts import keep
-from app.services.studio_v3.core import backtest, limits, needs, runs, store
+from app.services.studio_v3.core import backtest, limits, needs, runs, store, tables
 from app.services.studio_v3.core import home as home_rules
 
 router = APIRouter(prefix="/studio-v3", tags=["studio-runs"])
@@ -100,6 +100,36 @@ def again(job_id: str, x_studio_actor: str | None = Header(None)) -> dict[str, A
         raise HTTPException(422, "This record came from a file, so there is nothing to run")
     own = {k: v for k, v in (run.get("payload") or {}).items() if k not in ("spec", "version")}
     return _again({**own, **({"version": m["strategy"]["version"]} if (m.get("strategy") or {}).get("version") and not run["payload"].get("spec") else {"spec": m["spec"]} if m.get("spec") else {})}, run["feature_id"], x_studio_actor)
+
+
+@router.get("/log")
+def log(q: str = "", actor: str = "", action: str = "", limit: int = 1000) -> dict[str, Any]:
+    """Who and what changed each thing, newest first."""
+    names = {s["id"]: s["name"] for s in [*store.list_strategies(True), *store.list_trash()]}
+    rows = [r | {"name": names.get(r["strategy_id"])} for r in store.actor_log(None, 20_000)]
+    said = lambda r: f"{r['name'] or ''} {r['action']} {r['actor']} {r['detail']}".lower()
+    return {"rows": [r for r in rows if (not actor or r["actor"] == actor) and (not action or r["action"] == action) and q.lower() in said(r)][:limit], "actors": sorted({r["actor"] for r in rows}), "actions": sorted({r["action"] for r in rows})}
+
+
+# --- any table ---
+
+
+class Look(BaseModel):
+    source: str = Field(max_length=300)
+    steps: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+    offset: int = Field(0, ge=0)
+    limit: int = Field(100, ge=1, le=1000)
+
+
+@router.get("/tables")
+def sources() -> dict[str, Any]:
+    return {"sources": tables.sources(studio.RESULTS_DIR)}
+
+
+@router.post("/tables")
+def look(x: Look) -> dict[str, Any]:
+    """Rows of any table after steps of filter, sort, group and new columns, with a picture of each column and the same steps as Python."""
+    return backtest._clean(_do(tables.look, studio.RESULTS_DIR, x.source, x.steps, x.offset, x.limit))
 
 
 # --- what waits for a person ---

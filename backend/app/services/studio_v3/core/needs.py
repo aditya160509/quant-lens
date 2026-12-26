@@ -7,7 +7,7 @@ import uuid
 
 from app.services.charts import alerts, keep
 
-from . import repo, store
+from . import flows, repo, store
 from .runs import KINDS
 
 DAYS = 14
@@ -36,6 +36,8 @@ def items(cards: list[dict], attention: list[dict], jobs: list[dict]) -> list[di
         if j["at"] >= since and j["status"] == "failed" and first and (j["strategy_id"] is None or j["strategy_id"] in names):
             add(f"job:{j['job_id']}", "failed", j["at"], "down", f"{names.get(j['strategy_id'], 'Unsaved strategy')}: {KINDS.get(j['feature'], 'run').lower()} failed", j["error"] or "", job_id=j["job_id"], strategy_id=j["strategy_id"], retry=True)
     for k in keep.listing("workflow", whole=True):
+        if (now := flows._now.get(k["id"])) and any(s["status"] == "running" and s["do"] == "approve" for s in now["steps"]):
+            add(f"ask:{k['id']}:{now['at']:.0f}", "approve", time.time(), "warn", f"{k['name']} waits for your approval", next((s["said"] for s in reversed(now["steps"]) if s.get("said")), ""), "/studio/projects", flow=k["id"])
         for h in k["doc"].get("history", [])[:5]:
             if h["status"] != "passed" and h["ended"] >= since:
                 step = next((s for s in h["steps"] if s["status"] in ("failed", "stopped")), {})

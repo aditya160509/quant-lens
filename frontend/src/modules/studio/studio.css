@@ -419,7 +419,7 @@
 @media print { .ws-top, .ws-rail, .rp-act, .rp-tabs { display: none !important; } .rp { padding: 0; } }
 
 /* Data browser */
-.dbr { padding: 16px 20px; display: grid; gap: 12px; }
+.dbr { padding: 16px 20px; display: grid; gap: 12px; } .dbr-full { height: 100%; min-height: 0; grid-template-rows: auto minmax(0, 1fr); padding-bottom: 10px; }
 .dbr-hd { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dbr-hd h1 { margin: 0; font-size: 18px; color: var(--text); }
 .dbr-hd label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }

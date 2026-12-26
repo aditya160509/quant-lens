@@ -43,6 +43,26 @@ def run_workflow(kid: str) -> dict[str, Any]:
     return _do(flows.go, kid, "hand", _start, studio_v3.job_status)
 
 
+class Answer(BaseModel):
+    yes: bool
+
+
+@router.post("/workflows/{kid}/answer")
+def answer_workflow(kid: str, a: Answer) -> dict[str, Any]:
+    return _do(flows.answer, kid, a.yes)
+
+
+class Golden(BaseModel):
+    job_id: str
+    within: float = Field(0.01, ge=0, le=1)
+
+
+@router.put("/strategies/{sid}/golden")
+def keep_numbers(sid: str, g: Golden) -> dict[str, Any]:
+    """Numbers a strategy must stay near; the step Kept numbers of a workflow looks after them."""
+    return _do(flows.keep_numbers, sid, studio_v3._stored(g.job_id)["meta"], g.within)
+
+
 @router.post("/workflows/{kid}/stop")
 def stop_workflow(kid: str) -> dict[str, str]:
     flows.stop(kid)

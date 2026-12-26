@@ -131,12 +131,19 @@ def compare(folder: Path, ids: list[str]) -> dict:
             if a != b:
                 code.append({"run": i, "file": n, "old": a, "new": b, "blocks": blocks(a, b)})
     trades = {i: r["tables"].get("trades") or [] for i, r in got.items()}
+
+    def part(i: str) -> dict | None:
+        """The first entry only one of the two made."""
+        odd = _trades(trades[ids[0]]) ^ _trades(trades[i])
+        one = min((t for t in odd if t[1]), key=lambda t: (t[1], t[0]), default=None)
+        return {"symbol": one[0], "date": one[1], "side": one[2], "by": "first" if one in _trades(trades[ids[0]]) else "this"} if one else None
+
     base = _trades(trades[ids[0]])
     return {"ids": ids, "runs": [{"job_id": i, "name": (got[i]["meta"].get("strategy") or {}).get("name"), "version": (got[i]["meta"].get("strategy") or {}).get("version"), "kind": KINDS.get(got[i]["feature_id"]), **store.kv_get("runs:marks", {}).get(i, {})} for i in ids],
             "settings": differs(rows("settings")), "params": differs(rows("params")), "made_with": differs(rows("made_with")), "metrics": differs(rows("metrics")), "same": sum(len(rows(k)) - len(differs(rows(k))) for k in ("settings", "params")),
             "lines": [{"date": str(d), **{i: round(float(v), 5) for i, v in r.items()}} for d, r in lines.iloc[::step].iterrows()], "drawn": list(lines.columns),
             "together": [[round(float(x), 3) if np.isfinite(x) else None for x in row] for row in moves.corr().to_numpy()] if len(moves) > 2 else [],
-            "code": code, "trades": [{"run": i, "all": len(trades[i]), "shared": len(base & _trades(trades[i])), "only": len(_trades(trades[i]) - base)} for i in ids]}
+            "code": code, "trades": [{"run": i, "all": len(trades[i]), "shared": len(base & _trades(trades[i])), "only": len(_trades(trades[i]) - base), "parts": part(i)} for i in ids]}
 
 
 def blocks(old: str, new: str) -> list[dict]:
