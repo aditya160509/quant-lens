@@ -1,25 +1,40 @@
-import { CandlestickChart, Database, FileText, FlaskConical, Layers, ListFilter, PieChart, BrainCircuit, Waves, Upload, type LucideIcon } from "@/kit/icons";
-import { Mark } from "@/workspace/Mark";
-import { MARKS } from "./marks";
+"use client";
 
-const IN: [LucideIcon, string][] = [[CandlestickChart, "Prices"], [FileText, "Published factors"], [Database, "Rates and economy"], [Upload, "Your files"]];
-const LABS: [LucideIcon, string][] = [[ListFilter, "Screener"], [Layers, "Factors"], [FlaskConical, "Research"], [Waves, "Volatility"], [BrainCircuit, "ML"], [CandlestickChart, "Studio"]];
-const inY = (i: number) => 64 + i * 104, labY = (i: number) => 40 + i * 70, MID = 220;
-const bend = (x0: number, y0: number, x1: number, y1: number, turn: number) => { const d = Math.sign(y1 - y0), r = Math.min(14, Math.abs(y1 - y0) / 2); return d ? `M${x0} ${y0}H${turn - r}Q${turn} ${y0} ${turn} ${y0 + d * r}V${y1 - d * r}Q${turn} ${y1} ${turn + r} ${y1}H${x1}` : `M${x0} ${y0}H${x1}`; };
-const WIRES = [...IN.map((_, i) => bend(236, inY(i), 414, MID, 330)), ...LABS.map((_, i) => bend(538, MID, 716, labY(i), 624)), ...LABS.map((_, i) => bend(908, labY(i), 1072, MID, 990))];
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { cabinet, core, LABS, light, paper, picture, pipes, printer, raise, reels, still, under, unit } from "./bench";
 
-/** What goes in, what works on it, and what comes out. Light travels the wires. */
+const GO = ["/screener", "/factors", "/research", "/volatility", "/ml", "/studio"], W = 1320, H = 880, OX = 230, OY = 238, ZOOM = 0.86;
+
+/** Data in, answers out, as one machine at work. Point at an instrument to lift it; the links after it are the same six for a keyboard. */
 export function Flow() {
+  const view = useRef<HTMLCanvasElement>(null), hold = useRef(-1), router = useRouter();
+  useEffect(() => {
+    const cv = view.current!, c = cv.getContext("2d")!, calm = matchMedia("(prefers-reduced-motion: reduce)").matches, px = Math.min(devicePixelRatio, 2), lift = LABS.map(() => 0); let frame = 0, last = 0, t = 3, gone = false, off = () => {};
+    cv.dataset.font = getComputedStyle(cv).fontFamily;
+    const place = (k: CanvasRenderingContext2D, by: [number, number] = [0, 0]) => { k.setTransform(px * ZOOM, 0, 0, px * ZOOM, OX * px, (OY + by[1] * ZOOM) * px); k.lineJoin = "round"; };
+    const keep = (draw: (k: CanvasRenderingContext2D) => void) => { const o = document.createElement("canvas"); o.width = W * px; o.height = H * px; o.dataset.font = cv.dataset.font; const k = o.getContext("2d")!; place(k); draw(k); return o; };
+    void document.fonts.ready.then(() => {
+      if (gone) return; cv.width = W * px; cv.height = H * px; const base = keep(still), body = keep(cabinet), units = LABS.map((_, i) => keep((k) => unit(k, i))), front = keep((k) => { pipes(k); printer(k); });
+      const lay = (o: HTMLCanvasElement, by: [number, number] = [0, 0]) => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(o, 0, by[1] * ZOOM * px); };
+      const paint = () => {
+        const on = hold.current < 0 ? Math.floor(t / 2.6) % 6 : hold.current; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); lay(base); place(c); reels(c, t); lay(body); place(c); core(c, t, lift[on]!);
+        LABS.forEach((_, i) => { const by = raise(hold.current === i ? lift[i]! : lift[i]! * 0.3); lay(units[i]!, by); place(c, by); picture(c, i, t, lift[i]!); }); lay(front); place(c); light(c, t, on); paper(c, t);
+      };
+      const step = (now: number) => { const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05); last = now; t += dt; const on = hold.current < 0 ? Math.floor(t / 2.6) % 6 : hold.current; lift.forEach((v, i) => { lift[i] = v + ((i === on ? 1 : 0) - v) * (1 - Math.exp(-dt * 6)); }); paint(); frame = requestAnimationFrame(step); };
+      lift[1] = 1; paint(); cv.dataset.ready = ""; if (calm) return;
+      const eye = new IntersectionObserver(([e]) => { cancelAnimationFrame(frame); if (e?.isIntersecting) { last = performance.now(); frame = requestAnimationFrame(step); } }); eye.observe(cv); off = () => eye.disconnect();
+    });
+    const find = (e: PointerEvent) => { const b = cv.getBoundingClientRect(), s = W / b.width; return under(((e.clientX - b.left) * s - OX) / ZOOM, ((e.clientY - b.top) * s - OY) / ZOOM); };
+    const move = (e: PointerEvent) => { hold.current = find(e); cv.style.cursor = hold.current < 0 ? "" : "pointer"; }, leave = () => { hold.current = -1; }, press = (e: MouseEvent) => { const i = find(e as PointerEvent); if (i >= 0) router.push(GO[i]!); };
+    cv.addEventListener("pointermove", move); cv.addEventListener("pointerleave", leave); cv.addEventListener("click", press);
+    return () => { gone = true; off(); cancelAnimationFrame(frame); cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerleave", leave); cv.removeEventListener("click", press); };
+  }, [router]);
   return (
-    <div className="hm-flow" role="img" aria-label="Prices, published factors, rates and your own files go into ATLAS. Six labs work on them. Your portfolio comes out.">
-      <svg viewBox="0 0 1320 440" aria-hidden>
-        {WIRES.map((d, i) => <path key={i} d={d} />)}{WIRES.map((d, i) => <path key={`l${i}`} d={d} pathLength={100} className="light" style={{ animationDelay: `${(i < 4 ? i * 0.5 : i < 10 ? 2.4 + (i - 4) * 0.35 : 5 + (i - 10) * 0.35).toFixed(2)}s` }} />)}
-        {IN.map((_, i) => <circle key={i} cx={236} cy={inY(i)} r={4} />)}{LABS.map((_, i) => <g key={i}><circle cx={716} cy={labY(i)} r={4} /><circle cx={908} cy={labY(i)} r={4} /></g>)}<circle cx={1072} cy={MID} r={4} />
-      </svg>
-      {IN.map(([I, name], i) => <span key={name} className="node" style={{ left: 0, top: inY(i) - 28, width: 236 }}><I size={18} />{name}</span>)}
-      <span className="core"><Mark /></span>
-      {LABS.map(([I, name], i) => <span key={name} className="node" style={{ left: 716, top: labY(i) - 24, width: 192, height: 48 }}><I size={18} />{name}</span>)}
-      <span className="node out" style={{ left: 1072, top: MID - 52, width: 248, height: 104 }}><PieChart size={22} /><span>Your portfolio<i>{(["nvidia", "apple"] as const).map((k) => <svg key={k} viewBox="0 0 24 24"><path d={MARKS[k]} /></svg>)}</i></span></span>
+    <div className="hm-flow">
+      <canvas ref={view} role="img" aria-label="A machine: prices, factors, rates and your own files run in on four reels, the core reads them, six labs work on them, and your portfolio is printed at the end." />
+      <nav aria-label="The six labs">{LABS.map((name, i) => <Link key={name} href={GO[i]!} onFocus={() => { hold.current = i; }} onBlur={() => { hold.current = -1; }}>{name}</Link>)}</nav>
     </div>
   );
 }

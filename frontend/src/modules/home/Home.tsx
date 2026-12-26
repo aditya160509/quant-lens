@@ -5,12 +5,12 @@ import Link from "next/link";
 import localFont from "next/font/local";
 import { MODULES } from "@/workspace/modules";
 import answers from "./answers.json";
-import { Desk } from "./Desk";
 import { Flow } from "./Flow";
 import dawn from "./img/dawn.webp";
 import night from "./img/night.webp";
 import { Nav } from "./Nav";
 import { Pieces } from "./Pieces";
+import { Screens } from "./Screens";
 import { Tunnel } from "./Tunnel";
 import "./home.css";
 
@@ -26,9 +26,9 @@ export function Home() {
           <h1>Is it real, or just luck?</h1>
           <Link href="/factors/test" className="hm-btn">Test an idea</Link>
         </section>
-        <section className="hm-app"><Desk /></section>
+        <section className="hm-app"><Screens /></section>
         <section className="hm-part"><Tunnel /></section>
-        <section className="hm-part"><h2>Data in.<br /><span>Answers out.</span></h2><Flow /></section>
+        <section className="hm-part right"><h2>Data in.<br /><span>Answers out.</span></h2><Flow /></section>
         <section className="hm-part"><h2>Made for the hard questions.</h2><Pieces /></section>
         <section className="hm-end">
           <Image src={dawn} alt="The sun rising over the edge of the Earth" fill sizes="(max-width: 900px) 260vw, 100vw" quality={90} placeholder="blur" className="hm-sun" />
