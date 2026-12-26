@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import time
 from typing import Any
@@ -67,10 +66,21 @@ def go(project: str, study: str, table: str | None, options: dict[str, Any], kee
     return shown(r)
 
 
+def named(r: dict[str, Any], labels: dict[str, dict[str, Any]]) -> str:
+    """What a run is called until the reader names it: the method and the columns it used."""
+    s, used = STUDIES.get(r["study"]), []
+    for i in s.inputs if s else ():
+        v = r["options"].get(i.key)
+        if i.kind in ("column", "columns", "names") and v:
+            used += [str(labels.get(c, {}).get("label") or c) for c in (v if isinstance(v, list) else [v])]
+    used = list(dict.fromkeys(used))
+    return (s.method if s else r["study"]) + (f": {', '.join(used[:3])}" + (f" and {len(used) - 3} more" if len(used) > 3 else "") if used else "")
+
+
 def shown(r: dict[str, Any]) -> dict[str, Any]:
     s = STUDIES.get(r["study"])
     now = store.rows("SELECT * FROM tables WHERE id = ?", r["tab"]) if r["tab"] else []
-    return {**r, "table": r["tab"] or None, "question": s.question if s else r["study"], "method": s.method if s else "", "page": s.page if s else "", "stale": bool(r["tab"]) and (not now or store.print_of(now[0]) != r["print"]), "table_name": now[0]["name"] if now else ""}
+    return {**r, "table": r["tab"] or None, "name": named(r, store.frame(r["tab"])[0].info if now else {}), "question": s.question if s else r["study"], "method": s.method if s else "", "page": s.page if s else "", "stale": bool(r["tab"]) and (not now or store.print_of(now[0]) != r["print"]), "table_name": now[0]["name"] if now else ""}
 
 
 def again(id: str) -> dict[str, Any]:
@@ -171,6 +181,26 @@ def settled(project: str) -> writing.Paper:
 
     refs = {r["key"]: r["csl"] for r in store.rows("SELECT key, csl FROM refs WHERE project = ?", project)}
     return writing.settle(p["doc"], p["setup"], run_of, refs)
+
+
+_pages: dict[str, list[bytes]] = {}
+
+
+def kept(mark: str) -> list[bytes] | None:
+    return _pages.get(mark)
+
+
+def pages(project: str) -> tuple[str, list[bytes]]:
+    """The paper as pictures of its pages, kept until something in it changes."""
+    p = settled(project)
+    src, art = writing.typst_source(p)
+    mark = hashlib.sha256(src.encode() + b"".join(art.values())).hexdigest()[:16]
+    if mark not in _pages:
+        got = writing.pdf(p, png=True)
+        while len(_pages) >= 6:
+            _pages.pop(next(iter(_pages)))
+        _pages[mark] = got if isinstance(got, list) else [got]
+    return mark, _pages[mark]
 
 
 def chapter(project: str, table: str, questions: list[str], aims: list[dict[str, Any]], replace: bool = False) -> dict[str, Any]:
@@ -327,6 +357,3 @@ def example() -> dict[str, Any]:
     chapter(p["id"], t["id"], ["gender", "age", app], aims)
     return store.one("projects", p["id"])
 
-
-def fingerprint(*parts: Any) -> str:
-    return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]

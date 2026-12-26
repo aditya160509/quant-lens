@@ -96,7 +96,7 @@ class RateLimiter:
         # larger bucket so editing never locks the rest of the app out. So do the questions a page of cards asks of a finished
         # run, one per card, the saved portfolios behind every page, the chart page, where every chart of a grid asks for its own bars, and reading, saving and committing in Studio. Runs stay in the normal bucket.
         path = request.url.path
-        editor = path == "/api/studio-v3/compile" or (path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run")) or (path.startswith("/api/studio-v3/jobs/") and "/ask/" in path) or (path.startswith("/api/labs/portfolio/v2/") and not path.endswith("/jobs")) or path.startswith("/api/charts/v1/") or (path.startswith("/api/studio-v3/") and (request.method == "GET" or path.startswith(("/api/studio-v3/projects/", "/api/studio-v3/strategies", "/api/studio-v3/agents"))))
+        editor = path == "/api/studio-v3/compile" or (path.startswith("/api/studio-v3/build/") and not path.startswith("/api/studio-v3/build/run")) or (path.startswith("/api/studio-v3/jobs/") and "/ask/" in path) or (path.startswith("/api/labs/portfolio/v2/") and not path.endswith("/jobs")) or path.startswith("/api/labs/research/") or path.startswith("/api/charts/v1/") or (path.startswith("/api/studio-v3/") and (request.method == "GET" or path.startswith(("/api/studio-v3/projects/", "/api/studio-v3/strategies", "/api/studio-v3/agents"))))
         scale = 5 if editor else 1
         if editor:
             key += ":editor"

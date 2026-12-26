@@ -428,7 +428,7 @@ def pdf(p: Paper, png: bool = False) -> Any:
 
     src, art = typst_source(p)
     try:
-        return typst.compile({"main.typ": src.encode(), **art}, font_paths=[str(Path(matplotlib.get_data_path()) / "fonts" / "ttf")], format="png" if png else "pdf", **({"ppi": 80} if png else {}))
+        return typst.compile({"main.typ": src.encode(), **art}, font_paths=[str(Path(matplotlib.get_data_path()) / "fonts" / "ttf")], format="png" if png else "pdf", **({"ppi": 110} if png else {}))
     except Exception as e:
         said = str(e)
         raise Cannot("An equation could not be read. Check its brackets" if "mitex" in said or "equation" in said else f"The page could not be set: {said[:200]}") from e

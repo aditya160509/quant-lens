@@ -1,0 +1,83 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { ArrowRight, Check, Copy, Download, MoreHorizontal, Trash2, X } from "@/kit/icons";
+import { Dot, MenuItem, Tabs } from "@/workspace/ui";
+import { save, useDo, useOpen, type Project, type RunRow } from "../api";
+import { ago, show } from "../format";
+import { hrefOf } from "../pages";
+import { EditText, Menu, Nothing } from "../parts";
+import { copy } from "../study/AnswerView";
+import { formKey, useForms } from "../study/forms";
+import { useGo } from "../study/StudyPage";
+
+type Tab = "results" | "diary" | "comments" | "share";
+
+/** Inside a project: what to do now, what has been found, what others said. */
+export function Home({ project: p }: { project: Project }) {
+  const act = useDo(), router = useRouter(), go = useGo(p), [tab, setTab] = useState<Tab>("results");
+  const next = () => {
+    const n = p.next;
+    if (n.go === "again") void act.allAgain(p.id).then((r) => r && toast.success(`${r.runs.length} results are up to date${r.failed.length ? `, ${r.failed.length} could not be run` : ""}`));
+    else if (n.go === "share") setTab("share");
+    else if (n.go === "study" && n.do) go(n.do, n.settings);
+    else if (n.go === "survey" || n.go === "regression" || n.go === "timeseries") router.push(hrefOf(n.go, n.do ? `/${n.do}` : ""));
+    else router.push(hrefOf(n.go as "data"));
+  };
+  const talk = p.comments.filter((c) => !c.done).length;
+  return (
+    <div className="rs-scroll"><div className="rs-page">
+      <header className="rs-head"><EditText className="rs-title" label="Name of the project" value={p.name} onSave={(name) => name && void act.change(p.id, { name })} />
+        <Menu className="btn icon ghost" title="More" width={240} label={<MoreHorizontal size={16} />}>
+          <MenuItem icon={<Download size={14} />} onClick={() => void save(`/projects/${p.id}/zip`)}>Everything as plain files</MenuItem><hr />
+          <MenuItem danger icon={<Trash2 size={14} />} onClick={() => { if (window.confirm(`Delete ${p.name}, with its data, results and paper? This cannot be undone.`)) void act.remove(p.id); }}>Delete the project</MenuItem></Menu></header>
+      <button type="button" className="rs-next" onClick={next}><div><b>{p.next.said}</b><span>{p.next.why}</span></div><ArrowRight size={18} /></button>
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "results", label: "Results" }, { id: "diary", label: "Diary" }, { id: "comments", label: talk ? `Comments, ${talk} open` : "Comments" }, { id: "share", label: "Share" }]} />
+      {tab === "results" ? <Results project={p} /> : tab === "diary" ? <Diary project={p} /> : tab === "comments" ? <Comments project={p} /> : <Share project={p} />}
+    </div></div>
+  );
+}
+
+export function openRun(project: string, r: RunRow) { const k = formKey(project, r.study); useForms.getState().set(k, r.options); useForms.getState().show(k, r.id); }
+
+function Results({ project: p }: { project: Project }) {
+  const act = useDo(), old = p.runs.filter((r) => r.stale).length;
+  if (!p.runs.length) return <Nothing said="No results yet." />;
+  return <>
+    {old ? <div className="rs-old"><span>{old} made before the data changed</span><button type="button" className="btn sm" onClick={() => void act.allAgain(p.id)}>Run them again</button></div> : null}
+    <ul className="rs-runs">{p.runs.map((r) => <li key={r.id}><Link href={hrefOf(r.page, `/${r.study}`)} onClick={() => openRun(p.id, r)}>
+      <div><b>{r.title || r.name}</b><p>{r.said}</p></div><span>{r.p === null ? "" : `p ${show(r.p, "p")}`}</span><em>{r.stale ? <><Dot tone="warn" /> Old data</> : r.mark && r.mark !== "main" ? r.mark : ago(r.created)}</em></Link></li>)}</ul>
+  </>;
+}
+
+function Diary({ project: p }: { project: Project }) {
+  const act = useDo(), own = (p.state.diary as { at: number; text: string }[] | undefined) ?? [], [text, setText] = useState("");
+  const all = [...p.diary.map((d) => ({ at: d.at, text: d.said, own: false })), ...own.map((d) => ({ ...d, own: true }))].sort((a, b) => b.at - a.at), day = (t: number) => new Date(t * 1000).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  return <>
+    <form className="rs-say" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void act.change(p.id, { state: { diary: [...own, { at: Date.now() / 1000, text: text.trim() }] } }).then(() => setText("")); }}><input className="input" value={text} placeholder="Your own line for today" aria-label="Your own line for today" onChange={(e) => setText(e.target.value)} /><button className="btn" disabled={!text.trim()}>Add</button></form>
+    {[...new Set(all.map((d) => day(d.at)))].map((d) => <section key={d} className="rs-day"><h2>{d}</h2><ul>{all.filter((x) => day(x.at) === d).map((x, i) => <li key={i} data-own={x.own || undefined}><time>{new Date(x.at * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</time><p>{x.text}</p></li>)}</ul></section>)}
+  </>;
+}
+
+function Comments({ project: p }: { project: Project }) {
+  const act = useDo(), [text, setText] = useState("");
+  return <>
+    <form className="rs-say" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void act.comment(p.id, text.trim()).then(() => setText("")); }}><input className="input" value={text} placeholder="Write a comment" aria-label="Write a comment" onChange={(e) => setText(e.target.value)} /><button className="btn" disabled={!text.trim()}>Send</button></form>
+    <ul className="rs-talk">{[...p.comments].reverse().map((c) => <li key={c.id} data-done={c.done || undefined}><div><b>{c.who}</b><time>{ago(c.at)}</time>{c.place ? <span>{p.runs.find((r) => r.id === c.place)?.name ?? c.place}</span> : null}<p>{c.text}</p></div><button type="button" className="btn sm ghost" onClick={() => void act.settle(c.id, !c.done)}>{c.done ? "Open again" : <><Check size={13} />Done</>}</button></li>)}</ul>
+    {p.comments.length ? null : <Nothing said="No comments yet. They come here from the people you share with." />}
+  </>;
+}
+
+function Share({ project: p }: { project: Project }) {
+  const act = useDo(), [role, setRole] = useState("comment"), [name, setName] = useState(""), url = (t: string) => `${location.origin}/share/research/${t}`;
+  const mine = useOpen((s) => s.project);
+  return <section className="rs-share">
+    <p>They open the link, read the paper, see how each number was made and write comments. No account, and the data itself is not shown.</p>
+    <form className="rs-say" onSubmit={(e) => { e.preventDefault(); void act.link(mine ?? p.id, role, name).then((l) => { if (l) { copy(url(l.token), "Link copied"); setName(""); } }); }}>
+      <input className="input" value={name} placeholder="Who is it for" aria-label="Who is it for" onChange={(e) => setName(e.target.value)} /><select className="input" aria-label="They can" value={role} onChange={(e) => setRole(e.target.value)}><option value="comment">Can comment</option><option value="read">Can read</option></select><button className="btn primary">Make a link</button></form>
+    <ul className="rs-urls">{p.links.map((l) => <li key={l.token}><div><b>{l.name || "Anyone with the link"}</b><span>{l.role === "comment" ? "Can comment" : "Can read"}, {l.seen ? `opened ${ago(l.seen)}` : "not opened yet"}</span></div><button type="button" className="btn sm" onClick={() => copy(url(l.token), "Link copied")}><Copy size={13} />Copy</button><button type="button" className="btn icon sm ghost" aria-label="Close this link" onClick={() => void act.unlink(l.token)}><X size={13} /></button></li>)}</ul>
+  </section>;
+}

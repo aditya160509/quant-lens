@@ -376,6 +376,12 @@ async def put_paper(id: str, body: Written) -> dict[str, Any]:
     return await _do(work.save_paper, id, body.doc, body.setup, body.seen)
 
 
+@router.post("/projects/{id}/paper/leave")
+async def leave_paper(id: str, body: Written) -> dict[str, Any]:
+    """The last words, sent while the window closes."""
+    return await _do(work.save_paper, id, body.doc, body.setup, body.seen)
+
+
 @router.get("/projects/{id}/paper/versions")
 async def versions(id: str) -> dict[str, Any]:
     return {"versions": await _do(store.rows, "SELECT id, words, at FROM versions WHERE project = ? ORDER BY at DESC LIMIT 200", id)}
@@ -431,6 +437,23 @@ async def look(id: str) -> dict[str, Any]:
         return {"notes": p.notes, "words": p.words(), "exhibits": [{"label": b.label, "caption": b.caption} for b in p.body if b.kind in ("table", "figure")]}
 
     return await _do(go)
+
+
+@router.get("/projects/{id}/paper/pages")
+async def paper_pages(id: str) -> dict[str, Any]:
+    mark, got = await _do(work.pages, id)
+    return {"mark": mark, "pages": len(got)}
+
+
+@router.get("/projects/{id}/paper/pages/{mark}/{n}.png")
+async def paper_page(id: str, mark: str, n: int) -> Response:
+    got = work.kept(mark)
+    now = mark
+    if got is None:  # set again after a restart, or once the paper has moved on
+        now, got = await _do(work.pages, id)
+    if not 0 <= n < len(got):
+        raise HTTPException(404, "There is no such page")
+    return Response(got[n], media_type="image/png", headers={"Cache-Control": "private, max-age=86400" if now == mark else "no-store"})
 
 
 class Chapter(BaseModel):

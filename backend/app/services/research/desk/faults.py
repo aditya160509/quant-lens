@@ -13,6 +13,10 @@ from ..studies.base import Frame, _word, clean
 NEVER_NEGATIVE = re.compile(r"(^|_)(age|income|salary|price|sales|revenue|assets|employees|height|weight|volume|shares|experience|quantity|count|distance|duration)(_|$)")
 
 
+def many(n: int, word: str) -> str:
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
 def find(f: Frame) -> list[dict[str, Any]]:
     """The worst first. `step` mends it in one press; `cells` says where to look."""
     out: list[dict[str, Any]] = []
@@ -23,7 +27,7 @@ def find(f: Frame) -> list[dict[str, Any]]:
 
     double = f.df.duplicated()
     if double.any() and len(f.df.columns) > 2:
-        tell(2, None, f"{int(double.sum())} rows are copies of another row", ("Leave out the copies", {"op": "drop_doubles"}), rows=double)
+        tell(2, None, f"{many(int(double.sum()), 'row')} repeat another row", ("Leave out the copies", {"op": "drop_doubles"}), rows=double)
     for c in f.df.columns:
         s, kind, name = f.df[c], f.kind(c), f.label(c)
         gone, held = s.isna(), s.dropna()
@@ -40,7 +44,7 @@ def find(f: Frame) -> list[dict[str, Any]]:
                 pairs = text.groupby(key).unique()
                 tell(3, c, f"{name} spells the same group in more than one way: {', '.join(next(p for p in pairs if len(p) > 1)[:3])}", ("Use one spelling", {"op": "tidy", "col": c}))
         if kind == "group" and len(held) > 30 and (small := held.map(_word).value_counts().loc[lambda v: v < 5]).size:
-            tell(1, c, f"{name} has {small.size} groups with fewer than 5 rows. Tests between groups need more")
+            tell(1, c, f"{name} has {many(small.size, 'group')} with fewer than 5 rows. Tests between groups need more")
         if f.info[c].get("many"):
             tell(2, c, f"{name} holds several answers in one cell", ("Split into yes or no columns", {"op": "split", "col": c}))
         if not pd.api.types.is_numeric_dtype(s) or kind in ("id", "group"):
@@ -48,12 +52,12 @@ def find(f: Frame) -> list[dict[str, Any]]:
         if kind == "scale":
             words = [float(k) for k in f.words(c)]
             if words and (off := s.notna() & ~s.between(min(words), max(words))).any():
-                tell(3, c, f"{name} has {int(off.sum())} answers outside {min(words):g} to {max(words):g}", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[off].unique()}}), rows=off)
+                tell(3, c, f"{name} has {many(int(off.sum()), 'answer')} outside {min(words):g} to {max(words):g}", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[off].unique()}}), rows=off)
             continue
         if NEVER_NEGATIVE.search(c) and (low := s < 0).any():
-            tell(3, c, f"{name} is below zero in {int(low.sum())} rows", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[low].unique()[:200]}}), rows=low)
+            tell(3, c, f"{name} is below zero in {many(int(low.sum()), 'row')}", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[low].unique()[:200]}}), rows=low)
         if re.search(r"(^|_)age(_|$)", c) and (old := s > 110).any():
-            tell(3, c, f"{name} is above 110 in {int(old.sum())} rows", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[old].unique()[:200]}}), rows=old)
+            tell(3, c, f"{name} is above 110 in {many(int(old.sum()), 'row')}", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[old].unique()[:200]}}), rows=old)
         codes = [v for v in (-99, -999, -9999, 99, 999, 9999) if (held == v).sum() >= 2 and held[held != v].abs().max() < abs(v) * 0.8]
         if codes:
             tell(3, c, f"{name} has {', '.join(f'{int((held == v).sum())} times {v}' for v in codes)}, which often stands for missing", ("Set to missing", {"op": "replace", "col": c, "map": {str(v): None for v in codes}}), rows=s.isin(codes))
@@ -61,7 +65,7 @@ def find(f: Frame) -> list[dict[str, Any]]:
         if len(held) >= 20 and (iqr := held.quantile(0.75) - held.quantile(0.25)) > 0:
             far = (s > held.quantile(0.75) + 6 * iqr) | (s < held.quantile(0.25) - 6 * iqr)
             if 0 < far.sum() <= max(3, 0.02 * n):
-                tell(2, c, f"{name} has {int(far.sum())} values far from all others, the furthest {s[far].iloc[(s[far] - held.median()).abs().argmax()]:,.6g} against a middle of {held.median():,.6g}", ("Pull in the outer 1%", {"op": "trim", "cols": [c], "share": 0.01}), rows=far)
+                tell(2, c, f"{name} has {many(int(far.sum()), 'value')} far from all others, the furthest {s[far].iloc[(s[far] - held.median()).abs().argmax()]:,.6g} against a middle of {held.median():,.6g}", ("Pull in the outer 1%", {"op": "trim", "cols": [c], "share": 0.01}), rows=far)
     return clean(sorted(out, key=lambda x: -x["level"]))
 
 

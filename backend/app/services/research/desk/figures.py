@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import io
+import json
 import threading
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -67,7 +69,13 @@ def grid(t: dict[str, Any], star: bool = True, under: str = "se") -> list[list[s
 
 
 def draw(chart: dict[str, Any], kind: str = "svg", width: float = 6.0) -> bytes:
-    """One chart as svg, pdf or png."""
+    """One chart as svg, pdf or png. A paper is set again after every pause in typing, so a chart that has not changed is not drawn again."""
+    return _drawn(json.dumps(chart, sort_keys=True), kind, width)
+
+
+@lru_cache(maxsize=200)
+def _drawn(text: str, kind: str, width: float) -> bytes:
+    chart = json.loads(text)
     import matplotlib as mpl
 
     mpl.use("Agg")
