@@ -34,7 +34,14 @@ def _now() -> str:
 
 def _moved(job: dict[str, Any], status: str, **patch: Any) -> dict[str, Any]:
     percent = 0 if status == "queued" else 100 if status in TERMINAL else 50
-    return {**job, "status": status, "updated_at": _now(), "progress": {"percent": percent, "message": status}, **patch}
+    now = _now()
+    return {**job, "status": status, "updated_at": now, "progress": {"percent": percent, "message": status}, **({"started_at": now} if status == "running" else {}), **patch}
+
+
+def _taken_in(old: dict[str, Any]) -> dict[str, Any]:
+    """A job of the older file, with when it started in place of its list of events."""
+    began = next((e["at"] for e in old.get("events", []) if e["status"] == "running"), None)
+    return {**{k: v for k, v in old.items() if k != "events"}, "started_at": began}
 
 
 class JobStore:
@@ -59,7 +66,7 @@ class JobStore:
                 db.execute("CREATE INDEX by_status ON jobs (status)")
                 if self.path.exists():
                     old = json.loads(self.path.read_text(encoding="utf-8")).get("jobs", {})
-                    db.executemany("INSERT INTO jobs VALUES (?, ?, ?)", [(k, j["status"], json.dumps(j)) for k, j in old.items()])
+                    db.executemany("INSERT INTO jobs VALUES (?, ?, ?)", [(k, j["status"], json.dumps(_taken_in(j))) for k, j in old.items()])
             db.execute("COMMIT")
             self._db = db
         return self._db
@@ -96,9 +103,10 @@ class JobStore:
         return job if not job or job["status"] in TERMINAL or _alive(job.get("pid")) else self._change(job_id, lambda j: j)
 
     def having(self, *status: str) -> list[dict[str, Any]]:
-        """Every job in one of these states."""
+        """Every job, or those in one of these states."""
         with self._lock:
-            rows = self._open().execute(f"SELECT body FROM jobs WHERE status IN ({','.join('?' * len(status))}) ORDER BY rowid", status).fetchall()  # noqa: S608 only marks
+            where = f"WHERE status IN ({','.join('?' * len(status))})" if status else ""
+            rows = self._open().execute(f"SELECT body FROM jobs {where} ORDER BY rowid", status).fetchall()  # noqa: S608 only marks
         return [json.loads(r[0]) for r in rows]
 
     def update(self, job_id: str, *, status: str | None = None, **patch: Any) -> dict[str, Any] | None:

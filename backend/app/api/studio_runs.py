@@ -62,10 +62,10 @@ def mark(job_id: str, m: Mark) -> dict[str, Any]:
 
 def _jobs() -> list[dict[str, Any]]:
     out = []
-    for j in list(studio.JOBS._jobs.values()):
+    for j in studio.JOBS.having():
         p = j.get("params") or {}
         if p.get("feature_id"):
-            began = next((e["at"] for e in j.get("events", []) if e["status"] == "running"), None)
+            began = j.get("started_at")
             at = dt.datetime.fromisoformat(j["updated_at"])
             out.append({"job_id": j["job_id"], "status": j["status"], "feature": p["feature_id"], "kind": runs.KINDS.get(p["feature_id"], p["feature_id"]), "strategy_id": (p.get("payload") or {}).get("strategy_id"), "error": j.get("error"), "at": at.timestamp(),
                         "seconds": round((at - dt.datetime.fromisoformat(began)).total_seconds(), 1) if began and j["status"] in ("completed", "failed", "cancelled") else None})
