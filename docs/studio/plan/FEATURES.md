@@ -3,7 +3,7 @@
 Every Studio feature written down so far, in one list, with what is built. Last checked 2026-12-26.
 
 - `[x]` built. `[ ]` not finished.
-- **Partly**: some of it works; "Left" says what does not. **Backend only**: works on the server with no screen (counted as Partly). **Blocked**: waits on data. **Later** and **Dropped**: owner decisions.
+- **Partly**: some of it works; "Left" says what does not. **Backend only**: works on the server with no screen (counted as Partly). **Later**: put off by the owner. Items that were dropped or blocked were deleted on 2026-12-26; git keeps them.
 - This is the only Studio tracker. Tick items here and nowhere else.
 - Statuses started from the old checklist and, for `EX` items, from DEV_IDEAS and CHART_RESEARCH. Items whose status looked wrong or conflicted were looked up in the code, and the code won. Build, Backtest, Chart and Optimise have since been used in a browser; ticks on the other pages have not been re-tested.
 
@@ -16,32 +16,35 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 
 ## Where it stands
 
-| Area | Done | Partly | Open | Blocked, later or dropped |
+| Area | Done | Partly | Open | Later |
 |---|---|---|---|---|
 | Home | 10 | 10 | 0 | 0 |
-| Build | 220 | 2 | 75 | 41 |
-| Chart | 134 | 4 | 4 | 19 |
-| Backtest | 124 | 1 | 0 | 4 |
-| Optimise | 149 | 1 | 0 | 7 |
-| Validate | 80 | 0 | 0 | 2 |
-| Portfolio | 27 | 0 | 0 | 1 |
-| Live | 10 | 8 | 10 | 14 |
-| Library | 3 | 7 | 13 | 10 |
-| Every page | 8 | 25 | 6 | 12 |
-| Engine and data | 12 | 2 | 7 | 8 |
-| Review fixes | 17 | 0 | 6 | 4 |
-| Checks | 32 | 11 | 14 | 6 |
-| **Total** | 826 | 71 | 135 | 128 |
+| Build | 216 | 0 | 2 | 2 |
+| Chart | 80 | 2 | 3 | 4 |
+| Charts and Build, second pass | 54 | 4 | 0 | 0 |
+| Advanced development | 5 | 0 | 90 | 61 |
+| Backtest | 124 | 1 | 0 | 0 |
+| Optimise | 149 | 1 | 0 | 3 |
+| Validate | 80 | 0 | 0 | 1 |
+| Portfolio | 27 | 0 | 0 | 0 |
+| Live | 10 | 8 | 10 | 2 |
+| Library | 3 | 14 | 6 | 1 |
+| Every page | 9 | 25 | 6 | 2 |
+| Engine and data | 12 | 2 | 7 | 3 |
+| Review fixes | 17 | 0 | 6 | 0 |
+| Checks | 32 | 11 | 14 | 0 |
+| Owner decisions | 2 | 0 | 3 | 1 |
+| **Total** | 830 | 78 | 147 | 80 |
 
 ## Next
 
-**Marked by the owner on 2026-12-25 as what is left of Studio: Chart and Live.** Chart has 4 items open and 2 partly done (CH-, EX- in its section). Live has 10 open and 8 partly done (L-). Live comes after the daily price job, DR-3. The Factors rebuild goes first; its list is [FEATURES_FACTORS.md](../../plans/FEATURES_FACTORS.md). The second pass of Charts and Build (CX-) was built by 2026-12-26; four of its items keep a small rest.
+**Marked by the owner on 2026-12-25 as what is left of Studio: Chart and Live.** Chart has 3 items open and 2 partly done (CH-, EX- in its section). Live has 10 open and 8 partly done (L-). Live comes after the daily price job, DR-3. The Factors rebuild goes first; its list is [FEATURES_FACTORS.md](../../plans/FEATURES_FACTORS.md). The second pass of Charts and Build (CX-) was built by 2026-12-26; four of its items keep a small rest.
 
 Build, Chart, Backtest, Optimise and Validate work end to end. What is left, in order of what people pay for:
 
 1. Clean daily data: DR-1 and DR-3. Dead companies and index history are what Norgate charges $630 a year for, and Live cannot run without a daily update. Yahoo does not have most dead companies, so this part may need a paid file.
 2. Live: order sheet (L-47), health (L-48), live against test (L-10), sealed record (L-50).
-3. The Build items marked "What people pay for" (B-164, B-165). Backtest third pass is built; only K-117 waits, on dividend columns.
+3. The Build items marked "What people pay for" (B-164, B-165). Backtest third pass is built.
 4. Library screens, Home.
 5. Every page: phone, keyboard, themes. Then LEAN checks for fills, costs and statistics.
 
@@ -104,19 +107,15 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 ### Blocks and formula
 
 - [x] B-105 Any and All groups, nested to any depth
-- [ ] B-106 Condition kinds: cross above and below, for N bars, rising, falling, earnings filter, fundamentals, calendar, cross-sectional **Blocked.** everything works except earnings and fundamentals conditions, which have no data before 2021
 - [x] B-107 Inline parameter editor with an optimisation range per parameter; plain-language summary line; colour by role; collapse, disable, comment, duplicate, copy as code; undo 50 steps
 - [x] B-108 Red marker on incomplete blocks; detector for conditions that are always true or always false on your data
 - [x] B-109 Click a condition block: the preview shows the bars where it fired (no full backtest)
 - [x] B-111 Formula inline value under each rule: true-rate and last true date
 - [x] B-112 Function reference panel for formula mode
-- [ ] B-113 Named variables (fast = ema(close, 12)), user functions, comments; separate entry and exit formulas **Dropped.** names, comments and separate entry and exit boxes work; a function with arguments belongs in Python
 - [x] B-114 Causal weekly(x) and monthly(x); hourly has no data
 - [x] B-116 Live true-rate on every condition block ("true on 31% of bars, last true 2026-01-28")
 - [x] B-115 Composer-style tree blocks: if/else branches, filter by rank, weight by method, group; nest to any depth
 - [x] B-134 Saved rule groups reusable as blocks; custom indicators by formula shared with Chart and Screener
-- [ ] B-136 Keyboard-first block insertion (type "/") and snap grid **Dropped.** blocks are a list, not a canvas, so there is no grid; "/" insert works
-- [ ] B-137 Shared undo across views; Explain on any selection; convert to library block; one parameter table across all views **Dropped.** one undo covers every mode, saved groups are the library blocks and Parameters is one table; explaining any selection waits for AI (OD-11)
 - [x] B-158 Drag to reorder block rows
 - [x] B-99 Warn above 200 blocks, hard stop at 1,000; warn above 8 optimisable parameters
 - [x] B-118 Find rules: grammar search of entries and exits with an out-of-sample split; every candidate counts in the trial ledger; results go to the Home databank grid
@@ -130,7 +129,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] B-122 Allocate: if/else on a condition (regime, trend); hold bonds or cash when off
 - [x] B-148 Allocate: "Trade only when" market rule (market = SPY close; everything closed on the bar it turns false); rotate = Rank by + max positions; Portfolio switch rule
 - [x] B-110 Trading frequency: calendar (daily, weekly, monthly, on bar close) or threshold corridor (X% drift)
-- [ ] B-123 Entry filters: fundamentals, calendar, cross-sectional, earnings-date filter **Blocked.** fundamentals from 2021, earnings dates missing
 
 ### Python API
 
@@ -146,7 +144,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] B-52 rebalance attribute (month_start, week_start, every(n), daily, None); ctx.rebalancing; is_month_start, is_week_start, is_quarter_start, is_year_start
 - [x] B-53 warmup class attribute: no orders before bar n; auto warm-up reported ("starts trading on …")
 - [x] B-54 Risk attributes: max_drawdown (flatten and stop), max_daily_loss, max_position, max_gross; each breach logged as a risk event
-- [ ] B-55 ctx.store keeps small JSON across runs; instance attributes keep state **Dropped.** a result would depend on earlier runs, so the same strategy could not be repeated or cached; `self` keeps state inside a run
 - [x] B-56 ctx.feature_matrix(formulas, lookback) and ctx.fit_every(n); sklearn allowed; fits use past bars only
 - [x] B-57 Import allow-list: math, statistics, numpy, pandas, scipy.stats, scipy.optimize, sklearn, and the project files; others refused with the line and a request link
 - [x] B-60 on_fill(ctx, fill) gets symbol, side, quantity, price, date and fee
@@ -156,7 +153,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] B-64 Python orders feed the event engine directly, so LEAN parity applies to Python strategies
 - [x] B-65 Budget: 500 symbols × 2,500 bars in under 20 s
 - [x] B-68 Runtime guard: positive history index raises in backtest, same rule as the editor lint
-- [ ] B-67 Refuse formulas or Python that read fundamentals for dates before 2021 **Blocked.** fundamentals start in 2021
 - [x] B-41 API version header (# studio-api: 1) with an automatic migrator and a quick fix
 - [x] B-39 ctx.assert_invariant(cond, msg) puts red markers on the chart and fails the Validate step
 - [x] B-145 Python runs in a locked child process (-I, empty env, CPU and file limits, builtins allow-list, AST screen, no positive indexes)
@@ -172,12 +168,9 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] B-23 Find and replace across all project files: regex, case, whole word, preview before replacing
 - [x] B-24 Code actions ⌘.: extract formula string to parameter, convert ctx.rule to indicator object, wrap selection in if ctx.position == 0, add missing on_fill
 - [x] B-25 Outline of classes, methods and indicators for the open file
-- [ ] B-26 Undo history survives reload, per file **Dropped.** the editor cannot store its undo stack; local history and snapshots survive a reload
 - [x] B-27 Save state indicator (Saved, Saving, Conflict) and local draft recovery from IndexedDB
 - [x] B-28 Read-only banner when the editor code differs from the code that produced the visible result
-- [ ] B-95 User snippets: save a selection with tab stops and a prefix trigger; shareable through Library **Dropped.** no teams; user snippets work
 - [x] B-96 Examples in hover docs insert with one click
-- [ ] B-141 Snippets palette (⌘⇧S) with user and team snippets **Dropped.** no teams; the user palette works
 
 ### What people pay for (prices read 2026-12-24)
 
@@ -190,7 +183,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 ### Language help and checks
 
-- [ ] B-30 In-browser Pyright in a web worker with Studio stubs (ctx, portfolio, orders, indicators, numpy, pandas, math, typed Bar, Fill, Order, Position); covers the user own classes **Dropped.** types run on the server with ty, faster than a second copy of Pyright in the browser
 - [x] B-31 Completion inside ctx.value("…") for formula names, ctx.param("…") for parameter names, ctx.symbol == "…" for symbols, ctx.history("…") for fields; snippets with tab stops
 - [x] B-32 Completion for the whole API with signature help on "(" (active parameter bold) and a docs example
 - [x] B-33 Three diagnostic layers as you type (300 ms): Pyright errors; Studio rules (banned names, look-ahead patterns, imports outside the allow-list); formula parse errors at the exact token
@@ -208,7 +200,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 ### Files, versions and sharing
 
-- [ ] B-92 Strategy is a project: main.py plus modules, README.md and params.json; file tree with create, rename, move, delete, duplicate and drag; limits 50 files and 200 KB per file **Dropped.** files are flat, so there is nowhere to drag them; create, rename, duplicate and delete work
 - [x] B-93 Any project can be marked a library and imported by others with a pinned version; "v3 available, review diff" badge; updates never change saved strategies silently
 - [x] B-126 Version timeline: each version with its metrics (equity sparkline, Sharpe); name and tag versions ("validated", "live"); a live version is locked
 - [x] B-127 Restore or branch from any version; restore creates a new version and deletes nothing
@@ -249,7 +240,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] B-72 Preview chart follows the paused bar, with position and pending orders drawn
 - [x] B-73 Logpoints from the gutter ("log {expr} here") without editing the code
 - [x] B-77 Time travel on a finished backtest: pick any bar, see a variable snapshot, arrow keys step back and forward; snapshots only for chosen date ranges
-- [ ] B-78 Profiler: time per function and per line, slowest 10 lines, flame graph, memory chart **Dropped.** peak memory is reported against its limit; a chart over time would slow every run
 - [x] B-58 print and ctx.log(msg, level) captured per bar (date, symbol), 50,000-line cap with a truncation row
 - [x] B-59 ctx.plot(name, value, chart="main" or "own"), ctx.mark(sym, label) on the price chart, ctx.table(name, row) as a sortable table
 - [x] B-79 Logs tab: virtual list (level, date, symbol, message, code line); filters for level, symbol, date, text, regex, case, whole word; click row jumps chart and editor; CSV export
@@ -262,7 +252,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 
 - [x] B-11 Full-height IDE: editor fills the work area; bottom panel resizes 30 to 40%; side rail collapses
 - [x] B-12 Three zones: left rail, centre editor, bottom panel, plus the chart and preview; each remembers its size
-- [ ] B-13 Editor groups: split right or down, up to 4 groups; tabs can be pinned, kept in preview, or marked dirty **Dropped.** two groups beside the chart fill a wide screen; more leave each too narrow for code
 - [x] B-15 Phone (390 px): one zone at a time with a Code, Run, Results switcher; Build on phone is Formula and Plain English only
 - [x] B-16 IDE keys: F5 debug, F9 breakpoint, F10 step bar, F11 step line, ⌘J panel, ⌘B rail, ⌘\ split, ⌘P file, ⌘⇧F search project
 - [x] B-66 Default mode for new strategies (simple or portfolio) in Customise
@@ -311,13 +300,9 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-19 Profiles: settings, shortcuts and layouts saved together
 - [x] EX-20 Click a trade or a bar to reach the code that made it
 - [x] EX-21 Save any indicator, transform, filter or plot as an artefact and reuse it in other strategies
-- [ ] EX-22 One output stream where a block can be a log, table, plot or metric **Dropped.** `# %%` cells and the Console already mix logs, tables, plots and values in one stream
-- [ ] EX-23 Tags, sharing and a test run for each snippet **Dropped.** tags and a test run work; sharing needs teams
-- [ ] EX-24 Live share with cursors, once teams exist **Dropped.** one person works on a strategy at a time; the editing lock covers two tabs
 - [x] EX-25 More risk rules: orders per day and a cool-down after losses
 - [x] EX-26 List of the next 10 rebalance dates before a run
 - [x] EX-27 ML lab ranking model and Research signals as inputs to a rule: ml_score(21) ranks the names by expected return, learned only from past bars; needs 5 names or more
-- [ ] EX-28 Git sync for a strategy project **Moved.** Back on the list on 2026-12-26 as DV-6 to DV-21
 - [ ] EX-29 AI: explain the paused bar, critique a robustness run, next-edit completion, rules file **Later.** AI comes later (OD-11)
 
 ### Build: smaller items from the IDE catalogue
@@ -336,7 +321,6 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-67 Plots menu: show or hide each series and change its colour
 - [x] EX-68 Compare one strategy across several symbols from the Console
 - [x] EX-69 Rerun the last run with the same settings
-- [ ] EX-70 Rerun only the symbols that failed **Dropped.** a run has one outcome for the whole universe, so no single symbol can fail
 - [x] EX-71 Output: soft wrap, scroll to end, clear, and pin an output to its own tab
 - [x] EX-72 Console: each command is a block with status and time; jump between blocks, search and pin history
 - [x] EX-73 Console: click `file.py:42`, a date or a link in the output; "did you mean" on typos
@@ -364,9 +348,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-92 Show the order of events inside one bar
 - [x] EX-93 Preview of what an order would do now: size, cost, margin
 - [x] EX-94 Debugger: pause on any exception; step into and out of a function
-- [ ] EX-95 Call hierarchy for a function **Dropped.** find references answers the same question in files this small
 - [x] EX-96 Diff any two files
-- [ ] EX-97 Blocks that loop over symbols, tag a trade or send a notice **Dropped.** allocation trees loop over symbols, orders take tags in Python, and alerts send notices
 - [x] EX-98 Filter templates by style, complexity and mode
 - [x] EX-99 More editor choices: font family, cursor, whitespace, line numbers, tab size, themes
 - [x] EX-100 Report how much of a run's time and memory limit was used
@@ -417,9 +399,7 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] CH-30 Look-ahead guard: run indicators on truncated history, report differences in Problems
 - [x] CH-31 Indicator dialog: Inputs, Style, Visibility; apply to a pane; indicator on indicator; favourites
 - [x] CH-32 Chart indicators match the backend formula within 1e-6 on a fixture
-- [ ] CH-33 Signal pane: score, rank and percentile with the breakpoint line **Dropped.** Joined with EX-130, which shows the same numbers for each name
 - [x] CH-34 Port the pattern scanner and alpha maths as Python indicators; the 20 old strategies as starters
-- [ ] CH-35 Pine import via PineTS (licence check first) **Dropped.** 2026-11-23: Studio stays Python-only
 
 ### The strategy on the chart
 
@@ -453,12 +433,8 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-34 Undo and redo for chart changes
 - [x] EX-35 Magnet, lock all, hide all and eraser in the toolbar
 - [x] EX-36 Elliott, harmonic and head-and-shoulders tools; icons
-- [ ] EX-37 Saved sets of indicators **Dropped.** indicators are code; a snippet saves a set
 - [x] EX-38 Search and shortcuts for chart actions
-- [ ] EX-39 One date across the whole universe: signal rank for every name **Dropped.** Research and the Screener rank the whole universe by date
 - [x] EX-40 Seasonality by month beside the chart
-- [ ] EX-41 Footprint, session profile, seconds bars and extended hours **Dropped.** needs intraday data
-- [ ] EX-42 Manual trading in replay and a journal **Dropped.** out of v3 (OD-7)
 
 ### Chart: more from the TradingView, TakeProfit and old-chart lists
 
@@ -481,32 +457,23 @@ Simple and Dev share one chart, results, run menu and header (2026-12-24). Remov
 - [x] EX-117 Named style presets for a drawing
 - [x] EX-118 Settings per drawing: levels, text format, exact coordinates, which timeframes show it
 - [x] EX-119 Sync a drawing across cells or every chart
-- [ ] EX-120 Shortcut wheel for favourite tools **Dropped.** every tool has a key and favourites stay on the bar
 - [x] EX-121 Size, order and minimise panes by dragging; heights are remembered
 - [ ] EX-122 Reset and line width per plot in the menu
 - [x] EX-123 Colour the candles from code (`ctx.barcolor`)
 - [x] EX-124 Settings for candle, grid, background, crosshair, margins and scale side
-- [ ] EX-125 Time zone choice and countdown to the close **Dropped.** daily bars have no time of day
 - [x] EX-126 Copy a link to the chart as it looks now
 - [x] EX-127 Save a grid layout with the strategy
 - [x] EX-128 Chart layout for phones
 - [ ] EX-129 More alert types: range, percent change, MA cross, volume spike, candle pattern **Later.** waits for the daily update job (DECISIONS)
 - [ ] EX-130 Names held on any date: click for each name's score, rank, every rule's value and whether it passed (Portfolio123 Rebalance X-Ray)
-- [ ] EX-131 Position size drawn along the trade **Dropped.** the trade card gives the shares; sizes inside a trade are in Orders
-- [ ] EX-132 Blind replay from a random date with the ticker hidden **Dropped.** replay tests the strategy, not the trader; same reason as EX-42
-- [ ] EX-133 News and economic calendar beside the chart **Dropped.** no news feed in Studio
-- [ ] EX-134 Screener and sector heat map inside the chart **Dropped.** the Screener has both
 - [x] EX-135 Why a rule was true or false on a bar: every condition shows its value and state on the bar under the crosshair, and a rule can be shaded on the chart
 - [ ] EX-136 Place or drag orders on the chart; paper and broker trading from it **Later.** after launch (OD-6)
-- [ ] EX-137 Options chain, yield curves and macro maps **Dropped.** out of v3
-- [ ] EX-138 Community scripts and published ideas **Dropped.** out of v3
-- [ ] EX-139 Order book, liquidity heat map **Dropped.** no such data
 - [x] EX-140 Volume at price: heatmap that fades with age, bubbles by relative volume, profile at the right edge. Daily volume spread over each bar's range; the buy share is an estimate from where the bar closed
 - [x] EX-141 The chart, compare and grid stop at the hold-out, with or without a preview
 
 ## Charts and Build, second pass (`/studio/chart` and `/studio/build`)
 
-Asked for on 2026-12-25: every chart feature people know from TradingView and its rivals, at their quality, with Pine Script; then the same for the IDE. Read for it: TradingView's features, help pages for footprint, TPO and volume profiles, its indicator and drawing lists, its 2025 and 2026 chart updates and version 34 notes, the Pine v6 notes; DegenView, PyneIDE and PyneCore, QuantConnect, MetaEditor, TrendSpider; user complaints. Owner decisions replaced by this section: W-14 (a chart page exists again), CH-35 (Pine runs), EX-41 (intraday charts), EX-125 (time zones), EX-134.
+Asked for on 2026-12-25: every chart feature people know from TradingView and its rivals, at their quality, with Pine Script; then the same for the IDE. Read for it: TradingView's features, help pages for footprint, TPO and volume profiles, its indicator and drawing lists, its 2025 and 2026 chart updates and version 34 notes, the Pine v6 notes; DegenView, PyneIDE and PyneCore, QuantConnect, MetaEditor, TrendSpider; user complaints.
 
 Two facts shaped it. Vela, our chart library, already has a chart workspace, 70 studies and a port for script engines that we did not use. The only finished Pine engine for it is AGPL, which would bind this whole app, so ours is written from the language's public manual.
 
@@ -583,7 +550,7 @@ Two facts shaped it. Vela, our chart library, already has a chart workspace, 70 
 ### Build
 
 - [ ] CX-53 Workflows: steps (check, tests, preview, run, optimise, validate, report, send), gates between them, on save or on a schedule, with history. **Partly**: check, tests, backtest, optimise and validate, with conditions, by hand, on save or on weekdays, with history (`/studio/projects`). Left: preview, report and send as steps.
-- [x] CX-54 Projects: strategies, scripts, notebooks, layouts and notes together, with a page of their own. Left out: notebooks, dropped by the owner.
+- [x] CX-54 Projects: strategies, scripts, layouts and notes together, with a page of their own.
 - [ ] CX-55 Pine files in Build beside Python, with the same debugger, runs and versions. **Partly**: Pine is written, debugged, saved in versions and sent to Backtest or Validate in an editor that opens on the Chart page and inside Build. Left: a Pine file among the Python files of one strategy.
 - [x] CX-56 The chart of this page inside Build, with trades, stops and rule states on it. Since DV-1 it is one and the same chart.
 - [x] CX-57 The indicators window in Build: add to the chart only, or to the strategy as code
@@ -591,7 +558,7 @@ Two facts shaped it. Vela, our chart library, already has a chart workspace, 70 
 
 ## Advanced development, third pass (research of 2026-12-26)
 
-Asked for on 2026-12-26: everything a full IDE and an agentic development environment (ADE) do that Build does not. Read for it: VS Code (editing, navigation, debugging, testing, source control, merge, branches and worktrees, tasks, terminal, layout, data wrangler, settings sync, agents, release 1.145), PyCharm, Zed, Positron, Claude Code (checkpoints, hooks, skills), Cursor, Antigravity, Warp, Conductor, a feature matrix of 34 agent apps, QuantConnect (IDE, collaboration, MCP server, agents, research pipeline), TradingView (Pine Editor, Pine release notes to December 2026, charting library 34, MCP server), Weights & Biases, MLflow, DVC. Only what Build lacks is listed; what it has is ticked above.
+Asked for on 2026-12-26: everything a full IDE and an agentic development environment (ADE) do that Build does not. Read for it: VS Code (editing, navigation, debugging, testing, source control, merge, branches and worktrees, tasks, terminal, layout, data wrangler, settings sync, agents, release 1.145), PyCharm, Zed, Positron, Claude Code (checkpoints, hooks, skills), Cursor, Antigravity, Warp, Conductor, QuantConnect (IDE, collaboration, MCP server, agents, research pipeline), TradingView (Pine Editor, Pine release notes to December 2026, charting library 34, MCP server), Weights & Biases, MLflow, DVC. Only what Build lacks is listed; what it has is ticked above.
 
 **Only "One chart" is built (2026-12-26). The rest waits for the owner to say go.** AI items are marked Later and run on the user's own key (OD-11).
 
@@ -607,7 +574,7 @@ An ADE is five things: several agents at once with a status for each, a separate
 
 Decided on 2026-12-26: one chart, opened in two places. The Chart page is for looking at markets; Build shows the same chart with a strategy on it. What came of it: drawings belong to the symbol and are the same on both pages; a layout opened in Build is a copy, so a strategy cannot change it; nothing on Build's chart, a compared name or a script's own data included, passes the hold-out; the Pine editor opens inside Build. Gone with the old chart, each replaced by what the Chart page had: its own templates (layouts), spread window (formulas such as `SPY/QQQ`), weekly candles behind price, automatic trend lines, volume profile, shading by volume and accumulation line (all in Indicators), its watchlist, symbol search and month table (Seasonality). Its volume heatmap and bubbles are now studies on both pages. Links that carried a whole chart in the address (EX-126) are replaced by saved layouts.
 
-### Git (replaces EX-28, which had dropped it)
+### Git
 
 - [ ] DV-6 Connect GitHub through a GitHub App: short-lived keys, only the repositories picked, taken back in one click
 - [ ] DV-7 Put a project in a new or existing private repository, or make a project from one, in a chosen folder and branch
@@ -625,6 +592,9 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-19 Tags for releases: the version that trades is a tag
 - [ ] DV-20 Any git server by address and key (GitLab, Gitea, Bitbucket)
 - [ ] DV-21 Keys and passwords found in code stop the push; results and data stay out unless picked
+- [ ] DV-97 Points to go back to: a snapshot before every risky step (rename, import, merge, apply), kept in hidden git refs so the history stays clean; go back for code only, settings only or both (T3 Code)
+- [ ] DV-98 A copy of the strategy to work in on the side, from any version, with its own runs; compare, take over or throw away. Unused copies are cleared by a rule
+- [ ] DV-99 Checks and merge line up one after another: each branch is tested against the newest main, not the one it began from
 
 ### Files and editing
 
@@ -635,11 +605,14 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-26 Editing several cursors by search, expand and shrink the selection by syntax, sort, join, change case, surround
 - [ ] DV-27 Vim and Emacs keys; import of a VS Code keymap file
 - [ ] DV-28 Go to type and implementation; call tree; map of which rule feeds which order
-- [ ] DV-29 Undo history kept after a reload, with a tree of earlier states (was B-26)
+- [ ] DV-29 Undo history kept after a reload, with a tree of earlier states
 - [ ] DV-30 CSV, JSON, Markdown and SQL files in a project, with colours, preview and checks
 - [ ] DV-31 Sticky notes on a line and a list of all notes of a project
 - [ ] DV-32 Compare any file with the clipboard, another branch or another strategy
 - [ ] DV-33 Settings, keys, snippets and layouts follow the account to another computer, with a way back to an earlier state
+- [ ] DV-100 One list of project actions (set up, test, run, clean) in a file of the project, with a button and a key each (T3 Code `t3.json`)
+- [ ] DV-101 Every command with its keys in one searchable page, conflicts marked; go to any file, strategy, run, script, layout or setting from one box
+- [ ] DV-102 Any panel in its own window or side by side with another: code, chart, results, changes, notes
 
 ### Debugger and tests
 
@@ -648,11 +621,12 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-36 Jump to where a value was last set (step back to the write)
 - [ ] DV-37 Two sessions side by side: the same bar in two versions, with what differs marked
 - [ ] DV-38 First bar where two versions part: found on its own, opened in both
-- [ ] DV-39 Time per line and per function with a flame chart, memory by line, and which lines a faster form would help (was B-78)
+- [ ] DV-39 Time per line and per function with a flame chart, memory by line, and which lines a faster form would help
 - [ ] DV-40 Tests with inputs in a table, made-up price paths as fixtures, and rules that must hold on random prices (never more than 100% in, no order after exit)
 - [ ] DV-41 Tests rerun as you type, only those the edit touches; lines covered shown by test
 - [ ] DV-42 Golden runs: numbers a strategy must keep, with a tolerance; a change stops the save until accepted
 - [ ] DV-43 Mutation check: small faults are put in the code to see whether the tests notice
+- [ ] DV-103 Steps to make a fault happen again, saved from a debug session and played again after the repair
 
 ### Data beside the code
 
@@ -675,6 +649,12 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-57 Workflow editor as a drawing: steps side by side, if and else, repeat over a list, one workflow inside another, own Python step, wait for approval
 - [ ] DV-58 More ways to start a workflow: new data, a push, an alert, a file, a web address; more steps: preview, report, send (finishes CX-53)
 - [ ] DV-59 Workflows kept as a file in the project and reviewed like code
+- [ ] DV-104 One "Needs you" page: finished runs, failed checks, waiting approvals, conflicts and alerts, across all projects; settle, put off until a time, or archive (T3 Code, Synara)
+- [ ] DV-105 Tasks of your own with a due date, tied to a strategy, run or line
+- [ ] DV-106 Random search with the same number of tries beside every sweep and every find: what was found has to beat what luck finds
+- [ ] DV-107 A result carries its evidence: number of tries behind it, how many years of new data would be needed to be sure, and what was seen of the hold-out
+- [ ] DV-108 Hold-out that answers only pass or fail, with a fixed number of questions; the numbers open to a person, once, and are marked as seen
+- [ ] DV-109 Ideas written down before they are tested, with what would prove them wrong; they need less proof than something found by searching
 
 ### Libraries and extending
 
@@ -690,12 +670,16 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-66 Python package to run a backtest on your own machine with your own data, giving the same numbers
 - [ ] DV-67 API keys per use with limits and a log; web hooks out; a page that shows each call
 - [ ] DV-68 Install as an app: own window, works on a plane for editing, sends when back online
+- [ ] DV-110 Keys and passwords read from a password manager or kept locked away; code gets the use of one and never sees it
 
 ### Working with others
 
 - [ ] DV-69 Roles per project: see, comment, change, run live
-- [ ] DV-70 Two people in one file with cursors, follow, and hand over (was EX-24)
+- [ ] DV-70 Two people in one file with cursors, follow, and hand over
 - [ ] DV-71 Review: ask for one, comments on lines and on trades, approve; Live can ask for an approval first
+- [ ] DV-111 Link for one guest: sees one run or project live, no account, ends by itself; what they write waits for your yes (T3 Code)
+- [ ] DV-112 Point at a place on any page or chart and leave a comment that opens at that very place (Amp)
+- [ ] DV-113 Log of who and what changed each thing, with filters and export
 
 ### Pine, new at TradingView since the last pass
 
@@ -706,35 +690,105 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-76 `request.currency_rate`, `request.economic`, `request.seed`, `ticker.renko` and its kind
 - [ ] DV-77 Time at price and session profile as studies over any chart type, not only as a chart type
 - [ ] DV-78 The code panel floating, at the right, at the bottom or in its own window
-- [ ] DV-79 `aggressor_side` and one-trade bars **Blocked.** needs trade by trade data
 
-### Agents (all Later, on the user's own key)
+### Agents (all Later, on the user's own plan or key)
 
-- [ ] DV-80 Own keys: Anthropic, OpenAI, Google, OpenRouter or a local model; kept encrypted, never shown again, spending cap per day **Later.**
-- [ ] DV-81 Ask, Plan and Do in a side panel, with files, runs, trades and bars added by `@` **Later.**
-- [ ] DV-82 Suggestions as you type, edit of a selection, and next edit **Later.** With B-140
-- [ ] DV-83 Changes shown as a diff: accept per block; the agent's own check, tests and backtest beside it **Later.**
-- [ ] DV-84 Checkpoint before each step and a way back to any of them, for code and settings **Later.**
-- [ ] DV-85 Several agents at once, each on its own branch; a list says working, done or needs you **Later.**
-- [ ] DV-86 One task given to several agents or models, results in one table, keep the best **Later.** Every try counts in the ledger
-- [ ] DV-87 A second agent that only looks for faults: look-ahead, costs, luck, one lucky trade **Later.**
-- [ ] DV-88 Limits: what an agent may read, change, run and spend; it cannot open the hold-out past its budget or touch Live **Later.** The hold-out budget exists
-- [ ] DV-89 Rules file, skills and memory per project **Later.**
-- [ ] DV-90 Hooks: a check that runs before or after each step of an agent **Later.**
-- [ ] DV-91 Agents that start on a time, a finished run, an alert or a card on the board, and end their turn while a run goes on **Later.**
-- [ ] DV-92 Connections in: other MCP servers, web search, papers, each with its own permission **Later.**
-- [ ] DV-93 Connections out: our MCP server also reads and writes files, scripts, runs, logs and projects, and checks Pine code, for Claude, Cursor or ChatGPT **Later.** Nine tools exist
-- [ ] DV-94 Record of each agent run: steps, cost, files, tries, and a replay **Later.**
-- [ ] DV-95 Reach it from a phone: read, answer, stop **Later.**
-- [ ] DV-96 Voice, pictures and a chart region as input **Later.**
+Read for this part on 2026-12-26: T3 Code (user and internal docs), Synara, Amp, Orca, Cursor, Claude Code, VS Code agents, QuantConnect agents (their pages on the main features, not every page), the Agent Client Protocol, three feature matrices, posts by people who run many agents, and the abstracts and parts of six papers of 2026 on agents that look for strategies. T3 Code and Synara are under the MIT licence: code can be used if its notice stays; their names and logos cannot.
 
-### Left out, with the reason
+What people who run many agents say goes wrong: they become the queue for reviews, changes that pass alone and fail together, decisions made in one talk and unknown in the next, "done" that is not done, and cost. Items DV-83, DV-104, DV-127, DV-130, DV-131, DV-134 and DV-118 are there for these.
 
-A marketplace of extensions (strangers' code beside people's strategies), a full Linux terminal (the sandbox is what keeps code safe; `atlas` on your own computer gives the shell), remote desktops and containers, C# and other languages, a notebook page (owner), a public gallery (owner), games in the editor.
+#### Your own agent and account
+
+- [ ] DV-80 Use the Claude, ChatGPT or other plan you already pay for: an agent on your own computer connects to ATLAS and nothing is billed here. Works first with T3 Code, Claude Code, Codex and Cursor **Later.**
+- [ ] DV-93 What an outside agent can do here over MCP: read and write files, scripts, projects, branches and runs, check Python and Pine code, start a run and be told when it ends, take a chart as a picture. Nine tools exist **Later.**
+- [ ] DV-114 Sign-in for outside agents with a level each (read, change code, run, all), an end date, and one click to take it back **Later.**
+- [ ] DV-115 Any agent that speaks the Agent Client Protocol runs inside our window, from its public list **Later.**
+- [ ] DV-116 Own API key for those without a plan: kept locked, never shown again, never sent to the browser; also a local model or a company gateway **Later.**
+- [ ] DV-117 Change the model or the agent in the middle of a task; the next one gets the task, the decisions and the state of the code **Later.**
+- [ ] DV-118 What each agent used: tokens, estimated cost, plan limits and when they reset; a cap by day, project and task **Later.**
+
+#### Talking to it
+
+- [ ] DV-81 Threads beside the code: ask, plan or do. Files, lines, runs, trades, bars, a stretch of the chart and other threads are added with `@` or dragged in **Later.**
+- [ ] DV-119 Send while it works: steer now or wait in line; edit, reorder and drop what waits; draft kept for later **Later.**
+- [ ] DV-120 Plan first: it asks its questions, writes a plan you can edit and comment on, and starts on your yes. The plan stays with the project **Later.**
+- [ ] DV-121 A goal that it works towards over many turns until a check passes, with pause, change, a limit on turns, and "stuck" said aloud after three tries **Later.**
+- [ ] DV-122 Side question that does not enter the main thread; go back to an earlier message and take another way; copy a thread from any point **Later.**
+- [ ] DV-82 Suggestions as you type, an edit of the selected lines, and the next edit offered. With B-140 **Later.**
+- [ ] DV-123 Answers can hold live charts, tables, runs and buttons, not only text; a note or report fills in as it is written **Later.**
+- [ ] DV-96 Voice, pictures, and a drawn region of a chart as the question; answers read aloud **Later.**
+- [ ] DV-124 Explain anything pointed at: a line, a trade, a paused bar, a number of a report (EX-29) **Later.**
+- [ ] DV-125 Long threads are shortened by themselves without losing decisions; a recap, search in all threads, pins, export **Later.**
+
+#### Its work and yours
+
+- [ ] DV-83 Changes as a diff to take or refuse by block or line, beside the backtest before and after: return, Sharpe, fall, trades gained and lost, grade **Later.**
+- [ ] DV-126 Comments on a changed line, a trade or a point of the equity curve go back to it in one message **Later.**
+- [ ] DV-84 A point to go back to before each turn, for code, settings and the talk itself (DV-97) **Later.**
+- [ ] DV-127 It proves its work: check, tests, a run and a picture of the chart are attached before it may say done; the check is done by the app and not by its word **Later.**
+- [ ] DV-128 Four levels of freedom: ask for all, edit freely, safe steps freely, all. Set by project, and by kind of step **Later.**
+- [ ] DV-88 Walls that no level opens: Live and money, the hold-out, other projects, deleting, the network outside a list. Kept by the server and not by the prompt **Later.**
+- [ ] DV-129 What it does is seen as it goes, folded to one line for each step, with quiet, normal and full views **Later.**
+- [ ] DV-94 Record of each turn: steps, files, runs, tries, cost, and playback **Later.**
+
+#### Many at once
+
+- [ ] DV-85 Several agents, each on its own copy (DV-98) and branch; a list and a board say working, needs you, ready to look at, done **Later.**
+- [ ] DV-130 Before they start, each task names the files and settings it owns; two that touch the same ones are put one after the other **Later.**
+- [ ] DV-131 A decision made in one thread reaches the others that depend on it **Later.**
+- [ ] DV-86 The same task to several models or agents: results in one table on the same data, keep one, drop the rest. All tries of all of them count **Later.**
+- [ ] DV-132 One agent hands parts to helpers with their own talk and limits, waits without spending, and puts the parts together **Later.**
+- [ ] DV-133 A script or drawing of steps with agents, code, questions and approvals in it, that survives a restart. The workflow page (DV-57) with an agent as a step **Later.**
+- [ ] DV-134 One merge line: agents deliver, the app tests each against the newest main and shows only what passed (DV-99) **Later.**
+- [ ] DV-91 Agents that start on a time, new data, a finished run, an alert, a card moved on the board, a pull request or a web hook; quiet when nothing changed **Later.**
+
+#### Roles made for trading
+
+- [ ] DV-135 Researcher: reads papers and posts, writes the idea with its source, why it should work, and what would prove it wrong (DV-109) **Later.**
+- [ ] DV-136 Builder: writes the strategy and its tests from that page **Later.**
+- [ ] DV-87 Doubter: a second agent, of another make if you have one, that only tries to break it: look-ahead, costs, one lucky trade, one lucky year, crowding, a factor in disguise **Later.**
+- [ ] DV-137 Debugger: makes the fault happen first, names causes and rules them out with the debugger, repairs the smallest one, plays it again (DV-103) **Later.**
+- [ ] DV-138 Tuner that works from the run doctor (DV-54) and stops when more tries would only fit the past **Later.**
+- [ ] DV-139 Watcher of paper and live runs: says when results leave the expected band, and proposes; it never trades **Later.**
+- [ ] DV-140 Translator: Pine, MetaTrader, NinjaTrader, QuantConnect and plain words to a strategy here, trade by trade compared with the original **Later.**
+- [ ] DV-141 Roles of your own: name, task, tools, model, limits, memory **Later.**
+
+#### Honest results (what no other agent tool has)
+
+- [ ] DV-142 Look-ahead cannot be written: an agent only gets fields and calls that carry their date. Counting tries does not catch a leak (Gencay 2026: a leaking signal passed every luck test) **Later.**
+- [ ] DV-143 It never sees numbers of the hold-out, only pass or fail, a few times (DV-108). Today our tool shows them on each of three looks. Agents told to raise a validation score reached t = 15.7 on pure noise in a minute (Sobti 2026) **Later.**
+- [ ] DV-144 Every run of every agent, model and helper is counted against the idea, also the failed and thrown away ones **Later.**
+- [ ] DV-145 The same number of random tries is run beside it (DV-106). In one study agents did no better than that (Li 2026) **Later.**
+- [ ] DV-146 The model has read the past: each result says how much of the test lies after the training date of the model used, and only that part counts as new **Later.**
+- [ ] DV-147 Names and dates can be hidden from the agent, so it cannot use what it remembers of a company or a year **Later.**
+- [ ] DV-148 Finds are locked with a date and followed on new days; a page shows how past finds of each model and role held up **Later.**
+- [ ] DV-149 Test set of tasks with known answers, false ideas among them, to compare models and roles before trusting them **Later.**
+
+#### What it knows
+
+- [ ] DV-89 Rules, skills and memory by project, in files you can read, change and keep in git; `AGENTS.md` and `CLAUDE.md` are read as they are **Later.**
+- [ ] DV-150 It reads our own docs, the field list and the examples through tools and not from memory; made-up calls are caught before you see them **Later.**
+- [ ] DV-151 Memory of what was tried and why it failed, so the same dead idea is not tested again **Later.**
+- [ ] DV-90 Hooks: a check that runs before or after a step and can stop it (no trade without a stop, format, tests) **Later.**
+- [ ] DV-92 Other tools and data through MCP, web search and papers, each allowed by name and by project; what comes from outside is treated as text, never as orders **Later.**
+- [ ] DV-152 Saved prompts with blanks, as commands and as links; share with the team **Later.**
+
+#### Everywhere
+
+- [ ] DV-95 Phone: read, answer, approve, stop, see the before and after; a notice when one needs you **Later.**
+- [ ] DV-153 It goes on when the computer is off, in a closed machine of its own with only this project and a limit on time and money **Later.**
+- [ ] DV-154 Start and answer from Slack, Discord, Telegram, mail or a GitHub comment **Later.**
+- [ ] DV-155 The same from the command line and from code: start, wait, read, answer (`atlas agent`) **Later.**
+- [ ] DV-156 Several people in one thread, with whose key pays and who may approve **Later.**
+- [ ] DV-157 AI can be turned off for a person, a project or a company, and then nothing of it shows **Later.**
 
 ### Order
 
-One chart (done). Then git (DV-6 to DV-14), the doctor and the table of runs (DV-50 to DV-54), the run queue, data viewer, tests, the board, outside tools, working with others. Agents last.
+1. Git, points to go back to and side copies (DV-6 to DV-14, DV-97 to DV-99): agents need them too.
+2. The honest part that needs no AI: pass or fail hold-out, random search beside every sweep, evidence on each result (DV-106 to DV-109).
+3. The run doctor, the table of runs, the queue and the "Needs you" page (DV-49 to DV-54, DV-104).
+4. Data viewer, tests, debugger, files, the board, outside tools, working with others.
+5. Agents, first through T3 Code, Claude Code and Codex on the user's own plan (DV-80, DV-93, DV-114), then our own threads and reviews, then many at once.
 
 ## Backtest (`/studio/backtest`)
 
@@ -767,7 +821,6 @@ One chart (done). Then git (DV-6 to DV-14), the doctor and the table of runs (DV
 - [x] K-26 What-if exit overlay (stop or target change), flagged as approximate
 - [x] K-39 Tabs: Overview, Trades (with orders), Returns, Risk, Holdings, Costs, Luck, Compare, and Run with the record, code, logs, plots and settings
 - [x] K-42 Orders filled, partly filled, refused and cancelled, with the reasons
-- [ ] K-41 Options-specific output: fill at mid with slippage per contract, Greeks, assignment events **Dropped.** options are out of v3 (OD-12)
 
 ### Returns and risk
 
@@ -785,7 +838,6 @@ One chart (done). Then git (DV-6 to DV-14), the doctor and the table of runs (DV
 - [x] K-27 Costs: commission, slippage, borrow and interest on borrowed cash; the break-even multiple
 - [x] K-28 Cost slider 0× to 3×, recomputed from each day's recorded cost
 - [x] K-29 Execution presets (US retail, US per share, small caps, crypto) and custom commission, per-share and minimum fees, slippage by bps and by the day's range, borrow, interest, volume cap, leverage, lot and tick size; a strategy can set its own in code
-- [ ] K-30 Intrabar fill fidelity levels (fast, standard, detailed, tick) with the ambiguous-bar count shown **Blocked.** hourly bars removed; stop fills first instead
 
 ### When and which names
 
@@ -898,7 +950,6 @@ Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalyti
 - [x] K-114 **Top** Profit that rests on doubtful prices: trades whose entry, exit or stop touched a suspect print are listed, and the run is made again without them (Validate checks the data, not the money that came from it; Gatto 2026 measures the problem)
 - [x] K-115 A warning when a rule compares a price with a fixed amount, such as `close > 5`: adjusted prices are not what traded that day, so the rule sees the future (RealTest keeps as-traded prices for this)
 - [x] K-116 After a data update: every kept run made again, with which results moved, by how much and through which trades. Needed for the move to the full market file
-- [ ] K-117 Price gain and dividends apart, with dividends paid as cash **Blocked.** the price file has no dividends (DR-1)
 
 #### Against real life
 
@@ -916,8 +967,6 @@ Read for this: Rearview (new in 2026, its full documentation), Essentia, Inalyti
 - [x] K-126 The investor's questionnaire filled in from the run: the SBAI backtest questions answered with our numbers, and blanks where only you can answer
 - [x] K-127 Files ready for quantstats and pyfolio: returns, fills and positions (Rearview)
 
-Read and left out: AI that picks strategies for you, intraday events (Trade Ideas), copy trading, options, live broker links, and limits on the number of runs, which is what most of the new AI tools charge for.
-
 ### Export and customise
 
 - [x] K-37 Report export: a paper in the reader's own order, printed or saved as PDF, from templates (Short, Investor, Everything or saved ones)
@@ -932,7 +981,6 @@ Read and left out: AI that picks strategies for you, intraday events (Trade Idea
 - [x] EX-47 Carried by: share of profit from the best 1, 5 and 10 trades
 - [x] EX-48 Trade shape: MAE and MFE scatter, returns and holding time
 - [x] EX-49 Report page per run: summary, tearsheet, robustness, trades, certificate
-- [ ] EX-50 Honest order: fine print and drawdown first, equity last **Dropped.** the doubts card sits directly under the equity chart, which carries its own drawdown, and cards can be reordered
 - [x] EX-51 Turnover, holding count and exposure by symbol over time
 - [ ] EX-52 Sector and factor exposure, and return attribution **Partly.** Left: a check against the real factor and sector files, which are not on the build machine (tested with made-up ones)
 - [x] EX-53 Your own results page in Python (`results.py`): metrics, tables, lines, bars, scatter, histogram, heatmap, text and your own tabs; five starters, autocomplete, errors in Problems at their line
@@ -1020,11 +1068,9 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] O-57 Two to four goals searched together (NSGA-II, NSGA-III), giving the best trade-offs line directly instead of one winner (NinjaTrader, Optuna)
 - [x] O-58 Best setting for each style: a map of holding time against trades per year, with the best setting in every box, for picking settings that differ (quality-diversity search)
 - [x] O-59 Start from what is known: the present setting, saved settings and an earlier sweep are tried first (Optuna)
-- [ ] O-60 Drop a setting part way when it can no longer meet the trade or drawdown rule (Optuna pruning, W&B Hyperband) **Dropped.** Rule strategies take about a millisecond a setting, so stopping one part way saves nothing; Halving covers slow ones
 - [x] O-61 Stop when little is left to gain: the search ends when the expected improvement is smaller than the noise (Optuna terminator)
 - [x] O-62 Same answer twice: repeat the search from five random starts and show whether they land on the same hill
 - [x] O-63 Advanced controls for each method: population, generations, mutation, first random tries, explore against refine (TradeStation, cTrader)
-- [ ] O-64 CMA-ES, particle swarm and a Gaussian process, measured against our six on real strategies with the same number of tries; added only where they win (AmiBroker, Wealth-Lab, Optuna) **Dropped.** Measured with 60 tries on two strategies: particle swarm reached 92% and 91% of the way to the true best, a Gaussian process 73% and 97%, our Bayesian 98% and 95% and Coarse to fine 92% and 100%. CMA-ES was not measured, its package is not installed
 
 ### Goals and limits
 
@@ -1122,8 +1168,6 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 ### Speed and size
 
 - [ ] O-140 A million settings on one name: numbers only, many settings in one compiled call, spread over all cores. Target 100,000 a minute (VectorBT PRO shows a million) **Partly.** Left: the target. 20,000 settings on one name take 17.5 s on four cores, about 69,000 a minute; a sweep takes up to 100,000 settings
-- [ ] O-141 Search with the fast engine, then check the best twenty with the exact one; settings that change rank are marked (MetaTrader 5, StrategyQuant) **Dropped.** Every setting is already run with the exact engine, so there is no faster approximation to check
-- [ ] O-142 Results written to disk as they come, so memory stays flat and a crash loses nothing **Dropped.** The page needs numbers only above 5,000 settings, so memory stays flat; slow settings are kept on disk under O-136
 - [x] O-143 Queue: line up sweeps, change their order, run overnight, limit the cores used (completes O-29)
 - [x] O-144 What slows it: time in indicators, rules and fills, with the one change that would help most
 - [x] O-145 Notice when a sweep ends or fails, with the answer in it
@@ -1271,8 +1315,7 @@ Build order: 1. Is choosing worth it (O-94 to O-103). 2. More than one past (O-8
 - [x] V-88 Chance that one strategy is really better than another on the same days, with the range of the difference (AlgoChef)
 - [x] V-89 Python strategies are validated by their own engine in every test, not turned into signals first (most of them failed before)
 - [x] V-90 The verdict says when no name in the test ever stopped trading, so past losers are missing
-- [x] V-91 Every card at its best look, every test with its own settings, any output drawn any way, and a stronger engine. 98 of 99 points in VALIDATE_FIXES.md; the last one is V-92
-- [ ] V-92 A Full validation on the whole market file, for speed and for the error rate with dead companies in it **Blocked.** the market file is not on the build machine
+- [x] V-91 Every card at its best look, every test with its own settings, any output drawn any way, and a stronger engine. 98 of 99 points in VALIDATE_FIXES.md; the last one needs the whole market file
 
 ## Portfolio
 
@@ -1315,7 +1358,6 @@ Owner decision OD-20 (2026-11-24): `/studio/portfolio` is removed and the main P
 ### Running it
 
 - [x] P-20 Deploy as one book, paper first, with netted orders and per-member P&L attribution
-- [ ] P-22 Multi-currency account with a base currency and FX on cash **Blocked.** no FX data
 
 ### What people pay for (prices read 2026-12-24)
 
@@ -1331,32 +1373,23 @@ Paper only in v3. Market data ends 2026-02-01, so nothing here is truly "today" 
 - [x] L-41 Near triggers table
 - [x] L-42 Orders sheet: copyable text and CSV
 - [x] L-24 Order CSV for manual brokers (orders sheet)
-- [ ] L-39 Map: universe as dots, names that fire lit, sortable **Dropped.** The heat map and the signal list already show which names fire; no paid tool sells it
 - [ ] L-16 Signals-only mode: each signal (symbol, action, size, reason) to the feed, email, push or webhook; "signal valid until"; "I took it" or "skipped" tracking
-- [ ] L-37 Stale-data guard: Today and Forward do not compute when data ends before today; no zero-return days written **Blocked.** data is stale; rule is decision OD-8
-- [ ] L-32 Runs after the daily data load **Blocked.** no daily update job
 
 ### Paper
 
 - [x] L-9 Forward equity with the backtest Monte Carlo band (expectation ± band) and drift
 - [ ] L-10 Live against backtest over the same days: missing and extra signals, fill difference, cost difference and the reason for each; a notice past a threshold **Partly.** Left: the notice, the reasons and the cost line (paper against the band and matched trades exist)
-- [ ] L-11 Shadow book: the frozen version keeps running on fresh data next to paper; per-trade explanation of drift (slippage, cost leak, missed signals) **Dropped.** Joined with L-10; it is the same comparison
 - [x] L-17 Paper records the slippage seen against the model
 - [x] L-43 Ledger fills with the same fill model and costs as the backtest
 - [x] L-45 Freeze per version (backdate labelled); a new version starts a segment
 - [ ] L-34 Live run history: each live day as a result page comparable to the backtest **Partly.** Left: each day as a result page (a paper day can be opened in Build's debugger)
-- [ ] L-15 Deployment wizard: version, mode (signals, paper, live), account, capital and size scale, risk limits, schedule, alert rules, diff vs backtest assumptions, typed confirmation; saved as a deployment record **Dropped.** No brokers, so there are no accounts to set up; freezing starts paper in one step and L-23 holds the gates
 - [ ] L-23 Promotion gates: Backtest, Validate, Paper, small live, Live; editable checklist (min trades, min paper days, max divergence); Forward needs a version graded at or above the gate
 - [ ] L-35 Change control: deploy a new version with code and parameter diff; apply at the next bar; one-click rollback; audit log
 
 ### Health and safety
 
 - [x] L-44 Health: drawdown odds at the backtest Sharpe and at half
-- [ ] L-12 Cost leak: paper costs vs backtest, daily line **Dropped.** Joined with L-10
-- [ ] L-13 Signal health: signal rate vs backtest, rule value distribution vs history, rank IC vs backtest mean **Dropped.** Joined with L-48
-- [ ] L-14 Decay clock: time to catch a dead edge and time to 80% power; F key freezes **Dropped.** Joined with L-48
 - [ ] L-20 Kill switches: pause entries, flatten all, halt strategy, halt account (one confirm); automatic triggers for max daily loss, max drawdown, stale data, broker mismatch, with confirmation levels **Partly.** Left: pause entries, halt account and automatic triggers (Stop and flatten per strategy works)
-- [ ] L-21 Crash recovery: persisted strategy state; restart reconciles positions; a mismatch pauses and asks **Dropped.** Needs a broker to reconcile with; comes back with L-26
 - [ ] L-22 Reconcile: four-question table (same trades %, fill difference, residue, volatility) and real trades on the chart (skipped and taken signals) **Partly.** Left: four-question table and real trades on the chart (CSV match works)
 - [ ] L-19 Dashboard: positions (qty, avg, mark, P&L, % of book), open orders, fills, P&L today, week and total with the backtest band, exposure, margin, heartbeat, last data tick, next scheduled event, log tail, strategy variables **Partly.** Left: positions with mark, heartbeat, log tail and strategy variables
 
@@ -1364,7 +1397,6 @@ Paper only in v3. Market data ends 2026-02-01, so nothing here is truly "today" 
 
 - [x] L-46 Alerts: Apprise channels, test send, digest on run, failures logged
 - [ ] L-27 Alert rule builder: drawdown beyond limit, order rejected, data lag, no signal for 3 days, heartbeat lost, drift beyond band, signal, fill **Partly.** Left: rule builder (channels and test send work)
-- [ ] L-28 Webhook templating ({{symbol}} {{action}} {{qty}}), channel routing per severity, quiet hours, escalation (unacknowledged for 10 min goes to SMS), acknowledgement history **Dropped.** Escalation and SMS are for trading desks; message templates and quiet hours moved to X-41
 - [ ] L-29 Channels: email, push, Telegram, webhook JSON **Partly.** Left: push and Telegram not tested
 - [ ] L-30 Strategy-defined alerts: ctx.alert(text, level, channels)
 - [ ] L-31 Daily digest after the data load (email or push): signals, positions, equity, drift **Partly.** Left: sent when a run asks for it, not after the daily load
@@ -1372,7 +1404,7 @@ Paper only in v3. Market data ends 2026-02-01, so nothing here is truly "today" 
 ### What people pay for (prices read 2026-12-24)
 
 - [ ] L-47 Order sheet for the next open: what to buy and sell, shares for the reader's own money, what is held, funds left and the reason for each; copy or CSV (Build Alpha daily report, RealTest, Portfolio123 Portfolio plan at $174 a month)
-- [ ] L-48 One health state for each strategy: fine, watch or stop, from return against the alarm line (V-71), fall, win rate, signal rate and rank skill against its own test, with how long until a dead edge would show (Build Alpha, AlgoChef; joins L-13 and L-14)
+- [ ] L-48 One health state for each strategy: fine, watch or stop, from return against the alarm line (V-71), fall, win rate, signal rate and rank skill against its own test, with how long until a dead edge would show (Build Alpha, AlgoChef)
 - [ ] L-49 What skipping costs: signals taken and skipped, and the difference in money (TraderSync, from $29.95 a month)
 - [ ] L-50 A record that cannot be rewritten: each paper day sealed with the one before, bad days included, and a public page anyone can check (AuditZK, $19 a month)
 
@@ -1382,8 +1414,6 @@ Paper only in v3. Market data ends 2026-02-01, so nothing here is truly "today" 
 - [ ] L-26 Broker adapters (IB, Alpaca, Tradier, Schwab, Tastytrade, crypto): connection status, permissions, balances, reconnect and disconnect events **Later.** after launch (OD-6)
 - [ ] L-18 Layout: deployments list left, today dashboard centre, orders and alerts right
 - [ ] L-33 Phone first: today actions on one screen; swipe between tabs; tap a signal for QuickLook
-- [ ] L-38 Agent API: get_signals; freeze_paper needs a human click **Dropped.** The same item as X-39
-- [ ] L-36 Customise: default risk limits per account, alert rule template, channel routing, dashboard widgets, timezone, sound, drift band width, broker per strategy, digest contents and time, units **Dropped.** A list of settings that belong to L-19, L-27 and L-31
 
 ## Library
 
@@ -1395,7 +1425,6 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] Y-6 Universe detail: preview table, count over time, turnover, survivorship status, data coverage, rebalance frequency, min price and ADV filters, ban list; point-in-time badge **Backend only.** members over time, min price. Badge, turnover and ban list open
 - [ ] Y-7 Universe versions frozen; a run pins the universe version it used **Backend only.** versions are kept; runs do not pin one yet
 - [ ] Y-8 Cost presets: US retail, IBKR fixed and tiered, zero commission with spread, futures CME, crypto spot and perpetual, FX retail, options per contract, custom **Backend only.** five presets. Run form offers US retail, crypto, zero and custom
-- [ ] Y-9 Every profile dated with an effective-from date; India STT only after coverage is measured **Blocked.** India coverage not measured
 - [ ] Y-10 Compare a cost profile's impact on a strategy in one click **Backend only.**
 - [ ] Y-11 Custom Python cost model; assigned per strategy or asset class; stored in the run record
 - [ ] Y-12 Benchmarks: symbols, blends (60/40), own CSV **Backend only.** weighted blends. Own CSV open
@@ -1407,31 +1436,23 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] Y-14 Indicator registry browser: formula, plot, reference, default parameters, optimisation range, warm-up, speed tag; "try on chart"; deprecation notes; 150+ indicators **Partly.** Left: reference, warm-up, speed tag, 150+ (Build's chart has a searchable picker of 20-odd ready indicators plus studio.ta)
 - [ ] Y-15 Custom indicator as a Python class, usable in blocks and formulas **Partly.** Left: use inside blocks and formulas (the class works in Python)
 - [ ] Y-16 Regimes and crises: custom regimes by formula; extra dated crisis windows from 2015 **Backend only.** custom regimes and crisis windows
-- [ ] Y-33 Custom blocks from a Python function, shown in the palette with an icon and parameter form **Dropped.** Joined with Y-13
 
 ### Data and imports
 
 - [ ] Y-17 Per-run data quality report: missing bars, stale prices, zero-volume bars, outliers, survivorship note; failing quality shows as a warning on the result **Partly.** Left: per run (the Data page flags each symbol)
 - [ ] Y-18 Data catalog: symbols, first and last date, gaps, adjustment status, source, last update, symbols per year; click to preview **Partly.** Left: adjustment status, source, symbols per year and preview (Data page lists coverage, dates and gaps)
 - [ ] Y-19 Custom data: upload CSV or Parquet (500 MB per dataset), column mapping wizard, versioned, used as ctx.data("name")
-- [ ] Y-20 Fundamentals with ctx.field(symbol, field), point in time **Blocked.** fundamentals start in 2021
-- [ ] Y-21 Corporate-action switch: adjusted, raw, total return; a badge on each result **Blocked.** no dividend or split columns
 - [ ] Y-22 CSV bars and trades: column mapping, timezone, adjustments, per-row errors, saved import profiles
-- [ ] Y-23 Composer and QuantMage JSON mapper; untranslated parts listed **Dropped.** Maps two rival file formats; blank, JSON, zip, QuantConnect and signals imports cover the need
 - [x] Y-24 TradingView trade export CSV (built as V-76)
 - [x] Y-25 Trade list from elsewhere run through Validate (built as V-76)
 - [ ] Y-26 Broker statements to compare live with expected
-- [ ] Y-36 Data section shows the phase 0 audit live (symbols per year, bars per symbol, gaps, adjustment, freshness) **Dropped.** Joined with Y-18
 
 ### Agents, sharing and templates
 
-- [ ] Y-27 Agent definitions: name, instructions, tools allowed, budget, model, schedule, run history with cost; no live-order tool; tokens and scopes **Dropped.** Agents connect through MCP with their own names, tools and schedules; the actor log and hold-out budget stay
 - [ ] Y-28 AI experiment agent: variants run as branches under a budget **Later.** AI comes later (OD-11)
 - [x] Y-29 Sharing by link, with fork
-- [ ] Y-30 Projects marked as library: imports pinned by version; auto docs from docstrings; examples tested on each publish **Dropped.** No teams, so nobody else pins a library; saved groups and Python modules cover reuse
 - [ ] Y-31 Template gallery: at least 30 vetted templates, each with expected stats on a fixed period and known weaknesses **Partly.** Left: weaknesses and fixed-period stats (about 30 starters exist)
 - [ ] Y-32 Search across the Library with tags, owner, version and usage count ("used by 7 strategies")
-- [ ] Y-34 Customise: default universe, cost profile, data source per asset class, pinned items, import defaults **Dropped.** Joined with Y-35
 - [ ] Y-35 Profiles: default universe, costs, benchmark, sizing, validation and report order; export and import JSON **Partly.** Left: a screen (works on the server)
 
 ## Every page
@@ -1442,7 +1463,6 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] X-11 Compare any two runs, versions or strategies (up to 8 in Portfolio): settings changed, winner per row, overlaid curves, code diff, execution model diff **Partly.** Left: any two runs across pages (Home strategies, branches and Build runs compare)
 - [ ] X-21 Share link: read-only; expiry and revoke; hides code if chosen; never private preferences **Partly.** Left: expiry, hide code, and a revoke button (revoke exists in the backend)
 - [ ] X-22 Export: CSV of every table, trades CSV, equity CSV, PNG and SVG of charts, one-page PDF, full report PDF, spec as JSON and as Python **Partly.** Left: SVG and spec as Python from every page
-- [ ] X-23 Embed: hero and verdict chip **Dropped.** Nobody asked for it and no paid tool sells it; the share link covers it
 
 ### Keys, palette and settings
 
@@ -1454,7 +1474,6 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] X-17 Themes: light, dark, high contrast and a colour-blind safe set; separate chart theme **Partly.** Left: high contrast and the colour-blind set
 - [x] X-18 Dockable layouts with presets Write, Test, Debug, Review; zones collapse and resize; zen mode ⌘K Z; default by width (Test above 1280 px, else Write)
 - [ ] X-38 Reset to default on every control; "Customised" marker on changed inputs
-- [ ] X-55 Avoid: dated, dialog-heavy settings; one searchable settings model instead **Dropped.** The same as X-16
 
 ### Runs and notices
 
@@ -1462,10 +1481,8 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] X-27 Queue of running and waiting jobs with cancel, time left and time spent **Partly.** Left: the queue on every page (Optimise has one)
 - [ ] X-28 Streaming results with cancel that keeps partial results, marked partial; runs continue when the tab closes; notification when done **Partly.** Left: keeping partial results; notice when done
 - [ ] X-29 Why a run was stopped (timeout, memory, handler too long) with a fix tip
-- [ ] X-34 Left nav: dot on fresh unseen runs; collapses to icons **Dropped.** The notification centre (X-26) covers it
 - [ ] X-35 Strategy picker in every run header; switching keeps the page **Partly.** Left: it sits in the settings panel, not the run header
 - [ ] X-36 Shared pieces: limits pill, freshness pill, My limits strip, trial chip, verdict chip, stale marker **Partly.** Left: verdict chip and stale marker everywhere
-- [ ] X-37 Hero kinds fan, heatmap, tiles, gauge and grade in modules/research/Hero.tsx **Dropped.** A code task, not something a user gets
 - [ ] X-41 One alert engine for Chart, Live and Library: email, push, Telegram, webhook JSON with a template ({{symbol}} {{action}} {{qty}}); a failed webhook shows its status and next try; quiet hours **Partly.** Left: template, retry and quiet hours
 - [x] X-25 Comments anchored to lines and to chart bars, with threads that resolve
 - [ ] X-24 Audit log of what was changed, run and frozen, with filters and export **Partly.** Left: the page (the log exists)
@@ -1473,7 +1490,6 @@ No page exists yet. The backend already stores and versions universes, cost pres
 ### Phone, access and onboarding
 
 - [ ] X-19 Phone layout for every page: bottom nav, settings sheet, card rows; reading only, no editing
-- [ ] X-20 Mobile read view: Home, Live dashboard, alerts and kill switch; no editing **Dropped.** Joined with X-19 and L-33
 - [ ] X-32 Keyboard-only flows; screen-reader labels; a table alternative to every chart; colour-blind palettes; reduced motion (replay shows a still frame)
 - [ ] X-33 Onboarding: a sample strategy per mode and a 5-minute guided path Build, Backtest, Validate, Paper; tips shown once
 
@@ -1483,7 +1499,6 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] X-39 Agent API and MCP over the whole path: list_templates, compile, backtest, optimise, validate, get_verdict, get_ledger, get_signals, get_data_audit, open_holdout, freeze_paper; typed spec and verdict in every answer. Every rival now ships this (Build Alpha, WealthLab 9, VectorBT PRO, TradingView, Tactfolio) **Partly.** Left: get_signals and freeze_paper
 - [ ] X-40 Guard rails: the effective trial count applies to agents; no endpoint sorts strategies by backtest return; freeze and certify need a human click **Partly.** Left: human click on freeze and certify not checked
 - [ ] X-42 AI assistant: inline edit, explain an error, write a test strategy, critic citing lines and numbers; diff approval; logged to the actor log **Later.** AI comes later (OD-11)
-- [ ] X-43 Notebook tab sharing the data layer and engine: load_run, optimise helpers, ipynb import and export **Dropped.** no notebook page (OD-10); cells inside Build cover it, see EX-1
 - [ ] X-44 Engine targets: 10 years of daily data on one symbol under 1 s; parallel optimisation over all cores; cache keyed by data version and indicator parameters **Partly.** Left: cache kept across restarts
 - [ ] X-30 Budgets as Playwright checks under frontend/e2e/perf: compile under 100 ms, preview under 300 ms, one symbol 10 years under 1 s, 500 names under 5 s, 1,000 cells under 10 s, 10k-row trade list median ≤ 16.7 ms, chart first paint under 400 ms, click to paint under 70 ms, Validate quick under 10 s **Partly.** Left: Playwright budgets; only compile and the sweep are measured
 - [ ] X-31 Editor ready under 1.0 s; keystroke to diagnostics under 300 ms; quick run (50 symbols, 5 years) under 8 s; full run (500 symbols, 10 years, portfolio) under 30 s; debugger step under 100 ms; 50k log rows at 60 fps
@@ -1494,8 +1509,6 @@ No page exists yet. The backend already stores and versions universes, cost pres
 ### Rules we hold ourselves to
 
 - [ ] X-45 Avoid: results that cannot be reproduced, silent truncation, hidden fill and cost assumptions, quotas that stop a run **Partly.** Left: truncation rows, and fill and cost labels on every output
-- [ ] X-46 Avoid: quotas that stop a run; decimate and show a truncation row instead (charts, logs, trades) **Dropped.** The same as X-45
-- [ ] X-47 Avoid: no verdict; one locked policy and one scorecard **Dropped.** The bars can be changed on purpose (V-73), and the grade check (V-59) measures what that does
 - [x] X-48 Avoid: intrabar guesswork; the stated worst case applies (stop fills first)
 - [x] X-49 Avoid: optimisers capped at 3 parameters, and runs that cannot be compared
 - [x] X-50 Avoid: debuggers that need a breakpoint to start
@@ -1503,7 +1516,6 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] X-52 Avoid: AI edits applied without lint, validation and diff approval **Later.** applies once AI is built
 - [ ] X-53 Avoid: desktop-locked settings and results; results must be portable **Partly.** Left: one bundle with results in it (strategies export as zip)
 - [ ] X-54 Avoid: block builders that hide lookback and rebalance assumptions **Partly.** Left: lookback and rebalance shown on each block
-- [ ] X-56 Avoid: live vs backtest divergence hidden by default; show it on Live **Dropped.** The same as L-10
 
 ## Engine and data
 
@@ -1527,7 +1539,7 @@ No page exists yet. The backend already stores and versions universes, cost pres
 
 - [ ] DR-1 Rebuild daily parquet from Yahoo period max: one total-return adjustment for OHLC, plus RawClose, Dividends, Splits; delisted names keep old rows; stage, validate, back up, swap (downloader done; full run open)
 - [x] DR-2 Hourly parquet dropped 2026-11-16 (Studio is daily only; Yahoo keeps 730 days of hourly bars)
-- [ ] DR-3 Daily update job (end-of-day append, same adjustment), logged; freshness date exposed (needed before Live is used for real)
+- [ ] DR-3 Daily update job (end-of-day append, same adjustment), logged; freshness date exposed (needed before Live is used for real). Live runs after it, and Today and Forward do not compute while data ends before today
 - [ ] DR-4 Data audit: symbols per year, bars per symbol, gaps, adjusted status, delisted share, fundamentals lag
 - [ ] DR-5 India and non-equity coverage measured; result written into PLAN §5.3 **Later.** US stocks first; India waits for a clean US set
 - [ ] DR-6 Every Yahoo ticker: equities in 59 regions, ETFs, FX, crypto, futures, indices; split store `backend/data/market/asset=*/country=*/data.parquet` (float32, zstd) **Later.** 59 regions of free data without dead companies would make every test look better than it is; clean US data comes first (DR-1)
@@ -1538,12 +1550,7 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [ ] LP-1 Step 1 Harness: fixtures, to_lean.py, one buy-and-hold algorithm, lean backtest in Docker, golden JSON, parity.py; done when SPY buy-and-hold matches to the cent
 - [ ] LP-2 Step 2 Fills and timing (LEAN rows 1-6, 12-14): signal, stop, target, gap and delisting templates on both engines
 - [ ] LP-3 Step 3 Costs (rows 7-9): constant, volume-share and market-impact slippage; IB fees; integer shares and cash buffer
-- [ ] LP-4 Step 4 Buying power and shorting (rows 10-11) **Dropped.** Margin and shorting are checked by our own tests; LEAN parity is worth it for fills, costs and statistics
 - [ ] LP-5 Step 5 Statistics (row 15) and benchmark: the full LEAN statistics block
-- [ ] LP-6 Step 6 Indicators (row 19) checked against LEAN test data **Dropped.** Indicators are already checked against Pine's reference formulas (test_studio_v3_ta.py)
-- [ ] LP-7 Step 7 Portfolio, validate, optimise, live and Python runner (LEAN_PARITY §6) **Dropped.** Our portfolio, validation and optimiser go further than LEAN, so there is nothing to match
-- [ ] LP-8 Step 8 Data refresh link (§5) when phase 9 lands **Dropped.** A link to DR-1, not work of its own
-- [ ] LP-9 After every module: review pass (CODE_STANDARDS audit, line-by-line correctness, edge-case tests, simplify, speed, record here and in DECISIONS) **Dropped.** A habit, already in CODE_STANDARDS
 
 ## Fixes from the 2026-11-23 review
 
@@ -1558,11 +1565,7 @@ No page exists yet. The backend already stores and versions universes, cost pres
 - [x] RV-9 Results open in the right pane beside the code instead of replacing it
 - [x] RV-10 One run vocabulary and one Run menu: Preview, Quick run, Full run
 - [x] RV-11 DataTable: the money rule formats any numeric `value` column with 2 decimals; restrict it so Run settings (e.g. slippage 0.0005) is not shown as 0.00
-- [ ] RV-12 DEV_IDEAS: dated chart decision log **Dropped.** Decisions are kept in DECISIONS.md
-- [ ] RV-13 DEV_IDEAS: fix status drift; statuses checked by tests, not by hand **Dropped.** The table is counted by a script and each tick is checked by use
-- [ ] RV-14 DEV_IDEAS: freeze rule and quality gates (widths, metrics) **Dropped.** Covered by UI_GUIDE and the build checks
 - [x] RV-15 DEV_IDEAS `results.py` risks: plain-text rendering, size caps, CSV formula injection, determinism, partial failure
-- [ ] RV-16 DEV_IDEAS: user-defined optimiser objective logged in the trial ledger; acceptance criteria per item **Dropped.** Custom goals are logged with each sweep (Optimise)
 - [ ] RV-17 Test: RunMetrics contract (backend fields = frontend type)
 - [ ] RV-18 Test: QuantStats golden numbers
 - [ ] RV-19 Test: visual regression at three window widths plus a clipped-control check
@@ -1589,7 +1592,6 @@ Tests and screenshots, not features. An open box means the check is not recorded
 - [x] H-2 Needs attention lists a strategy whose paper step is older than 3 trading days
 - [x] H-3 Duplicate makes version 1 with an empty trial ledger
 - [x] H-4 Studio JSON import recompiles and shows compile findings before saving
-- [ ] H-5 Screenshots at 1440 and 1024, dark and light **Dropped.** Covered by X-1, one screenshot check for every page
 - [x] B-1 Same rule as blocks, formula and Python gives identical trades
 - [x] B-2 Look-ahead (close[+1], centred window) refused with the line and token named
 - [x] B-3 Weekly SMA on a Wednesday uses the last closed week
@@ -1599,7 +1601,6 @@ Tests and screenshots, not features. An open box means the check is not recorded
 - [x] B-7 Ten near-identical sweep cells add ten raw and fewer than four effective trials
 - [x] B-8 Time stop, breakeven and scale-out each have a fixture with exact expected trades
 - [x] B-9 "What it does" paragraph for the SMA cross fixture equals a stored string
-- [ ] B-10 Screenshots at 1440 and 1024 **Dropped.** Covered by X-1, one screenshot check for every page
 - [ ] K-1 Hero numbers equal metrics.py outputs within 1e-9 on the SMA-cross fixture **Partly.** Left: hero equality test
 - [ ] K-2 Same run twice gives identical trades and equity (hash equal)
 - [x] K-3 Fills at next open by default; a gap through a stop fills at the open
@@ -1610,7 +1611,6 @@ Tests and screenshots, not features. An open box means the check is not recorded
 - [ ] K-8 Trade list of 10,000 rows scrolls with median frame ≤ 16.7 ms
 - [ ] K-9 500 names, 10 years, under 5 s cold **Partly.** Left: cold run
 - [x] K-10 Hold-out dates do not appear in any Backtest series
-- [ ] K-11 Screenshots at 1440 and 1024, dark and light, each tab **Dropped.** Covered by X-1, one screenshot check for every page
 - [x] O-1 Planted spike strategy reports "spike only"; planted plateau reports a plateau
 - [x] O-2 1,000-cell sweep on one symbol under 10 s
 - [x] O-3 Sweep adds trials equal to cells run; effective count smaller for neighbours
@@ -1624,7 +1624,6 @@ Tests and screenshots, not features. An open box means the check is not recorded
 - [ ] V-6 Power card: planted Sharpe 0.5 detection rate within 5 points of a direct simulation **Partly.** Left: the simulation check
 - [x] V-7 Editing weights recomputes the grade without a job
 - [x] V-8 Strategy with 12 trades is skipped on walk-forward and the grade cap is shown
-- [ ] V-9 Tiles flip one by one during a run (screenshot sequence at 3 timestamps) **Dropped.** A screenshot of an animation proves nothing
 - [ ] V-10 Quick profile finishes under 10 s on a single-symbol 10-year daily strategy
 - [ ] L-1 With data stale beyond 10 days the daily step refuses and writes nothing **Partly.** Left: refusal; today it runs anyway (OD-8)
 - [ ] L-2 After a simulated new bar, fills at next open with the same costs as the backtest (vector engine test)
@@ -1633,10 +1632,8 @@ Tests and screenshots, not features. An open box means the check is not recorded
 - [x] L-5 Reconcile on an imported CSV matches hand-built counts on a 10-trade fixture
 - [x] L-6 A newer version starts a new segment; the old record stays under the old version
 - [ ] L-7 Channel check visible; failed webhook shows status and next try **Partly.** Left: the next try
-- [ ] L-8 Screenshots at 390 px (Today and Forward) and 1440 **Dropped.** Covered by X-1, one screenshot check for every page
 - [ ] Y-2 Data audit counts equal a direct parquet query on the fixture
 - [ ] Y-3 Exported profile imports on another account and reproduces the same Backtest
-- [ ] Y-4 Screenshots at 1440 and 1024 **Dropped.** Covered by X-1, one screenshot check for every page
 - [ ] X-1 Every page has a Playwright screenshot at 1440 and 1024, dark and light; Live also at 390
 - [ ] X-2 Every page has empty, loading, error and skipped state tests
 - [ ] X-3 The same strategy through the UI and the agent API gives the same hash
@@ -1647,16 +1644,9 @@ Tests and screenshots, not features. An open box means the check is not recorded
 
 ## Owner decisions still open
 
-- [ ] OD-1 Pyodide (MPL-2.0) for an in-browser Python preview: default no **Dropped.** Not used; Python runs on the server
-- [ ] OD-2 OpenBB licence conflict (Apache vs AGPL): default not used **Dropped.** OpenBB is not used
 - [ ] OD-3 arch licence file missing on GitHub: check before relying on it beyond the existing install
 - [x] OD-5 /trade removed (owner, 2026-12-25)
-- [x] OD-8 Live when data is stale: it refuses to run and says why (decided 2026-12-24; the code still has to follow, L-37 and L-1)
-- [ ] OD-9 Public sharing and a public gallery (REVIEW G4 not in v3); pass A §13 wants publish: private, team, link, public **Dropped.** Links only; no public gallery
-- [ ] OD-12 Options (pass A §C). REVIEW §3 says not in v3 **Dropped.** Options stay out
+- [x] OD-8 Live when data is stale: it refuses to run and says why (decided 2026-12-24; the code still has to follow, DR-3 and L-1)
 - [ ] OD-13 Docker sandbox for Python: deferred (owner: keep for later); the locked child process stays **Later.** The locked child process stays
-- [ ] OD-14 Intrabar fidelity: hourly removed, so the worst-case stop-first rule is the only fill rule until data exists. Confirm **Dropped.** Confirmed: with daily bars the stop fills first
 - [ ] OD-16 Multi-currency portfolio needs FX data; decide whether to measure FX coverage
 - [ ] OD-17 Dividends on shorts stay off until phase 9 (DECISIONS)
-- [ ] OD-18 Tax and wash-sale (REVIEW G10) is not in v3. Confirm it stays out **Dropped.** Replaced by K-59, an estimate with rates typed by the reader
-- [ ] OD-19 Tick data is not in v3 (REVIEW §3). Confirm it stays out **Dropped.** Tick data stays out
