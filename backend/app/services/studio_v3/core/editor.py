@@ -104,8 +104,8 @@ def hover(code: str, line: int, column: int, params: dict[str, dict] | None = No
                     value = (last_values or {}).get(text)
                     body = f"`{word}({', '.join(args)})`\n\n{description}" + (f"\n\nWhole formula needs {note} bars before it has a value." if note else "")
                     return {"contents": body + (f"\n\nLast value: {value:.6g}" if value is not None else ""), "lookback_bars": note, "last_value": value, "range": span}
-                if word in formula.FIELDS:
-                    return {"contents": f"`{word}`: {formula.FIELDS[word]}", "lookback_bars": 0, "last_value": None, "range": span}
+                if word in formula.known():
+                    return {"contents": f"`{word}`: {formula.known()[word]}", "lookback_bars": 0, "last_value": None, "range": span}
                 if word in params:
                     return {"contents": _param_text(word, params[word]), "lookback_bars": None, "last_value": None, "range": span}
         parent = chain[-2] if len(chain) > 1 else None

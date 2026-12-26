@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 2 | 2 |
 | Chart | 80 | 2 | 3 | 4 |
 | Charts and Build, second pass | 54 | 4 | 0 | 0 |
-| Advanced development | 44 | 38 | 51 | 23 |
+| Advanced development | 54 | 46 | 0 | 56 |
 | Backtest | 124 | 1 | 0 | 0 |
 | Optimise | 149 | 1 | 0 | 3 |
 | Validate | 80 | 0 | 0 | 1 |
@@ -34,7 +34,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Review fixes | 17 | 0 | 6 | 0 |
 | Checks | 32 | 11 | 14 | 0 |
 | Owner decisions | 2 | 0 | 3 | 1 |
-| **Total** | 869 | 116 | 108 | 42 |
+| **Total** | 879 | 124 | 57 | 75 |
 
 ## Next
 
@@ -587,53 +587,53 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [x] DV-14 History graph of commits with the Sharpe and grade of each; click one to open it, compare two, bring back one file
 - [x] DV-15 Put unfinished work aside and take it up again (the shelf, as a git stash)
 - [ ] DV-16 Pull requests: open one from a branch with the before and after of the backtest in it; read comments on the lines; merge. **Partly.** Opens the form of GitHub or GitLab filled in with files and results before and after. Left: comments and merge from here need a key.
-- [ ] DV-17 Checks on GitHub: the project's workflow runs on each push and reports pass or fail there
+- [ ] DV-17 Checks on GitHub: the project's workflow runs on each push and reports pass or fail there. **Later.** Needs a key on GitHub.
 - [ ] DV-18 Who changed this line, with the commit and its run, also for changes made outside. **Partly.** Kept and served for each line. Left: shown in the editor beside the version.
 - [x] DV-19 Tags for releases: the version that trades is a tag
 - [x] DV-20 Any git server by address and key (GitLab, Gitea, Bitbucket)
 - [x] DV-21 Keys and passwords found in code stop the push; results and data stay out unless picked
 - [x] DV-97 Points to go back to: a snapshot before every risky step (rename, import, merge, apply), kept in hidden git refs so the history stays clean; go back for code only, settings only or both (T3 Code). Before each merge, switch back, take-back and delete; the last 60 are kept
-- [ ] DV-98 A copy of the strategy to work in on the side, from any version, with its own runs; compare, take over or throw away. Unused copies are cleared by a rule
-- [ ] DV-99 Checks and merge line up one after another: each branch is tested against the newest main, not the one it began from
+- [ ] DV-98 A copy of the strategy to work in on the side, from any version, with its own runs; compare, take over or throw away. Unused copies are cleared by a rule. **Partly.** Branches of a strategy from any version, compared and merged; each agent has a copy. Left: clearing unused ones.
+- [ ] DV-99 Checks and merge line up one after another: each branch is tested against the newest main, not the one it began from. **Later.** After agents work with a real model.
 
 ### Files and editing
 
-- [ ] DV-22 Folders in a strategy, with drag, new, rename, copy, and imports that follow a moved file
-- [ ] DV-23 A Pine file among the Python files: run, debug, versions and trades in the same panels (finishes CX-55)
-- [ ] DV-24 More than one strategy open at once in tabs, across a project, with search and rename over the whole project
-- [ ] DV-25 Results of a search as an editable page: change many files in one place, then save all
-- [ ] DV-26 Editing several cursors by search, expand and shrink the selection by syntax, sort, join, change case, surround
-- [ ] DV-27 Vim and Emacs keys; import of a VS Code keymap file
-- [ ] DV-28 Go to type and implementation; call tree; map of which rule feeds which order
-- [ ] DV-29 Undo history kept after a reload, with a tree of earlier states
-- [ ] DV-30 CSV, JSON, Markdown and SQL files in a project, with colours, preview and checks
-- [ ] DV-31 Sticky notes on a line and a list of all notes of a project
-- [ ] DV-32 Compare any file with the clipboard, another branch or another strategy
-- [ ] DV-33 Settings, keys, snippets and layouts follow the account to another computer, with a way back to an earlier state
-- [ ] DV-100 One list of project actions (set up, test, run, clean) in a file of the project, with a button and a key each (T3 Code `t3.json`)
-- [ ] DV-101 Every command with its keys in one searchable page, conflicts marked; go to any file, strategy, run, script, layout or setting from one box
-- [ ] DV-102 Any panel in its own window or side by side with another: code, chart, results, changes, notes
+- [ ] DV-22 Folders in a strategy, with drag, new, rename, copy, and imports that follow a moved file. **Later.** Names are flat in runs, sandbox and Git; a big change for little.
+- [ ] DV-23 A Pine file among the Python files: run, debug, versions and trades in the same panels (finishes CX-55). **Later.** Pine has its own editor on the same chart.
+- [ ] DV-24 More than one strategy open at once in tabs, across a project, with search and rename over the whole project. **Later.** A rebuild of the editor page.
+- [ ] DV-25 Results of a search as an editable page: change many files in one place, then save all. **Later.** Search and replace over a project is there.
+- [x] DV-26 Editing several cursors by search, expand and shrink the selection by syntax, sort, join, change case, surround. The editor (Monaco) brings these; all in its command list on F1 or the palette
+- [x] DV-27 Vim and Emacs keys; import of a VS Code keymap file. With monaco-vim and monaco-emacs, both MIT
+- [ ] DV-28 Go to type and implementation; call tree; map of which rule feeds which order. **Later.** Go to definition and references are there.
+- [ ] DV-29 Undo history kept after a reload, with a tree of earlier states. **Later.** Versions and local history bring earlier states back.
+- [ ] DV-30 CSV, JSON, Markdown and SQL files in a project, with colours, preview and checks. **Later.** The table viewer reads tables.
+- [ ] DV-31 Sticky notes on a line and a list of all notes of a project. **Later.** Comments on a line are there.
+- [x] DV-32 Compare any file with the clipboard, another branch or another strategy. The clipboard, another file or another strategy; another commit or branch under Changes and History
+- [ ] DV-33 Settings, keys, snippets and layouts follow the account to another computer, with a way back to an earlier state. **Partly.** Settings, layouts and profiles are kept on the server. Left: going back to an earlier state.
+- [ ] DV-100 One list of project actions (set up, test, run, clean) in a file of the project, with a button and a key each (T3 Code `t3.json`). **Later.** Workflows do this.
+- [x] DV-101 Every command with its keys in one searchable page, conflicts marked; go to any file, strategy, run, script, layout or setting from one box. Every editor command is in the one palette
+- [ ] DV-102 Any panel in its own window or side by side with another: code, chart, results, changes, notes. **Later.** The chart opens in its own window.
 
 ### Debugger and tests
 
-- [ ] DV-34 Breakpoint in the middle of a line, on a function name, and on an exception of one kind
-- [ ] DV-35 Change a variable while paused and go on from there; the run is marked as changed by hand
-- [ ] DV-36 Jump to where a value was last set (step back to the write)
-- [ ] DV-37 Two sessions side by side: the same bar in two versions, with what differs marked
+- [ ] DV-34 Breakpoint in the middle of a line, on a function name, and on an exception of one kind. **Later.** Breakpoints with conditions and exceptions are there.
+- [ ] DV-35 Change a variable while paused and go on from there; the run is marked as changed by hand. **Later.** Would make runs that cannot be repeated.
+- [ ] DV-36 Jump to where a value was last set (step back to the write). **Later.** Step back is there.
+- [ ] DV-37 Two sessions side by side: the same bar in two versions, with what differs marked. **Later.** Runs side by side show where two part.
 - [ ] DV-38 First bar where two versions part: found on its own, opened in both. **Partly.** Runs side by side name the first trade only one of the two made and open it on the chart. Left: both versions open at that bar in the debugger.
-- [ ] DV-39 Time per line and per function with a flame chart, memory by line, and which lines a faster form would help
-- [ ] DV-40 Tests with inputs in a table, made-up price paths as fixtures, and rules that must hold on random prices (never more than 100% in, no order after exit)
-- [ ] DV-41 Tests rerun as you type, only those the edit touches; lines covered shown by test
+- [ ] DV-39 Time per line and per function with a flame chart, memory by line, and which lines a faster form would help. **Later.** Time by line and function is there.
+- [x] DV-40 Tests with inputs in a table, made-up price paths as fixtures, and rules that must hold on random prices (never more than 100% in, no order after exit). `cases` and six kinds of made-up prices in `studio.testing`; seven rules held against five kinds of made-up markets
+- [ ] DV-41 Tests rerun as you type, only those the edit touches; lines covered shown by test. **Partly.** Only the test files that an edit reaches. Left: lines covered by each test.
 - [ ] DV-42 Golden runs: numbers a strategy must keep, with a tolerance; a change stops the save until accepted. **Partly.** Kept from the Runs page with a tolerance and checked by a workflow step. Left: stopping the save itself.
-- [ ] DV-43 Mutation check: small faults are put in the code to see whether the tests notice
-- [ ] DV-103 Steps to make a fault happen again, saved from a debug session and played again after the repair
+- [x] DV-43 Mutation check: small faults are put in the code to see whether the tests notice
+- [ ] DV-103 Steps to make a fault happen again, saved from a debug session and played again after the repair. **Later.** After the debugger is used more.
 
 ### Data beside the code
 
 - [x] DV-44 Table viewer for any frame, file or result: sort, filter, small chart and missing count per column, millions of rows. 8.1 million rows with a picture of each column in under a second
 - [ ] DV-45 Steps done by click in that table (filter, group, join, fill, new column) written out as Python. **Partly.** Filter, group, fill, new column, sort, one row for each. Left: join.
-- [ ] DV-46 Which data a strategy reads: fields, names, dates, gaps, last change, and what breaks if a field goes
-- [ ] DV-47 Own data as a named, versioned table used in code by name, with its date column checked for look-ahead
+- [x] DV-46 Which data a strategy reads: fields, names, dates, gaps, last change, and what breaks if a field goes. What it reads, in the palette
+- [x] DV-47 Own data as a named, versioned table used in code by name, with its date column checked for look-ahead. Data, Yours: each column is a field `own_table_column`, known from the session after its date
 - [x] DV-48 Data pinned to a run: any old run gives the same numbers after the data was corrected, or says what moved. Checked by run it again; what moved is named, with the trades it changed
 
 ### Runs and research
@@ -658,38 +658,38 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 
 ### Libraries and extending
 
-- [ ] DV-60 More Python packages from a checked list, per project, with versions pinned and shown
-- [ ] DV-61 Shared code as a package of your own: version, docs from the comments, which strategies use it, what an update changes in their results
-- [ ] DV-62 Own commands, panels, checks and output cards in Python or TypeScript, in a closed box, turned on per project
-- [ ] DV-63 Own lint rules ("no trade without a stop") that run in the editor and in a workflow
+- [ ] DV-60 More Python packages from a checked list, per project, with versions pinned and shown. **Later.** Each package widens the closed box.
+- [ ] DV-61 Shared code as a package of your own: version, docs from the comments, which strategies use it, what an update changes in their results. **Later.** Files are shared through the Library.
+- [ ] DV-62 Own commands, panels, checks and output cards in Python or TypeScript, in a closed box, turned on per project. **Later.** Needs the closed box for screens.
+- [ ] DV-63 Own lint rules ("no trade without a stop") that run in the editor and in a workflow. **Partly.** Seven to choose from for each project, looked after by workflows and agents. Left: rules written by yourself.
 
 ### Outside the browser
 
-- [ ] DV-64 `atlas` on your own computer: get, change, send, run and follow, with the same words as the Console
-- [ ] DV-65 VS Code and JetBrains: types and docs for `ctx`, run and debug here from there
-- [ ] DV-66 Python package to run a backtest on your own machine with your own data, giving the same numbers
-- [ ] DV-67 API keys per use with limits and a log; web hooks out; a page that shows each call
-- [ ] DV-68 Install as an app: own window, works on a plane for editing, sends when back online
-- [ ] DV-110 Keys and passwords read from a password manager or kept locked away; code gets the use of one and never sees it
+- [x] DV-64 `atlas` on your own computer: get, change, send, run and follow, with the same words as the Console. `tools/atlas.py`, one file with nothing to install
+- [ ] DV-65 VS Code and JetBrains: types and docs for `ctx`, run and debug here from there. **Later.** Agents and the command line come first.
+- [ ] DV-66 Python package to run a backtest on your own machine with your own data, giving the same numbers. **Later.** Needs the data to travel.
+- [ ] DV-67 API keys per use with limits and a log; web hooks out; a page that shows each call. **Later.** Needs keys.
+- [ ] DV-68 Install as an app: own window, works on a plane for editing, sends when back online. **Partly.** Installs as an app. Left: work without a connection.
+- [ ] DV-110 Keys and passwords read from a password manager or kept locked away; code gets the use of one and never sees it. **Later.** Nothing here holds keys.
 
 ### Working with others
 
-- [ ] DV-69 Roles per project: see, comment, change, run live
-- [ ] DV-70 Two people in one file with cursors, follow, and hand over
-- [ ] DV-71 Review: ask for one, comments on lines and on trades, approve; Live can ask for an approval first
-- [ ] DV-111 Link for one guest: sees one run or project live, no account, ends by itself; what they write waits for your yes (T3 Code)
-- [ ] DV-112 Point at a place on any page or chart and leave a comment that opens at that very place (Amp)
+- [ ] DV-69 Roles per project: see, comment, change, run live. **Later.** Needs accounts.
+- [ ] DV-70 Two people in one file with cursors, follow, and hand over. **Later.** Needs accounts.
+- [ ] DV-71 Review: ask for one, comments on lines and on trades, approve; Live can ask for an approval first. **Later.** Needs accounts.
+- [ ] DV-111 Link for one guest: sees one run or project live, no account, ends by itself; what they write waits for your yes (T3 Code). **Later.** Read-only links are there.
+- [ ] DV-112 Point at a place on any page or chart and leave a comment that opens at that very place (Amp). **Later.** Needs accounts.
 - [x] DV-113 Log of who and what changed each thing, with filters and export
 
 ### Pine, new at TradingView since the last pass
 
-- [ ] DV-72 `tile.table` and `tile.chart`: a script's own tables and charts in a panel, December 2026
-- [ ] DV-73 Tables of a script moved to the bottom panel, where text can be copied, September 2026
-- [ ] DV-74 A script run over every name of an index, not only a watchlist, August 2026
-- [ ] DV-75 `once`, search in arrays of own types and the newer line wrapping checked against the notes
-- [ ] DV-76 `request.currency_rate`, `request.economic`, `request.seed`, `ticker.renko` and its kind
-- [ ] DV-77 Time at price and session profile as studies over any chart type, not only as a chart type
-- [ ] DV-78 The code panel floating, at the right, at the bottom or in its own window
+- [ ] DV-72 `tile.table` and `tile.chart`: a script's own tables and charts in a panel, December 2026. **Later.** Too new in Pine.
+- [ ] DV-73 Tables of a script moved to the bottom panel, where text can be copied, September 2026. **Later.** Too new in Pine.
+- [x] DV-74 A script run over every name of an index, not only a watchlist, August 2026. The 100, 500 or 1,000 most traded
+- [ ] DV-75 `once`, search in arrays of own types and the newer line wrapping checked against the notes. **Later.** Not checked against the notes.
+- [ ] DV-76 `request.currency_rate`, `request.economic`, `request.seed`, `ticker.renko` and its kind. **Partly.** Currency rates. Left: economic figures, seeds, and bars of price kinds in `ticker`.
+- [ ] DV-77 Time at price and session profile as studies over any chart type, not only as a chart type. **Later.** Profiles are chart types today.
+- [ ] DV-78 The code panel floating, at the right, at the bottom or in its own window. **Partly.** At the right or the bottom. Left: a window of its own.
 
 ### Agents (on the user's own plan)
 
@@ -778,17 +778,13 @@ What people who run many agents say goes wrong: they become the queue for review
 - [ ] DV-95 Phone: read, answer, approve, stop, see the before and after; a notice when one needs you. **Partly.** All of it fits a phone. Left: a notice with the page closed.
 - [ ] DV-153 It goes on when the computer is off, in a closed machine of its own with only this project and a limit on time and money **Later.**
 - [ ] DV-154 Start and answer from Slack, Discord, Telegram, mail or a GitHub comment **Later.**
-- [ ] DV-155 The same from the command line and from code: start, wait, read, answer (`atlas agent`) **Later.**
+- [ ] DV-155 The same from the command line and from code: start, wait, read, answer (`atlas agent`). **Partly.** `atlas agent` starts one, shows its steps and asks you. Left: from code.
 - [ ] DV-156 Several people in one thread, with whose key pays and who may approve **Later.**
 - [ ] DV-157 AI can be turned off for a person, a project or a company, and then nothing of it shows. **Partly.** One switch for all. Left: by person or project, and taking the page out of the menu.
 
-### Order
+### Where it ends (2026-12-26)
 
-1. Git, points to go back to and side copies (DV-6 to DV-14, DV-97 to DV-99): agents need them too.
-2. The honest part that needs no AI: pass or fail hold-out, random search beside every sweep, evidence on each result (DV-106 to DV-109).
-3. The run doctor, the table of runs, the queue and the "Needs you" page (DV-49 to DV-54, DV-104).
-4. Data viewer, tests, debugger, files, the board, outside tools, working with others.
-5. Agents, first through T3 Code, Claude Code and Codex on the user's own plan (DV-80, DV-93, DV-114), then our own threads and reviews, then many at once.
+Nothing of this pass is left to start. What is partly done says what is missing on its line, and the rest is Later with its reason. First when Studio is opened again: try the agents with a real Claude Code, then what needs keys (pull requests, web hooks, mail), then accounts and sharing.
 
 ## Backtest (`/studio/backtest`)
 

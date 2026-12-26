@@ -24,7 +24,7 @@ export const BLANK: Spec = {
 };
 export const ROLES: [string, string][] = [["entry_long", "Enter long"], ["exit_long", "Exit long"], ["entry_short", "Enter short"], ["exit_short", "Exit short"], ["score", "Rank by"], ["market_filter", "Trade only when"], ["scale_in", "Add to it when"]];
 export const OPTIONAL_ROLES = ROLES.filter(([r]) => r !== "entry_long" && r !== "exit_long");
-export type Defaults = { ui: "simple" | "dev"; mode: "blocks" | "formula" | "english"; exits: Values; sizing: Spec["sizing"]; auto?: boolean; palette: string[]; keys: Record<string, string>; wrap: boolean; hints?: boolean; rulers: number; ligatures: boolean; minimap: boolean; lens: boolean; family: string; cursor: string; whitespace: boolean; numbers: string; tab: number };
+export type Defaults = { keymap?: "vim" | "emacs"; ui: "simple" | "dev"; mode: "blocks" | "formula" | "english"; exits: Values; sizing: Spec["sizing"]; auto?: boolean; palette: string[]; keys: Record<string, string>; wrap: boolean; hints?: boolean; rulers: number; ligatures: boolean; minimap: boolean; lens: boolean; family: string; cursor: string; whitespace: boolean; numbers: string; tab: number };
 export type Profile = { name: string; defaults: Partial<Defaults>; layouts?: unknown; keys?: Record<string, string> };
 /** What a profile captures besides the Build defaults: theme, appearance, run configurations, layouts, editor font. */
 export const PROFILE_KEYS = ["ws-theme", "ws-prefs", "studio:runconfigs", "studio:dev:workspaces", "studio:dev:font", "studio:dev:chartafterrun", "studio:chart:watch", "studio:chart:view"];

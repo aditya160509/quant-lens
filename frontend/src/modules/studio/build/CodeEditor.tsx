@@ -268,6 +268,13 @@ export function CodeEditor({ path, value, onChange, problems, project, onSave, o
       run: (x) => { const r = x.getSelection(); if (r) rewrite("/build/format-range", { start_line: r.startLineNumber, end_line: r.endLineNumber }); } });
     editor.addAction({ id: "studio.organiseImports", label: "Organise imports", keybindings: [monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyO], run: () => rewrite("/build/organise-imports") });
     editor.addAction({ id: "studio.migrate", label: "Migrate to the current Studio API", run: () => rewrite("/build/migrate") });
+    const how = editorPrefs().keymap;
+    if (how === "vim" || how === "emacs") {
+      const line = document.createElement("div"); line.className = "dv-keyline"; editor.getContainerDomNode().parentElement?.appendChild(line); let gone = false, off = () => {}; editor.onDidDispose(() => { gone = true; off(); line.remove(); });
+      (globalThis as { monaco?: Monaco }).monaco ??= monaco;
+      if (how === "vim") void import("monaco-vim").then(({ initVimMode, VimMode }) => { if (gone) return; const v = initVimMode(editor as never, line); off = () => v.dispose(); (VimMode as unknown as { Vim: { defineEx: (n: string, s: string, f: () => void) => void } }).Vim.defineEx("write", "w", () => keys.current.onSave()); });
+      else void import("monaco-emacs").then(({ EmacsExtension }) => { if (gone) return; const x = new EmacsExtension(editor as never); x.onDidMarkChange((on: boolean) => { line.textContent = on ? "Mark set" : ""; }); x.onDidChangeKey((k: string) => { line.textContent = k; }); x.start(); off = () => x.dispose(); });
+    }
     for (const k of WHEN) ctxKeys.current[k] = editor.createContextKey(`studio.${k}`, !!when[k]);
     const custom = userKeys();
     const starts = chordStarts(custom); let pending = 0;
@@ -297,7 +304,7 @@ export const REBINDABLE: [string, string][] = [["studio.debug", "Debug: start"],
 
 export const userKeys = (): Record<string, string> => { try { return (JSON.parse(localStorage.getItem("studio:build:defaults") ?? "{}") as { keys?: Record<string, string> }).keys ?? {}; } catch { return {}; } };
 /** Editor settings from Customise Build: word wrap (on unless off), ruler column (0 none), ligatures (off unless on). */
-const editorPrefs = (): { wrap?: boolean; hints?: boolean; rulers?: number; ligatures?: boolean; minimap?: boolean; family?: string; cursor?: "line" | "block" | "underline"; whitespace?: boolean; numbers?: "on" | "relative" | "off"; tab?: number } => { try { return JSON.parse(localStorage.getItem("studio:build:defaults") ?? "{}"); } catch { return {}; } };
+const editorPrefs = (): { keymap?: "vim" | "emacs"; wrap?: boolean; hints?: boolean; rulers?: number; ligatures?: boolean; minimap?: boolean; family?: string; cursor?: "line" | "block" | "underline"; whitespace?: boolean; numbers?: "on" | "relative" | "off"; tab?: number } => { try { return JSON.parse(localStorage.getItem("studio:build:defaults") ?? "{}"); } catch { return {}; } };
 
 /** "Cmd+Shift+K", "F6", "Alt+Enter" or a chord "Cmd+K Cmd+S" as a Monaco keybinding; null when it does not parse. */
 export function parseKeys(m: Monaco, text: string): number[] | null {

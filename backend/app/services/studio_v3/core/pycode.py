@@ -371,10 +371,10 @@ def _literal_members(scope: str, params: list[str], symbols: list[str]):
             for name, (_, args, description, _) in formula.OPERATORS.items()
         }
         members.update({name: {"name": name, "kind": "field", "signature": None, "documentation": description}
-                        for name, description in formula.FIELDS.items()})
+                        for name, description in formula.known().items()})
         return members
     if scope == "history_field":
-        return {name: {"name": name, "kind": "field", "signature": None, "documentation": formula.FIELDS[name]}
+        return {name: {"name": name, "kind": "field", "signature": None, "documentation": formula.known()[name]}
                 for name in ("open", "high", "low", "close", "volume")}
     names = params if scope == "param" else symbols
     return {name: {"name": name, "kind": scope, "signature": None, "documentation": None} for name in names}

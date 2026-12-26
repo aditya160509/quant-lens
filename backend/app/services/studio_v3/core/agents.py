@@ -25,7 +25,7 @@ from app.services.charts import keep
 from app.services.screener_v2.core.data_loader import BACKEND_DATA
 
 from . import compile as compiler
-from . import formula, honest, repo, store, strategy_tests
+from . import flows, formula, honest, repo, store, strategy_tests
 from .spec import Strategy
 
 PATH = BACKEND_DATA / "studio_v3" / "agents.sqlite"
@@ -458,6 +458,8 @@ def _done(tid: str, args: dict[str, Any]) -> dict[str, Any]:
     got, tests = _check(tid, {}), _tests(tid, {})
     if not got["ok"] or tests["failed"]:
         return {"ok": False, "problems": got["problems"], "failed_tests": tests["failed"], "say": "Not done: repair this first"}
+    if broken := flows.gaps(t["strategy"], Strategy(**t["work"])):
+        return {"ok": False, "missing": [x["text"] for x in broken], "say": "Not done: the project asks for these"}
     p = t.get("proof") or {}
     if p.get("work") != t["work"]:
         _backtest(tid, {})

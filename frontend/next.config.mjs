@@ -61,6 +61,11 @@ const nextConfig = {
 
   turbopack: {
     root: __dirname,
+    resolveAlias: {
+      'monaco-editor/esm/vs/editor/editor.api': './src/kit/monaco/api.js',
+      'monaco-editor/esm/vs/editor/common/commands/shiftCommand': './src/kit/monaco/shift.js',
+      'monaco-editor': './src/kit/monaco/api.js',
+    },
   },
   
   // The old Research V2 and ML V2 UIs were replaced by the /research and /ml workspaces.

@@ -35,6 +35,7 @@ from app.api import (
     studio_outputs,
     studio_runs,
     studio_sweeps,
+    studio_tools,
     studio_v3,
     studio_validate,
     vol_lab,
@@ -98,7 +99,7 @@ def _only_under(router: BaseRoute, prefix: str) -> None:
     router.matches = lambda scope: look(scope) if scope["path"].startswith(prefix) else (Match.NONE, {})
 
 
-for module in (research_v2, research_v2_reports, research_v2_signals, research_v2_projects, screener_v2, studio_v3, studio_sweeps, studio_validate, studio_outputs, studio_asks, studio_flows, studio_runs, studio_agents, ml_v2, portfolio_v2, factor_lab, vol_lab, charts):
+for module in (research_v2, research_v2_reports, research_v2_signals, research_v2_projects, screener_v2, studio_v3, studio_sweeps, studio_validate, studio_outputs, studio_asks, studio_flows, studio_runs, studio_agents, studio_tools, ml_v2, portfolio_v2, factor_lab, vol_lab, charts):
     app.include_router(module.router, prefix="/api", tags=[module.__name__.rpartition(".")[2]])
     # Every address of a router begins the same way: one look at that, and only its own addresses are gone through.
     _only_under(app.router.routes[-1], f"/api{commonpath([route.path for route in module.router.routes])}")

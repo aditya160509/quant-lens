@@ -176,8 +176,8 @@ def save_version(sid: str, spec: Strategy, actor: str = "human", *, base_version
         if base_version is not None and last["version"] != base_version:
             raise VersionConflict(f"Strategy is at version {last['version']}. Reload before saving.")
         previous = json.loads(last["spec"])
-        previous.setdefault("files", {})
-        changed = previous != json.loads(spec.model_dump_json())
+        # read with today's defaults: a version saved before a setting existed has not changed because of it
+        changed = json.loads(Strategy(**previous).model_dump_json()) != json.loads(spec.model_dump_json())
         locked = con.execute("SELECT value FROM kv WHERE key = ?", (f"lock:{sid}",)).fetchone()
         if changed and locked and json.loads(locked["value"]) == last["version"]:
             raise VersionLocked(f"Version {last['version']} is locked because it is live. Unlock it or branch the strategy.")
