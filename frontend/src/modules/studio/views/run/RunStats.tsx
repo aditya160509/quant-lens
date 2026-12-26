@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Settings2, X } from "@/kit/icons";
 import { useDeferredValue, useMemo, useState } from "react";
@@ -106,5 +107,5 @@ const LEVEL: Record<string, string> = { high: "var(--down)", medium: "var(--warn
 /** Every reason to doubt this run in one list, worst first. */
 export function RunWarnings({ rows }: ViewProps) {
   if (!rows.length) return <p className="st-skip" role="status">Nothing to flag</p>;
-  return <ul className="rs-warn">{rows.map((r) => <li key={String(r.warning)}><i style={{ background: LEVEL[String(r.level)] }} aria-label={String(r.level)} /><b>{String(r.warning)}</b><span>{String(r.detail)}</span></li>)}</ul>;
+  return <ul className="rs-warn">{rows.map((r) => <li key={String(r.warning)}><i style={{ background: LEVEL[String(r.level)] }} aria-label={String(r.level)} /><b>{String(r.warning)}</b><span>{String(r.detail)}{r.fix ? <em>{String(r.fix)}</em> : null}</span>{r.symbol && r.date ? <Link href={`/studio/chart?symbol=${encodeURIComponent(String(r.symbol))}&at=${String(r.date)}`}>{String(r.symbol)}, {String(r.date)}</Link> : null}</li>)}</ul>;
 }

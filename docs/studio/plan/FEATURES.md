@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 2 | 2 |
 | Chart | 80 | 2 | 3 | 4 |
 | Charts and Build, second pass | 54 | 4 | 0 | 0 |
-| Advanced development | 20 | 5 | 70 | 61 |
+| Advanced development | 26 | 7 | 62 | 61 |
 | Backtest | 124 | 1 | 0 | 0 |
 | Optimise | 149 | 1 | 0 | 3 |
 | Validate | 80 | 0 | 0 | 1 |
@@ -34,7 +34,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Review fixes | 17 | 0 | 6 | 0 |
 | Checks | 32 | 11 | 14 | 0 |
 | Owner decisions | 2 | 0 | 3 | 1 |
-| **Total** | 845 | 83 | 127 | 80 |
+| **Total** | 851 | 85 | 119 | 80 |
 
 ## Next
 
@@ -638,19 +638,19 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 
 ### Runs and research
 
-- [ ] DV-49 Run queue: many at once, order, pause, retry, time and memory per run, email or push when done
-- [ ] DV-50 One table of every run in a project, with any column of settings and results, saved filters, groups and charts of one against another
-- [ ] DV-51 Compare up to ten runs: settings, code, equity, trades, with only what differs shown
-- [ ] DV-52 Family tree: which run came from which, with the count of tries at each branch
-- [ ] DV-53 One click makes any run again from its record alone: code, settings, data, library versions, seed
-- [ ] DV-54 Doctor: after each run a ranked list of faults with the bar, the count and the fix (dangling stop after a target, orders in warm-up, cash refused, flat for months, one trade makes the profit, slow line). The nearest rival names 20 kinds
+- [ ] DV-49 Run queue: many at once, order, pause, retry, time and memory per run, email or push when done. **Partly.** Queue with next, pause, cancel, retry, time for each run and a notice when one ends. Left: memory per run, and email (needs a mail key).
+- [x] DV-50 One table of every run in a project, with any column of settings and results, saved filters, groups and charts of one against another. On the Runs page
+- [x] DV-51 Compare up to ten runs: settings, code, equity, trades, with only what differs shown
+- [x] DV-52 Family tree: which run came from which, with the count of tries at each branch
+- [x] DV-53 One click makes any run again from its record alone: code, settings, data, library versions, seed. Run it again, or check that it comes out the same; when it does not, what moved since is named
+- [x] DV-54 Doctor: after each run a ranked list of faults with the bar, the count and the fix (dangling stop after a target, orders in warm-up, cash refused, flat for months, one trade makes the profit, slow line). The nearest rival names 20 kinds. 28 kinds in all, with the ones a backtest already flagged; each names its day and symbol and opens on the chart
 - [ ] DV-55 Board of ideas: Idea, Research, Backtest, Validate, Paper, Live; cards move when a workflow passes and say why when they stop
 - [ ] DV-56 Research log: a dated page per project where runs, charts and tables are dropped in and stay linked
 - [ ] DV-57 Workflow editor as a drawing: steps side by side, if and else, repeat over a list, one workflow inside another, own Python step, wait for approval
 - [ ] DV-58 More ways to start a workflow: new data, a push, an alert, a file, a web address; more steps: preview, report, send (finishes CX-53)
 - [ ] DV-59 Workflows kept as a file in the project and reviewed like code
-- [ ] DV-104 One "Needs you" page: finished runs, failed checks, waiting approvals, conflicts and alerts, across all projects; settle, put off until a time, or archive (T3 Code, Synara)
-- [ ] DV-105 Tasks of your own with a due date, tied to a strategy, run or line
+- [x] DV-104 One "Needs you" page: finished runs, failed checks, waiting approvals, conflicts and alerts, across all projects; settle, put off until a time, or archive (T3 Code, Synara). Settled with E, put off with S; runs waiting for approval come with DV-57
+- [ ] DV-105 Tasks of your own with a due date, tied to a strategy, run or line. **Partly.** Tasks with a date, tied to a run. Left: tied to a line of code.
 - [x] DV-106 Random search with the same number of tries beside every sweep and every find: what was found has to beat what luck finds. Random strategies with as many trades, days held and sides, as many separate tries; the share of such searches that do as well stands beside the sweep and the rule finder
 - [x] DV-107 A result carries its evidence: number of tries behind it, how many years of new data would be needed to be sure, and what was seen of the hold-out. On every backtest and validation
 - [x] DV-108 Hold-out that answers only pass or fail, with a fixed number of questions; the numbers open to a person, once, and are marked as seen. Five questions for each strategy, three of them for agents; the numbers are refused to agents
