@@ -23,7 +23,7 @@ from .data_loader import point_in_time_fundamentals, universe_label
 from .estimators import rolling_monthly_ic
 from .microstructure import market_residual_ivol, roll_spread
 from .panel import load_context, make_feature_panel
-from .performance import fast_spearman_ic
+from app.services.shared.ranks import spearman
 from .validation import chronological_purged_split
 
 FAMILY_FEATURES = {
@@ -234,8 +234,8 @@ def _tune(name, x, y, vx, vy, count):
 def _mean_ic(score: np.ndarray, target: np.ndarray, dates: np.ndarray | None = None) -> float:
     """Mean per-date Spearman IC; with no dates, one pooled IC."""
     if dates is None:
-        return fast_spearman_ic(np.asarray(score, float), np.asarray(target, float))
-    values = [fast_spearman_ic(score[idx], target[idx]) for idx in _by_date(dates)]
+        return spearman(np.asarray(score, float), np.asarray(target, float))
+    values = [spearman(score[idx], target[idx]) for idx in _by_date(dates)]
     values = [v for v in values if np.isfinite(v)]
     return float(np.mean(values)) if values else float("nan")
 
@@ -259,7 +259,7 @@ def evaluate_scores(rows: pd.DataFrame, horizon: int, cost_bps: float) -> dict[s
     ic_dates, ics = [], []
     for date, group in rows.groupby("date", sort=True):
         if len(group) >= 6:
-            value = fast_spearman_ic(group["score"].to_numpy(float), group["fwd"].to_numpy(float))
+            value = spearman(group["score"].to_numpy(float), group["fwd"].to_numpy(float))
             if np.isfinite(value):
                 ic_dates.append(date); ics.append(value)
     ics = np.array(ics)

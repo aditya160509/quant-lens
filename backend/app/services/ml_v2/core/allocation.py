@@ -1,6 +1,7 @@
 """Constrained allocation with historical monthly refits and actual turnover."""
 from __future__ import annotations
 import numpy as np
+from numba import njit
 import pandas as pd
 from scipy.cluster.hierarchy import linkage, leaves_list
 from scipy.spatial.distance import squareform
@@ -10,7 +11,8 @@ from sklearn.cluster import KMeans
 from .common import build_provenance, get_artifact, put_artifact, response, summary, matrix_records
 from .data_loader import normalize_symbol, universe_label
 from .panel import load_context
-from .performance import fast_spearman_ic, max_drawdown, sharpe
+from app.services.shared.ranks import spearman
+from .performance import max_drawdown, sharpe
 from .portfolio import execute_portfolio
 
 
@@ -46,6 +48,30 @@ def covariance_matrix(returns, estimator):
     return pd.DataFrame(array, index=clean.columns, columns=clean.columns)
 
 
+@njit(cache=True, nogil=True)
+def _halve(cov):
+    """Money split in two again and again down the tree, less to the half that swings more."""
+    n = len(cov)
+    out, todo = np.ones(n), [(0, n)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2:
+            continue
+        mid, risk = a + (b - a) // 2, [0.0, 0.0]
+        for side, (lo, hi) in enumerate(((a, mid), (mid, b))):
+            w = 1 / np.diag(cov[lo:hi, lo:hi])
+            w /= w.sum()
+            for i in range(hi - lo):
+                for j in range(hi - lo):
+                    risk[side] += w[i] * cov[lo + i, lo + j] * w[j]
+        share = risk[1] / (risk[0] + risk[1])
+        out[a:mid] *= share
+        out[mid:b] *= 1 - share
+        todo.append((a, mid))
+        todo.append((mid, b))
+    return out
+
+
 def hrp_weights(cov, linkage_method="ward"):
     standard = np.sqrt(np.diag(cov))
     correlation = np.clip(cov.to_numpy() / np.outer(standard, standard), -1, 1)
@@ -53,23 +79,7 @@ def hrp_weights(cov, linkage_method="ward"):
     np.fill_diagonal(distance, 0.)
     tree = linkage(squareform(distance, checks=False), method=linkage_method) if len(cov)>1 else np.empty((0,4))
     order = list(cov.index[leaves_list(tree)]) if len(tree) else list(cov.index)
-    weights = pd.Series(1., index=order)
-    def variance(assets):
-        sub = cov.loc[assets, assets].to_numpy()
-        inverse = 1/np.diag(sub)
-        inverse /= inverse.sum()
-        return inverse @ sub @ inverse
-    clusters = [order]
-    while clusters:
-        cluster = clusters.pop(0)
-        if len(cluster)<2:
-            continue
-        left, right = cluster[:len(cluster)//2], cluster[len(cluster)//2:]
-        vl, vr = variance(left), variance(right)
-        allocation = vr/(vl+vr)
-        weights.loc[left] *= allocation
-        weights.loc[right] *= 1-allocation
-        clusters.extend([left,right])
+    weights = pd.Series(_halve(cov.loc[order, order].to_numpy(float)), index=order)
     return weights.reindex(cov.index), order, tree
 
 
@@ -202,7 +212,7 @@ def alpha_views(artifact_id,cov,ann):
     if not stored or stored.get("kind")!="alpha_predictions":
         raise ValueError("alpha_artifact_id is unknown or expired; rerun Alpha and pass the new id")
     held=pd.DataFrame(stored["heldout"])
-    ics=[fast_spearman_ic(g["score"].to_numpy(float),g["forward_return"].to_numpy(float)) for _,g in held.groupby("date") if len(g)>=6]
+    ics=[spearman(g["score"].to_numpy(float),g["forward_return"].to_numpy(float)) for _,g in held.groupby("date") if len(g)>=6]
     ics=[v for v in ics if np.isfinite(v)]
     ic=float(np.mean(ics)) if ics else float("nan")
     scores=pd.Series({t:v["score"] for t,v in stored["predictions"].items()}).reindex(cov.index).dropna()

@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import ExtraTreesRegressor, RandomForestRegressor
 from sklearn.linear_model import ElasticNet, Lasso, Ridge
-from .performance import fast_spearman_ic
+from app.services.shared.ranks import spearman
 
 
 def _fit_base_model(model_type: str = "ridge", random_state: int = 7):  # P10
@@ -57,7 +57,7 @@ def rolling_monthly_ic(pred: np.ndarray, actual: pd.Series, dates: pd.Series) ->
     for month, group in df.groupby("month"):
         if len(group) < 8:
             continue
-        rows.append({"month": month, "rolling_ic": fast_spearman_ic(group["prediction"].to_numpy(dtype=float), group["actual"].to_numpy(dtype=float)), "observations": int(len(group))})
+        rows.append({"month": month, "rolling_ic": spearman(group["prediction"].to_numpy(dtype=float), group["actual"].to_numpy(dtype=float)), "observations": int(len(group))})
     return rows[-60:]
 
 

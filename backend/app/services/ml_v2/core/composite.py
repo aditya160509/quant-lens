@@ -2,7 +2,7 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-from .performance import fast_spearman_ic
+from app.services.shared.ranks import spearman_by
 
 
 def daily_ic_table(features, targets, dates):
@@ -11,11 +11,7 @@ def daily_ic_table(features, targets, dates):
     y = targets.reindex(features.index).to_numpy(float)
     codes, days = pd.factorize(pd.Series(np.asarray(dates)), sort=True)
     order = np.argsort(codes, kind="stable")
-    edges = np.flatnonzero(np.diff(codes[order])) + 1
-    rows = []
-    for day, idx in zip(days, np.split(order, edges)):
-        if len(idx) < 4:
-            continue
-        rows.append([fast_spearman_ic(x[idx, j], y[idx]) for j in range(x.shape[1])])
-        rows[-1] = dict(zip(features.columns, rows[-1]), date=day)
-    return pd.DataFrame(rows).set_index("date") if rows else pd.DataFrame(columns=features.columns)
+    counts = np.bincount(codes)
+    found = spearman_by(np.asfortranarray(x[order]), y[order], np.r_[0, np.cumsum(counts)])
+    kept = counts >= 4
+    return pd.DataFrame(found[kept], columns=features.columns, index=pd.Index(days[kept], name="date")) if kept.any() else pd.DataFrame(columns=features.columns)

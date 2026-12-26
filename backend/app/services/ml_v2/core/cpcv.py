@@ -4,7 +4,8 @@ from itertools import combinations
 import math
 import numpy as np
 import pandas as pd
-from .performance import fast_spearman_ic, sharpe
+from app.services.shared.ranks import spearman
+from .performance import sharpe
 
 
 def purged_complement(dates, test_dates, horizon, embargo):
@@ -78,7 +79,7 @@ def run_cpcv_engine(payload=None):
             "test_end": str(pd.Timestamp(held_dates.max()).date()),
             "purged_sharpe": sharpe([row["return"] for row in oos_returns], ctx.annualization / horizon),
             "naive_sharpe": sharpe([row["return"] for row in naive_returns], ctx.annualization / horizon),
-            "ic": fast_spearman_ic(np.asarray(prediction), target.iloc[test].to_numpy())})
+            "ic": spearman(np.asarray(prediction), target.iloc[test].to_numpy())})
         predicted = pd.Series(prediction, index=test)
         for group in combo:
             group_rows = np.flatnonzero(pd.to_datetime(panel.date).isin(date_groups[group]).to_numpy())

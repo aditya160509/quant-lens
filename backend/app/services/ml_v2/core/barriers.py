@@ -4,10 +4,11 @@ from typing import Any
 import math
 import numpy as np
 import pandas as pd
+from numba import njit
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 from .validation import purged_date_folds
-from .common import clean_json, compact_records, date_str, number_like, response, summary
+from .common import compact_records, date_str, number_like, response, summary
 from .panel import MLContext, load_context
 
 
@@ -24,11 +25,8 @@ def run_triple_barrier(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         raise ValueError(f"Unsupported barrier_mode: {barrier_mode}")
     if barrier_mode == "vol_scaled" and min(pt, sl) < 0.25:
         raise ValueError("vol_scaled barriers are multiples of horizon volatility (for example 2.0 and 1.5), not return fractions")
-    rows = []
-    for ticker in ctx.returns.columns:
-        rows.extend(high_low_triple_barrier_rows(ctx, ticker, horizon, pt, sl,
-                    max_events=600, barrier_mode=barrier_mode))
-    labels = pd.DataFrame(rows)
+    barriers = Barriers(ctx)
+    labels = pd.DataFrame([row for ticker in ctx.returns.columns for row in barriers.rows(ticker, horizon, pt, sl, 600, barrier_mode)])
     if labels.empty:
         raise ValueError("No complete OHLC event windows for triple-barrier labeling")
     labels = labels.sort_values(["date", "ticker"]).reset_index(drop=True)
@@ -62,13 +60,8 @@ def run_triple_barrier(payload: dict[str, Any] | None = None) -> dict[str, Any]:
     horizon_vol = float(np.nanmedian(labels["vol_21"].astype(float))) / math.sqrt(ctx.annualization) * math.sqrt(horizon)
     settings = {"fixed": (pt, sl) if barrier_mode == "fixed" else (pt * horizon_vol, sl * horizon_vol),
                 "vol_scaled": (pt, sl) if barrier_mode == "vol_scaled" else (pt / horizon_vol, sl / horizon_vol)}
-    label_comparison = []
-    for mode, (mode_pt, mode_sl) in settings.items():
-        events = [event for ticker in ctx.symbols for event in high_low_triple_barrier_rows(ctx, ticker, horizon, mode_pt, mode_sl, max_events=600, barrier_mode=mode)]
-        identified = [event["label"] for event in events if event["label"] is not None]
-        label_comparison.append({"method":mode,"events":len(events),"ambiguous":len(events)-len(identified),
-            **{name:float(np.mean(np.asarray(identified)==value)) if identified else None for name,value in [("positive_rate",1),("negative_rate",-1),("neutral_rate",0)]}})
-    barrier_sensitivity = barrier_sensitivity_rows(ctx, horizon)
+    label_comparison = [{"method": mode, **barriers.share(ctx.symbols, horizon, *widths, 600, mode)} for mode, widths in settings.items()]
+    barrier_sensitivity = barrier_sensitivity_rows(barriers, horizon)
     return response(
         "04",
         [summary("Events", len(labels), "labels"), summary(f"Interval coverage (target {confidence:.0%})", coverage, "%"), summary("PT/SL", f"{pt:.2%}/{sl:.2%}", "barrier")],
@@ -88,65 +81,84 @@ def run_triple_barrier(payload: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 
-def high_low_triple_barrier_rows(ctx: MLContext, ticker: str, horizon: int, pt: float, sl: float, max_events: int = 120, barrier_mode: str = "fixed") -> list[dict[str, Any]]:
-    """Bilateral high/low-path barriers. Fixed mode: pt/sl are return fractions; vol_scaled: multiples of horizon volatility."""
-    if barrier_mode not in {"fixed", "vol_scaled"}:
-        raise ValueError(f"Unsupported barrier_mode: {barrier_mode}")
-    df = ctx.ohlcv[ctx.ohlcv["Ticker"] == ticker].sort_values("Date").tail(max_events + horizon + 5)
-    n = len(df)
-    if n <= horizon:
-        return []
-    dates = pd.DatetimeIndex(df["Date"])
-    high, low, close = (df[c].to_numpy(dtype=float) for c in ("High", "Low", "Close"))
-    daily_vol = (ctx.returns[ticker].rolling(21).std().reindex(dates).to_numpy(dtype=float) if ticker in ctx.returns else np.full(n, np.nan))
-    first = max(0, n - max_events - horizon)
-    i = np.arange(first, n - horizon)
-    if not len(i):
-        return []
-    path = np.arange(1, horizon + 1)
-    H, L, C = (a[i[:, None] + path] for a in (high, low, close))
-    entry = close[i]
-    ok = np.isfinite(entry) & (entry > 0) & np.isfinite(H).all(1) & np.isfinite(L).all(1) & np.isfinite(C).all(1)
-    vol = daily_vol[i]
-    if barrier_mode == "vol_scaled":
-        ok &= np.isfinite(vol) & (vol > 0)
-        pt_i = np.maximum(1e-4, pt * vol * math.sqrt(horizon))
-        sl_i = np.maximum(1e-4, sl * vol * math.sqrt(horizon))
-    else:
-        pt_i = np.full(len(i), pt)
-        sl_i = np.full(len(i), sl)
-    upper, lower = entry * (1 + pt_i), entry * (1 - sl_i)
-    up, down = upper[:, None] <= H, lower[:, None] >= L
-    touched = up | down
-    hit = touched.any(1)
-    step = np.where(hit, touched.argmax(1), horizon - 1)  # first barrier bar, else the vertical bar
-    row = np.arange(len(i))
-    both = up[row, step] & down[row, step] & hit
-    label = np.where(hit, np.where(up[row, step], 1, -1), 0)
-    forward = np.where(label == 1, upper / entry - 1, np.where(label == -1, lower / entry - 1, C[row, step] / entry - 1))
-    forward = np.where(both, np.nan, forward)
-    rows = []
-    for k in np.flatnonzero(ok):
-        touch = dates[i[k] + 1 + step[k]]
-        kind = "ambiguous_same_bar_order" if both[k] else "profit_taking" if label[k] == 1 else "stop_loss" if label[k] == -1 else "vertical"
-        rows.append({"date": date_str(dates[i[k]]), "ticker": ticker, "forward_return": float(forward[k]),
-                     "label": None if both[k] else int(label[k]),
-                     "vol_21": float(vol[k] * math.sqrt(ctx.annualization)) if np.isfinite(vol[k]) else None,
-                     "touch_date": date_str(touch), "touch_type": kind, "upper_barrier": float(upper[k]),
-                     "lower_barrier": float(lower[k]), "barrier_method": "high_low_path"})
-    return clean_json(rows[-max_events:])
+@njit(cache=True, nogil=True)
+def _touches(high, low, close, first, horizon, up_by, down_by):
+    """For each day from `first`: the bar on which the price left its range (or the last one), whether it went up (1), down (-1) or neither, both on one bar, and if every bar is known."""
+    m = len(up_by)
+    step, label, both, fine = np.zeros(m, np.int64), np.zeros(m, np.int64), np.zeros(m, np.bool_), np.zeros(m, np.bool_)
+    for k in range(m):
+        i = first + k
+        top, floor = close[i] * (1 + up_by[k]), close[i] * (1 - down_by[k])
+        fine[k], step[k], found = np.isfinite(close[i]) and close[i] > 0, horizon - 1, False
+        for s in range(horizon):
+            h, l = high[i + 1 + s], low[i + 1 + s]
+            if not (np.isfinite(h) and np.isfinite(l) and np.isfinite(close[i + 1 + s])):
+                fine[k] = False
+                break
+            if not found and (top <= h or floor >= l):
+                found, step[k], label[k], both[k] = True, s, 1 if top <= h else -1, top <= h and floor >= l
+    return step, label, both, fine
 
 
-def barrier_sensitivity_rows(ctx: MLContext, horizon: int) -> list[dict[str, Any]]:
+class Barriers:
+    """Bilateral barriers on the high and low path. Each name's bars are put in order once, for every setting tried."""
+
+    def __init__(self, ctx: MLContext) -> None:
+        self.ctx = ctx
+        vol = ctx.returns.rolling(21).std()
+        self.bars = {}
+        for ticker, df in ctx.ohlcv.sort_values("Date", kind="stable").groupby("Ticker", observed=True, sort=False):
+            dates = pd.DatetimeIndex(df["Date"])
+            self.bars[ticker] = (dates, *(df[c].to_numpy(dtype=float) for c in ("High", "Low", "Close")), vol[ticker].reindex(dates).to_numpy(dtype=float) if ticker in vol else np.full(len(df), np.nan))
+
+    def events(self, ticker: str, horizon: int, pt: float, sl: float, max_events: int = 120, mode: str = "fixed") -> dict[str, np.ndarray] | None:
+        """Fixed mode: pt and sl are return fractions; vol_scaled: multiples of horizon volatility."""
+        if mode not in {"fixed", "vol_scaled"}:
+            raise ValueError(f"Unsupported barrier_mode: {mode}")
+        if ticker not in self.bars:
+            return None
+        dates, high, low, close, daily_vol = (x[-(max_events + horizon + 5):] for x in self.bars[ticker])
+        n = len(dates)
+        first = max(0, n - max_events - horizon)
+        if n <= horizon:
+            return None
+        vol = daily_vol[first:n - horizon]
+        up, down = np.full(len(vol), pt), np.full(len(vol), sl)
+        if mode == "vol_scaled":
+            up, down = (np.maximum(1e-4, x * vol * math.sqrt(horizon)) for x in (pt, sl))
+        step, label, both, fine = _touches(high, low, close, first, horizon, up, down)
+        if mode == "vol_scaled":
+            fine &= np.isfinite(vol) & (vol > 0)
+        kept = np.flatnonzero(fine)[-max_events:]
+        return {"at": first + kept, "touch": first + kept + 1 + step[kept], "label": label[kept], "both": both[kept], "up": up[kept], "down": down[kept], "vol": vol[kept], "dates": dates, "close": close}
+
+    def rows(self, ticker: str, horizon: int, pt: float, sl: float, max_events: int, mode: str) -> list[dict[str, Any]]:
+        e = self.events(ticker, horizon, pt, sl, max_events, mode)
+        if e is None:
+            return []
+        entry, label, both = e["close"][e["at"]], e["label"], e["both"]
+        upper, lower = entry * (1 + e["up"]), entry * (1 - e["down"])
+        forward = np.where(both, np.nan, np.where(label == 1, upper / entry - 1, np.where(label == -1, lower / entry - 1, e["close"][e["touch"]] / entry - 1)))
+        said, touched = (e["dates"][e[k]].strftime("%Y-%m-%d") for k in ("at", "touch"))
+        kind = np.select([both, label == 1, label == -1], ["ambiguous_same_bar_order", "profit_taking", "stop_loss"], "vertical")
+        some = lambda x: x if math.isfinite(x) else None
+        return [{"date": d, "ticker": ticker, "forward_return": some(f), "label": None if b else k, "vol_21": some(v), "touch_date": t, "touch_type": why, "upper_barrier": u, "lower_barrier": l, "barrier_method": "high_low_path"}
+                for d, f, b, k, v, t, why, u, l in zip(said, forward.tolist(), both.tolist(), label.tolist(), (e["vol"] * math.sqrt(self.ctx.annualization)).tolist(), touched, kind.tolist(), upper.tolist(), lower.tolist(), strict=True)]
+
+    def share(self, symbols, horizon: int, pt: float, sl: float, max_events: int, mode: str = "fixed") -> dict[str, Any]:
+        """How often each side is reached over all names."""
+        found = [e for ticker in symbols if (e := self.events(ticker, horizon, pt, sl, max_events, mode)) is not None]
+        label, both = (np.concatenate([e[k] for e in found]) if found else np.empty(0) for k in ("label", "both"))
+        known = label[~both.astype(bool)]
+        return {"events": len(label), "ambiguous": len(label) - len(known), **{name: float(np.mean(known == value)) if len(known) else None for name, value in (("positive_rate", 1), ("negative_rate", -1), ("neutral_rate", 0))}}
+
+
+def barrier_sensitivity_rows(barriers: Barriers, horizon: int) -> list[dict[str, Any]]:
     rows = []
-    for pt in [.02,.04,.06,.08]:
-        for sl in [.02,.04,.06]:
-            events = [event for ticker in ctx.symbols for event in high_low_triple_barrier_rows(ctx,ticker,horizon,pt,sl,max_events=120)]
-            labels = np.array([event["label"] for event in events if event["label"] is not None])
-            rows.append({"profit_taking":pt,"stop_loss":sl,"events":len(events),"ambiguous_events":len(events)-len(labels),
-                "positive_rate":float(np.mean(labels==1)) if len(labels) else None,
-                "negative_rate":float(np.mean(labels==-1)) if len(labels) else None,
-                "neutral_rate":float(np.mean(labels==0)) if len(labels) else None})
+    for pt in (.02, .04, .06, .08):
+        for sl in (.02, .04, .06):
+            got = barriers.share(barriers.ctx.symbols, horizon, pt, sl, 120)
+            rows.append({"profit_taking": pt, "stop_loss": sl, "events": got["events"], "ambiguous_events": got["ambiguous"], **{k: got[k] for k in ("positive_rate", "negative_rate", "neutral_rate")}})
     return rows
 
 

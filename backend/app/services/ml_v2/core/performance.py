@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-from scipy.stats import rankdata
-
 from app.services.shared.metrics import max_drawdown, sharpe  # noqa: F401  (canonical; re-exported for this lab)
 
 
@@ -20,22 +17,6 @@ def _optional(module_name: str, attr: str) -> Any | None:
 XGBOOST = _optional("xgboost", "XGBRegressor")
 LGBM = _optional("lightgbm", "LGBMRegressor")
 CATBOOST = _optional("catboost", "CatBoostRegressor")
-
-
-def fast_spearman_ic(x: np.ndarray, y: np.ndarray) -> float:
-    """Spearman IC without scipy p-value overhead; NaN when fewer than 4 pairs or a constant side (undefined, not zero)."""
-    valid = np.isfinite(x) & np.isfinite(y)
-    if valid.sum() < 4:
-        return float("nan")
-    xv = x[valid]
-    yv = y[valid]
-    rx = rankdata(xv, method="average")
-    ry = rankdata(yv, method="average")
-    rx -= rx.mean()
-    ry -= ry.mean()
-    denom = float(np.sqrt(np.dot(rx, rx)) * np.sqrt(np.dot(ry, ry)))
-    return float(np.dot(rx, ry) / denom) if denom > 1e-12 else float("nan")
-
 
 
 def normalize_payload(
