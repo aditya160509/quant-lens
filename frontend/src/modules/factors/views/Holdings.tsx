@@ -5,13 +5,12 @@ import { Forest } from "@/charts/Forest";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { useOptions } from "@/modules/portfolio/card";
-import { Card, day, dollars, f2, found, Grid, Leads, Pairs, pct, Pick, Say, signed, tone } from "@/modules/portfolio/views/parts";
+import { Card, day, dollars, f2, found, Grid, Leads, Pairs, pct, Pick, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { useOpenFactor } from "../FactorPick";
 
 type Rows = ViewProps["rows"];
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), p2 = (v: unknown) => (v === null ? "–" : pct(v, 2)), s1 = (v: unknown) => signed(v, 1), s2 = (v: number) => `${v > 0.004 ? "+" : ""}${v.toFixed(2).replace(/^-(?=0\.00$)/, "")}`;
-const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 const grid = (rows: Rows, r: string, c: string, v: string) => { const rs = [...new Set(rows.map((x) => String(x[r])))], cs = [...new Set(rows.map((x) => String(x[c])))], at = new Map(rows.map((x) => [`${x[r]}|${x[c]}`, x[v] as number | null])); return { rows: rs, cols: cs, values: rs.map((a) => cs.map((b) => at.get(`${a}|${b}`) ?? null)) }; };
 const Choose = ({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) => <select className="input sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((n) => <option key={n}>{n}</option>)}</select>;
 

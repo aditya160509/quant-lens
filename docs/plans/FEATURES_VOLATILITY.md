@@ -46,7 +46,7 @@ Everything the Volatility lab should do, with the research behind it. One file. 
 
 The VIX stood above the three-month VIX on 7.6% of days since 2009, in 105 separate spells. The next month swung 27% a year after such days and 14% after the others. The market also rose more after them, 3.4% against 1.1% a month, but the days overlap and cluster in a few crises, so this is a description and not a rule.
 
-**Again on the built lab**, 1,491 names, the last 2,000 days, all unseen (`backend/scripts/volatility_checks.py`):
+**Again on the built lab**, 1,491 names, the last 2,000 days, all unseen:
 
 | Method | Next day | Next week | Next month |
 |---|---|---|---|

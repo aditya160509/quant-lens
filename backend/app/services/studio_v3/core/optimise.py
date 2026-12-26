@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle
 from app.services.shared import metrics as M
+from app.services.shared.stats import deflated_sharpe_hurdle
 
 from . import (
     choose,

@@ -99,7 +99,7 @@ def run_cpcv_engine(payload=None):
     histogram = [{"sharpe": value} for value in sharpes]
     comparison = [{"method": method, "sharpe": float(np.mean([row[key] for row in split_rows]))}
                   for method, key in [("naive_cpcv", "naive_sharpe"), ("purged_cpcv", "purged_sharpe")]]
-    from .stats import cscv_pbo, deflated_sharpe_probability
+    from app.services.shared.stats import cscv_pbo, deflated_sharpe_probability
     diagnostics = {"pbo": None, "dsr": None, "status": "unavailable",
                    "reason": "Supply a dated strategy_returns matrix of actual strategy configurations"}
     supplied = request.get("strategy_returns")

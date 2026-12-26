@@ -1,4 +1,5 @@
 import logging
+import logging.handlers
 import os
 import threading
 from pathlib import Path
@@ -7,6 +8,7 @@ import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 # Load environment variables from project root .env
 env_path = Path(__file__).parent.parent / '.env'
@@ -35,6 +37,7 @@ from app.api import (
     studio_validate,
     vol_lab,
 )
+from app.middleware.security import SecurityMiddleware
 from app.services.studio_v3.core import engine as studio_engine
 
 # Configure logging
@@ -42,7 +45,7 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler("backend.log"),
+        logging.handlers.RotatingFileHandler("backend.log", maxBytes=5_000_000, backupCount=1),
         logging.StreamHandler()
     ]
 )
@@ -68,28 +71,9 @@ ALLOWED_ORIGINS = [
 if os.environ.get("CORS_ALLOW_ALL", "true").lower() == "true":
     ALLOWED_ORIGINS = ["*"]
 
-# Security Middleware (OWASP Top 10 Compliant)
-# Rate limiting, input validation, security headers, audit logging
-try:
-    from app.middleware.security import SecurityMiddleware
-    app.add_middleware(SecurityMiddleware)
-    logger.info("Security middleware enabled: Rate limiting, security headers, audit logging")
-except ImportError as e:
-    logger.warning(f"Security middleware not loaded: {e}")
-
-# Compress the large JSON results of the ML and Research labs (often 0.5-2 MB, ~8x smaller gzipped).
-# Scoped by path so streaming endpoints elsewhere are never buffered.
-from starlette.middleware.gzip import GZipMiddleware
-
-
-class _LabGZip(GZipMiddleware):
-    async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope["path"].startswith(("/api/ml/v2", "/api/labs/research")):
-            await super().__call__(scope, receive, send)
-        else:
-            await self.app(scope, receive, send)
-
-app.add_middleware(_LabGZip, minimum_size=1024)
+app.add_middleware(SecurityMiddleware)
+# About eight times smaller on the wire. Event streams pass through as they are.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
 
 # Added last so it wraps the others: a refusal from the rate limiter still carries CORS headers and the page can read it.
 app.add_middleware(

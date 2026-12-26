@@ -24,7 +24,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.services.screener_v2.core.data_loader import BACKEND_DATA, normalize_symbol
+from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 
 from . import backtest, data, formula, limits
 from .spec import Costs, Settings, Sizing

@@ -3,25 +3,16 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from pathlib import Path
-from typing import Any
 
 import pandas as pd
 import polars as pl
 
-ROOT = Path(__file__).resolve().parents[5]
-BACKEND_DATA = ROOT / "backend" / "data"
-MARKET_UNIVERSE = BACKEND_DATA / "market_universe.parquet"
-FUNDAMENTALS = BACKEND_DATA / "fundamentals" / "master_fundamentals.parquet"
+from app.services.shared.prices import BACKEND_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS as FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only
+
 FACTORS = BACKEND_DATA / "factors_us" / "ff5_daily.parquet"
 MOMENTUM = BACKEND_DATA / "factors_us" / "momentum_daily.parquet"
 # later files win over earlier ones where both hold a name
 PRICES = (MARKET_UNIVERSE, *(BACKEND_DATA / "canonical" / f"{k}_daily.parquet" for k in ("equity", "fx", "crypto", "futures")))
-
-
-@lru_cache(maxsize=8192)
-def normalize_symbol(symbol: Any) -> str:
-    return str(symbol).strip().upper().replace(".", "_").replace("-", "_")
 
 
 def source_version() -> tuple:
@@ -47,22 +38,11 @@ def available_symbols() -> list[str]:
     return list(_symbols(version))
 
 
-@lru_cache(maxsize=4)
-def _written(path: str, stamp: int, size: int) -> dict[str, tuple[str, ...]]:
-    """How the file writes each name. It is sorted by them, so asking for a name as written opens only the part that holds it."""
-    out: dict[str, list[str]] = {}
-    for t in pl.scan_parquet(path).select(pl.col("Ticker").cast(pl.String).unique()).collect()["Ticker"].drop_nulls():
-        out.setdefault(normalize_symbol(t), []).append(t)
-    return {k: tuple(v) for k, v in out.items()}
-
-
 def bars(symbols: tuple[str, ...], version: tuple) -> pd.DataFrame:
     """Date, close and volume of these names, one row a day."""
-    name = pl.col("Ticker").cast(pl.String).str.to_uppercase().str.replace_all(r"[.\-]", "_")
     frames = []
-    for path, stamp, size in version:
-        written = _written(path, stamp, size)
-        got = pl.scan_parquet(path).filter(pl.col("Ticker").is_in([t for s in symbols for t in written.get(s, ())])).with_columns(name.alias("Ticker")).select("Ticker", pl.col("Date").cast(pl.Datetime("ns")), pl.col("Close").cast(pl.Float64), pl.col("Volume").cast(pl.Float64)).collect()
+    for path, *_ in version:
+        got = pl.scan_parquet(path).filter(only(symbols, path)).with_columns(NORMALIZED_TICKER).select("Ticker", pl.col("Date").cast(pl.Datetime("ns")), pl.col("Close").cast(pl.Float64), pl.col("Volume").cast(pl.Float64)).collect()
         if got.height:
             frames.append(got.to_pandas())
     if not frames:

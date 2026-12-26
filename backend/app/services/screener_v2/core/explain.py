@@ -59,7 +59,7 @@ EVIDENCE: dict[str, tuple[str, str]] = {
     "ivol_ff3_63d": ("weak", "Ang, Hodrick, Xing and Zhang (2006), Journal of Finance"),
     "max_1d_return_21d": ("weak", "Bali, Cakici and Whitelaw (2011), Journal of Financial Economics"),
     "amihud_percentile": ("weak", "Amihud (2002), Journal of Financial Markets"),
-    **{c: TECHNICAL for c in ("rsi_14", "macd_histogram", "adx_14", "stochastic_k", "williams_r", "bollinger_pct_b", "obv_20d_slope")},
+    **dict.fromkeys(("rsi_14", "macd_histogram", "adx_14", "stochastic_k", "williams_r", "bollinger_pct_b", "obv_20d_slope"), TECHNICAL),
 }
 
 

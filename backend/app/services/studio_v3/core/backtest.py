@@ -675,38 +675,6 @@ def report_on(spec: Strategy, settings: Settings, prep: Prepared, r: engine.Resu
     return _clean(out) | {"_trial": out["_trial"]}
 
 
-
-def checks(spec: Strategy, settings: Settings) -> dict:
-    """Build checks card rows (B-119): warm-up, data each rule reads and survivorship exposure."""
-    prep = prepare(settings)
-    p = prep.panel
-    last_bar = engine._last_bar(p.close)
-    dead = (last_bar < len(p.dates)) & (last_bar >= 0)
-    names = [p.symbols[i] for i in np.flatnonzero(dead)]
-    warmup = C.warmup_bars(spec)
-    warnings = []
-    if warmup and len(p.dates) and warmup >= len(p.dates):
-        warnings.append(f"Warm-up needs {warmup} bars and the period holds {len(p.dates)}; no bar is eligible.")
-    elif warmup and len(p.dates) and warmup > len(p.dates) / 2:
-        warnings.append(f"Warm-up uses {warmup} of the {len(p.dates)} bars in the period.")
-    return {
-        "warmup_bars": warmup,
-        "warmup_share": warmup / len(p.dates) if len(p.dates) else None,
-        "warnings": warnings,
-        "first_eligible_date": str(p.dates[min(warmup, len(p.dates) - 1)].date()) if len(p.dates) else None,
-        "data_used": C.data_used(spec),
-        "period": [str(p.dates[0].date()), str(p.dates[-1].date())] if len(p.dates) else [],
-        "universe": {"symbols": len(p.symbols), "held": int((last_bar >= 0).sum()), "delisted": len(names),
-                     "delisted_names": names[:10]},
-        "survivorship": (
-            {"status": "ok", "delisted": len(names),
-             "note": "Names that stop trading inside the period are settled at their last close. Names missing from the data are not represented."}
-            if names else {"status": "skipped", "reason": "no name in this universe stops trading inside the period"}
-        ),
-        "parameters": spec.values(),
-    }
-
-
 def debug_bar(spec: Strategy, settings: Settings, symbol: str, date: str, step: int, event: str | None = None, breakpoint: dict | None = None, loss_fraction: float | None = None) -> dict:
     if not spec.code.strip():
         raise Refusal("The debugger needs Python source.", ["Switch to Python or generate Python from the formula."])
@@ -772,7 +740,7 @@ def resolve_universe(attribute: list[str] | str | None, fallback: list[str], lim
         item = library.get(attribute)
     except KeyError:
         item = None
-    if item and item.get("kind") == "universe":
+    if item and item["type"] == "universe":
         return library._pool(library.UniverseBody(**item["body"]))[:limit]
     try:
         return list(data_loader.parse_symbols({"universe": attribute, "primary_only": True}, max_symbols=limit))[:limit]

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.ledger_math import deflated_sharpe_hurdle, haircut_t, pbo_cscv
+from app.services.shared.stats import deflated_sharpe_hurdle, haircut_t, pbo_or_none
 
 
 def _card(result: dict, needle: str):
@@ -33,7 +33,7 @@ def ledger_stats(jobs: list[dict]) -> dict:
            "haircut_sharpe": {"observed": (best["sharpe"] if best and best["sharpe"] is not None else best["t_stat"] if best else None), "haircut": hc["haircut"]}}
     series = [e["_returns"] for e in entries if isinstance(e["_returns"], list)]
     if len(series) >= 8 and len({len(s) for s in series}) == 1:
-        pbo = pbo_cscv(np.array(series, dtype=float).T)
+        pbo = pbo_or_none(np.array(series, dtype=float).T, least=8)
         if pbo is not None:
             out["pbo"] = pbo
     out["entries"] = [{k: v for k, v in e.items() if k != "_returns"} for e in entries]

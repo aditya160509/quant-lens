@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { diverging, inkOn, parseDate, Svg, useWidth } from "./core";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** Missing months remain explicitly missing; duplicate observations are averaged or summed as requested. */
 export function CalendarHeatmap({ data, title, signed = true, aggregate = "mean", hourly = false, format = (v: number) => v.toFixed(3) }: {
   data: { date: string | number; value: number }[]; title: string; signed?: boolean; aggregate?: "mean" | "sum"; hourly?: boolean; format?: (v: number) => string;

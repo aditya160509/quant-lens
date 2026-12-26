@@ -42,7 +42,9 @@ export function useCardSync() {
       } catch { names.forEach((n) => changed.add(n)); }
     };
     const later = () => { clearTimeout(timer); timer = setTimeout(() => void send(), 1200); };
+    let asked = 0;
     const pull = async () => {
+      asked = Date.now();
       try {
         const res = await fetch(URL_);
         if (!res.ok || gone) return;
@@ -56,7 +58,7 @@ export function useCardSync() {
     };
     for (const [name, part] of Object.entries(PARTS)) seen[name] = JSON.stringify(part.get());
     const offs = Object.entries(PARTS).map(([name, part]) => part.subscribe(() => { const now = JSON.stringify(part.get()); if (now === seen[name]) return; seen[name] = now; changed.add(name); later(); }));
-    const back = () => { if (document.visibilityState === "visible") void pull(); else if (changed.size) { clearTimeout(timer); void send(); } };
+    const back = () => { if (document.visibilityState === "visible") { if (Date.now() - asked > 60_000) void pull(); } else if (changed.size) { clearTimeout(timer); void send(); } };
     void pull();
     document.addEventListener("visibilitychange", back);
     return () => { gone = true; clearTimeout(timer); if (changed.size) void send(); offs.forEach((off) => off()); document.removeEventListener("visibilitychange", back); };

@@ -13,7 +13,9 @@ from threading import RLock
 
 import numpy as np
 import pandas as pd
-from numba import njit, prange
+from numba import prange
+
+from app.services.shared.cores import every_core
 
 from . import library
 from .market import COPIES, WHOLE, Market, market, version, view
@@ -73,7 +75,7 @@ class Built:
         return r[:, -1] - r[:, 0] - c[:, -1] - c[:, 0]
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _hold(level, start, group, weight, k):
     """Buy each group on its day, let it drift until the next. Returns by day, dollars traded at each change, and what each name made."""
     t, n = level.shape
@@ -252,7 +254,7 @@ def grouped(score: np.ndarray, m: Market, at: np.ndarray, r: Recipe, s: Scores |
     return Built(m.dates[begin:], returns[begin:], traded, start[live] - begin, ic, group, x[-1], r, m.names)
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _ends(place, traded, made, k, how):
     """Only what the bought and the sold group made from one change to the next, and what was traded, without the days between."""
     p, n = place.shape

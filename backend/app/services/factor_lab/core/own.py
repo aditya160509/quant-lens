@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 from numba import njit, prange
 
+from app.services.shared.cores import every_core
 from app.services.shared.formula import SignalError
 from app.services.studio_v3.core import formula as F
 
@@ -422,7 +423,7 @@ def make(d: Design, files: Callable[[str], pd.DataFrame] = no_files) -> Made:
 # --- against chance ----------------------------------------------------------
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _shuffled(group, made, swap, top):
     """What the two sides make when each name stands in another's place all the way through, so that the trading stays the same."""
     draws, (p, n) = len(swap), group.shape

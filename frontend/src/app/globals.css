@@ -203,10 +203,3 @@ body::after {
   color: #ffd60a;
 }
 
-.js-plotly-plot .plotly .modebar {
-  display: none !important;
-}
-
-.plotly-chart-container {
-  background: transparent;
-}

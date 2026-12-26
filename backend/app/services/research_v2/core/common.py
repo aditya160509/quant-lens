@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .performance import cached_data_inventory
+from .data_loader import data_inventory
 
 
 def number(value: Any, default: float = np.nan) -> float:
@@ -66,7 +66,7 @@ def response(feature_id: str, summary_cards: list[dict[str, Any]], charts: dict[
         "summary_cards": [_clean_row(c) for c in summary_cards],
         "charts": {k: records(v) for k, v in charts.items()},
         "tables": {k: records(v) for k, v in tables.items()},
-        "meta": _clean_row({"data_inventory": cached_data_inventory(), "research_caveats": meta.pop("research_caveats", []), **meta}),
+        "meta": _clean_row({"data_inventory": data_inventory(), "research_caveats": meta.pop("research_caveats", []), **meta}),
     }
 
 

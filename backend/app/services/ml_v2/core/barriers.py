@@ -116,7 +116,7 @@ def high_low_triple_barrier_rows(ctx: MLContext, ticker: str, horizon: int, pt: 
         pt_i = np.full(len(i), pt)
         sl_i = np.full(len(i), sl)
     upper, lower = entry * (1 + pt_i), entry * (1 - sl_i)
-    up, down = H >= upper[:, None], L <= lower[:, None]
+    up, down = upper[:, None] <= H, lower[:, None] >= L
     touched = up | down
     hit = touched.any(1)
     step = np.where(hit, touched.argmax(1), horizon - 1)  # first barrier bar, else the vertical bar

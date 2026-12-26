@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useActive, useCards } from "@/modules/portfolio/api";
 import type { FeatureRun } from "@/modules/research/ResearchApp";
-import { STUDIO_BASE } from "@/modules/studio/base";
+import { useStrategies } from "@/modules/studio/api";
 import { Plus, X } from "@/kit/icons";
 import { ask, useFactors } from "./api";
 import { Find } from "./FactorPick";
@@ -37,10 +37,9 @@ export function useStart(on: boolean, run: FeatureRun) {
   }, [on, chosen, cards.isLoading, cards.data, active, setForm]);
   return !on || chosen;
 }
-const strategies = () => fetch(`${STUDIO_BASE}/strategies`).then((r) => (r.ok ? r.json() : { strategies: [] })).then((d: { strategies: { id: string; name: string }[] }) => d.strategies);
 /** What the page is about: a saved portfolio, a strategy of Studio, or tickers with weights. Typing tickers takes the others' place. */
 export function SubjectPick({ run }: { run: FeatureRun }) {
-  const cards = useCards().data?.filter((c) => c.holdings) ?? [], made = useQuery({ queryKey: ["studio", "strategies", "names"], staleTime: 60_000, queryFn: strategies }).data ?? [], list = String(run.form.list ?? ""), one = /^s:\S+$/.test(list), [typed, setTyped] = useState<string | null>(null);
+  const cards = useCards().data?.filter((c) => c.holdings) ?? [], made = useStrategies().data ?? [], list = String(run.form.list ?? ""), one = /^s:\S+$/.test(list), [typed, setTyped] = useState<string | null>(null);
   const take = (text: string) => { setTyped(null); if (text.trim() !== list && !(one && !text.trim())) run.setForm((f) => ({ ...f, list: text.trim(), ...(text.trim() ? { portfolio_id: "" } : {}) })); };
   const pick = (v: string) => run.setForm((f) => ({ ...f, ...(v.startsWith("s:") ? { list: v, portfolio_id: "" } : { portfolio_id: v, list: "" }) }));
   return <>{cards.length || made.length ? <select className="input" aria-label="Portfolio or strategy" value={one ? list : list ? "" : String(run.form.portfolio_id ?? "")} onChange={(e) => pick(e.target.value)}><option value="" disabled={!list || one}>Tickers</option>

@@ -30,7 +30,7 @@ GRADING_RULES = {
     "costs": "Net Sharpe as a share of gross Sharpe: A >= 0.8, B >= 0.6, C >= 0.4, D >= 0.2.",
 }
 
-from app.services.shared.stats import cscv_pbo as shared_cscv_pbo
+from app.services.shared.stats import pbo_or_none
 
 
 def grade_from_thresholds(value: float | None, cuts: tuple[float, ...], higher_better: bool = True) -> str:
@@ -338,18 +338,6 @@ def _span(s: pd.Series) -> dict[str, Any]:
     return {"start": s.index.min().strftime("%Y-%m-%d") if len(s) else None, "end": s.index.max().strftime("%Y-%m-%d") if len(s) else None, "n": len(s)}
 
 
-def pbo_cscv(returns: pd.DataFrame, parts: int = 8) -> float | None:
-    """Probability of backtest overfitting (Bailey et al.): share of half-splits where the in-sample best strategy ranks below the median out of sample."""
-
-    returns = returns.dropna()
-    if returns.shape[1] < 2 or len(returns) < parts * 2:
-        return None
-    try:
-        return shared_cscv_pbo(returns, parts)["pbo"]
-    except ValueError:  # constant strategy returns have no defined Sharpe
-        return None
-
-
 def run_validation(payload: dict[str, Any], method: str = "walk_forward", folds: int = 5, embargo_days: int = 30) -> dict[str, Any]:
     from .core.estimators import sort_portfolios
     from .core.panel import build_panel
@@ -391,7 +379,7 @@ def run_validation(payload: dict[str, Any], method: str = "walk_forward", folds:
         strategies = {}
         for a, b in itertools.permutations(q, 2):
             strategies[f"{a}-{b}"] = port[a] - port[b]
-        pbo = pbo_cscv(pd.DataFrame(strategies))
+        pbo = pbo_or_none(pd.DataFrame(strategies).dropna())
         out: dict[str, Any] = {"feature_id": "validation", "status": "ok", "method": method, "folds": out_folds, "pbo": pbo, "meta": {"config": payload, "embargo_days": embargo_days}}
         is_v = [f["is_sharpe"] for f in out_folds if f["is_sharpe"] is not None]
         oos_v = [f["oos_sharpe"] for f in out_folds if f["oos_sharpe"] is not None]

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -22,11 +22,11 @@ class ExprBody(BaseModel):
 class SaveBody(BaseModel):
     name: str
     expr: str
-    project_id: Optional[str] = None
+    project_id: str | None = None
 
 
 class CombineBody(BaseModel):
-    exprs: List[str]
+    exprs: list[str]
     method: str = "equal"
 
 

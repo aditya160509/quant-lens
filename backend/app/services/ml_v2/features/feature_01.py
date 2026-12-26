@@ -7,6 +7,7 @@ are research-mode only, and how loose frontend/API payloads are normalized.
 
 from __future__ import annotations
 
+from app.services.ml_v2.core.performance import normalize_payload
 from typing import Any
 from .inputs import inputs, outputs, validate
 
@@ -81,14 +82,9 @@ IMPLEMENTATION_NOTES = [
 INPUTS = inputs(INPUT_CONTRACT, DEFAULTS)
 OUTPUTS = outputs(OUTPUT_CONTRACT, FEATURE_ID)
 
-def normalize_feature_payload(payload: dict[str, Any] | None) -> dict[str, Any]:
-    from app.services.ml_v2.core.performance import normalize_payload
-    return normalize_payload(payload, defaults=DEFAULTS, aliases=ALIASES)
-
-
 def run(payload=None):
     from app.services.ml_v2.core.cpcv import run_cpcv_engine
-    normalized = validate(normalize_feature_payload(payload), INPUTS)
+    normalized = validate(normalize_payload(payload, defaults=DEFAULTS, aliases=ALIASES), INPUTS)
     result = run_cpcv_engine(normalized)
     return merge_feature_contract(
         result,

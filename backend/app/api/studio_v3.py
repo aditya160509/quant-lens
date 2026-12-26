@@ -12,6 +12,7 @@ import re
 import time
 import zipfile
 from functools import lru_cache
+from pathlib import Path
 from threading import Thread
 from typing import Annotated, Any, Literal
 
@@ -20,8 +21,9 @@ import pandas as pd
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from app.services.screener_v2.core.data_loader import BACKEND_DATA, normalize_symbol
+from app.api.page_jobs import keep, with_result
 from app.services.shared.formula import SignalError
+from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 from app.services.studio.jobs import JobStore
 from app.services.studio_v3.core import (
     analyse,
@@ -100,17 +102,6 @@ def _spec(raw: dict[str, Any]) -> Strategy:
 @router.get("/features")
 def manifest() -> dict[str, Any]:
     return {"features": feature_manifest(), "cost_profiles": COST_PROFILES, "formula": formula.catalogue()}
-
-
-@router.get("/limits")
-def get_limits() -> dict[str, Any]:
-    a = limits.audit()
-    return {"freshness": limits.freshness(), "data": {k: v for k, v in a.items() if k != "by_year"}}
-
-
-@router.get("/data-audit")
-def data_audit() -> dict[str, Any]:
-    return {"freshness": limits.freshness(), **limits.audit()}
 
 
 _RULE = {"1w": "W-FRI", "1mo": "ME"}
@@ -422,36 +413,10 @@ def outline_python(request: BuildOutlineRequest) -> list[dict]:
     return pycode.outline(request.code)
 
 
-class BuildChecksRequest(BaseModel):
-    spec: dict[str, Any]
-    settings: Settings | None = None
-
-
 class BuildDataUse(BaseModel):
     role: str
     fields: list[str]
     windows: list[int]
-
-
-class BuildChecksResult(BaseModel):
-    warmup_bars: int
-    warmup_share: float | None = None
-    warnings: list[str] = Field(default_factory=list)
-    first_eligible_date: str | None
-    data_used: list[BuildDataUse]
-    period: list[str]
-    universe: dict[str, Any]
-    survivorship: dict[str, Any]
-    parameters: dict[str, float]
-
-
-@router.post("/build/checks", response_model=BuildChecksResult)
-def build_checks(request: BuildChecksRequest) -> dict[str, Any]:
-    """Warm-up bars, the data each rule reads and survivorship exposure for the Build checks card (B-119)."""
-    try:
-        return backtest.checks(_spec(request.spec), request.settings or Settings(symbols=[], benchmark="SPY"))
-    except backtest.Refusal as exc:
-        raise HTTPException(422, str(exc)) from exc
 
 
 class QuantConnectImportRequest(BaseModel):
@@ -504,10 +469,6 @@ class PreviewRequest(BaseModel):
     coverage: bool = False  # record which strategy lines ran (the coverage gutter); slows the preview
 
 
-class ConditionRequest(PreviewRequest):
-    expression: str = Field(min_length=1, max_length=8192)
-
-
 class ConditionResult(BaseModel):
     symbol: str
     observations: int
@@ -542,11 +503,6 @@ def _condition_stats(expression: str, params: dict[str, float], symbol: str, yea
         last_true_date=fired_dates[-1] if fired_dates else None, fired_dates=fired_dates,
         constant=(count == observations) if observations and count in (0, observations) else None,
     )
-
-
-@router.post("/build/condition", response_model=ConditionResult)
-def inspect_condition(request: ConditionRequest) -> ConditionResult:
-    return _condition_stats(request.expression, _spec(request.spec).values(), request.symbol, request.years)
 
 
 class TraceRequest(BaseModel):
@@ -1174,12 +1130,6 @@ def branch_version(sid: str, version: int, x_studio_actor: str | None = Header(N
     return _known(store.branch, sid, version, _actor(x_studio_actor))
 
 
-@router.get("/strategies/{sid}/blame")
-def blame_file(sid: str, file: str = "main.py") -> list[dict[str, Any]]:
-    """Each line of the latest file with the version that last changed it."""
-    return _known(store.blame, sid, file)
-
-
 class VersionLabel(BaseModel):
     name: str | None = Field(default=None, max_length=80)
     tags: list[str] | None = Field(default=None, max_length=10)
@@ -1337,27 +1287,6 @@ def release_lease(sid: str, session: str) -> dict[str, bool]:
     return {"released": True}
 
 
-class FindReplaceRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=500)
-    replacement: str | None = Field(default=None, max_length=2000)  # omit to preview matches only
-    regex: bool = False
-    match_case: bool = False
-    whole_word: bool = False
-    base_version: int | None = Field(default=None, ge=1)
-
-
-@router.post("/strategies/{sid}/find-replace")
-def find_replace(sid: str, request: FindReplaceRequest, x_studio_actor: str | None = Header(None), x_studio_session: str | None = Header(None)) -> dict[str, Any]:
-    """Project-wide matches with line and column; with a replacement it saves one new version."""
-    if request.replacement is not None:
-        _guarded(workspace.check_writer, sid, x_studio_session)
-    try:
-        return _guarded(workspace.find_replace, sid, request.query, request.replacement, regex=request.regex, match_case=request.match_case,
-                        whole_word=request.whole_word, base_version=request.base_version, actor=_actor(x_studio_actor))
-    except store.VersionLocked as exc:
-        raise HTTPException(423, str(exc)) from exc
-
-
 @router.get("/strategies/{sid}/export.zip")
 def export_project_zip(sid: str, version: int | None = None) -> Response:
     return Response(_guarded(workspace.export_zip, sid, version), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{sid}.zip"'})
@@ -1412,17 +1341,12 @@ def runs(limit: int = 20) -> dict[str, Any]:
     return {"runs": store.recent_runs(limit)}
 
 
-@router.get("/actor-log")
-def actor_log(strategy_id: str | None = None) -> dict[str, Any]:
-    return {"log": store.actor_log(strategy_id)}
-
-
 def _failed_runs() -> dict[str, float]:
     """Strategy id to the time of its latest failed Studio job."""
     out: dict[str, float] = {}
-    for j in list(JOBS._jobs.values()):  # JobStore has no listing; shortcut: reads its in-memory map
+    for j in JOBS.having("failed"):
         sid = ((j.get("params") or {}).get("payload") or {}).get("strategy_id")
-        if sid and j.get("status") == "failed" and str(j.get("type", "")).startswith("studio_v3_"):
+        if sid and str(j.get("type", "")).startswith("studio_v3_"):
             out[sid] = max(out.get(sid, 0), dt.datetime.fromisoformat(j["created_at"]).timestamp())
     return out
 
@@ -1626,12 +1550,7 @@ def _execute(job_id: str, feature_id: str, payload: dict[str, Any], actor: str) 
     result = run_feature(feature_id, payload, progress)
     result = _finish(job_id, feature_id, payload, result, actor)
     result["meta"]["run"] = {"id": job_id, "feature_id": feature_id, "payload": payload}
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    path = RESULTS_DIR / f"{job_id}.json"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(result, allow_nan=False))
-    tmp.replace(path)
-    return {"result_file": path.name}
+    return keep(RESULTS_DIR / f"{job_id}.json", result)
 
 
 @router.post("/feature/{feature_id}/jobs")
@@ -1764,7 +1683,7 @@ def sweep_many_status(ids: str) -> list[dict[str, Any]]:
 def queue() -> list[dict[str, Any]]:
     """Runs under way, then those waiting in the order they will be done."""
     line = {j: i for i, j in enumerate(JOBS.waiting())}
-    rows = [j for j in list(JOBS._jobs.values()) if j.get("status") == "running" or j["job_id"] in line and j.get("status") == "queued"]
+    rows = [j for j in JOBS.having("running", "queued") if j["status"] == "running" or j["job_id"] in line]
     out = []
     for j in sorted(rows, key=lambda j: line.get(j["job_id"], -1)):
         params, now = j.get("params") or {}, j.get("progress") or {}
@@ -1886,17 +1805,27 @@ def build_run_status(job_id: str) -> dict[str, Any]:
     return out
 
 
-@router.get("/jobs/{job_id}")
-def job_status(job_id: str, summary: bool = False) -> dict[str, Any]:
-    """The job and its result. `summary` gives only the statistics and a thinned curve, for tables of many runs."""
+def _job(job_id: str) -> tuple[dict[str, Any], Path | None]:
+    """The job, and the file of its result when it is done."""
     job = JOBS.get(job_id)
     if not job:
         raise HTTPException(404, "Unknown job")
-    out = {k: job[k] for k in ("job_id", "status", "progress", "error")}
-    if job["status"] == "completed" and job.get("result"):
-        path = RESULTS_DIR / job["result"]["result_file"]
-        if not path.is_file():
-            raise HTTPException(503, "Completed job result is missing from storage")
+    path = RESULTS_DIR / job["result"]["result_file"] if job["status"] == "completed" and job.get("result") else None
+    if path and not path.is_file():
+        raise HTTPException(503, "Completed job result is missing from storage")
+    return {k: job[k] for k in ("job_id", "status", "progress", "error")}, path
+
+
+@router.get("/jobs/{job_id}")
+def job_reply(job_id: str, summary: bool = False) -> Any:
+    """The job and its result. `summary` gives only the statistics and a thinned curve, for tables of many runs."""
+    out, path = _job(job_id)
+    return with_result(out, path) if path and not summary else job_status(job_id, summary)
+
+
+def job_status(job_id: str, summary: bool = False) -> dict[str, Any]:
+    out, path = _job(job_id)
+    if path:
         if summary:
             stored = analyse.load(path)
             curve, m = stored["charts"].get("equity_curve", []), stored["meta"]
@@ -2189,11 +2118,6 @@ def library_list(type: str | None = None, include_archived: bool = False) -> dic
 @router.post("/library")
 def library_create(req: LibraryItem) -> dict[str, Any]:
     return _lib(lib.create, req.type, req.name, req.body)
-
-
-@router.get("/library/data/audit")
-def library_data_audit() -> dict[str, Any]:
-    return {"freshness": limits.freshness(), **limits.audit()}
 
 
 @router.get("/library/data/catalog")

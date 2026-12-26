@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import toast from "react-hot-toast";
 import { copyText, studio } from "../api";
-import { toCsv } from "@/charts/export";
+import { downloadText, toCsv } from "@/charts/export";
 
 /** One command and its result, shown as a block with a status, a duration and its output. */
 type Block = { id: number; cmd: string; status: "run" | "ok" | "err"; ms: number; out: string; value?: unknown; plots?: unknown[]; at: string };
@@ -180,9 +180,8 @@ export function Terminal({ host }: { host: TerminalHost }) {
       const rows = (host.context?.trades ?? []) as Record<string, unknown>[];
       if (!rows.length) return { status: "err", out: "No trades in the preview to export" };
       const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
-      const a = document.createElement("a"), name = rest[0] ?? "trades.csv";
-      a.href = URL.createObjectURL(new Blob([toCsv([cols, ...rows.map((r) => cols.map((c) => r[c]))])], { type: "text/csv" }));
-      a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href));
+      const name = rest[0] ?? "trades.csv";
+      downloadText(toCsv([cols, ...rows.map((r) => cols.map((c) => r[c]))]), name, "text/csv");
       return { status: "ok", out: `Downloaded ${name}: ${rows.length} trades, ${cols.length} columns` };
     }
     if (sub === "test") {
@@ -269,7 +268,7 @@ export function Terminal({ host }: { host: TerminalHost }) {
     return part;
   });
   const md = (b: Block) => `\`\`\`\n› ${b.cmd}\n${b.out}\n\`\`\``;
-  const saveMd = (b: Block) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md(b)], { type: "text/markdown" })); a.download = `atlas-${b.id}.md`; a.click(); URL.revokeObjectURL(a.href); };
+  const saveMd = (b: Block) => downloadText(md(b), `atlas-${b.id}.md`, "text/markdown");
   // Ctrl+Up/Down: move between command blocks.
   const hop = (from: HTMLElement | null, dir: 1 | -1) => {
     const all = [...(box.current?.querySelectorAll<HTMLElement>(".dv-term-block") ?? [])];

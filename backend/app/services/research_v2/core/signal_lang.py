@@ -156,7 +156,7 @@ def load_field(name: str, ctx: dict[str, Any], cache: dict[str, Any]):
 
 @lru_cache(maxsize=1)
 def field_coverage() -> dict[str, float]:
-    out = {k: 1.0 for k in [*PRICE_FIELDS, "rvol", "maxret", "amihud_d", "ivol", "beta"]}
+    out = dict.fromkeys([*PRICE_FIELDS, "rvol", "maxret", "amihud_d", "ivol", "beta"], 1.0)
     cols = [c for c, _ in FUNDAMENTAL_FIELDS.values()]
     df = dl._fundamentals_cols(["ticker", "sector", "industry", *cols])
     n = max(df["ticker"].nunique(), 1) if not df.empty else 1

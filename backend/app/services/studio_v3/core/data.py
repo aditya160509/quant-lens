@@ -117,7 +117,7 @@ def panel(symbols, start: str | None = None, end: str | None = None) -> Panel:
         return rest if rest is not None else Panel(pd.DatetimeIndex([]), (), *(np.empty((0, 0)) for _ in FIELDS))
     dates = line.index if rest is None or not len(rest.dates) else rest.dates.union(line.index)
     close = line.reindex(dates)
-    wide = {f: close for f in ("open", "high", "low", "close")} | {"volume": close * np.nan}  # only a close is known, so a trade at the open is one at that day's close
+    wide = dict.fromkeys(("open", "high", "low", "close"), close) | {"volume": close * np.nan}  # only a close is known, so a trade at the open is one at that day's close
     if rest is not None and len(rest.symbols):
         wide = {f: pd.concat([pd.DataFrame(getattr(rest, f), index=rest.dates, columns=list(rest.symbols)).reindex(dates), wide[f]], axis=1) for f in FIELDS}
     order = sorted(wide["close"].columns)

@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import { Check, FolderKanban, Play, Plus, X } from "@/kit/icons";
 import { kept, type Kept } from "@/modules/charts/api";
 import { type MenuAt, MenuItem, PopMenu, Segmented } from "@/workspace/ui";
-import { studio, type StrategyCard } from "../api";
+import { studio, useStrategies, type StrategyCard } from "../api";
 import { STUDIO_BASE } from "../base";
 import { Board, Research, type Entry, type Idea } from "./Board";
 import { Changes, GitBar, History, useGit, useStep } from "./Git";
@@ -31,7 +31,7 @@ const STARTS: Record<Flow["trigger"]["kind"], string> = { hand: "By hand", save:
 
 export default function ProjectsPage() {
   const qc = useQueryClient(), router = useRouter(), [on, setOn] = useState(() => { try { return new URLSearchParams(location.search).get("project") ?? localStorage.getItem("studio:project") ?? ""; } catch { return ""; } }), [menu, setMenu] = useState<{ at: MenuAt; what: Kind | "more" } | null>(null), [edit, setEdit] = useState<{ id?: string; name: string; doc: Flow } | null>(null);
-  const projects = useQuery({ queryKey: ["studio", "projects"], queryFn: () => kept.list<Project>("project") }), strategies = useQuery({ queryKey: ["studio", "strategies"], queryFn: () => studio<{ strategies: StrategyCard[] }>("GET", "/strategies").then((r) => r.strategies.filter((s) => !s.trashed)) }), scripts = useQuery({ queryKey: ["charts", "scripts"], queryFn: () => kept.list<{ source: string; lang?: string; type: string }>("script") }), layouts = useQuery({ queryKey: ["charts", "layouts"], queryFn: () => kept.list("layout", false) });
+  const projects = useQuery({ queryKey: ["studio", "projects"], queryFn: () => kept.list<Project>("project") }), strategies = useStrategies(), scripts = useQuery({ queryKey: ["charts", "scripts"], queryFn: () => kept.list<{ source: string; lang?: string; type: string }>("script") }), layouts = useQuery({ queryKey: ["charts", "layouts"], queryFn: () => kept.list("layout", false) });
   const flows = useQuery({ queryKey: ["studio", "workflows"], queryFn: () => studio<{ workflows: (Kept<Flow> & { now: Run | null })[] }>("GET", "/workflows").then((r) => r.workflows), refetchInterval: (q) => (q.state.data?.some((w) => w.now) ? 1000 : 20_000) });
   const all = projects.data ?? [], p = all.find((x) => x.id === on) ?? all[0], again = (k: string) => void qc.invalidateQueries({ queryKey: k === "projects" || k === "workflows" ? ["studio", k] : ["charts", k] }), fail = (e: Error) => void toast.error(e.message); const pick = (id: string) => { setOn(id); try { localStorage.setItem("studio:project", id); } catch { /* blocked */ } };
   const put = (doc: Partial<Project>, name = p!.name) => { const next = { ...p!.doc, ...doc }; qc.setQueryData(["studio", "projects"], (was: Kept<Project>[] = []) => was.map((x) => (x.id === p!.id ? { ...x, name, doc: next } : x))); void kept.save("project", p!.id, name, next).catch(fail); };

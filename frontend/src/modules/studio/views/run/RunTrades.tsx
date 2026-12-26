@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { MONTHS } from "@/charts/CalendarHeatmap";
 import { Bug, Download } from "@/kit/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -24,7 +25,6 @@ import "./run.css";
 const COLUMNS = ["symbol", "side", "entry_date", "exit_date", "entry", "exit", "shares", "pnl", "return", "bars", "mae", "mfe", "exit_reason", "rule", "tag", "note", "costs", "signal_date"];
 const jobOf = (r: FeatureResult) => (r.meta as { run?: { id?: string } }).run?.id;
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const HELD: [number, string][] = [[1, "1 day"], [5, "2 to 5"], [20, "6 to 20"], [60, "21 to 60"], [250, "61 to 250"], [Infinity, "Over 250"]];
 const GROUPS: Record<string, { label: string; of: (t: Row) => string; order?: string[] }> = {
   symbol: { label: "Symbol", of: (t) => String(t.symbol) }, tag: { label: "Tag", of: (t) => String(t.tag || "No tag") }, rule: { label: "Rule", of: (t) => String(t.rule || "Another rule") }, exit_reason: { label: "Exit", of: (t) => String(t.exit_reason) }, side: { label: "Side", of: (t) => String(t.side) },

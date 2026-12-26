@@ -222,7 +222,7 @@ class FormulaEngine:
             if AS_OF.get() is not None:
                 factors = factors.loc[factors.index <= AS_OF.get()]
             series = factors[key].tail(lookback)
-            return pd.DataFrame({ticker: series for ticker in tickers})
+            return pd.DataFrame(dict.fromkeys(tickers, series))
         horizon = RETURN_HORIZON_FIELDS.get(key)
         if horizon:
             prices = close_matrix(tickers, lookback_days=lookback + horizon + 5)

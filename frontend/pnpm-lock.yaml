@@ -244,6 +244,9 @@ importers:
       plotly.js-dist-min:
         specifier: ^3.3.0
         version: 3.3.0
+      plotly.js-gl3d-dist-min:
+        specifier: 3.3.0
+        version: 3.3.0
       react:
         specifier: ~19.3.1
         version: 19.3.1
@@ -3009,6 +3012,9 @@ packages:
   plotly.js-dist-min@3.3.0:
     resolution: {integrity: sha512-XENvNJRiMmoMsktlO2DA635vmLU8Be0eIy2Y58is9qudNQqpvGBu4y50cBj7rl1hS3htP+1XnCUrFmyvwbtP0w==}
 
+  plotly.js-gl3d-dist-min@3.3.0:
+    resolution: {integrity: sha512-UvmIJuhBZvGZh/ftWiMi/He7umBY82KFjiC5blPvt6gbw+8UvzqJnA1A9dKtYi/Ug7Hzh1I7xr9tWjqakpqQUw==}
+
   pngjs@7.0.0:
     resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
     engines: {node: '>=14.19.0'}
@@ -5727,6 +5733,8 @@ snapshots:
       pngjs: 7.0.0
 
   plotly.js-dist-min@3.3.0: {}
+
+  plotly.js-gl3d-dist-min@3.3.0: {}
 
   pngjs@7.0.0: {}
 

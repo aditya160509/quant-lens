@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { diverging } from "@/charts/core";
-import { PlotlyChart } from "@/components/ui/plotly-chart";
+import { Surface } from "@/charts/Surface";
 import { Pause, Play, SlidersHorizontal } from "@/kit/icons";
 import { isNum } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
@@ -76,9 +76,9 @@ export function ParamMap({ rows, result }: ViewProps) {
       {view === "pairs" ? <Pairs result={result} goal={goal} over={over === "held" ? "best" : over} open={(a, b) => set({ axes: [a, b], view: "map" })} />
         : view === "years" ? <Wall centred label="Sharpe" show={TWO} maps={years.map((name, k) => ({ key: name, title: name, x, y, v: grid.top.map((r) => r.map((c) => (c ? byYear.get(c.trial as number)?.[k] ?? null : null))), open: () => { setYear(k); set({ view: "map", paint: "year" }); } }))} />
         : <>
-          {view === "3d" ? <PlotlyChart className="op-3d" style={{ width: "100%", height: 420 }} config={{ displaylogo: false, responsive: true, scrollZoom: false }}
-            data={[{ type: "surface", x: grid.xs.values, y: grid.ys.values, z: v, colorscale: "Viridis", reversescale: painter.sign < 0, showscale: false, hovertemplate: `${x} %{x}<br>${y} %{y}<br>%{z:.2f}<extra></extra>` }]}
-            layout={{ margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: "rgba(0,0,0,0)", font: { color: "#9aa0a6", size: 11 }, scene: { camera: { eye: { x: -1.5, y: -1.6, z: 0.95 } }, xaxis: { title: { text: x } }, yaxis: { title: { text: y } }, zaxis: { title: { text: labelOf(goal, result) } } } }} />
+          {view === "3d" ? <Surface className="op-3d"
+            data={{ x: grid.xs.values, y: grid.ys.values, z: v, colorscale: "Viridis", reversescale: painter.sign < 0, hovertemplate: `${x} %{x}<br>${y} %{y}<br>%{z:.2f}<extra></extra>` }}
+            layout={{ scene: { camera: { eye: { x: -1.5, y: -1.6, z: 0.95 } }, xaxis: { title: { text: x } }, yaxis: { title: { text: y } }, zaxis: { title: { text: labelOf(goal, result) } } } }} />
             : <Squares result={result} grid={grid} v={v} peak={peak} lo={lo} hi={hi} painter={painter} plain={!!prefs.plain} label={`${labelOf(goal, result)} by ${names.length > 1 ? `${x} and ${y}` : x}`} across={axis(0)} up={axis(1)} />}
           <div className="sw-foot">
             {view === "map" ? <Scale lo={lo} hi={hi} show={painter.show} centred={painter.centred} sign={painter.sign} /> : null}

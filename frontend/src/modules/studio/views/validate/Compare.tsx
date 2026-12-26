@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { TimeSeries } from "@/charts/TimeSeries";
@@ -10,7 +9,7 @@ import { Th, useSort } from "@/kit/useSort";
 import { isNum, label, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Skipped } from "../BacktestViews";
-import { studio } from "../../api";
+import { studio, useStrategies } from "../../api";
 import { Pop } from "../../chart/Pop";
 import { usePolicy, usePublish } from "./card";
 import { Dial, Setups, useAsk, useKept, useKeptLists, useWork } from "./ask";
@@ -23,8 +22,8 @@ import "./validate.css";
 type Saved = { id: string; name: string };
 /** The other saved strategies. */
 function useOthers(result: ViewProps["result"]): Saved[] {
-  const id = vmeta(result).strategy?.id, q = useQuery({ queryKey: ["studio", "strategies"], queryFn: () => studio<Saved[] | { strategies: Saved[] }>("GET", "/strategies") });
-  return (Array.isArray(q.data) ? q.data : q.data?.strategies ?? []).filter((s) => s.id !== id);
+  const id = vmeta(result).strategy?.id;
+  return (useStrategies().data ?? []).filter((s) => s.id !== id);
 }
 
 /** A menu of strategies to tick. */

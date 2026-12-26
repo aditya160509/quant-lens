@@ -8,7 +8,9 @@ from threading import Lock
 
 import numpy as np
 import pandas as pd
-from numba import njit, prange
+from numba import prange
+
+from app.services.shared.cores import every_core
 
 from . import files, forecast, models
 from .panel import Panel, panel
@@ -184,7 +186,7 @@ def scored(f: dict[str, np.ndarray], y: np.ndarray, last: int = LAST, how: str =
 # --- all names of a market at once --------------------------------------------
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def past_mean(v, n):
     """The average over each name's last n trading days."""
     t, m = v.shape
@@ -203,7 +205,7 @@ def past_mean(v, n):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def reaches(f, y, h, shares, start, step):
     """The followed quantiles of every name's misses, as `models.reach` does for one."""
     t, n = f.shape

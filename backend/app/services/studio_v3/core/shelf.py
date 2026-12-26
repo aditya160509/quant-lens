@@ -11,7 +11,7 @@ import time
 
 import numpy as np
 
-from app.services.screener_v2.core.data_loader import BACKEND_DATA
+from app.services.shared.prices import BACKEND_DATA
 
 PATH = BACKEND_DATA / "studio_v3" / "settings.sqlite"
 MOST = 400_000_000  # bytes

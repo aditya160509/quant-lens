@@ -47,7 +47,6 @@ function toSpec(f: RawFeature): FeatureSpec {
   return { id: f.id, name: f.name, description: "", inputs: f.inputs.filter((i) => !HIDDEN.has(i.key)), outputs };
 }
 
-const sign = (v: number, d = 0) => `${v > 0 ? "+" : ""}${pct(v, d)}`;
 
 /** Live hero: entries and exits on the last bar. */
 function liveHero(r: FeatureResult): HeroSpec | null {

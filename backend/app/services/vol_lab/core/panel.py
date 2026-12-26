@@ -12,9 +12,10 @@ from threading import RLock
 
 import numpy as np
 import pandas as pd
-from numba import njit, prange
+from numba import prange
 
 from app.services.factor_lab.core import market
+from app.services.shared.cores import every_core
 
 from . import files
 
@@ -23,7 +24,7 @@ OF = {"fund": "fund", "index": "world", "goods": "world", "money": "world", "ind
 GAP2 = 2 * np.log(2) - 1
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _tidy(o, h, l, c):
     """Mends what a feed gets wrong: an open that is not there, a high under the close. A day more than 8 times away from the last one is left out, and so are days on which nothing traded. Returns how many days each name lost."""
     t, n = c.shape
@@ -56,7 +57,7 @@ def _tidy(o, h, l, c):
     return lost
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _day_variance(o, h, l, c, kind):
     """What each day says about variance on its own. 0 closes, 1 Parkinson, 2 Garman and Klass, 3 Rogers and Satchell; the last three with the gap from the last close added."""
     t, n = c.shape
@@ -83,7 +84,7 @@ def _day_variance(o, h, l, c, kind):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _returns(c):
     t, n = c.shape
     out = np.full((n, t), np.nan, np.float32).T

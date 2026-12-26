@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import re
-from concurrent.futures import TimeoutError as Waited
 from datetime import date
 from typing import Any
 
@@ -15,9 +14,10 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
+from app.api.page_jobs import page_jobs
 from app.services.portfolio_v2 import pages, record, service, takeaway
 from app.services.portfolio_v2.core import figures, importer, panel, store
-from app.services.portfolio_v2.core.data_loader import BACKEND_DATA
+from app.services.shared.prices import BACKEND_DATA
 from app.services.portfolio_v2.pages import measures as own_measures
 from app.services.portfolio_v2.pages import overview as overview_page
 from app.services.portfolio_v2.pages.overview import remember
@@ -27,7 +27,6 @@ from app.services.studio_v3.core.backtest import Refusal
 router = APIRouter(prefix="/labs/portfolio/v2", tags=["portfolio-v2"])
 JOBS = JobStore(path=BACKEND_DATA / "portfolio_v2/jobs.json")
 RESULTS = BACKEND_DATA / "portfolio_v2/results"
-QUICK = 2.5  # seconds a page is waited for, so that its first look is the answer
 
 
 async def _do(fn, *args, **k) -> Any:
@@ -58,87 +57,7 @@ def symbols(q: str = Query("", max_length=80), limit: int = Query(25, ge=1, le=1
     return {"status": "ok", "symbols": service.search(q, limit)}
 
 
-def _execute(job_id: str, page: str, payload: dict[str, Any]) -> dict[str, str]:
-    def progress(name: str, percent: float) -> None:
-        if (JOBS.get(job_id) or {}).get("status") == "cancelled":
-            raise ValueError("Cancelled")
-        JOBS.update(job_id, progress={"percent": percent, "message": name})
-
-    result = pages.run(page, payload, progress)
-    result["meta"]["run"]["id"] = job_id
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"{job_id}.json"
-    draft = path.with_suffix(".tmp")
-    draft.write_text(json.dumps(result, allow_nan=False))
-    draft.replace(path)
-    return {"result_file": path.name}
-
-
-@router.post("/feature/{feature_id}/jobs")
-async def create_job(feature_id: str, request: dict[str, Any]) -> dict[str, Any]:
-    payload = request.get("payload", request)
-    if not isinstance(payload, dict) or len(json.dumps(payload)) > 100_000:
-        raise HTTPException(422, "The settings are not an object, or are too long")
-
-    def start() -> dict[str, Any]:
-        page = pages.page_of(feature_id)
-        panel.saved(str(payload.get("portfolio_id") or ""))
-        job = JOBS.create(job_type=feature_id, params={"feature_id": feature_id, "payload": payload})
-        done = JOBS.submit(job["job_id"], _execute, job["job_id"], page, payload)
-        try:
-            done.result(QUICK)
-        except Waited:
-            pass
-        return JOBS.get(job["job_id"]) or job
-
-    job = await _do(start)
-    return {"job_id": job["job_id"], "status": job["status"], "feature_id": feature_id}
-
-
-@router.get("/jobs/{job_id}")
-def job_status(job_id: str) -> dict[str, Any]:
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", job_id) or not (job := JOBS.get(job_id)):
-        raise HTTPException(404, "Unknown job")
-    out = {key: job[key] for key in ("job_id", "status", "progress", "error", "created_at", "updated_at")}
-    if job["status"] == "completed":
-        path = RESULTS / job["result"]["result_file"]
-        if not path.is_file():
-            raise HTTPException(404, "This run is no longer kept")
-        out["result"] = json.loads(path.read_text())
-    return out
-
-
-@router.post("/jobs/{job_id}/cancel")
-def cancel(job_id: str) -> dict[str, Any]:
-    if not (job := JOBS.cancel(job_id)):
-        raise HTTPException(404, "Unknown job")
-    return {"job_id": job_id, "status": job["status"]}
-
-
-class Ask(BaseModel):
-    page: str = Field(max_length=40)
-    payload: dict[str, Any] = {}
-    options: dict[str, Any] = {}
-
-
-@router.post("/ask/{card}")
-async def ask(card: str, request: Ask) -> dict[str, Any]:
-    """One card of a page, with the page's settings in `payload` and its own in `options`."""
-    if card not in pages.CARDS or pages.CARDS[card].page != request.page:
-        raise HTTPException(404, f"There is no card called {card} on {request.page}")
-    return await _do(lambda: pages.answer(pages.Ctx(request.page, request.payload), card, request.options))
-
-
-class Look(Ask):
-    cards: list[str] = Field(min_length=1, max_length=40)
-
-
-@router.post("/look")
-async def look_at(request: Look) -> dict[str, Any]:
-    """Some cards of one page, answered together as a run of that page would, for a page the reader put together."""
-    if request.page not in pages.PAGES or any(k not in pages.CARDS or pages.CARDS[k].page != request.page for k in request.cards):
-        raise HTTPException(404, "There is no such card")
-    return await _do(pages.run, request.page, request.payload, None, request.cards)
+page_jobs(router, pages, JOBS, RESULTS, _do, lambda page, payload: panel.saved(str(payload.get("portfolio_id") or "")))
 
 
 class Shared(BaseModel):
@@ -327,12 +246,6 @@ async def done(pid: str, body: Done) -> dict[str, Any]:
 
 class PaperStart(BaseModel):
     since: date | None = None
-
-
-@router.get("/portfolios/{pid}/steps")
-async def steps(pid: str) -> dict[str, int]:
-    """How many changes can be undone and brought back."""
-    return await _do(store.steps, pid)
 
 
 @router.post("/portfolios/{pid}/undo")

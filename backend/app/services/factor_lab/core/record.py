@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from app.services.shared.stats import luckiest_sharpe
 from app.services.shared import metrics as M
 
 
@@ -100,6 +101,4 @@ def deflated(r: np.ndarray, tries: int, spread: float = 0.5, per_year: float = 2
         return None
     if tries < 2:
         return M.psr(r, ann=per_year)
-    e = 0.5772156649
-    bar = spread * ((1 - e) * stats.norm.ppf(1 - 1 / tries) + e * stats.norm.ppf(1 - 1 / (tries * math.e)))
-    return M.psr(r, benchmark_sharpe=bar, ann=per_year)
+    return M.psr(r, benchmark_sharpe=luckiest_sharpe(tries, spread), ann=per_year)

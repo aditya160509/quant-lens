@@ -75,10 +75,10 @@ class Panel:
     def holding_months(self) -> int:
         return int(self.config["holding_months"])
 
-    def with_signal(self, signal: pd.DataFrame, **config: Any) -> "Panel":
+    def with_signal(self, signal: pd.DataFrame, **config: Any) -> Panel:
         return replace(self, signal=signal.reindex_like(self.signal), config={**self.config, **config})
 
-    def subset_dates(self, mask: pd.Series | np.ndarray) -> "Panel":
+    def subset_dates(self, mask: pd.Series | np.ndarray) -> Panel:
         keep = self.dates[np.asarray(mask, dtype=bool)]
         return replace(
             self,

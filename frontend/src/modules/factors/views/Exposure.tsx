@@ -5,11 +5,10 @@ import { Forest } from "@/charts/Forest";
 import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { useOptions } from "@/modules/portfolio/card";
-import { Card, f2, found, Leads, Pairs, pct, Pick, Say, signed, tone } from "@/modules/portfolio/views/parts";
+import { Card, f2, found, Leads, Pairs, pct, Pick, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 
 const p0 = (v: unknown) => pct(v, 0), s1 = (v: unknown) => signed(v, 1);
-const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 
 type Returns = { explained: number; left: number; low: number; high: number; luck: number; total: number; own_risk: number; dropped: string[]; needed: number | null; years: number; old_prices: boolean };
 export function ExposureView({ rows, result }: ViewProps) {

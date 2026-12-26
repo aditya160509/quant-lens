@@ -307,6 +307,7 @@ backend/app/studio_v2/storage/strategies/
 # Keep frontend source despite the generic lib/ rule
 !frontend/src/lib/
 !frontend/src/pine/lib/
+!frontend/src/modules/studio/data/
 
 frontend/e2e/output/
 !frontend/src/modules/studio/build/

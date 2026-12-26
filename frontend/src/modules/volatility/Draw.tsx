@@ -8,10 +8,10 @@ import { Distribution } from "@/charts/Distribution";
 import { Forest } from "@/charts/Forest";
 import { Heatmap } from "@/charts/Heatmap";
 import { StackedArea } from "@/charts/StackedArea";
+import { Surface } from "@/charts/Surface";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { Treemap } from "@/charts/Treemap";
 import { XYPlot } from "@/charts/XYPlot";
-import { PlotlyChart } from "@/components/ui/plotly-chart";
 import { DatePick } from "@/kit/DatePick";
 import { SETTINGS, useOptions } from "@/modules/portfolio/card";
 import { Card, day, found, Grid, Leads, Pairs, Pick, Ranges, Say, tone, type Row } from "@/modules/portfolio/views/parts";
@@ -85,7 +85,7 @@ function Picture({ d, rows, fields, open }: { d: Drawn; rows: Row[]; fields?: Fi
     points={rows.filter((r) => isNum(r[d.x!]) && isNum(r[d.y!])).map((r) => ({ x: Number(r[d.x!]), y: Number(r[d.y!]), label: t(d.label)(r), group: d.group ? t(d.group)(r) : undefined, size: d.size ? num(r[d.size]) ?? undefined : undefined }))} />;
   if (d.kind === "heat" || d.kind === "surface") {
     const down = [...new Set(rows.map(t(d.row)))], over = [...new Set(rows.map(t(d.col)))], at = new Map(rows.map((r) => [`${t(d.row)(r)}|${t(d.col)(r)}`, r])), z = down.map((a) => over.map((b) => num(at.get(`${a}|${b}`)?.[d.value!])));
-    if (d.kind === "surface" && solid) return <><Turn on={solid} set={setSolid} /><div className="vo-solid"><PlotlyChart style={{ height: 420 }} className="" config={{ displayModeBar: false, responsive: true }} data={[{ type: "surface", x: over, y: down, z, colorscale: "Viridis", showscale: false, connectgaps: true, hovertemplate: "%{x}<br>%{y}<br>%{z:.1%}<extra></extra>" }]} layout={{ margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: "rgba(0,0,0,0)", font: { color: "#9aa0a6", size: 11 }, scene: { camera: { eye: { x: -1.5, y: -1.6, z: 0.9 } }, xaxis: { title: { text: d.x_said ?? "" } }, yaxis: { title: { text: d.y_said ?? "" } }, zaxis: { title: { text: "" }, tickformat: ".0%" } } }} /></div></>;
+    if (d.kind === "surface" && solid) return <><Turn on={solid} set={setSolid} /><div className="vo-solid"><Surface data={{ x: over, y: down, z, colorscale: "Viridis", connectgaps: true, hovertemplate: "%{x}<br>%{y}<br>%{z:.1%}<extra></extra>" }} layout={{ scene: { camera: { eye: { x: -1.5, y: -1.6, z: 0.9 } }, xaxis: { title: { text: d.x_said ?? "" } }, yaxis: { title: { text: d.y_said ?? "" } }, zaxis: { title: { text: "" }, tickformat: ".0%" } } }} /></div></>;
     return <>{d.kind === "surface" ? <Turn on={solid} set={setSolid} /> : null}<Heatmap rows={down} cols={over} values={z} format={f} centered={d.centered ?? false} outline={d.outline ? (i, j) => Boolean(at.get(`${down[i]}|${over[j]}`)?.[d.outline!]) : undefined} /></>;
   }
   const cols = (d.cols ?? []).map((c) => { const w = c.fmt ? writer(c.fmt) : null; return { key: c.key, label: c.label, tone: c.tone, heat: c.heat, wide: c.wide, write: c.place ? (v: unknown) => <Place v={v} /> : w ? (v: unknown) => (isNum(v) ? w(v) : v === null || v === undefined ? "" : String(v)) : fields?.[c.key]?.unit === "date" ? (v: unknown) => (v ? day(v) : "") : undefined }; });

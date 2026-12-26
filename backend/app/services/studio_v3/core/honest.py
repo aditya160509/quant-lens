@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle
+from app.services.shared.cores import every_core
+from app.services.shared.stats import deflated_sharpe_hurdle
 
 from . import engine, store
 from .backtest import Refusal
@@ -22,7 +23,7 @@ SEARCHED = 3.0  # what is found by searching needs a t of 3, not 1.65 (Harvey, L
 METRICS = {"sharpe": "Sharpe", "return": "Return", "drawdown": "Drawdown"}
 
 
-@nb.njit(cache=True, parallel=True)
+@every_core
 def _traded(moves: np.ndarray, real: np.ndarray, enter: np.ndarray, hold: np.ndarray, side: np.ndarray, sym: np.ndarray, start: int, cut: int, pool: int, seed: int) -> np.ndarray:
     """Sharpe of the real trades (first) and of `pool` sets of the same trades on random days and names, every trade the same size."""
     out = np.zeros(pool + 1)

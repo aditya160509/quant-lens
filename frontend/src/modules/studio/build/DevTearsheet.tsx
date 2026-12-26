@@ -1,6 +1,7 @@
 "use client";
 
 import { Settings2, X } from "@/kit/icons";
+import { MONTHS } from "@/charts/CalendarHeatmap";
 import { useMemo, useState } from "react";
 import { SERIES } from "@/charts/core";
 import { Distribution } from "@/charts/Distribution";
@@ -19,7 +20,6 @@ const pc = (v: number | null | undefined) => (v == null ? "–" : `${(v * 100).t
 const fx = (v: number | null | undefined) => (v == null ? "–" : v.toFixed(2).replace("-", "−"));
 const ANNUAL = "Annualised over 252 periods a year with a zero risk-free rate";
 const TIPS: Record<string, string> = { CAGR: "Compound annual growth from first to last equity, by calendar days", Sharpe: ANNUAL, Sortino: `${ANNUAL}; downside deviation only`, Calmar: "CAGR over max drawdown", Volatility: ANNUAL };
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** One scrollable page over a finished run: statistics, monthly returns, drawdowns, rolling Sharpe, return distribution. */
 export function DevTearsheet({ quick, strategy }: { quick: QuickRun | null; strategy: string }) {

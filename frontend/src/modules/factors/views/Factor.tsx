@@ -9,14 +9,13 @@ import { SpecCurve } from "@/charts/SpecCurve";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
 import { useOptions } from "@/modules/portfolio/card";
-import { Card, day, f2, found, Grid, Leads, odds, Pairs, pct, Pick, rowsOf, Say, signed, tone } from "@/modules/portfolio/views/parts";
+import { Card, day, f2, found, Grid, Leads, odds, Pairs, pct, Pick, rowsOf, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { metaFor } from "../api";
 import { useOpenFactor } from "../FactorPick";
 
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: unknown) => signed(v, 1), bps = (v: unknown) => `${Math.round(Number(v))} bps`, held = (n: unknown) => { const d = Number(n); return d < 21 ? `${d} day${d === 1 ? "" : "s"}` : `${Math.round(d / 21)} month${Math.round(d / 21) === 1 ? "" : "s"}`; };
 /** The range of an estimate says whether it can be told from nothing. */
-const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 
 type Growth = { downloaded: string; sample: [number, number] | null; year: number | null; from: string; to: string; source: string; yearly: number; sharpe: number; fall: number; wait: number; volatility: number };
 export function GrowthView({ rows, result }: ViewProps) {

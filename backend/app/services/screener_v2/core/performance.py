@@ -18,12 +18,14 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
+from app.services.shared.prices import normalize_symbol, only
+
 
 def symbol_key(symbols: Iterable[str]) -> tuple[str, ...]:
     """Return an order-independent, hashable, de-duplicated symbol key."""
     seen: set[str] = set()
     for symbol in symbols or []:
-        text = str(symbol).strip().upper().replace(".", "_").replace("-", "_")
+        text = normalize_symbol(symbol)
         if text:
             seen.add(text)
     return tuple(sorted(seen))
@@ -74,13 +76,6 @@ def frame_to_pandas(frame: pl.DataFrame) -> pd.DataFrame:
     return out
 
 
-def pivot_last(raw: pd.DataFrame, field: str) -> pd.DataFrame:
-    """Date-by-ticker matrix; the loader guarantees one row per ticker and date."""
-    if raw.empty:
-        return raw.pivot_table(index="Date", columns="Ticker", values=field, aggfunc="last").sort_index()
-    return raw.pivot(index="Date", columns="Ticker", values=field).dropna(how="all").dropna(axis=1, how="all").sort_index()
-
-
 _OHLCV = ["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]
 _PIT_MEMO = ContextVar("screener_pit_memo", default=None)
 
@@ -102,13 +97,13 @@ def _market_rows(symbols: tuple[str, ...], as_of) -> pl.LazyFrame:
     memo = _PIT_MEMO.get()
     scan = data_loader.load_market_frame().lazy()
     if memo is None or as_of is None:
-        return scan.filter(data_loader.NORMALIZED_TICKER.is_in(list(symbols)))
+        return scan.filter(only(symbols))
     loaded, rows = memo.get("market_rows", (set(), None))
     if missing := set(symbols) - loaded:
-        fresh = scan.filter(data_loader.NORMALIZED_TICKER.is_in(list(missing))).collect()
+        fresh = scan.filter(only(missing)).collect()
         rows = fresh if rows is None else pl.concat([rows, fresh])
         memo["market_rows"] = (loaded | missing, rows)
-    return rows.lazy().filter(data_loader.NORMALIZED_TICKER.is_in(list(symbols)))
+    return rows.lazy().filter(only(symbols))
 
 
 def _subset_frame(symbols: tuple[str, ...], lookback_days: int | None, columns: tuple[str, ...] | None, as_of) -> pl.DataFrame:
@@ -160,19 +155,29 @@ def _ohlcv_subset(symbols: tuple[str, ...], lookback_days: int | None = None, ve
     return frame_to_pandas(out) if out.height else pd.DataFrame(columns=_OHLCV)
 
 
-def _matrix(symbols: tuple[str, ...], lookback: int, field: str) -> pd.DataFrame:
-    """Date-by-ticker matrix built in Polars, unwindowed: a union-calendar tail would make windows depend on the requested set."""
-    raw = _subset_frame(symbols, max(lookback + 260, lookback), ("Ticker", "Date", field), None)
+def wide(raw: pl.DataFrame, fields: Iterable[str]) -> list[pd.DataFrame]:
+    """One date-by-ticker matrix for each field. The rows come sorted by ticker and date, so each value's place is known and no pivot is needed."""
     if not raw.height:
-        return pd.DataFrame()
-    # raw is sorted by Ticker and Date; filling an array directly avoids Polars pivot, which took 12 s per full-universe field.
+        return [pd.DataFrame() for _ in fields]
     runs = raw["Ticker"].cast(pl.String).rle().struct.unnest()
     stamps = raw["Date"].to_numpy()
-    dates = np.unique(stamps)
-    values = np.full((len(dates), runs.height), np.nan)
-    values[np.searchsorted(dates, stamps), np.repeat(np.arange(runs.height), runs["len"].to_numpy())] = raw[field].cast(pl.Float64).to_numpy()
-    out = pd.DataFrame(values, index=pd.DatetimeIndex(dates, name="Date"), columns=pd.Index(runs["value"].to_list(), dtype=object, name="Ticker"))
-    return out.reindex(columns=sorted(out.columns)).dropna(axis=1, how="all")
+    dates = raw["Date"].unique().sort().to_numpy()
+    at = np.searchsorted(dates, stamps), np.repeat(np.arange(runs.height), runs["len"].to_numpy())
+    names = np.array(runs["value"].to_list(), dtype=object)
+    order = np.argsort(names, kind="stable")
+    out = []
+    for field in fields:
+        values = np.full((len(dates), runs.height), np.nan)
+        values[at] = raw[field].cast(pl.Float64).to_numpy()
+        values, there = values[:, order], ~np.isnan(values[:, order])
+        days, some = there.any(1), there.any(0)
+        out.append(pd.DataFrame(values[np.ix_(days, some)] if not (days.all() and some.all()) else values, index=pd.DatetimeIndex(dates[days], name="Date"), columns=pd.Index(names[order][some].tolist(), name="Ticker")))
+    return out
+
+
+def _matrix(symbols: tuple[str, ...], lookback: int, field: str) -> pd.DataFrame:
+    """Unwindowed: a union-calendar tail would make windows depend on the requested set."""
+    return wide(_subset_frame(symbols, max(lookback + 260, lookback), ("Ticker", "Date", field), None), [field])[0]
 
 
 @lru_cache(maxsize=6)
@@ -193,23 +198,6 @@ def cached_volume_matrix(symbols: tuple[str, ...], lookback_days: int = 756) -> 
     return _cached_volume_matrix_versioned(symbols, _lookback_key(lookback_days), _market_version())
 
 
-@lru_cache(maxsize=6)
-def _cached_returns_matrix_versioned(symbols: tuple[str, ...], lookback_days: int = 756, min_coverage_bps: int = 5500, version: int = 0) -> pd.DataFrame:
-    lookback = _lookback_key(lookback_days)
-    min_coverage = max(0.0, min(1.0, float(min_coverage_bps) / 10000.0))
-    prices = _cached_close_matrix_versioned(symbols, lookback, version).tail(lookback)
-    if prices.empty:
-        return pd.DataFrame()
-    prices = prices.dropna(axis=1, thresh=max(20, int(len(prices) * min_coverage)))
-    rets = np.log(prices / prices.shift(1)).replace([np.inf, -np.inf], np.nan)
-    rets = rets.dropna(how="all")
-    return rets.dropna(axis=1, thresh=max(20, int(len(rets) * min_coverage)))
-
-
-def cached_returns_matrix(symbols: tuple[str, ...], lookback_days: int = 756, min_coverage_bps: int = 5500) -> pd.DataFrame:
-    return _cached_returns_matrix_versioned(symbols, _lookback_key(lookback_days), int(min_coverage_bps), _market_version())
-
-
 @lru_cache(maxsize=1)
 def _fundamentals_frame(version: int) -> pd.DataFrame:
     from . import data_loader
@@ -224,7 +212,7 @@ def _fundamentals_positions(version: int) -> dict[str, np.ndarray]:
 
 def _fundamental_history_versioned(symbol: str, version: int = 0) -> pd.DataFrame:
     """One ticker's rows, sliced on demand: holding 512 per-ticker frames cost more than the slice."""
-    normalized = str(symbol).strip().upper().replace(".", "_").replace("-", "_")
+    normalized = normalize_symbol(symbol)
     df = _fundamentals_frame(version)
     if df.empty:
         return pd.DataFrame()
@@ -235,7 +223,7 @@ def _fundamental_history_versioned(symbol: str, version: int = 0) -> pd.DataFram
 
 
 def cached_fundamental_history(symbol: str) -> pd.DataFrame:
-    normalized = str(symbol).strip().upper().replace(".", "_").replace("-", "_")
+    normalized = normalize_symbol(symbol)
     return _fundamental_history_versioned(normalized, _fundamentals_version())
 
 

@@ -10,6 +10,8 @@ import math
 import numpy as np
 from numba import njit, prange
 
+from app.services.shared.cores import every_core
+
 ROOT2 = math.sqrt(2)
 ROOT2PI = math.sqrt(2 * math.pi)
 
@@ -61,7 +63,7 @@ def implied_one(price, k, years, call):
     return s / math.sqrt(years)
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def implied(price, k, years, call):
     out = np.empty(len(price))
     for i in prange(len(price)):
@@ -265,9 +267,6 @@ def fit_ssvi(k, w, u, theta):
         er *= 0.45
         gr *= 0.45
     return r0, e0, g0
-
-
-GREEKS = ("delta", "gamma", "vega", "theta", "rho", "vanna", "volga")
 
 
 def greeks(spot: float, strike: float, years: float, vol: float, rate: float, carry: float, call: bool) -> dict[str, float]:

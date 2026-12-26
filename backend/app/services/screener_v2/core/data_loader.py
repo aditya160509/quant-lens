@@ -21,22 +21,19 @@ import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
 
+from app.services.shared.prices import BACKEND_DATA, FACTORS_DATA, MARKET_UNIVERSE, MASTER_FUNDAMENTALS, NORMALIZED_TICKER, normalize_symbol, only
+
 from .performance import (
+    _subset_frame,
     _path_version,
     cached_close_matrix,
     cached_fundamental_history,
     cached_volume_matrix,
     frame_to_pandas,
-    pivot_last,
     symbol_key,
+    wide,
 )
 
-ROOT = Path(__file__).resolve().parents[5]
-BACKEND_DATA = ROOT / "backend" / "data"
-FACTORS_DATA = ROOT / "factors" / "data"
-MARKET_UNIVERSE = BACKEND_DATA / "market_universe.parquet"
-MARKET_UNIVERSE_HOURLY = BACKEND_DATA / "market_universe_hourly.parquet"
-MASTER_FUNDAMENTALS = BACKEND_DATA / "fundamentals" / "master_fundamentals.parquet"
 CATEGORY7_MACRO = FACTORS_DATA / "processed" / "category7_macro_regime.parquet"
 FX_DAILY = BACKEND_DATA / "canonical" / "fx_daily.parquet"
 FF5_DAILY = BACKEND_DATA / "factors_us" / "ff5_daily.csv"
@@ -71,11 +68,6 @@ def eligible_reports(frame, date=None):
     return frame[(dates + pd.Timedelta(days=90) <= cutoff) & (dates + pd.Timedelta(days=640) >= cutoff)]
 
 
-@lru_cache(maxsize=8192)
-def normalize_symbol(symbol: Any) -> str:
-    return str(symbol).strip().upper().replace(".", "_").replace("-", "_")
-
-
 def _read_parquet(path: Path, columns: list[str] | None = None) -> pd.DataFrame:
     if not path.exists():
         return pd.DataFrame(columns=columns or [])
@@ -84,7 +76,6 @@ def _read_parquet(path: Path, columns: list[str] | None = None) -> pd.DataFrame:
 
 
 OHLCV_COLUMNS = ["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]
-NORMALIZED_TICKER = pl.col("Ticker").str.strip_chars().str.to_uppercase().str.replace_all(r"[.\-]", "_")
 _CLOSE = pl.col("Close")
 BAD_CLOSE = _CLOSE.is_not_null() & _CLOSE.is_not_nan() & ((_CLOSE <= 0) | _CLOSE.is_infinite())
 
@@ -195,7 +186,7 @@ def _market_anomalies_versioned(version: int) -> tuple[pl.DataFrame, dict[str, A
         raise FileNotFoundError(f"Required market dataset is missing: {MARKET_UNIVERSE}")
     flagged = _market_derived("flagged_tickers", version, _flagged_market_tickers)
     scan = pl.scan_parquet(str(MARKET_UNIVERSE)).select(OHLCV_COLUMNS)
-    return _standardize_frame(scan.filter(NORMALIZED_TICKER.is_in(flagged)).collect())
+    return _standardize_frame(scan.filter(only(flagged)).collect())
 
 
 def market_source_integrity() -> dict[str, Any]:
@@ -204,18 +195,6 @@ def market_source_integrity() -> dict[str, Any]:
 
 def latest_market_date():
     return pd.Timestamp(load_market_frame().lazy().select(pl.col("Date").max()).collect().item())
-
-
-def load_market_ohlcv() -> pd.DataFrame:
-    frame, integrity = _standardize_frame(load_market_frame().lazy().collect())
-    result = frame_to_pandas(frame)
-    result.attrs["source_integrity"] = integrity
-    return result
-
-
-@lru_cache(maxsize=1)
-def load_hourly_ohlcv() -> pd.DataFrame:
-    return _standardize_ohlcv(_read_parquet(MARKET_UNIVERSE_HOURLY))
 
 
 @lru_cache(maxsize=1)
@@ -352,6 +331,11 @@ def parse_symbols(payload: dict | None, default_limit: int = 500, max_symbols: i
     return requested[:cap]
 
 
+def rows_for(symbols: Iterable[str], lookback_days: int | None = None) -> pl.DataFrame:
+    """Rows of these names up to the active date, sorted by ticker and date."""
+    return _subset_frame(tuple(sorted({normalize_symbol(s) for s in symbols if str(s).strip()})), lookback_days, None, AS_OF.get())
+
+
 def ohlcv_for_symbols(symbols: Iterable[str], lookback_days: int | None = None) -> pd.DataFrame:
     normalized = {normalize_symbol(s) for s in symbols if str(s).strip()}
     from .performance import _ohlcv_subset
@@ -379,15 +363,13 @@ def _session_matrix(frame, lookback_days):
 
 def close_matrix(symbols: Iterable[str], lookback_days: int = 756) -> pd.DataFrame:
     if AS_OF.get() is not None:
-        raw = ohlcv_for_symbols(symbols, int(lookback_days))
-        return _session_matrix(pivot_last(raw, "Close"), lookback_days)
+        return _session_matrix(wide(rows_for(symbols, int(lookback_days)), ["Close"])[0], lookback_days)
     return _session_matrix(cached_close_matrix(symbol_key(symbols), int(lookback_days)).copy(deep=False), lookback_days)
 
 
 def volume_matrix(symbols: Iterable[str], lookback_days: int = 756) -> pd.DataFrame:
     if AS_OF.get() is not None:
-        raw = ohlcv_for_symbols(symbols, int(lookback_days))
-        return _session_matrix(pivot_last(raw, "Volume"), lookback_days)
+        return _session_matrix(wide(rows_for(symbols, int(lookback_days)), ["Volume"])[0], lookback_days)
     return _session_matrix(cached_volume_matrix(symbol_key(symbols), int(lookback_days)).copy(deep=False), lookback_days)
 
 
@@ -515,18 +497,6 @@ def load_factor_returns() -> pd.DataFrame:
     if mom.empty:
         return ff
     return ff.merge(mom[["date", "mom"]], on="date", how="left")
-
-
-def data_inventory() -> dict[str, Any]:
-    return {
-        "market_universe": {"exists": MARKET_UNIVERSE.exists(), "symbols": len(available_symbols())},
-        "hourly_universe": {"exists": MARKET_UNIVERSE_HOURLY.exists(), "rows": len(load_hourly_ohlcv()) if MARKET_UNIVERSE_HOURLY.exists() else 0},
-        "master_fundamentals": {"exists": MASTER_FUNDAMENTALS.exists(), "rows": len(load_fundamentals())},
-        "macro": {"exists": CATEGORY7_MACRO.exists(), "rows": len(load_macro())},
-        "fx_daily": {"exists": FX_DAILY.exists(), "rows": len(load_fx()) if FX_DAILY.exists() else 0},
-        "ff5_daily": {"exists": FF5_DAILY.exists(), "rows": len(load_factor_returns())},
-        "momentum_daily": {"exists": MOM_DAILY.exists()},
-    }
 
 
 UPLOADS_DIR = BACKEND_DATA / 'screener_v2' / 'uploads'

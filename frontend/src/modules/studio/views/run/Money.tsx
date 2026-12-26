@@ -9,7 +9,7 @@ import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Accounts, Answer, Beside, Leads, cash, f2, found, n, share, table, whole, type Measured, type Rows } from "./answer";
 
-const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLocaleString("en-US")}`;
+export const usd = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v)).toLocaleString("en-US")}`;
 /** The accounts of several versions as lines, the run's own on top. */
 const Many = ({ rows, own, height = 250 }: { rows: Rows; own?: string; height?: number }) => <TimeSeries height={height} data={rows} format={cash} series={Object.keys(rows[0] ?? {}).filter((k) => k !== "date").sort((a, b) => Number(b === own) - Number(a === own)).map((k, i) => ({ key: k, label: k, color: k === own ? "var(--accent)" : SERIES[(i % (SERIES.length - 1)) + 1], width: k === own ? 2.2 : 1.3 }))} />;
 

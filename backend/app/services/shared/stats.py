@@ -28,6 +28,38 @@ def cscv_pbo(returns, partitions=8):
     return {"pbo": float(np.mean(np.asarray(logits) <= 0)), "combinations": len(logits), "logits": logits}
 
 
+def luckiest_sharpe(tries: int, spread: float) -> float:
+    """The best Sharpe ratio expected of `tries` worthless ideas whose ratios differ by `spread` (Bailey and Lopez de Prado 2014)."""
+    return float(spread * ((1 - np.euler_gamma) * stats.norm.ppf(1 - 1 / tries) + np.euler_gamma * stats.norm.ppf(1 - 1 / (tries * math.e))))
+
+
+def deflated_sharpe_hurdle(n_trials: int, sharpe_variance: float) -> float | None:
+    if n_trials < 2 or not np.isfinite(sharpe_variance) or sharpe_variance < 0:
+        return None
+    return luckiest_sharpe(n_trials, math.sqrt(sharpe_variance))
+
+
+def haircut_t(t_stat: float, n_trials: int) -> dict:
+    """Harvey-Liu Bonferroni haircut: fraction of the observed statistic lost after adjusting for N trials."""
+    t = abs(float(t_stat))
+    if t == 0 or n_trials < 1:
+        return {"adjusted": 0.0, "haircut": None}
+    p_adj = min(1.0, n_trials * 2 * (1 - stats.norm.cdf(t)))
+    adj = float(stats.norm.ppf(1 - p_adj / 2)) if p_adj < 1 else 0.0
+    return {"adjusted": adj, "haircut": float(1 - adj / t)}
+
+
+def pbo_or_none(returns, parts: int = 8, least: int = 2) -> float | None:
+    """The chance that the best of these was picked by luck, or nothing with fewer than `least` columns, too few days, or a constant one."""
+    m = np.asarray(returns, dtype=float)
+    if m.ndim != 2 or m.shape[1] < least or m.shape[0] < parts * 2:
+        return None
+    try:
+        return cscv_pbo(m, parts)["pbo"]
+    except ValueError:
+        return None
+
+
 def deflated_sharpe_probability(returns, trials, trial_sharpe_variance):
     values = np.asarray(returns, dtype=float)
     if len(values) < 3 or not np.isfinite(values).all() or values.std(ddof=1) <= 1e-12:
@@ -35,10 +67,7 @@ def deflated_sharpe_probability(returns, trials, trial_sharpe_variance):
     if trials < 1 or trial_sharpe_variance < 0 or not math.isfinite(trial_sharpe_variance):
         raise ValueError("Invalid trial count or trial Sharpe variance")
     sr = values.mean() / values.std(ddof=1)
-    expected = 0.
-    if trials > 1:
-        gamma = np.euler_gamma
-        expected = math.sqrt(trial_sharpe_variance) * ((1-gamma)*stats.norm.ppf(1-1/trials) + gamma*stats.norm.ppf(1-1/(trials*math.e)))
+    expected = luckiest_sharpe(trials, math.sqrt(trial_sharpe_variance)) if trials > 1 else 0.0
     skew = stats.skew(values, bias=False)
     kurtosis = stats.kurtosis(values, fisher=False, bias=False)
     variance = (1 - skew * sr + (kurtosis - 1) * sr * sr / 4) / (len(values) - 1)

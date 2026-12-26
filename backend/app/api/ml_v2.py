@@ -11,8 +11,12 @@ from app.services.ml_v2.core import uploads
 from app.services.ml_v2.core.common import PROGRESS, JobCancelled
 from app.services.ml_v2.features.inputs import DEPRECATED_INPUTS, validate
 from app.services.ml_v2.registry import CONTRACT_VERSION, feature_manifest, get_ml_v2_feature, run_feature
-from app.services.ml_v2.core.data_loader import BACKEND_DATA, available_symbols, parse_symbols
+from app.api.page_jobs import keep, with_result
+from app.services.ml_v2.core.data_loader import available_symbols, parse_symbols
+from app.services.ml_v2.core.performance import normalize_payload
+from app.services.shared.prices import BACKEND_DATA
 from app.services.studio.jobs import JobStore
+from datetime import UTC
 
 router = APIRouter(prefix="/ml/v2")
 ROOT = BACKEND_DATA / "ml_v2"
@@ -24,7 +28,7 @@ def _feature_module(feature_id: str):
 
 def _validated(feature_id: str, payload: dict) -> dict:
     module = _feature_module(feature_id)
-    checked = validate(module.normalize_feature_payload(payload), module.INPUTS)
+    checked = validate(normalize_payload(payload, defaults=module.DEFAULTS, aliases=module.ALIASES), module.INPUTS)
     if feature_id in ("validate", "04") and not checked.get("upload_id") and not checked.get("artifact_id") and not checked.get("source_result"):
         if feature_id == "validate":
             raise ValueError("Upload your returns, predictions, feature panel or trial matrix first")
@@ -48,32 +52,12 @@ def get_feature(feature_id: str):
     return next(row for row in feature_manifest() if row["id"] == feature.id)
 
 
-@router.post("/features/{feature_id}/validate")
-def validate_inputs(feature_id: str, payload: dict = Body(default={})):
-    """Check a form payload without running anything; returns the payload with defaults applied."""
-    try:
-        return {"valid": True, "payload": _validated(feature_id, payload)}
-    except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(422, str(exc)) from exc
-
 @router.get("/symbols")
 def symbols(q: str = Query("", max_length=40), limit: int = Query(25, ge=1, le=100)):
     query = q.upper().replace(".", "_").replace("-", "_")
     hits = sorted((s for s in available_symbols() if query in s), key=lambda s: (not s.startswith(query), s))
     return {"results": [{"ticker": s} for s in hits[:limit]]}
 
-@router.post("/features/{feature_id}/run")
-async def execute(feature_id: str, payload: dict = Body(default={})):
-    try:
-        return await asyncio.to_thread(run_feature, feature_id, payload)
-    except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(422, str(exc)) from exc
-    except FileNotFoundError as exc:
-        raise HTTPException(503, str(exc)) from exc
 
 def _checkpoint(job_id: str):
     def report(percent: int, message: str) -> None:
@@ -91,13 +75,7 @@ def _execute_job(job_id, feature_id, payload):
     finally:
         PROGRESS.reset(token)
     _checkpoint(job_id)(95, "Writing result")
-    directory = ROOT / "results"
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{job_id}.json"
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(result, allow_nan=False), encoding="utf-8")
-    temporary.replace(path)
-    return {"result_file": path.name}
+    return keep(ROOT / "results" / f"{job_id}.json", result)
 
 @router.post("/feature/{feature_id}/jobs")
 @router.post("/features/{feature_id}/jobs")
@@ -113,12 +91,6 @@ def create_job(feature_id: str, payload: dict = Body(default={})):
     except (ValueError, TypeError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
-def _read_result(job: dict) -> dict:
-    path = ROOT / "results" / job["result"]["result_file"]
-    if not path.is_file():
-        raise HTTPException(503, "Completed result artifact is missing")
-    return json.loads(path.read_text())
-
 @router.get("/jobs/{job_id}")
 def job_status(job_id: str, include_result: bool = Query(True)):
     job = JOBS.get(job_id)
@@ -126,18 +98,13 @@ def job_status(job_id: str, include_result: bool = Query(True)):
         raise HTTPException(404, "Unknown ML V2 job")
     out = {key: job[key] for key in ["job_id", "status", "progress", "error"]}
     out.update(feature_id=job["params"]["feature_id"], created_at=job["created_at"], updated_at=job["updated_at"])
-    if job["status"] == "completed" and include_result:
-        out["result"] = _read_result(job)
-    return out
+    if job["status"] != "completed" or not include_result:
+        return out
+    path = ROOT / "results" / job["result"]["result_file"]
+    if not path.is_file():
+        raise HTTPException(503, "Completed result artifact is missing")
+    return with_result(out, path)
 
-@router.get("/jobs/{job_id}/result")
-def job_result(job_id: str):
-    job = JOBS.get(job_id)
-    if job is None:
-        raise HTTPException(404, "Unknown ML V2 job")
-    if job["status"] != "completed":
-        raise HTTPException(409, f"Job is {job['status']}; no result available")
-    return _read_result(job)
 
 @router.post("/jobs/{job_id}/cancel")
 def cancel_job(job_id: str):
@@ -190,14 +157,14 @@ VERIFIED = ROOT / "verified"
 def verify_job(payload: dict = Body(...)):
     import hashlib
     import re
-    from datetime import datetime, timezone
+    from datetime import datetime
     job_id = str(payload.get("job_id", ""))
     job = JOBS.get(job_id)
     if job is None:
         raise HTTPException(404, "Unknown ML V2 job")
     if job["status"] != "completed":
         raise HTTPException(409, f"Job is {job['status']}; only finished runs can be verified")
-    result = _read_result(job)
+    result = json.loads((ROOT / "results" / job["result"]["result_file"]).read_text())
     if not isinstance(result, dict) or "verdict" not in result:
         raise HTTPException(422, "Only Validate results can be published as verified pages")
     body = json.dumps(result, sort_keys=True, separators=(",", ":"), default=str)
@@ -207,7 +174,7 @@ def verify_job(payload: dict = Body(...)):
     VERIFIED.mkdir(parents=True, exist_ok=True)
     path = VERIFIED / f"{vid}.json"
     if not path.exists():
-        record = {"id": vid, "sha256": digest, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "job_id": job_id, "result": result}
+        record = {"id": vid, "sha256": digest, "created_at": datetime.now(UTC).isoformat(timespec="seconds"), "job_id": job_id, "result": result}
         path.write_text(json.dumps(record, default=str))
     return {"id": vid, "sha256": digest}
 

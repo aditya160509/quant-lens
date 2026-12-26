@@ -7,12 +7,12 @@ import sqlite3
 import threading
 import time
 import uuid
-from contextlib import contextmanager
 from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.services.shared.sqlite import opened
 from .data_loader import BACKEND_DATA
 
 DB_PATH = BACKEND_DATA / "portfolio_v2" / "portfolios.sqlite"
@@ -151,18 +151,8 @@ class Portfolio(_Model):
         return any(h.weight is not None for h in self.holdings)
 
 
-@contextmanager
 def db():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with _LOCK:
-        con = sqlite3.connect(DB_PATH)
-        con.row_factory = sqlite3.Row
-        try:
-            con.executescript(_SCHEMA)
-            yield con
-            con.commit()
-        finally:
-            con.close()
+    return opened(DB_PATH, _SCHEMA, _LOCK)
 
 
 class Changed(ValueError):
@@ -240,13 +230,6 @@ def redo(pid: str) -> dict[str, Any]:
     got = save(pid, Portfolio(**left[-1]), step="redo")
     kv(f"undone:{pid}", left[:-1])
     return got
-
-
-def steps(pid: str) -> dict[str, int]:
-    """How many changes can be undone, and how many brought back."""
-    with db() as con:
-        n = con.execute("SELECT COUNT(*) AS n FROM history WHERE portfolio = ?", (pid,)).fetchone()["n"]
-    return {"undo": n, "redo": len(kv(f"undone:{pid}") or [])}
 
 
 def version(pid: str, at: float) -> dict[str, Any] | None:

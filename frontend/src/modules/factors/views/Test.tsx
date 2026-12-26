@@ -8,13 +8,12 @@ import { Heatmap } from "@/charts/Heatmap";
 import { TimeSeries } from "@/charts/TimeSeries";
 import { Check, X } from "@/kit/icons";
 import { useOptions } from "@/modules/portfolio/card";
-import { Card, f2, found, Grid, Leads, odds, Pairs, pct, Pick, Say, signed, tone } from "@/modules/portfolio/views/parts";
+import { Card, f2, found, Grid, Leads, odds, Pairs, pct, Pick, Say, signed, sure, tone } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { useFactors } from "../api";
 import { useOpenFactor } from "../FactorPick";
 
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: unknown) => signed(v, 1), times = (v: unknown) => `${Number(v).toFixed(1)} times`;
-const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 const tries = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "try" : "tries"}`;
 
 type Verdict = { word: string; tries: number; sure: number | null; alone: number | null; yearly: number; net: number; sharpe: number };

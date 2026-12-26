@@ -15,14 +15,15 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from app.services.shared.stats import luckiest_sharpe, cscv_pbo, deflated_sharpe_probability
+
 from . import uploads
 from .common import clean_json, report_progress
 from .cpcv import purged_complement
 from .performance import max_drawdown, sharpe
-from .stats import cscv_pbo, deflated_sharpe_probability
 from . import validate_signal as vs
 
-CODE_FILES = ("validate_engine.py", "validate_signal.py", "cpcv.py", "stats.py", "uploads.py")
+CODE_FILES = ("validate_engine.py", "validate_signal.py", "cpcv.py", "../../shared/stats.py", "../../shared/metrics.py", "uploads.py")
 Q_GRID = [0.1, 0.2, 0.3, 0.4, 0.5]
 LAG_GRID = [0, 1, 2, 3, 4]
 COST_GRID = [0, 5, 10, 20, 50]
@@ -96,7 +97,6 @@ def frame_from_artifact(art: dict) -> tuple[pd.DataFrame, str, int]:
 
 def prepare(request: dict) -> Prepared:
     p = Prepared()
-    horizon = int(request["prediction_horizon"])
     source_result = request.get("source_result")
     if request.get("artifact_id") and not request.get("upload_id"):
         from .common import get_artifact
@@ -104,7 +104,7 @@ def prepare(request: dict) -> Prepared:
         if art is None:
             raise ValueError("Unknown or expired artifact_id; rerun the feature that produced it")
         frame, kind, art_h = frame_from_artifact(art)
-        request["prediction_horizon"] = horizon = art_h
+        request["prediction_horizon"] = art_h
         p.source = f"artifact:{art['kind']}"
     elif request.get("upload_id"):
         item = uploads.get_upload(request["upload_id"], ("returns", "predictions", "feature_panel", "trial_matrix"))
@@ -288,8 +288,7 @@ def block_minbtl(run: Run, dsr: dict) -> dict:
     trials = _trial_count(run)
     sr = run.sr
     years = len(run.series) * run.h / 252.0
-    t2 = max(trials, 2)
-    emax = (1 - np.euler_gamma) * _z(1 - 1 / t2) + np.euler_gamma * _z(1 - 1 / (t2 * math.e))
+    emax = luckiest_sharpe(max(trials, 2), 1.0)
     # years needed so that a zero-skill search over `trials` configurations cannot reach the observed annual Sharpe
     need = float((emax / sr) ** 2) if sr and sr > 0 else None
     return {"trials": trials, "observed_years": years, "annual_sharpe": sr, "min_years_required": need,
@@ -400,7 +399,7 @@ def block_plateau(run: Run) -> dict:
     arr = np.asarray(grid, dtype=float)
     base_i = min(range(len(qs)), key=lambda i: abs(qs[i] - run.q))
     base = arr[base_i, 0]
-    neigh = [arr[i, j] for i in range(max(0, base_i - 1), min(len(qs), base_i + 2)) for j in range(0, min(len(lags), 2)) if (i, j) != (base_i, 0)]
+    neigh = [arr[i, j] for i in range(max(0, base_i - 1), min(len(qs), base_i + 2)) for j in range(min(len(lags), 2)) if (i, j) != (base_i, 0)]
     med, worst = float(np.nanmedian(arr)), float(np.nanmin(neigh)) if neigh else float("nan")
     ok = bool(np.isfinite(base) and base > 0 and med >= 0.5 * base and worst >= 0.3 * base)
     return {"status": "computed", "method": "construction_sweep", "axes": {"portfolio_fraction_each_side": qs, "signal_delay_periods": lags},

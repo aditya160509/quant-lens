@@ -17,10 +17,11 @@ from threading import RLock
 import numpy as np
 import pandas as pd
 import polars as pl
-from numba import njit, prange
+from numba import prange
 
 from app.services.portfolio_v2.core import data_loader
-from app.services.portfolio_v2.core.data_loader import BACKEND_DATA, normalize_symbol
+from app.services.shared.prices import BACKEND_DATA, normalize_symbol
+from app.services.shared.cores import every_core
 
 FILES = BACKEND_DATA / "factor_files"
 COPIES = BACKEND_DATA / "factor_lab" / "market"
@@ -67,7 +68,7 @@ def sector_of() -> dict[str, str]:
     return {t: s for t, (_, s) in known_names().items()} | data_loader.sectors()
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _returns(close):
     """Daily returns. A gap of up to five days is bridged by the first price after it; a longer one leaves a hole. A move of more than 8 times is a bad print and leaves one too."""
     t, n = close.shape
@@ -85,7 +86,7 @@ def _returns(close):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _level(r, close):
     """A price line rebuilt from the clean returns, so a bad print does not move what comes after it. Holds its last value in a gap of up to five days."""
     t, n = r.shape
@@ -101,7 +102,7 @@ def _level(r, close):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _rolling_mean(x, window, least):
     t, n = x.shape
     out = np.full((n, t), np.nan, np.float32).T
@@ -119,7 +120,7 @@ def _rolling_mean(x, window, least):
     return out
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def _stale(close, days):
     """True where the last `days` closes are the same: the feed repeats itself and the name does not trade."""
     t, n = close.shape

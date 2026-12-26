@@ -7,6 +7,8 @@ import math
 import numpy as np
 from numba import njit, prange
 
+from app.services.shared.cores import every_core
+
 
 @njit(cache=True)
 def exposures(vol, target, most, band, every):
@@ -63,7 +65,7 @@ def tail(z: np.ndarray, share: float) -> tuple[float, float]:
     return float(q), float((q + beta - xi * u) / (1 - xi))
 
 
-@njit(cache=True, parallel=True)
+@every_core
 def futures(z, path, draws, seed):
     """Drawn futures: days taken at random from past steps, each in the size forecast for that day ahead. Returns the end and the lowest point of each, in logs."""
     h = len(path)

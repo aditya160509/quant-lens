@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.services.ml_v2.core.performance import normalize_payload
 from typing import Any
 from .inputs import inputs, outputs, validate
 
@@ -62,13 +63,8 @@ IMPLEMENTATION_NOTES = ["Default horizon is 21 sessions; LightGBM and Ridge on d
 INPUTS = inputs(INPUT_CONTRACT, DEFAULTS)
 OUTPUTS = outputs(OUTPUT_CONTRACT, FEATURE_ID)
 
-def normalize_feature_payload(payload: dict[str, Any] | None) -> dict[str, Any]:
-    from app.services.ml_v2.core.performance import normalize_payload
-    return normalize_payload(payload, defaults=DEFAULTS, aliases=ALIASES)
-
-
 def run(payload=None):
     from app.services.ml_v2.core.alpha import run_gbt_alpha
-    normalized = validate(normalize_feature_payload(payload), INPUTS)
+    normalized = validate(normalize_payload(payload, defaults=DEFAULTS, aliases=ALIASES), INPUTS)
     result = run_gbt_alpha(normalized)
     return merge_feature_contract(result, feature_title=FEATURE_TITLE, input_contract=INPUT_CONTRACT, output_contract=OUTPUT_CONTRACT, research_only=RESEARCH_ONLY, implementation_notes=IMPLEMENTATION_NOTES, payload=normalized)

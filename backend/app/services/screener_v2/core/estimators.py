@@ -4,18 +4,21 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numba
 import numpy as np
 import pandas as pd
+import polars as pl
 
 from .data_loader import (
     close_matrix,
     load_factor_returns,
     normalize_symbol,
     ohlcv_for_symbols,
+    rows_for,
     volume_matrix,
 )
-from .performance import pivot_last
-from .stats import TRADING_DAYS, _safe_div, _wilder_smooth, rank_pct
+from .performance import wide
+from .stats import TRADING_DAYS, _safe_div, rank_pct, wilder_smooth
 
 
 def sma_cross_event(short: pd.DataFrame, long: pd.DataFrame) -> pd.DataFrame:
@@ -74,15 +77,18 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     cross_lookback = max(1, min(252, int(periods.get("cross_lookback_days", 20))))
     requested_symbols = [normalize_symbol(s) for s in symbols]
     fetch_symbols = list(dict.fromkeys(requested_symbols + ["SPY"]))
-    raw_ohlcv = ohlcv_for_symbols(fetch_symbols, lookback_days=max(lookback_days, 300))
+    raw = rows_for(fetch_symbols, max(lookback_days, 300))
     as_of_date = pd.to_datetime(periods.get("as_of_date"), errors="coerce") if periods.get("as_of_date") else None
-    if as_of_date is None or pd.isna(as_of_date) or raw_ohlcv.empty:
+    dated = as_of_date is not None and not pd.isna(as_of_date) and raw.height
+    if dated:
+        raw = raw.filter(pl.col("Date") <= as_of_date)
+    opens, highs, lows, prices, volumes = wide(raw, ["Open", "High", "Low", "Close", "Volume"])
+    del raw
+    if dated:
+        volumes = volumes.reindex(prices.index)
+    else:
         prices = close_matrix(fetch_symbols, lookback_days=max(lookback_days, 260))
         volumes = volume_matrix(fetch_symbols, lookback_days=max(lookback_days, 260))
-    else:
-        raw_ohlcv = raw_ohlcv[raw_ohlcv["Date"] <= as_of_date]
-        prices = pivot_last(raw_ohlcv, "Close")
-        volumes = pivot_last(raw_ohlcv, "Volume").reindex(prices.index)
     from .currency import CONFIG
     config = CONFIG.get()
     calendar_symbol = config.get("calendar_ticker", "SPY")
@@ -93,14 +99,10 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
         session_dates = pd.DatetimeIndex(calendar_quotes.Date.drop_duplicates().sort_values().tail(max(lookback_days, 260)))
         prices = prices.reindex(session_dates)
         volumes = volumes.reindex(session_dates)
-        raw_ohlcv = raw_ohlcv[raw_ohlcv.Date.isin(session_dates)]
     if prices.empty:
         return pd.DataFrame(columns=["ticker"])
     volumes = volumes.reindex(prices.index) if not volumes.empty else pd.DataFrame(index=prices.index, columns=prices.columns)
-    highs = _pivot_ohlc_field(raw_ohlcv, "High", prices.index) if not raw_ohlcv.empty else pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
-    lows = _pivot_ohlc_field(raw_ohlcv, "Low", prices.index) if not raw_ohlcv.empty else pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
-    opens = _pivot_ohlc_field(raw_ohlcv, "Open", prices.index) if not raw_ohlcv.empty else pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
-    del raw_ohlcv
+    opens, highs, lows = (x.reindex(prices.index).dropna(axis=1, how="all") for x in (opens, highs, lows))
     rets = prices.pct_change(fill_method=None)
     latest = prices.iloc[-1]
     out = pd.DataFrame(index=prices.columns)
@@ -156,15 +158,15 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     out["sma50_above_sma200"] = (out["sma_50"] > out["sma_200"]).astype(float).where(out["sma_50"].notna() & out["sma_200"].notna())
     short_cross = smas[20] - smas[50]
     long_cross = smas[50] - smas[200]
-    out["sma20_50_cross_days"] = short_cross.tail(cross_lookback).apply(_last_sign_cross_age)
-    out["sma50_200_cross_days"] = long_cross.tail(cross_lookback).apply(_last_sign_cross_age)
+    out["sma20_50_cross_days"] = _last_sign_cross_age(short_cross.tail(cross_lookback))
+    out["sma50_200_cross_days"] = _last_sign_cross_age(long_cross.tail(cross_lookback))
     cross_50_200 = sma_cross_event(smas[50], smas[200])
     out["golden_cross_today"] = (cross_50_200.iloc[-1] == 1).astype(float)
     out["death_cross_today"] = (cross_50_200.iloc[-1] == -1).astype(float)
     out["golden_cross_within_20d"] = (cross_50_200.tail(20) == 1).any().astype(float)
     out["death_cross_within_20d"] = (cross_50_200.tail(20) == -1).any().astype(float)
-    out["golden_cross_age_days"] = cross_50_200.tail(cross_lookback).apply(lambda s: _last_event_age(s, 1.0))
-    out["death_cross_age_days"] = cross_50_200.tail(cross_lookback).apply(lambda s: _last_event_age(s, -1.0))
+    out["golden_cross_age_days"] = _last_event_age(cross_50_200.tail(cross_lookback), 1.0)
+    out["death_cross_age_days"] = _last_event_age(cross_50_200.tail(cross_lookback), -1.0)
     del smas, ma_series, short_cross, long_cross, cross_50_200
     ema12 = prices.ewm(span=macd_fast, adjust=False, min_periods=macd_fast).mean()
     ema26 = prices.ewm(span=macd_slow, adjust=False, min_periods=macd_slow).mean()
@@ -175,7 +177,7 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     out["macd_signal"] = macd_signal.iloc[-1]
     out["macd_histogram"] = macd_hist.iloc[-1]
     out["macd_bullish"] = (out["macd"] > out["macd_signal"]).astype(float).where(out["macd"].notna() & out["macd_signal"].notna())
-    out["macd_cross_days"] = macd_hist.tail(20).apply(_last_sign_cross_age)
+    out["macd_cross_days"] = _last_sign_cross_age(macd_hist.tail(20))
     del ema12, ema26, macd, macd_signal, macd_hist
     bb_mid = prices.rolling(bb_period).mean()
     bb_std = prices.rolling(bb_period).std(ddof=0)
@@ -192,7 +194,7 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     a, b, c = (x.reindex(columns=tr_columns).to_numpy() for x in ranges)
     tr = pd.DataFrame(np.fmax(np.fmax(a, b), c), index=ranges[0].index, columns=tr_columns).dropna(how="all").dropna(axis=1, how="all")
     del ranges, a, b, c
-    atr = tr.apply(lambda col: _wilder_smooth(col, atr_period))
+    atr = wilder_smooth(tr, atr_period)
     out["atr_14"] = atr.iloc[-1]
     out["atr_pct_price"] = out["atr_14"] / out["price"].replace(0, np.nan)
     up_move = highs.diff()
@@ -201,11 +203,11 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     minus_dm = down_move.where((down_move > up_move) & (down_move > 0), 0.0)
     plus_dm = plus_dm.where(up_move.notna() & down_move.notna())
     minus_dm = minus_dm.where(up_move.notna() & down_move.notna())
-    atr_dm = tr.apply(lambda col: _wilder_smooth(col, adx_period)).replace(0, np.nan)
-    plus_di = 100 * plus_dm.apply(lambda col: _wilder_smooth(col, adx_period)) / atr_dm
-    minus_di = 100 * minus_dm.apply(lambda col: _wilder_smooth(col, adx_period)) / atr_dm
+    atr_dm = wilder_smooth(tr, adx_period).replace(0, np.nan)
+    plus_di = 100 * wilder_smooth(plus_dm, adx_period) / atr_dm
+    minus_di = 100 * wilder_smooth(minus_dm, adx_period) / atr_dm
     dx = ((plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)) * 100
-    out["adx_14"] = dx.apply(lambda col: _wilder_smooth(col, adx_period)).iloc[-1]
+    out["adx_14"] = wilder_smooth(dx, adx_period).iloc[-1]
     out["dmi_plus"] = plus_di.iloc[-1]
     out["dmi_minus"] = minus_di.iloc[-1]
     del tr, atr, up_move, down_move, plus_dm, minus_dm, atr_dm, plus_di, minus_di, dx
@@ -218,12 +220,11 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     del low14, high14, stoch_k
     signed_volume = np.sign(prices.diff()) * volumes
     obv = signed_volume.cumsum()
-    from scipy.stats import linregress
-    out["obv_20d_slope"] = obv.tail(20).apply(lambda column: linregress(np.arange(len(column)), column).slope if column.notna().all() and len(column) == 20 else np.nan)
+    out["obv_20d_slope"] = pd.Series((np.arange(20) - 9.5) @ obv.tail(20).to_numpy(float) / 665.0, index=obv.columns) if len(obv) >= 20 else np.nan
     del signed_volume, obv
     delta = prices.diff()
-    gain = delta.clip(lower=0).apply(lambda col: _wilder_smooth(col, rsi_period))
-    loss = (-delta.clip(upper=0)).apply(lambda col: _wilder_smooth(col, rsi_period))
+    gain = wilder_smooth(delta.clip(lower=0), rsi_period)
+    loss = wilder_smooth(-delta.clip(upper=0), rsi_period)
     rs = gain / loss.replace(0, np.nan)
     rsi = 100 - 100 / (1 + rs)
     rsi = rsi.mask((loss == 0) & (gain > 0), 100).mask((gain == 0) & (loss > 0), 0).mask((gain == 0) & (loss == 0), 50)
@@ -236,8 +237,8 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     out["min_1d_return_252d"] = rets.tail(252).min()
     up = rets.gt(0)
     down = rets.lt(0)
-    out["consecutive_up_days"] = up.apply(_trailing_true_count)
-    out["consecutive_down_days"] = down.apply(_trailing_true_count)
+    out["consecutive_up_days"] = _trailing_true_count(up)
+    out["consecutive_down_days"] = _trailing_true_count(down)
     out["short_term_reversal_flag"] = np.nan
     usd_returns = usd_prices.pct_change(fill_method=None)
     out["beta_return_currency"] = "USD"
@@ -246,7 +247,8 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     if spy_available and sufficient_history:
         market = usd_returns["SPY"].tail(252)
         var = market.var()
-        out["beta_252"] = usd_returns.tail(252).apply(lambda col: col.cov(market)).reindex(out.index) / var if var else np.nan
+        near = usd_returns.tail(252)  # a name with a gap has no beta, so plain sums do
+        out["beta_252"] = (near.sub(near.mean()).mul(market - market.mean(), axis=0).sum() / 251).reindex(out.index) / var if var else np.nan
         complete_beta = usd_returns.tail(252).notna().sum().eq(252) & market.notna().all()
         out["beta_252"] = out["beta_252"].where(complete_beta.reindex(out.index))
         out["beta_252_unavailable_reason"] = np.where(out["beta_252"].notna(), None, "missing returns in 252-session window")
@@ -286,36 +288,44 @@ def raw_technical_features(symbols: list[str], lookback_days: int = 756, periods
     return out
 
 
-def _pivot_ohlc_field(raw_ohlcv: pd.DataFrame, field: str, index_like: pd.Index) -> pd.DataFrame:
-    if raw_ohlcv.empty:
-        return pd.DataFrame(index=index_like)
-    return pivot_last(raw_ohlcv, field).reindex(index_like)
+def _ages(found: np.ndarray, columns: pd.Index) -> pd.Series:
+    """A column of ages. With none at all it holds None, as a column of nothing did before."""
+    return pd.Series(found if np.isfinite(found).any() else None, index=columns, dtype=None if np.isfinite(found).any() else object)
 
 
-def _last_sign_cross_age(series: pd.Series) -> float | None:
-    vals = pd.to_numeric(series, errors="coerce").dropna()
-    if len(vals) < 2:
-        return None
-    signs = np.sign(vals)
-    crossings = np.where(np.diff(signs) != 0)[0]
-    if len(crossings) == 0:
-        return None
-    return float(len(vals) - crossings[-1] - 2)
+@numba.njit(cache=True)
+def _cross_ages(x: np.ndarray) -> np.ndarray:
+    """Observed values since each column last changed sign."""
+    out = np.full(x.shape[1], np.nan)
+    for j in range(x.shape[1]):
+        n, last, before = 0, -1, 0.0
+        for v in x[:, j]:
+            if np.isnan(v):
+                continue
+            sign = np.sign(v)
+            if n and sign != before:
+                last = n - 1
+            before = sign
+            n += 1
+        if last >= 0:
+            out[j] = n - last - 2
+    return out
 
 
-def _last_event_age(series: pd.Series, event: float) -> float | None:
-    values = pd.to_numeric(series, errors="coerce").to_numpy()
-    locations = np.flatnonzero(values == event)
-    return float(len(values) - 1 - locations[-1]) if len(locations) else None
+def _last_sign_cross_age(frame: pd.DataFrame) -> pd.Series:
+    return _ages(_cross_ages(frame.to_numpy(float)), frame.columns)
 
 
-def _trailing_true_count(series: pd.Series) -> int:
-    count = 0
-    for val in reversed(series.fillna(False).astype(bool).tolist()):
-        if not val:
-            break
-        count += 1
-    return count
+def _last_event_age(frame: pd.DataFrame, event: float) -> pd.Series:
+    """Rows since each column last held this event."""
+    back = frame.to_numpy(float)[::-1] == event
+    return _ages(np.where(back.any(0), back.argmax(0), np.nan), frame.columns)
+
+
+def _trailing_true_count(frame: pd.DataFrame) -> pd.Series:
+    """How many of the last rows of each column are true in a row."""
+    back = ~frame.to_numpy(bool)[::-1]
+    return pd.Series(np.where(back.any(0), back.argmax(0), len(frame)), index=frame.columns)
 
 
 def _idiosyncratic_vol(returns: pd.DataFrame, factors: pd.DataFrame) -> pd.Series:

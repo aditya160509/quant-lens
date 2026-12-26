@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from app.services.shared import mcp
+
 from . import pages
 
 
@@ -75,21 +77,4 @@ TOOLS: dict[str, tuple[str, dict[str, Any], Any]] = {
 
 
 def rpc(body: Mapping[str, Any]) -> dict[str, Any]:
-    """One request of the Model Context Protocol (JSON-RPC 2.0). Nothing here changes anything that is kept."""
-    import json
-
-    rid, method, params = body.get("id"), body.get("method"), body.get("params") or {}
-    ok = lambda result: {"jsonrpc": "2.0", "id": rid, "result": result}
-    if method == "initialize":
-        return ok({"protocolVersion": "2025-03-26", "capabilities": {"tools": {}}, "serverInfo": {"name": "factor-lab", "version": "1"}})
-    if method == "tools/list":
-        return ok({"tools": [{"name": k, "description": said, "inputSchema": {"type": "object", "properties": schema}, "annotations": {"readOnlyHint": True}} for k, (said, schema, _) in TOOLS.items()]})
-    if method != "tools/call":
-        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": f"Unknown method {method}"}}
-    if (name := params.get("name")) not in TOOLS:
-        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": f"Unknown tool {name}"}}
-    try:
-        got = TOOLS[name][2](params.get("arguments") or {})
-    except (KeyError, ValueError) as e:
-        return ok({"content": [{"type": "text", "text": str(e.args[0]) if e.args else "Not found"}], "isError": True})
-    return ok({"content": [{"type": "text", "text": got if isinstance(got, str) else json.dumps(got, default=str)}], "isError": False})
+    return mcp.rpc(body, "factor-lab", TOOLS)

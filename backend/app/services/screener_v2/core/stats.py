@@ -107,20 +107,15 @@ def _wilder_tail(out, values, seed, period):
         out[idx] = ((period - 1) * prev + val) / period if np.isfinite(prev) and np.isfinite(val) else np.nan
 
 
-def _wilder_smooth(series: pd.Series, period: int, min_seed_coverage: float = 1.0) -> pd.Series:
-    values = pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
-    out = np.full(len(values), np.nan, dtype=float)
-    if len(values) < period:
-        return pd.Series(out, index=series.index)
-    finite = np.flatnonzero(np.isfinite(values))
-    if len(finite) < period:
-        return pd.Series(out, index=series.index)
-    start = int(finite[0])
-    seed = start + period - 1
-    seed_window = values[start:seed + 1]
-    if np.isfinite(seed_window).mean() < min_seed_coverage:
-        return pd.Series(out, index=series.index)
-    out[seed] = np.mean(seed_window)
-    _wilder_tail(out, values, seed, period)
-    return pd.Series(out, index=series.index)
-
+def wilder_smooth(frame: pd.DataFrame, period: int) -> pd.DataFrame:
+    """Wilder's average of every column. It starts from the mean of the first `period` values and stays empty after a gap."""
+    values = np.asfortranarray(frame.to_numpy(dtype=float))
+    out = np.full(values.shape, np.nan, order="F")
+    seen = np.isfinite(values)
+    for j in np.flatnonzero(seen.sum(0) >= period):
+        start = int(seen[:, j].argmax())
+        seed = start + period - 1
+        if seen[start : seed + 1, j].all():
+            out[seed, j] = np.mean(values[start : seed + 1, j])
+            _wilder_tail(out[:, j], values[:, j], seed, period)
+    return pd.DataFrame(out, index=frame.index, columns=frame.columns)

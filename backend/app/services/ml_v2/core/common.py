@@ -1,7 +1,8 @@
 """ML V2 common implementation."""
 from __future__ import annotations
 from contextvars import ContextVar
-from typing import Any, Callable, Iterable
+from typing import Any
+from collections.abc import Callable, Iterable
 import hashlib
 import json
 import math
@@ -154,7 +155,7 @@ def response(
 
 
 # Hand-off store: results other engines consume by id (alpha predictions, regime series). Small, in-process, LRU.
-_ARTIFACTS: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
+_ARTIFACTS: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _ARTIFACT_LOCK = threading.Lock()
 ARTIFACT_CAP = 32
 

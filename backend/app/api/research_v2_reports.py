@@ -7,7 +7,7 @@ Research V2 job store, results directory and worker pool.
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -22,22 +22,22 @@ router = APIRouter(prefix="/labs/research/v2", tags=["research-v2-reports"])
 
 
 class ReportCardRequest(BaseModel):
-    payload: Dict[str, Any] = Field(default_factory=dict)
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class BatchRequest(BaseModel):
-    signals: List[str] = Field(min_length=1, max_length=500)
-    payload: Dict[str, Any] = Field(default_factory=dict)
+    signals: list[str] = Field(min_length=1, max_length=500)
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class ValidationRequest(BaseModel):
-    payload: Dict[str, Any] = Field(default_factory=dict)
+    payload: dict[str, Any] = Field(default_factory=dict)
     method: str = Field("walk_forward", pattern="^(walk_forward|cpcv)$")
     folds: int = Field(5, ge=3, le=12)
     embargo_days: int = Field(30, ge=0, le=365)
 
 
-def _execute(job_id: str, kind: str, payload: Dict[str, Any], args: Dict[str, Any]) -> Dict[str, Any]:
+def _execute(job_id: str, kind: str, payload: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
     try:
         result = core_api._pool().submit(run_special, kind, payload, args).result()
     except UnknownSymbolsError as exc:
@@ -52,7 +52,7 @@ def _execute(job_id: str, kind: str, payload: Dict[str, Any], args: Dict[str, An
     return {"result_file": path.name, "bytes": path.stat().st_size}
 
 
-def _submit(kind: str, payload: Dict[str, Any], args: Dict[str, Any]) -> Dict[str, Any]:
+def _submit(kind: str, payload: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
     payload = core_api._clean(payload)
     job = core_api.JOBS.create(job_type=f"research_v2_{kind}", params={"kind": kind, "payload": payload, "args": args})
     if job["status"] == "queued":
@@ -62,27 +62,27 @@ def _submit(kind: str, payload: Dict[str, Any], args: Dict[str, Any]) -> Dict[st
 
 
 @router.post("/report-card/jobs")
-def report_card_job(request: ReportCardRequest) -> Dict[str, Any]:
+def report_card_job(request: ReportCardRequest) -> dict[str, Any]:
     return _submit("report_card", request.payload, {})
 
 
 @router.post("/batch/jobs")
-def batch_job(request: BatchRequest) -> Dict[str, Any]:
+def batch_job(request: BatchRequest) -> dict[str, Any]:
     return _submit("batch", request.payload, {"signals": request.signals})
 
 
 @router.post("/validation/jobs")
-def validation_job(request: ValidationRequest) -> Dict[str, Any]:
+def validation_job(request: ValidationRequest) -> dict[str, Any]:
     return _submit("validation", request.payload, {"method": request.method, "folds": request.folds, "embargo_days": request.embargo_days})
 
 
 @router.get("/universes")
-def list_universes() -> List[Dict[str, Any]]:
+def list_universes() -> list[dict[str, Any]]:
     return universes.list_universes()
 
 
 @router.get("/literature/match")
-def literature_match(expr: str = Query(..., min_length=1, max_length=500), limit: int = Query(10, ge=1, le=50)) -> Dict[str, Any]:
+def literature_match(expr: str = Query(..., min_length=1, max_length=500), limit: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
     try:
         return reports.literature_match(expr, limit=limit)
     except (ValueError, UnknownSymbolsError) as exc:

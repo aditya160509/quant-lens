@@ -282,35 +282,6 @@ def check_writer(sid: str, session: str | None, now: float | None = None) -> Non
 # --- find and replace across the project (B-23) ------------------------------
 
 
-def find_replace(sid: str, query: str, replacement: str | None = None, *, regex: bool = False, match_case: bool = False, whole_word: bool = False,
-                 base_version: int | None = None, actor: str = "human") -> dict:
-    """Matches with their line and column. With `replacement`, saves one new version holding every change."""
-    pattern = query if regex else re.escape(query)
-    if whole_word:
-        pattern = rf"\b(?:{pattern})\b"
-    try:
-        found = re.compile(pattern, 0 if match_case else re.IGNORECASE)
-    except re.error as exc:
-        raise Refused(f"Not a valid pattern: {exc}") from exc
-    saved = store.get(sid)
-    if replacement is not None and base_version is not None and base_version != saved["version"]:
-        raise Refused(f"Strategy is at version {saved['version']}. Reload before replacing.", 409)
-    spec = Strategy(**saved["spec"])
-    files = spec.project_files()
-    matches, changed = [], {}
-    for name, source in files.items():
-        for number, line in enumerate(source.splitlines(), 1):
-            matches += [{"file": name, "line": number, "column": m.start() + 1, "text": line[:300]} for m in found.finditer(line) if m.end() > m.start()]
-        if replacement is not None:
-            new = found.sub(lambda _m: replacement, source)
-            if new != source:
-                changed[name] = new
-    out = {"matches": matches, "count": len(matches), "files": sorted({m["file"] for m in matches})}
-    if replacement is not None and changed:
-        out["version"] = store.save_version(sid, _with_files(spec, {**files, **changed}), actor)["version"]
-    return out
-
-
 # --- projects as zip files (B-94) --------------------------------------------
 
 

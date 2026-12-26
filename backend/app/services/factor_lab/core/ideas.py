@@ -8,7 +8,6 @@ import sqlite3
 import threading
 import time
 import uuid
-from contextlib import contextmanager
 from functools import lru_cache
 from io import StringIO
 from typing import Any
@@ -17,7 +16,8 @@ import numpy as np
 import pandas as pd
 
 from app.services.portfolio_v2.core import importer
-from app.services.portfolio_v2.core.data_loader import BACKEND_DATA, normalize_symbol
+from app.services.shared.sqlite import opened
+from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 
 DB_PATH = BACKEND_DATA / "factor_lab" / "ideas.sqlite"
 _LOCK = threading.Lock()
@@ -36,18 +36,8 @@ class Frozen(ValueError):
     """A factor that is being followed cannot be edited."""
 
 
-@contextmanager
 def db():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with _LOCK:
-        con = sqlite3.connect(DB_PATH)
-        con.row_factory = sqlite3.Row
-        try:
-            con.executescript(_SCHEMA)
-            yield con
-            con.commit()
-        finally:
-            con.close()
+    return opened(DB_PATH, _SCHEMA, _LOCK)
 
 
 def design_only(payload: dict[str, Any]) -> dict[str, Any]:

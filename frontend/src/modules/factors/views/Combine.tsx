@@ -10,13 +10,12 @@ import { TimeSeries } from "@/charts/TimeSeries";
 import { XYPlot } from "@/charts/XYPlot";
 import { call, EMPTY, type Saved } from "@/modules/portfolio/api";
 import { useOptions } from "@/modules/portfolio/card";
-import { Card, day, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick, Say, shares, signed, TakeOrders, tone } from "@/modules/portfolio/views/parts";
+import { Card, day, dollars, f2, found, Grid, Leads, odds, Pairs, pct, Pick, Say, shares, signed, TakeOrders, sure, tone } from "@/modules/portfolio/views/parts";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { metaFor } from "../api";
 
 type Rows = ViewProps["rows"];
 const p0 = (v: unknown) => pct(v, 0), p1 = (v: unknown) => pct(v, 1), s1 = (v: unknown) => signed(v, 1), times = (v: unknown) => `${Number(v).toFixed(1)} times`, hue = (i: number) => `var(--s${(i % 6) + 1})`;
-const sure = (lo: unknown, hi: unknown) => (Number(lo) > 0 ? "up" as const : Number(hi) < 0 ? "down" as const : "muted" as const);
 /** Money in words short enough for an axis. */
 const sum = (v: number) => (v >= 1e9 ? `$${Number((v / 1e9).toPrecision(2))} bn` : v >= 1e6 ? `$${Number((v / 1e6).toPrecision(2))} m` : `$${Math.round(v / 1e3)} k`);
 const days = (v: unknown) => { const n = Number(v); return n < 0.1 ? "Under 0.1" : n.toFixed(1); };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MONTHS } from "@/charts/CalendarHeatmap";
 import { Dumbbell } from "@/charts/Dumbbell";
 import { Heatmap } from "@/charts/Heatmap";
 import { DatePick } from "@/kit/DatePick";
@@ -49,7 +50,6 @@ export function TurnedView({ rows, result }: ViewProps) {
   return <Card result={result} card="f_links">{() => <Dumbbell shared aLabel="Before" bLabel="Now" rows={rows.map((r) => ({ label: String(r.pair), a: Number(r.was), b: Number(r.now), format: f2, neutral: true }))} />}</Card>;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function SeasonView({ rows, result }: ViewProps) {
   const [show, setShow] = useState<"made" | "middle" | "hit">("made");
   const d = found<{ month: string; best: string; best_made: number; stand_out: number }>(result, "f_season"), names = [...new Set(rows.map((r) => String(r.name)))], at = new Map(rows.map((r) => [`${r.name}|${r.month}`, r])), sure = (i: number, j: number) => Number(at.get(`${names[i]}|${MONTHS[j]}`)?.luck) < 0.05;

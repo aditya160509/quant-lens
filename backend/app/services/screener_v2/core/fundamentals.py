@@ -179,8 +179,12 @@ def raw_fundamental_features(symbols: list[str], as_of_date: Any, cutoff) -> pd.
     shares = pd.to_numeric(_pick(df, ["Ordinary Shares Number"]), errors="coerce")
     prices_at_date = close_matrix(symbols, 1)
     # Each name's own last observed close: a ragged final row (other names trading a later day) must not blank its price.
-    last_prices = prices_at_date.apply(lambda c: c.dropna().iloc[-1] if c.notna().any() else np.nan).reindex(out.index) if not prices_at_date.empty else pd.Series(np.nan, index=out.index)
-    price_dates = prices_at_date.apply(lambda c: c.last_valid_index()).reindex(out.index) if not prices_at_date.empty else pd.Series(pd.NaT, index=out.index)
+    if prices_at_date.empty:
+        last_prices, price_dates = pd.Series(np.nan, index=out.index), pd.Series(pd.NaT, index=out.index)
+    else:  # every column has a price, so each has a last one
+        last = len(prices_at_date) - 1 - prices_at_date.notna().to_numpy()[::-1].argmax(0)
+        last_prices = pd.Series(prices_at_date.to_numpy()[last, np.arange(len(last))], index=prices_at_date.columns).reindex(out.index)
+        price_dates = pd.Series(prices_at_date.index[last], index=prices_at_date.columns).reindex(out.index)
     # Recent Indian quarterlies omit the period-end count; the diluted average is the closest reported figure.
     shares = shares.fillna(avg_shares)
     out["shares_outstanding"] = shares

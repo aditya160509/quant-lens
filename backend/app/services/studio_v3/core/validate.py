@@ -15,8 +15,8 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 
-from app.services.research_v2.core.ledger_math import deflated_sharpe_hurdle, haircut_t
 from app.services.shared import metrics as M
+from app.services.shared.stats import deflated_sharpe_hurdle, haircut_t
 
 from . import compile as C
 from . import edge, engine, limits, store, tryout, verdict
@@ -238,11 +238,6 @@ def luck(daily: np.ndarray, years: float, ledger: dict, trial_sharpes: list[floa
     hc = haircut_t(sr * math.sqrt(years), max(1, round(n_eff)))
     return {"sharpe": sr, "effective_trials": n_eff, "raw_trials": ledger.get("raw", 1), "hurdle": hurdle, "dsr": dsr, "lottery_p95": float(np.percentile(noise_best, 95)), "best": noise_best,
             "track_record_years": (mtr / 252) if mtr else None, "haircut": hc["haircut"], "sharpe_after_haircut": sr * (1 - hc["haircut"]) if hc["haircut"] is not None else None}
-
-
-def pbo_cscv(m: np.ndarray, partitions: int = 8) -> float | None:
-    d = pbo_detail(m, partitions)
-    return d["pbo"] if d else None
 
 
 def pbo_detail(m: np.ndarray, partitions: int = 8) -> dict | None:

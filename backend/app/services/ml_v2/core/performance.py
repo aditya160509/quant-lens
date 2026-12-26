@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from scipy.stats import rankdata
 
-from app.services.shared.metrics import equity_from_returns, max_drawdown, sharpe  # noqa: F401  (canonical; re-exported for this lab)
+from app.services.shared.metrics import max_drawdown, sharpe  # noqa: F401  (canonical; re-exported for this lab)
 
 
 def _optional(module_name: str, attr: str) -> Any | None:
