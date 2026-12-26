@@ -22,7 +22,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Build | 216 | 0 | 2 | 2 |
 | Chart | 80 | 2 | 3 | 4 |
 | Charts and Build, second pass | 54 | 4 | 0 | 0 |
-| Advanced development | 16 | 5 | 74 | 61 |
+| Advanced development | 20 | 5 | 70 | 61 |
 | Backtest | 124 | 1 | 0 | 0 |
 | Optimise | 149 | 1 | 0 | 3 |
 | Validate | 80 | 0 | 0 | 1 |
@@ -34,7 +34,7 @@ Every Studio feature written down so far, in one list, with what is built. Last 
 | Review fixes | 17 | 0 | 6 | 0 |
 | Checks | 32 | 11 | 14 | 0 |
 | Owner decisions | 2 | 0 | 3 | 1 |
-| **Total** | 841 | 83 | 131 | 80 |
+| **Total** | 845 | 83 | 127 | 80 |
 
 ## Next
 
@@ -651,10 +651,10 @@ Decided on 2026-12-26: one chart, opened in two places. The Chart page is for lo
 - [ ] DV-59 Workflows kept as a file in the project and reviewed like code
 - [ ] DV-104 One "Needs you" page: finished runs, failed checks, waiting approvals, conflicts and alerts, across all projects; settle, put off until a time, or archive (T3 Code, Synara)
 - [ ] DV-105 Tasks of your own with a due date, tied to a strategy, run or line
-- [ ] DV-106 Random search with the same number of tries beside every sweep and every find: what was found has to beat what luck finds
-- [ ] DV-107 A result carries its evidence: number of tries behind it, how many years of new data would be needed to be sure, and what was seen of the hold-out
-- [ ] DV-108 Hold-out that answers only pass or fail, with a fixed number of questions; the numbers open to a person, once, and are marked as seen
-- [ ] DV-109 Ideas written down before they are tested, with what would prove them wrong; they need less proof than something found by searching
+- [x] DV-106 Random search with the same number of tries beside every sweep and every find: what was found has to beat what luck finds. Random strategies with as many trades, days held and sides, as many separate tries; the share of such searches that do as well stands beside the sweep and the rule finder
+- [x] DV-107 A result carries its evidence: number of tries behind it, how many years of new data would be needed to be sure, and what was seen of the hold-out. On every backtest and validation
+- [x] DV-108 Hold-out that answers only pass or fail, with a fixed number of questions; the numbers open to a person, once, and are marked as seen. Five questions for each strategy, three of them for agents; the numbers are refused to agents
+- [x] DV-109 Ideas written down before they are tested, with what would prove them wrong; they need less proof than something found by searching. In Build and beside the result; written before the first test needs a t of 1.65, found by searching 3
 
 ### Libraries and extending
 

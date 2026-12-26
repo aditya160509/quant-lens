@@ -13,7 +13,7 @@ type Plateau = { status: string; reason?: string; centre?: Record<string, number
 export type SweepMeta = {
   plateau: Plateau; parameters: string[]; ranges: Record<string, [number, number, number | null]>; objective: string; objective_label: string; strategy?: { id: string | null; version: number | null; name?: string }; stability: { radius: number; cells: number; within_20pct: number } | null;
   answer?: { text: string; for: string[]; against: string[] } | null; source?: { program: string; file: string; matches?: boolean }; holdout_from?: string | null; /** seconds in the search alone */ searched?: number;
-  curve_dates?: string[]; /** key: [label, unit, more is better] */ statistics?: Record<string, [string, "pct" | "num" | "int", boolean]>; choice?: { years?: number[] }; run_hash?: string; spec?: { params?: Record<string, { value: number }> };
+  curve_dates?: string[]; /** key: [label, unit, more is better] */ statistics?: Record<string, [string, "pct" | "num" | "int", boolean]>; choice?: { years?: number[]; random?: { best: number; ours: number; as_good: number } | null }; run_hash?: string; spec?: { params?: Record<string, { value: number }> };
   spread_labels: string[]; cells: number; cached: number; seconds: number; cores: number; hurdle: number | null; dropped: number; stopped_early: string | null; unseen_from: string | null; method: string; excluded: Record<string, number>;
   trial_cost?: { raw: number; effective: number }; forward: { status: string; reason?: string; wfe?: number | null; oos_sharpe?: number; profitable?: number }; run?: { id?: string; payload?: Record<string, unknown> };
 };

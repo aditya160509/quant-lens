@@ -12,7 +12,8 @@ import { isNum, pct } from "@/modules/research/format";
 import type { ViewProps } from "@/modules/research/outputs/types";
 import { Skipped } from "../BacktestViews";
 import { studio } from "../../api";
-import { f2, payloadOf, shown, vmeta, type Row, type State, type Status } from "./shared";
+import { AskHoldout } from "../../Honest";
+import { f2, payloadOf, shown, vmeta, type Row, type State, type Status, type VMeta } from "./shared";
 import { usePublish } from "./card";
 import { Mark } from "./Mark";
 import "../run/run.css";
@@ -22,11 +23,21 @@ import "./validate.css";
 const day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const minute = (t: number) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+function Sealed({ result, from }: { result: ViewProps["result"]; from: string }) {
+  const sid = vmeta(result).strategy?.id, [busy, setBusy] = useState(false), [seen, setSeen] = useState<{ holdout: VMeta["holdout"]; line: Row[] } | null>(null);
+  const open = () => { setBusy(true); void studio<NonNullable<typeof seen>>("POST", `/strategies/${sid}/holdout/open`, { payload: payloadOf(result) }).then(setSeen, (e: Error) => toast.error(e.message)).finally(() => setBusy(false)); };
+  if (seen) return <Opened h={seen.holdout} rows={seen.line} />;
+  return <div className="rs"><p className="ch-say">Sealed from {from}</p>{sid ? <AskHoldout sid={sid} payload={payloadOf(result)} onOpen={open} opening={busy} /> : null}</div>;
+}
+
 export function Holdout({ result }: ViewProps) {
-  const h = vmeta(result).holdout, rows = (result.charts.holdout ?? []) as Row[];
+  const h = vmeta(result).holdout;
   if (!h?.from) return <Skipped reason="no days were held back" />;
-  const looks = h.looks.length ? <span className="bd-meta">Opened {h.looks.length === 1 ? "once" : `${h.looks.length} times`}, last on {day(h.looks[h.looks.length - 1].at)}</span> : null;
-  if (h.status !== "open") return <div className="rs"><p className="ch-say">Sealed from {h.from}</p>{looks}</div>;
+  return h.status === "open" ? <Opened h={h} rows={(result.charts.holdout ?? []) as Row[]} /> : <Sealed result={result} from={h.from} />;
+}
+
+function Opened({ h, rows }: { h: VMeta["holdout"]; rows: Row[] }) {
+  const seen = h.looks.filter((l) => !l.asked), looks = <span className="bd-meta">Seen {seen.length === 1 ? "once" : `${seen.length} times`}, last on {day(seen[seen.length - 1]!.at)}</span>;
   return (
     <div className="rs"><p className="ch-say" data-tone={h.held ? "up" : "down"}>{h.held ? "Inside the range the test expected" : "Below the range the test expected"}</p>
       {rows.length > 1 ? <TimeSeries data={rows} height={220} refLines={[{ y: 1, dash: false, color: "var(--line-3)" }]} band={{ lo: "low", hi: "high", label: "Expected, nine in ten" }} series={[{ key: "actual", label: "Hold-out", color: "var(--accent)", width: 2.2 }, { key: "middle", label: "Middle", color: "var(--text-4)", dash: true }]} format={(v) => `${v.toFixed(2)}×`} /> : null}

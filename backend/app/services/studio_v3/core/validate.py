@@ -32,7 +32,6 @@ NAMES = {"walk_forward": "Walk-forward", "vs_random": "Vs random entries", "nois
          "costs": "Costs 2×", "parameters": "Nearby settings", "dsr": "Deflated Sharpe", "pbo": "Overfitting (PBO)",
          "mc_trades": "Trade Monte Carlo", "skip_trades": "Skipped trades and slippage", "regimes": "Every regime", "sanity": "Look-ahead and one-trade", "unseen": "Unseen symbols", "invariants": "Strategy invariants"}
 MAX_SIMS = 100_000
-HOLDOUT_AGENT_BUDGET = 3
 
 
 def _daily(eq: np.ndarray) -> np.ndarray:
@@ -299,18 +298,34 @@ def holdout_looks(sid: str | None) -> list[dict]:
 
 
 def open_holdout(sid: str | None, version: int | None, actor: str) -> list[dict]:
-    """Log a look before showing anything; agents get three, humans are logged without a limit (V-4, V-5)."""
+    """Log a look before showing anything. Only a person sees the numbers; from then on the hold-out counts as seen."""
     if not sid:
         raise Refusal("Save the strategy before opening its hold-out.", ["looks are counted per saved strategy"])
     looks = holdout_looks(sid)
-    if actor.startswith("agent") and sum(1 for x in looks if x["actor"].startswith("agent")) >= HOLDOUT_AGENT_BUDGET:
-        raise Refusal("Agent hold-out budget spent (3 looks).", ["a human must open it from the Validate page"])
     import time
 
     looks = [*looks, {"actor": actor, "version": version, "at": time.time()}]
     store.kv_set(f"holdout:{sid}", looks)
     store.log(actor, "open_holdout", sid, {"version": version})
     return looks
+
+
+def reveal(spec: Strategy, settings: Settings, prep, daily: np.ndarray, sid: str | None, version: int | None, actor: str) -> tuple[dict, list[dict]]:
+    """The hold-out's numbers and its line inside the range the test expected. Counted as a look before anything is worked out."""
+    from .live import band
+
+    looks = open_holdout(sid, version, actor)
+    full = prepare(settings, include_holdout=True)
+    eq = simulate(spec, full, settings).equity
+    cut = int(full.panel.dates.searchsorted(pd.Timestamp(prep.holdout_from)))
+    after_ = _daily(eq[cut:])
+    lo_, mid, hi_ = band(daily, len(after_), settings.seed) if len(after_) > 5 else (np.zeros(1),) * 3
+    got = np.cumprod(1 + after_) if len(after_) else np.ones(1)
+    hold = {"status": "open", "seen_before": sum(not x.get("asked") for x in looks) > 1, "from": prep.holdout_from, "looks": looks, "sharpe": _sharpe(eq[cut:]), "dev_sharpe": M.sharpe(daily), "return": float(eq[-1] / eq[cut] - 1), "skill": edge.sharpe(edge.split(after_, edge.universe_return(full.panel.close)[cut:])[0]),
+            "held": bool(len(after_) and got[-1] - 1 >= lo_[-1])}
+    every = max(1, len(after_) // 250)
+    line = [{"date": str(full.panel.dates[cut + 1 + i].date()), "actual": float(got[i]), "low": float(1 + lo_[i]), "high": float(1 + hi_[i]), "middle": float(1 + mid[i])} for i in range(0, len(after_), every)]
+    return hold, line
 
 
 def data_checks(panel, traded: np.ndarray, stuck: int = 5, jumped: float = 0.5, holed: float = 0.02, leaning: float = 6.0) -> list[dict]:
@@ -403,20 +418,10 @@ def run_validate(spec: Strategy, settings: Settings, sid: str | None = None, ver
     stage("hold-out", 97)
     looks = holdout_looks(sid)
     hold = {"status": "sealed", "from": case.prep.holdout_from, "looks": looks}
+    if show_holdout and case.prep.holdout_from and actor.startswith("agent"):
+        raise Refusal("Agents can ask the hold-out for a pass or a fail, not for its numbers.", ["use open_holdout with a question"])
     if show_holdout and case.prep.holdout_from:
-        from .live import band
-
-        looks = open_holdout(sid, version, actor)
-        full = prepare(settings, include_holdout=True)
-        eq = simulate(spec, full, settings).equity
-        cut = int(full.panel.dates.searchsorted(pd.Timestamp(case.prep.holdout_from)))
-        after_ = _daily(eq[cut:])
-        lo_, mid, hi_ = band(daily, len(after_), seed) if len(after_) > 5 else (np.zeros(1),) * 3
-        got = np.cumprod(1 + after_) if len(after_) else np.ones(1)
-        hold = {"status": "open", "from": case.prep.holdout_from, "looks": looks, "sharpe": _sharpe(eq[cut:]), "dev_sharpe": case.sharpe, "return": float(eq[-1] / eq[cut] - 1), "skill": edge.sharpe(edge.split(after_, edge.universe_return(full.panel.close)[cut:])[0]),
-                "held": bool(len(after_) and got[-1] - 1 >= lo_[-1])}
-        every = max(1, len(after_) // 250)
-        charts["holdout"] = [{"date": str(full.panel.dates[cut + 1 + i].date()), "actual": float(got[i]), "low": float(1 + lo_[i]), "high": float(1 + hi_[i]), "middle": float(1 + mid[i])} for i in range(0, len(after_), every)]
+        hold, charts["holdout"] = reveal(spec, settings, case.prep, daily, sid, version, actor)
 
     skipped = next((x for x in tests if x["status"] == "skipped"), None)
     lk, searched, change = detail.get("luck") or {}, len(case.grid(case.prof["cells"])[0]) > 1 if only is None else True, []

@@ -33,6 +33,7 @@ export function AnswerTiles({ result }: { result: FeatureResult }) {
       {tile("Best single setting", p.best_score, score, p.best ? paramText(p.best) : undefined)}
       {m.objective !== "sharpe" ? tile("Sharpe", cell.sharpe, f2) : null}
       {tile("Luck alone", m.hurdle, f2, "Sharpe the best of this many tries would reach with no edge at all", isNum(cell.sharpe) && isNum(m.hurdle) && cell.sharpe <= m.hurdle ? "down" : null)}
+      {tile("Random does as well", m.choice?.random?.as_good, (v) => (v < 0.01 ? "under 1%" : pct(v, 0)), m.choice?.random ? `The best of as many random strategies, with the same number of trades, days held and sides: Sharpe ${m.choice.random.best.toFixed(2)} against ${m.choice.random.ours.toFixed(2)}, both before costs` : undefined, isNum(m.choice?.random?.as_good) ? (m.choice!.random!.as_good <= 0.05 ? "up" : m.choice!.random!.as_good >= 0.2 ? "down" : null) : null)}
       {tile("Unseen Sharpe", cell.unseen_sharpe, f2, `From ${m.unseen_from}, which the search never saw`, way(cell.unseen_sharpe))}
       {tile("Unseen return", cell.unseen_return, (v) => pct(v, 1), `From ${m.unseen_from}`, way(cell.unseen_return))}
       {tile("Max drawdown", cell.max_drawdown, (v) => pct(v, 1), undefined, "down")}
