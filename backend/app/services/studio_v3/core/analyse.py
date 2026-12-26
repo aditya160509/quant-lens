@@ -19,7 +19,6 @@ from app.services.shared import metrics as M
 from . import data, engine, formula, paths
 from .spec import Strategy
 
-SIDES = ("all", "long", "short")
 OPEN = "open at end"
 
 

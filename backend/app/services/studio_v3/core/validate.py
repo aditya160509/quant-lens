@@ -241,11 +241,6 @@ def luck(daily: np.ndarray, years: float, ledger: dict, trial_sharpes: list[floa
             "track_record_years": (mtr / 252) if mtr else None, "haircut": hc["haircut"], "sharpe_after_haircut": sr * (1 - hc["haircut"]) if hc["haircut"] is not None else None}
 
 
-def pbo_cscv(m: np.ndarray, partitions: int = 8) -> float | None:
-    d = pbo_detail(m, partitions)
-    return d["pbo"] if d else None
-
-
 def pbo_detail(m: np.ndarray, partitions: int = 8) -> dict | None:
     """CSCV (Bailey et al. 2015) as in shared.stats, except a setting flat for a whole block (in cash) scores Sharpe 0 there instead of voiding the test."""
     from itertools import combinations

@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
-from app.services.screener_v2.core import data_loader, performance
+from app.services.screener_v2.core import performance
+from app.services.shared.prices import MARKET_UNIVERSE, NORMALIZED_TICKER, only, written
 
 JUMP, STALE_RUN, GAP_DAYS, BUCKETS, MAX_ISSUES = 0.4, 5, 4, 40, 200
 
@@ -66,16 +67,19 @@ def _strip(dates: np.ndarray, lo: np.datetime64, hi: np.datetime64) -> list[floa
     return [round(min(1.0, float(h) / float(w)), 2) for h, w in zip(have, want)]
 
 
-@lru_cache(maxsize=2)
-def _frame(version: int) -> pl.DataFrame:
-    f = data_loader.load_market_frame().select(["Ticker", "Date", "Close"]).collect()
-    return f.with_columns(Ticker=data_loader.NORMALIZED_TICKER).sort("Ticker", "Date")
+def _closes(symbols: list[str]) -> dict[tuple, pl.DataFrame]:
+    rows = pl.scan_parquet(MARKET_UNIVERSE).filter(only(symbols)).select(NORMALIZED_TICKER, "Date", "Close").collect()
+    return rows.sort("Ticker", "Date").partition_by("Ticker", as_dict=True, maintain_order=True)
 
 
-@lru_cache(maxsize=2)
+def symbols() -> list[str]:
+    return sorted(written())
+
+
+@lru_cache(maxsize=1)
 def _summary(version: int) -> tuple[list[dict], str | None, str | None]:
-    rows = [{"symbol": key[0], **audit(g["Date"].to_numpy(), g["Close"].to_numpy())}
-            for key, g in _frame(version).partition_by("Ticker", as_dict=True, maintain_order=True).items()]
+    names = symbols()  # a few hundred at a time, so the whole file is never in memory
+    rows = [{"symbol": key[0], **audit(g["Date"].to_numpy(), g["Close"].to_numpy())} for i in range(0, len(names), 250) for key, g in _closes(names[i:i + 250]).items()]
     seen = [r for r in rows if len(r["_dates"])]
     lo = min((r["_dates"][0] for r in seen), default=None)
     hi = max((r["_dates"][-1] for r in seen), default=None)
@@ -83,10 +87,6 @@ def _summary(version: int) -> tuple[list[dict], str | None, str | None]:
         r["strip"] = _strip(r["_dates"], lo, hi) if len(r["_dates"]) else []
         del r["_dates"]
     return rows, (str(lo) if lo is not None else None), (str(hi) if hi is not None else None)
-
-
-def symbols() -> list[str]:
-    return _frame(performance._market_version())["Ticker"].unique().to_list()
 
 
 def listing(q: str = "", flagged: bool = False, offset: int = 0, limit: int = 100) -> dict:
@@ -100,8 +100,8 @@ def listing(q: str = "", flagged: bool = False, offset: int = 0, limit: int = 10
 
 
 def detail(symbol: str) -> dict | None:
-    g = _frame(performance._market_version()).filter(pl.col("Ticker") == symbol.upper())
-    if not g.height:
+    g = _closes([symbol.upper()]).get((symbol.upper(),))
+    if g is None:
         return None
     a = audit(g["Date"].to_numpy(), g["Close"].to_numpy(), issues=True)
     del a["_dates"]

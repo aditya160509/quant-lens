@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import asyncio
-import csv
 import hashlib
-import io
 import json
 import re
 import threading
 import time
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, Header, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from app.api.page_jobs import keep, with_result
 from app.services.screener_v2.core import explain, formula, lookup
 from app.services.screener_v2.core.data_loader import (
     BACKEND_DATA,
@@ -56,66 +56,6 @@ async def run_screener_feature(feature_id: str, request: FeatureRequest) -> dict
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-
-@router.post("/run/{feature_id}/csv")
-async def run_screener_feature_csv(
-    feature_id: str,
-    file: Annotated[UploadFile, File()],
-    payload: Annotated[str, Form()] = "{}",
-) -> dict[str, Any]:
-    raw = await file.read(2_000_001)
-    if len(raw) > 2_000_000:
-        raise HTTPException(status_code=413, detail="CSV exceeds the 2 MB limit")
-    try:
-        text = raw.decode("utf-8-sig")
-        rows = list(csv.reader(io.StringIO(text), strict=True))
-    except (UnicodeDecodeError, csv.Error) as exc:
-        raise HTTPException(status_code=422, detail="Invalid UTF-8 CSV") from exc
-    tickers = []
-    for row in rows:
-        if not row:
-            continue
-        candidate = row[0].strip()
-        if candidate and candidate.lower() not in {"ticker", "tickers", "symbol", "symbols"}:
-            tickers.append(candidate)
-    if not tickers:
-        raise HTTPException(status_code=422, detail="CSV contains no ticker symbols in its first column")
-    try:
-        fields = json.loads(payload)
-        if not isinstance(fields, dict):
-            raise TypeError("payload must be a JSON object")
-        return await asyncio.to_thread(run_feature, feature_id, {**fields, "tickers": tickers, "max_symbols": min(len(tickers), 5000)})
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-
-@router.post("/export/{feature_id}.csv")
-async def export_screener_feature_csv(feature_id: str, request: FeatureRequest) -> Response:
-    try:
-        feature = get_feature(feature_id)
-        if feature.id != "08":
-            raise ValueError("CSV export requires feature 08")
-        result = await asyncio.to_thread(run_feature, feature_id, {**request.payload, "export_format": "csv"})
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    downloads = result.get("tables", {}).get("instant_download", [])
-    if not downloads or "csv" not in downloads[0]:
-        raise HTTPException(500, "Export result is missing its declared download")
-    csv_text = downloads[0]["csv"]
-    return Response(
-        content=csv_text,
-        media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="screener-v2-{feature_id}.csv"'},
-    )
 
 
 @router.post("/export/xlsx")
@@ -268,15 +208,10 @@ def _execute(job_id: str, feature_id: str, payload: dict[str, Any]) -> dict[str,
     if payload.get("screen_id"):
         from app.services.screener_v2.core.notify import deliver
         deliver(str(payload["screen_id"]), result)
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    path = RESULTS_DIR / f"{job_id}.json"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(result, allow_nan=False))
-    tmp.replace(path)
-    return {"result_file": path.name}
+    return keep(RESULTS_DIR / f"{job_id}.json", result)
 
 
-def _submit_feature(feature_id, payload, idempotency_key=None):
+def _submit_feature(feature_id, payload):
     from app.services.screener_v2.core.currency import instrument_context
     from app.services.screener_v2.core.data_loader import (
         CATEGORY7_MACRO,
@@ -295,7 +230,7 @@ def _submit_feature(feature_id, payload, idempotency_key=None):
         pass
     payload = {**payload, "as_of_date": payload.get("as_of_date") or default_as_of(payload)}
     versions = {path.name: path.stat().st_mtime_ns if path.exists() else None for path in [MARKET_UNIVERSE, MASTER_FUNDAMENTALS, FF5_DAILY, MOM_DAILY, CATEGORY7_MACRO, FX_DAILY]}
-    job = JOBS.create(job_type=f"screener_v2_{feature.id}", params={"feature_id": feature.id, "payload": payload, "data_versions": versions}, idempotency_key=idempotency_key)
+    job = JOBS.create(job_type=f"screener_v2_{feature.id}", params={"feature_id": feature.id, "payload": payload, "data_versions": versions})
     if job["status"] == "queued":
         JOBS.submit(job["job_id"], _execute, job["job_id"], feature.id, payload)
     return {"job_id": job["job_id"], "status": job["status"], "feature_id": feature.id}
@@ -313,21 +248,25 @@ def create_job(feature_id: str, request: FeatureRequest) -> dict[str, Any]:
         raise HTTPException(503, str(exc)) from exc
 
 
-def _job_result(job: dict[str, Any]) -> dict[str, Any]:
+def _job_file(job: dict[str, Any]) -> Path:
     path = RESULTS_DIR / job["result"]["result_file"]
     if not path.is_file():
         raise HTTPException(503, "Completed job result is missing from storage")
-    return json.loads(path.read_text())
+    return path
+
+
+def _job_result(job: dict[str, Any]) -> dict[str, Any]:
+    return json.loads(_job_file(job).read_text())
 
 
 @router.get("/jobs/{job_id}")
-def job_status(job_id: str) -> dict[str, Any]:
+def job_status(job_id: str) -> Any:
     job = JOBS.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Unknown job")
     out = {k: job[k] for k in ("job_id", "status", "progress", "error")}
     if job["status"] == "completed" and job.get("result"):
-        out["result"] = _job_result(job)
+        return with_result(out, _job_file(job))
     return out
 
 
@@ -429,25 +368,6 @@ async def relative_rotation(tickers: str = Query(..., max_length=400), benchmark
 def filter_keys() -> dict[str, list[str]]:
     from app.services.screener_v2.core.screener import RANGE_FILTERS
     return {column: [lo, hi] for column, lo, hi, _ in RANGE_FILTERS}
-
-
-class DiffRequest(BaseModel):
-    before: str
-    after: str
-
-
-@router.post("/explain/diff")
-def explain_diff(request: DiffRequest) -> dict[str, Any]:
-    runs = []
-    for run_id in (request.before, request.after):
-        job = JOBS.get(run_id)
-        if not job or job["status"] != "completed":
-            raise HTTPException(404, f"Unknown or unfinished run {run_id}")
-        runs.append(_job_result(job))
-    names = [[r["ticker"] for r in run["tables"].get("ranked_screener_table", [])] for run in runs]
-    settings = [run["meta"].get("run", {}).get("payload", {}) for run in runs]
-    changed = sorted(k for k in settings[0].keys() | settings[1].keys() if settings[0].get(k) != settings[1].get(k))
-    return {**explain.screen_diff(*names), "as_of": [run["meta"].get("as_of_date") for run in runs], "changed_settings": changed, "counts": [len(n) for n in names]}
 
 
 class MetricRequest(BaseModel):

@@ -20,8 +20,9 @@ import pandas as pd
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
+from app.api.page_jobs import with_result
 from app.services.research_v2.core.data_loader import BACKEND_DATA, UPLOAD_DIR, UnknownSymbolsError, available_symbols, static_sectors, us_equity_symbols
-from app.services.research_v2.core.holdout import all_locks, all_windows, lock_specification, release_window
+from app.services.research_v2.core.holdout import lock_specification, release_window
 from app.services.research_v2.registry import feature_manifest, get_feature
 from app.services.research_v2.worker import run_in_worker
 from app.services.research_v2.store import get_store
@@ -143,7 +144,7 @@ def create_job(feature_id: str, request: RunRequest) -> Dict[str, Any]:
 
 
 @router.get("/jobs/{job_id}")
-def job_status(job_id: str) -> Dict[str, Any]:
+def job_status(job_id: str) -> Any:
     job = JOBS.get(job_id)
     if not job:
         row = get_store().get_job(job_id)
@@ -157,7 +158,7 @@ def job_status(job_id: str) -> Dict[str, Any]:
     if job["status"] == "completed" and job.get("result"):
         path = RESULTS_DIR / job["result"]["result_file"]
         if path.exists():
-            out["result"] = json.loads(path.read_text())
+            return with_result(out, path)
     return out
 
 
@@ -169,21 +170,11 @@ def cancel_job(job_id: str) -> Dict[str, Any]:
     return {"job_id": job_id, "status": job["status"], "note": "Cancellation stops the result from being published; a computation already running finishes in the background."}
 
 
-@router.get("/holdouts")
-def list_holdouts() -> Dict[str, Any]:
-    return {"holdouts": all_windows()}
-
-
 @router.delete("/holdouts/{study_key:path}")
 def release_holdout(study_key: str) -> Dict[str, Any]:
     if not release_window(study_key):
         raise HTTPException(status_code=404, detail="No protected window for that study")
     return {"released": study_key}
-
-
-@router.get("/locks")
-def list_locks() -> Dict[str, Any]:
-    return {"locks": all_locks()}
 
 
 @router.post("/locks")
