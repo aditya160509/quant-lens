@@ -1,6 +1,6 @@
 # Research features
 
-Everything the Research lab should do, with the research behind it and an honest check of what is there. One file. Written 2026-12-26 from about 115 searches and 80 pages read with TinyFish and Exa, all of the lab's engines, and our own tests run on them. **Nothing here is built yet: this is a list, not a report.**
+Everything the Research lab should do, with the research behind it and an honest check of what is there. One file. Written 2026-12-26 from about 115 searches and 80 pages read with TinyFish and Exa, all of the lab's engines, and our own tests run on them. **Nothing here is built yet: this is a list, not a report.** What people need every day, whatever they study, is its own part near the end: [Every day](#every-day-what-people-need-most).
 
 - `[x]` works and was seen working in a browser, dark, light and at 390 px. `[ ]` is not finished. **Partly**, **Blocked**, **Later** and **Dropped** say why.
 - This is the only Research tracker.
@@ -123,8 +123,10 @@ About 7,900 lines of engines, 5,000 of screens, seven pages. It is a better base
 | Time | Does this predict that, or move with it? | Forecast against the plain average, on unseen months | Breaks, response to a shock, long-run link |
 | Literature | What is already known, and does it still hold? | Published effect against ours, then after publication | Closest signals, replications, clusters |
 | Paper | Can someone else check it? | The paper, each number linked to the run that made it | Tables, figures, package, plan and what changed from it |
+| Data | Is my data right? | The table with its faults marked | Clean, join, first table, shelf of ready data |
+| Notebook | Can I just try something? | Cells that already have the data | Any test in the lab, charts to the paper |
 
-Report card becomes the top of Proof. Pricing tests, Decay and Novelty go inside Proof and Literature. Ten pages, three groups in the menu: **Ask** (Overview, Question, Signal), **Test** (Proof, Robustness, Events, Causal, Time), **Show** (Literature, Paper).
+Report card becomes the top of Proof. Pricing tests, Decay and Novelty go inside Proof and Literature. Literature is also the library: reading, highlights and notes. Paper is the writing room. Regression in three clicks sits on Data. Twelve pages, four groups in the menu: **Work** (Overview, Literature, Data, Notebook), **Ask** (Question, Signal), **Test** (Proof, Robustness, Events, Causal, Time), **Write** (Paper).
 
 ## Who does what, so nothing is built twice
 
@@ -164,9 +166,10 @@ The line between Factors and Research: **Factors answers "how has this factor do
 | Agents, later | 5 | 0 | 5 |
 | Checks before anything is called done | 12 | 5 | 0 |
 | Left out, blocked or for later | 9 | 0 | 9 |
-| **Total** | 304 | 102 | 15 |
+| Every day | 88 | 38 | 0 |
+| **Total** | 392 | 140 | 15 |
 
-Nothing is ticked. 289 to build.
+Nothing is ticked. 377 to build.
 
 ## Order of work
 
@@ -179,6 +182,8 @@ Nothing is ticked. 289 to build.
 7. **Events, then Causal.** Events first: more people ask that question, and it needs less.
 8. **Time**, then **Models**, then **Literature** beyond the shelf.
 9. **Text, other markets, agents.**
+
+10. **Every day** runs beside this from step 3, in the order of its own ten: project and files, data desk, regression in three clicks and the linked table first, since the tests need them; then library, writing and notebook.
 
 If only a third is ever built, it should be 1 to 4 and the package from 6. We found nobody selling that.
 
@@ -544,6 +549,184 @@ The full Assaying Anomalies protocol, on whatever names the reader has, and with
 - [ ] RE-302 **Dropped** A public feed or ranking of readers' signals
 - [ ] RE-303 **Dropped** Buy and sell advice. The lab says how sure a claim is
 - [ ] RE-304 **Dropped** Papers written and sent without a person. The lab writes what was run; the reader writes what it means
+
+## Every day: what people need most
+
+Added 2026-12-26, after the owner settled who this is for: **free for everyone, researchers and students first.** The parts above are what makes a result true. This part is what makes someone open the site every morning. From 35 more searches and about 30 pages, a dozen of them Reddit threads.
+
+### What a day looks like now
+
+Zotero for papers, Obsidian or Word for notes, Python, R or Stata for numbers, Excel for data, Overleaf for writing, Notion for tasks. Six places. The same few complaints come back in every thread:
+
+| What people say | Where | What it asks of us |
+|---|---|---|
+| "Organizing random notes and papers across like 5 platforms is such a pain" | [r/PhD](https://www.reddit.com/r/PhD/comments/1ly0mzd/what_tool_do_you_wish_existed_to_make_your/) | One project holds papers, notes, data, code, results and text |
+| Thirty papers read and highlighted, then no idea what each one said when it is time to write | [r/PhdProductivity](https://www.reddit.com/r/PhdProductivity/comments/1tkhqkr/lets_actually_talk_about_research_workflows_whats/) | Notes become a table, and the table sits beside the draft |
+| "Double-checking references in Overleaf takes me ages" | same thread | References that check themselves |
+| Hours of formatting for a journal, then rejected, then again for the next | same thread | Change the journal, not the paper |
+| "I struggle relentlessly remembering which paper I remember something from" | [r/PhdProductivity](https://reddit.com/r/PhdProductivity/comments/1ug61hs/how_do_you_keep_track_of_papers_when_your_reading) | Search inside everything ever read |
+| Code is never shared because cleaning it is a job of its own, and it is ugly | [r/PhD](https://reddit.com/r/PhD/comments/1v7k7kr/why_do_people_not_put_their_code_on_github_even) | Code that is clean because of how it was made |
+| "I urgently need monthly data", from a student whose university has no WRDS | [r/quant](https://reddit.com/r/quant/comments/1lu7txl/could_someone_with_wrds_access_run_a_query) | Free data, ready, with honest limits |
+| "Start with the data, then decide what questions" to ask, a teacher's advice | [r/AskEconomics](https://reddit.com/r/AskEconomics/comments/1kphu9y/which_would_be_the_best_topic_for_a_master_thesis) | Show what can be studied with the data at hand |
+| "My results are not statistically significant", asked in every field, every year | [r/academiceconomics](https://www.reddit.com/r/academiceconomics/comments/wt60ko/my_results_are_not_statistically_significant/) | A calm, correct page for a null result |
+| Stata stays because `reg y x, r` just works | [r/AskEconomics](https://reddit.com/r/AskEconomics/comments/i00g0b/why_is_stata_given_so_much_reverence) | A regression in one line, or in three clicks |
+
+### Four rules this gives us
+
+1. **Do not fight Zotero.** It is free, open and loved; the threads are close to one voice. We read from it and write to it.
+2. **Nothing is locked in.** One person's fear of a tool "going bust and my research lost forever" is everyone's. Every project is a folder of plain files, and leaves in one click.
+3. **AI stays quiet.** Threads that smell of an AI product are removed or mocked. More than half of what scientists send to ChatGPT is about reading and writing ([study by its maker](https://nature.com/articles/d41586-026-03898-z)), so the help is wanted, but asked for, on their own plan, never in front.
+4. **The writing room alone is not a moat.** OpenAI gives away a LaTeX workspace with no limit on co-authors ([Prism](https://openai.com/index/introducing-prism)). Overleaf's free plan has one co-author and a 10 second limit ([limits, by a rival](https://letx.app/blog/overleaf-free-plan-limits-2026)). Neither can run a test, hold the data, or know that a number changed. The join is ours.
+
+### Project: one home
+
+- [ ] RE-305 **Top** A project holds everything: papers, notes, data, notebooks, runs, tables, draft. One search across all of it
+- [ ] RE-306 **Top** Start from a kind: bachelor or master thesis, paper, replication, class exercise, quick question. Each brings its steps, an outline and a finished example
+- [ ] RE-307 **Top** Open where you stopped: last page, last cell, what was running, the next step you wrote yourself
+- [ ] RE-308 **Top** Everything as plain files (`.tex`, `.bib`, `.py`, `.csv`, `.md`, PDF), in a folder of yours or as one zip. No account needed to read them later
+- [ ] RE-309 **Top** Saved all the time, on the device first. Works without a connection, goes back to any moment, and nothing is ever called final_v2
+- [ ] RE-310 Undo for everything, across pages
+- [ ] RE-311 A board of steps with dates, and the thesis timeline worked back from the deadline
+- [ ] RE-312 A research diary that writes itself: what was run, read and changed today, with room for your own line
+- [ ] RE-313 Share with a supervisor by link: read and comment, no account
+- [ ] RE-314 Meeting page: what changed since last time, three results, open questions, what was agreed
+- [ ] RE-315 Co-authors at the same time, with names on changes
+- [ ] RE-316 Two-way with GitHub, using the git that Studio already has
+- [ ] RE-317 A class: one exercise for forty students, each with their own copy, handed in by link
+
+### Library: papers
+
+- [ ] RE-318 **Top** Bring in Zotero, Mendeley or a `.bib` file, and stay in step with Zotero both ways, folders, tags and highlights included
+- [ ] RE-319 **Top** Add a paper by link, DOI, title or by dropping a PDF. Its details fill in, and the free legal copy is found
+- [ ] RE-320 **Top** Read here: highlight, comment, look up a reference or a figure without leaving the page. Highlights stay in the PDF
+- [ ] RE-321 **Top** A line for each paper, asked on saving: why did I keep this?
+- [ ] RE-322 **Top** The literature table: question, data, years, method, result, size, my view. Filled by the reader, or drafted from the paper with the line it came from. This is what most people do in Excel
+- [ ] RE-323 **Top** Search every PDF, highlight and note at once: "which paper said that?"
+- [ ] RE-324 From a paper: who it cites, who cites it, what is like it
+- [ ] RE-325 Read, reading, to read, with what matters most first
+- [ ] RE-326 New papers each week on your topics, from open sources, short
+- [ ] RE-327 The result table of a paper lifted into data, and points read off a chart, with a check by eye
+- [ ] RE-328 "Test this": a paper's claim goes to Question with what we have to test it
+- [ ] RE-329 Marked at once when a paper you cite is withdrawn
+
+### Notes
+
+- [ ] RE-330 **Top** Notes in plain Markdown with maths, links between them, and a paper, a run or a chart dropped in live
+- [ ] RE-331 Import an Obsidian folder and keep it as it is
+- [ ] RE-332 A quick note from anywhere with one key, sorted later
+- [ ] RE-333 Outline: claims in order, each with the papers and results that carry it. An empty one shows. It becomes the draft
+- [ ] RE-334 A photo of a handwritten page or a formula becomes text
+
+### Data desk
+
+- [ ] RE-335 **Top** Open Excel, CSV, Stata, SPSS, SAS or Parquet by dropping it. Millions of rows scroll. Nothing is uploaded unless a test needs it
+- [ ] RE-336 **Top** See the trouble at once: missing, twice, impossible, wrong type, dates in three styles, commas for points, one jump too large
+- [ ] RE-337 **Top** Clean by clicking, and every click is a line of code that can be read, changed and run again. The raw file is never touched
+- [ ] RE-338 **Top** Join two tables with the count shown before and after: matched, lost, doubled. Most silent errors are born here
+- [ ] RE-339 **Top** A shelf of ready data to add in one click, with its rights and its holes: factors, published signals, macro, statements, India, events
+- [ ] RE-340 **Top** What can I study with this? The questions the data can bear, by number of names, years and events
+- [ ] RE-341 Wide to long, daily to monthly, lags, returns, groups, trimming, logs, as buttons with the usual mistakes blocked (a lag never crosses to another firm)
+- [ ] RE-342 A code book written as you go: what each column is, its unit, its source
+- [ ] RE-343 The first table of every paper: count, mean, spread, quartiles, correlations, before and after trimming
+- [ ] RE-344 Refresh a source and see what moved in the results
+- [ ] RE-345 A survey file read with its labels and scales, and the usual reliability checks
+
+### Numbers in three clicks
+
+- [ ] RE-346 **Top** Pick what to explain and what explains it. The regression is there, with the sensible error bars for this data chosen and the reason said
+- [ ] RE-347 **Top** The same in one typed line, for those who know: `reg ret size bm, fe(firm year) cluster(firm)`. Stata's words are understood
+- [ ] RE-348 **Top** Columns side by side, add one with a click, and the table is already the one for the paper
+- [ ] RE-349 **Top** In plain words under it: what this number says, how large it is, how sure, and what it does not say. A sentence the reader may use, not a verdict
+- [ ] RE-350 **Top** Nothing significant? Whether the data could have seen it, what range is ruled out, how to write it, and why searching for a star would be the real failure
+- [ ] RE-351 The checks a supervisor asks for, listed for this design, with which are done
+- [ ] RE-352 The everyday tests with their conditions checked: t, rank, chi-square, ANOVA, correlation, normality, reliability, factor analysis
+- [ ] RE-353 Say what is wrong when it fails: "all firms have the same value in this column", not a trace of code
+- [ ] RE-354 The code of any click in Python, R and Stata, to learn from or hand in
+- [ ] RE-355 Turn any setting and watch the number move, before it is written down
+
+### Notebook
+
+- [ ] RE-356 **Top** A notebook in the project that already has the data, the runs and the papers. Python first, one cell can call any test in the lab
+- [ ] RE-357 **Top** Cells that know each other: change one and what depends on it runs again. No hidden order, the reason most shared notebooks do not run
+- [ ] RE-358 **Top** Runs in the browser when it is small, with nothing to install and no cost to us, on our server or the reader's own machine when it is large. It says which
+- [ ] RE-359 **Top** Never lost: the state is kept when the tab closes. Colab ends free sessions, and people lose work
+- [ ] RE-360 R cells, and tables passed between R and Python
+- [ ] RE-361 SQL cells on any table, as Studio has
+- [ ] RE-362 Any chart or table goes to the paper and stays linked
+- [ ] RE-363 Clean copy: only the cells the results need, in order, named, without the scratch work. This is what makes code shareable
+- [ ] RE-364 Open and save Jupyter files. Nobody should have to move
+- [ ] RE-365 Show it as a page with sliders and no code, for people who only read
+
+### Writing
+
+LaTeX is one of three doors to the same text, not the room itself.
+
+- [ ] RE-366 **Top** Write as in Word, with maths, tables, figures and references. The LaTeX is underneath for those who want it, and either side can be edited
+- [ ] RE-367 **Top** The PDF beside it follows as you type, made in the browser, no time limit, no queue
+- [ ] RE-368 **Top** Change the journal or the thesis template and the paper is set again: margins, title page, references, tables, order of parts
+- [ ] RE-369 **Top** Every reference checked against open records: does it exist, is it withdrawn, are the year and names right, and the working paper replaced by the published one. Invented references now reach journals, and tools to catch them appear every month
+- [ ] RE-370 **Top** Cite by typing a few letters. Any of the thousands of styles
+- [ ] RE-371 **Top** Errors in words, at the line, with the fix. LaTeX's own are famous for being unreadable
+- [ ] RE-372 Word in and out with changes and comments kept, since many supervisors only use Word
+- [ ] RE-373 Comments and suggested changes, free, for any number of authors
+- [ ] RE-374 Before you send it: numbers in the text against the tables, figures never mentioned, undefined words, length, missing statements, names left in a blind copy
+- [ ] RE-375 Grammar and spelling on the device, offered and never forced
+- [ ] RE-376 Equation by clicking, by typing, or from a photo
+- [ ] RE-377 Tables made by hand as in a spreadsheet, out as clean LaTeX
+- [ ] RE-378 Slides and a poster from the paper's own figures
+- [ ] RE-379 Where to send it: journals that print this kind of work, what they ask, dates of conferences, what was sent where and the answer
+- [ ] RE-380 Statement on the use of AI, filled from what was really used
+
+### Learning while doing
+
+- [ ] RE-381 **Top** Any word or number explained in two lines where it stands, with an example from the reader's own data
+- [ ] RE-382 **Top** Finished studies to open and take apart: a real event study, a factor test, a policy change, from question to PDF
+- [ ] RE-383 Short guides by task ("my first event study"), each done on real data in the lab, not read
+- [ ] RE-384 The common mistakes for the test being used, shown before they are made
+- [ ] RE-385 In simple English, then Hindi and others, methods and errors first
+
+### Free, fast and theirs
+
+- [ ] RE-386 **Top** Free means whole: no locked button, no trial, no mark on the PDF. If the server is busy, a heavy test waits its turn or runs on the reader's machine
+- [ ] RE-387 **Top** Work on the device first: writing, notes, data, small tests and the PDF cost us nothing to run
+- [ ] RE-388 **Top** Unpublished ideas are private, never used to train anything, and can be deleted for real. Said in one sentence
+- [ ] RE-389 Sign in only to sync or share. The first result comes before any form
+- [ ] RE-390 Good on a weak laptop and a slow line: first page small, the rest when needed
+- [ ] RE-391 The public site shows only data we may show. Yahoo prices are for a reader's own download, not for us to hand out. Published factors, signals and filings lead
+- [ ] RE-392 Whether the code is opened is the owner's choice. If it is, the GPL and AGPL parts below stop being a problem, and researchers can check our tests
+
+### If only ten of these are built
+
+1. Project of plain files, saved on the device. 2. Zotero in and out. 3. Read and highlight, with one search over everything. 4. The literature table. 5. Open any data file, see its faults, clean by clicking. 6. Regression in three clicks or one line. 7. The table in the paper that follows the result. 8. Write like Word, PDF at once, change the journal. 9. References that check themselves. 10. A notebook that already has the data and never forgets.
+
+### Open code to stand on
+
+| For | Take | Licence | Note |
+|---|---|---|---|
+| PDF from LaTeX in the browser | [wasmtex](https://github.com/corca-ai/wasmtex): pdfLaTeX, XeLaTeX, LuaLaTeX, language help, jump between text and PDF | MIT for its own code; the engines keep theirs | Best fit: made to be embedded, and works with the editor we have. Young, 20 stars |
+| The same, lighter | [tectonic-wasm](https://github.com/nl5887/tectonic-wasm) | MIT | **Not 1 MB**: 3.4 MB engine and 11 MB of packages, once, then kept |
+| A whole editor to learn from | [TeXbrain](https://github.com/swimmingbrain/texbrain): folder on disk, git, errors in plain words | MIT | Its error cards are what we want. No real BibTeX yet, packages of 2020 |
+| The most complete one | [TeXlyre](https://github.com/TeXlyre/texlyre): co-authors, comments, tracked changes, TeX Live 2026 | **AGPL** | Only if our code is opened too |
+| Quick drafts | [Typst](https://github.com/typst/typst) | Apache-2.0 | Fast and small. Almost no journal takes it, so a second door only |
+| Writing like Word | [Tiptap](https://tiptap.dev/) | MIT core | Import and export of Word is partly paid: check |
+| Several authors at once | [Yjs](https://github.com/yjs/yjs) | MIT | Also gives work without a connection |
+| Reading PDFs | [EmbedPDF](https://github.com/embedpdf/embed-pdf-viewer) | Apache-2.0 | Highlights and notes in |
+| Calm reading, ideas | [Xivly](https://github.com/julien-blanchon/xivly) | MIT | Looks up references and figures on hover; notes saved in the PDF |
+| Notebook | [marimo](https://github.com/marimo-team/marimo) | Apache-2.0 | Cells that depend on each other, plain `.py` files, runs in the browser through Pyodide. Not every package works there |
+| R in the browser | [webR](https://docs.r-wasm.org/) | MIT, R itself GPL | Loaded only when asked |
+| Large tables | [Glide Data Grid](https://github.com/glideapps/glide-data-grid), DuckDB in the browser | MIT | Files stay on the device |
+| Cleaning ideas | [OpenRefine](https://openrefine.org/) | Open; licence not checked | Its grouping of near-same names |
+| Tables out of PDFs | [Camelot](https://github.com/camelot-dev/camelot) | MIT | Text PDFs only |
+| References | [Citation.js](https://github.com/citation-js/citation-js); citeproc-js | First not checked; second CPAL or **AGPL** | Styles by the thousand |
+| False references | [citegate](https://github.com/chrisyangsong/citegate) | Not checked | Checks Crossref, OpenAlex, DBLP and withdrawals |
+| Papers | [OpenAlex](https://help.openalex.org/access/pricing) | Data CC0 | One free key gives $1 of use a day for the **whole site**, not for each reader. Single look-ups are free. At scale: the free quarterly copy |
+
+### Not certain here
+
+- Reddit shows who speaks up, mostly PhD students in the US and Europe. Few threads from Indian students could be read. Ten interviews would teach more than another hundred searches.
+- "Most wanted" is judged from how often a thing came up in what we read, not from a count.
+- None of this code was run by us yet. Sizes and features are as their authors state them.
+- This part is a product of its own size. Built all at once it would sink the lab. The ten above, in that order, after the numbers are fixed.
 
 ## The methods behind the main numbers
 
