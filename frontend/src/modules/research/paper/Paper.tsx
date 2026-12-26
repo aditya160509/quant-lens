@@ -43,7 +43,7 @@ function number(doc: JSONContent, chapters: boolean, college: boolean) {
 
 function Desk0({ project, start, reload }: { project: Project; start: Doc; reload: () => void }) {
   const act = useDo(), router = useRouter(), [setup, setSetup] = useState(start.setup), [side, setSide] = useState<Side>("pages"), [state, setState] = useState<"saved" | "saving" | "failed">("saved"), [doc, setDoc] = useState(start.doc), [saved, setSaved] = useState(start.updated);
-  const seen = useRef(start.updated), wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), latest = useRef({ doc: start.doc, setup: start.setup }), dirty = useRef(false), busy = useRef<Promise<void> | null>(null);
+  const seen = useRef(start.updated), wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), latest = useRef({ doc: start.doc, setup: start.setup }), dirty = useRef(false), busy = useRef<Promise<void> | null>(null), word = useRef<HTMLInputElement>(null);
   const refs = useQuery({ queryKey: ["research", "refs", project.id], queryFn: () => call<{ refs: { key: string; short: string }[] }>("GET", `/projects/${project.id}/refs`).then((r) => new Map(r.refs.map((x) => [x.key, x.short]))).catch(() => new Map<string, string>()), staleTime: 60_000 });
 
   const push = useCallback(async () => {
@@ -75,8 +75,9 @@ function Desk0({ project, start, reload }: { project: Project; start: Doc; reloa
       <div className="rs-desk">
         <header className="rs-bar rs-pad-x">{editor ? <Tools editor={editor} project={project} refs={refs.data} /> : null}<span className="rs-gap" />
           <span className="rs-faint rs-saved" role="status">{state === "saved" ? "Saved" : state === "saving" ? "Saving" : "Not saved"}</span>
-          <Versions project={project} reload={reload} />
-          <Menu className="btn primary" width={200} label={<><Download size={14} />Save as</>}><MenuItem onClick={() => void file("pdf")}>PDF</MenuItem><MenuItem onClick={() => void file("docx")}>Word</MenuItem><MenuItem onClick={() => void file("tex")}>LaTeX, with its figures</MenuItem></Menu></header>
+          <input ref={word} type="file" hidden accept=".docx" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const form = new FormData(); form.append("file", f); clearTimeout(wait.current); void push().then(() => call("POST", `/projects/${project.id}/paper/word`, form)).then(() => { dirty.current = false; toast.success("Opened. The paper as it was is among the earlier versions"); reload(); }, act.tell); } e.target.value = ""; }} />
+          <Versions project={project} reload={reload} onWord={() => word.current?.click()} />
+          <Menu className="btn primary" width={200} label={<><Download size={14} />Save as</>}><MenuItem onClick={() => void file("pdf")}>PDF</MenuItem><MenuItem onClick={() => void file("docx")}>Word</MenuItem><MenuItem onClick={() => void file("tex")}>LaTeX, with its figures</MenuItem><hr /><MenuItem onClick={() => void file("pptx")}>Slides for the viva</MenuItem></Menu></header>
         <div className="rs-desk-b">
           <div className="rs-scroll rs-paper"><EditorContent editor={editor} /></div>
           <aside className="rs-right wide">
@@ -181,7 +182,7 @@ function CheckIt({ project: whole, at, editor, open }: { project: Project; at: n
     {viva.data?.length ? <section><h3>What you may be asked</h3><div className="rs-viva">{viva.data.map((v, i) => <details key={i}><summary>{v.q}</summary><p>{v.a}</p>{v.run ? <button type="button" className="link" onClick={() => open(v.run!)}>Open the result</button> : null}</details>)}</div></section> : null}</>;
 }
 
-function Versions({ project, reload }: { project: Project; reload: () => void }) {
+function Versions({ project, reload, onWord }: { project: Project; reload: () => void; onWord: () => void }) {
   const got = useQuery({ queryKey: ["research", "versions", project.id, project.updated], queryFn: () => call<{ versions: { id: number; words: number; at: number }[] }>("GET", `/projects/${project.id}/paper/versions`).then((r) => r.versions), staleTime: 30_000 });
-  return <Menu className="btn icon ghost" title="Earlier versions" width={240} label={<History size={15} />}>{got.data?.length ? got.data.slice(0, 40).map((v) => <MenuItem key={v.id} hint={`${v.words.toLocaleString("en-US")} words`} onClick={() => void call("POST", `/projects/${project.id}/paper/versions/${v.id}`).then(() => { toast.success("Back to that version. The one you left is kept too"); reload(); })}>{ago(v.at)}</MenuItem>) : <p className="rs-faint rs-pad">No earlier version yet</p>}</Menu>;
+  return <Menu className="btn icon ghost" title="Earlier versions" width={240} label={<History size={15} />}><MenuItem onClick={onWord}>Open a Word file here</MenuItem><hr /><div className="hd">Go back to</div>{got.data?.length ? got.data.slice(0, 40).map((v) => <MenuItem key={v.id} hint={`${v.words.toLocaleString("en-US")} words`} onClick={() => void call("POST", `/projects/${project.id}/paper/versions/${v.id}`).then(() => { toast.success("Back to that version. The one you left is kept too"); reload(); })}>{ago(v.at)}</MenuItem>) : <p className="rs-faint rs-pad">No earlier version yet</p>}</Menu>;
 }

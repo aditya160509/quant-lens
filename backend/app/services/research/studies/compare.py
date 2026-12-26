@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from itertools import combinations
 from typing import Any
 
@@ -245,6 +246,12 @@ def more_groups(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.code = f"from scipy import stats\nstats.f_oneway(*[g['{o['y']}'].dropna() for _, g in df.groupby('{o['by']}')])\nfrom statsmodels.stats.multicomp import pairwise_tukeyhsd\nd = df[['{o['y']}', '{o['by']}']].dropna()\nprint(pairwise_tukeyhsd(d['{o['y']}'], d['{o['by']}']))"
 
 
+@lru_cache(maxsize=4096)
+def _far(k: int, df: float) -> float:
+    """How far apart the largest of k averages lie by chance, in errors. Slow to work out, and the same for every pair of equal spread."""
+    return float(stats.studentized_range.ppf(0.95, k, df))
+
+
 def pair_tests(g: list[tuple[str, np.ndarray]], way: str) -> list[dict[str, Any]]:
     """Each pair of groups with a p-value and a range that allow for the number of pairs."""
     k, n = len(g), sum(len(v) for _, v in g)
@@ -260,7 +267,7 @@ def pair_tests(g: list[tuple[str, np.ndarray]], way: str) -> list[dict[str, Any]
         if way == "bonferroni":
             p, half = min(1, m * 2 * stats.t.sf(abs(diff / se), df)), stats.t.ppf(1 - 0.025 / m, df) * se
         else:
-            p, half = stats.studentized_range.sf(abs(diff / se) * np.sqrt(2), k, df), stats.studentized_range.ppf(0.95, k, df) / np.sqrt(2) * se
+            p, half = stats.studentized_range.sf(abs(diff / se) * np.sqrt(2), k, df), _far(k, round(float(df), 2)) / np.sqrt(2) * se
         out.append({"a": ka, "b": kb, "diff": diff, "lo": diff - half, "hi": diff + half, "p": p})
     return out
 

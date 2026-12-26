@@ -66,8 +66,17 @@ def go(project: str, study: str, table: str | None, options: dict[str, Any], kee
     return shown(r)
 
 
+def keep_answer(project: str, study: str, options: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
+    """Keeps an answer that was made from other answers, not from a table."""
+    r = {"id": store.new_id(), "project": project, "study": study, "tab": "", "options": options, "answer": answer, "print": "", "title": "", "note": "", "mark": "check", "seconds": 0, "created": time.time()}
+    store.put("runs", r)
+    return shown(r)
+
+
 def named(r: dict[str, Any], labels: dict[str, dict[str, Any]]) -> str:
     """What a run is called until the reader names it: the method and the columns it used."""
+    if r["study"] == "side_by_side":
+        return "Results side by side"
     s, used = STUDIES.get(r["study"]), []
     for i in s.inputs if s else ():
         v = r["options"].get(i.key)
@@ -116,6 +125,14 @@ def text(t: str) -> dict[str, Any]:
 
 def heading(t: str, level: int) -> dict[str, Any]:
     return {"type": "heading", "attrs": {"level": level}, "content": [{"type": "text", "text": t}]}
+
+
+def named_reading(run: dict[str, Any], parts: list[str], said: str) -> dict[str, Any]:
+    """The words under an exhibit, which name it, so that no table stands alone."""
+    content: list[dict[str, Any]] = [{"type": "text", "text": "Interpretation of "}]
+    for i, p in enumerate(parts):
+        content += [*([{"type": "text", "text": ", " if i < len(parts) - 1 else " and "}] if i else []), {"type": "ref", "attrs": {"run": run["id"], "part": p}}]
+    return {"type": "paragraph", "content": [*content, {"type": "text", "text": f": {said}"}]}
 
 
 def put_in(run: dict[str, Any], table: str | None, chart: str | None, caption: str = "") -> list[dict[str, Any]]:
@@ -220,7 +237,7 @@ def chapter(project: str, table: str, questions: list[str], aims: list[dict[str,
             failed.append(f"{f.label(c)}: {e}")
             continue
         a = r["answer"]
-        body += [heading(f.label(c), 3), *put_in(r, a["tables"][0]["id"], a["charts"][0]["id"], a["tables"][0]["title"]), text(f"Interpretation: {a['write']}")]
+        body += [heading(f.label(c), 3), *put_in(r, a["tables"][0]["id"], a["charts"][0]["id"], a["tables"][0]["title"]), named_reading(r, [f"table:{a['tables'][0]['id']}", f"chart:{a['charts'][0]['id']}"], a["write"])]
         findings.append((a["write"].split(". ")[0].rstrip(".") + ".", r, a["tables"][0]["id"]))
     limits: list[str] = []
     for i, g in enumerate(aims):
@@ -232,7 +249,7 @@ def chapter(project: str, table: str, questions: list[str], aims: list[dict[str,
         a = r["answer"]
         main = a["tables"][-1 if r["study"] in ("two_groups", "two_groups_ranks", "before_after", "before_after_ranks") else 0]["id"]
         first = a["tables"][0]["id"]
-        body += [heading(f"Objective {i + 1}: {g.get('said') or r['question']}", 2), text(f"{r['method']} was used."), *put_in(r, first, None), *(put_in(r, main, None) if main != first else []), *(put_in(r, None, a["charts"][0]["id"]) if a["charts"] else []), text(f"Interpretation: {a['said']}"), *([text(a["write"])] if a["write"] != a["said"] else [])]
+        body += [heading(f"Objective {i + 1}: {g.get('said') or r['question']}", 2), text(f"{r['method']} was used."), *put_in(r, first, None), *(put_in(r, main, None) if main != first else []), *(put_in(r, None, a["charts"][0]["id"]) if a["charts"] else []), named_reading(r, [f"table:{first}", *([f"table:{main}"] if main != first else []), *([f"chart:{a['charts'][0]['id']}"] if a["charts"] else [])], a["said"]), *([text(a["write"])] if a["write"] != a["said"] else [])]
         findings.append((a["said"], r, main))
         limits += a["limits"]
     if not body:
@@ -266,8 +283,11 @@ def _into(doc: list[dict[str, Any]], pattern: str, new: list[dict[str, Any]], re
 
 
 SHELF = (
+    {"id": "companies", "name": "US companies, year by year", "about": "Return on assets, debt, margin, growth and size of the names you choose, from their filings, with the year they became known.", "source": "Company filings at the SEC", "asks": ("names", "from")},
     {"id": "stocks", "name": "Stocks, month by month", "about": "Return, size of moves and volume of the names you choose, with the market and factors beside them.", "source": "Prices held by ATLAS, factors from Kenneth French", "asks": ("names", "from", "freq")},
     {"id": "factors", "name": "Factor returns", "about": "Market, size, value, profitability, investment, momentum and cash.", "source": "Kenneth French's data library", "asks": ("from", "freq")},
+    {"id": "signals", "name": "Published signals", "about": "Monthly return of 153 known signals in the US since 1926, each long the good side and short the bad.", "source": "Global Factor Data (Jensen, Kelly and Pedersen)", "asks": ("from",)},
+    {"id": "india", "name": "India, factor returns", "about": "Market, size, value and winners less losers, day by day or month by month.", "source": "IIM Ahmedabad, as held by ATLAS", "asks": ("from", "freq")},
     {"id": "macro", "name": "The economy", "about": "Rates, inflation, jobs, spreads and fear.", "source": "FRED, as held by ATLAS", "asks": ("from", "freq")},
 )
 
@@ -275,12 +295,20 @@ SHELF = (
 def shelf(project: str, id: str, names: list[str], since: str = "", freq: str = "month") -> dict[str, Any]:
     from app.services.shared.french import factor_returns
     from app.services.shared.market import by_quotes, matrix
-    from app.services.shared.prices import normalize_symbol
+    from app.services.shared.prices import BACKEND_DATA, normalize_symbol
 
     from ..data_loader import load_macro
 
     rule = {"day": None, "month": "ME", "quarter": "QE", "year": "YE"}.get(freq, "ME")
-    if id == "macro":
+    held = BACKEND_DATA / "factor_files"
+    if id == "companies":
+        out = companies(held / "statements.parquet", [normalize_symbol(n) for n in names], since)
+    elif id in ("signals", "india"):
+        d = pd.read_parquet(held / ("jkp_usa.parquet" if id == "signals" else "india.parquet"))
+        d["date"] = pd.to_datetime(d["date"])
+        d = d.set_index("date").loc[since or None :].dropna(how="all")
+        out = ((1 + d).resample(rule).prod(min_count=1) - 1 if id == "india" and rule else d).dropna(how="all").rename_axis("date").reset_index()
+    elif id == "macro":
         d = load_macro().set_index("Date")
         d = d.select_dtypes("number").loc[lambda x: x.notna().any(axis=1)]
         d = d.resample(rule).last() if rule else d
@@ -316,7 +344,29 @@ def shelf(project: str, id: str, names: list[str], since: str = "", freq: str = 
     info = {c: {"label": c.replace("_", " ")} for c in out}
     info, steps = reading.look(out, info)
     item = next(s for s in SHELF if s["id"] == id)
-    return store.add_table(project, item["name"] if id != "stocks" else ", ".join(syms[:4]) + (" and more" if len(syms) > 4 else ""), out.reset_index(drop=True), info, steps, source=item["source"])
+    syms = [normalize_symbol(n) for n in names]
+    if id == "signals":
+        about = pd.read_parquet(held / "jkp_names.parquet").set_index("key")
+        for c in out.columns[1:]:
+            if c in about.index:
+                info[c]["label"] = f"{about.at[c, 'name']} ({about.at[c, 'paper']})"
+    return store.add_table(project, item["name"] if id not in ("stocks", "companies") else ", ".join(syms[:4]) + (" and more" if len(syms) > 4 else ""), out.reset_index(drop=True), info, steps, source=item["source"])
+
+
+def companies(path: Any, names: list[str], since: str) -> pd.DataFrame:
+    """One row a company and year, with the ratios theses use. The last twelve months are added up from quarters as they were first filed."""
+    if not names:
+        raise Cannot("Choose at least one company")
+    d = pd.read_parquet(path)
+    d = d[d["ticker"].isin(names)]
+    if missing := [n for n in names if n not in set(d["ticker"])]:
+        raise Cannot(f"There are no filings for {', '.join(missing[:5])}")
+    d = d.assign(end=pd.to_datetime(d["end"]), known=pd.to_datetime(d["known"])).sort_values(["ticker", "end"]).drop_duplicates(["ticker", "end"], keep="first")
+    d["year"] = d["end"].dt.year
+    y = d.groupby(["ticker", "year"], as_index=False).last().sort_values(["ticker", "year"])
+    g, rat = y.groupby("ticker"), lambda a, b: (a / b.where(b > 0)).replace([np.inf, -np.inf], np.nan)
+    out = pd.DataFrame({"ticker": y["ticker"], "year": y["year"], "known": y["known"], "assets": y["assets"], "revenue": y["revenue"], "net_income": y["net_income"], "return_on_assets": rat(y["net_income"], y["assets"]), "return_on_equity": rat(y["net_income"], y["equity"]), "debt_to_assets": rat(y["liabilities"], y["assets"]), "cash_to_assets": rat(y["cash"], y["assets"]), "margin": rat(y["net_income"], y["revenue"]), "log_assets": np.log(y["assets"].where(y["assets"] > 0)), "revenue_growth": rat(y["revenue"], g["revenue"].shift()) - 1, "asset_growth": rat(y["assets"], g["assets"].shift()) - 1})
+    return out[out["year"] >= int((since or "1900")[:4])].dropna(axis=1, how="all").reset_index(drop=True)
 
 
 # --- the example --------------------------------------------------------------------------------

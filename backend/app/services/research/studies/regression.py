@@ -357,10 +357,11 @@ def panel(f: Frame, o: dict[str, Any], a: Answer) -> None:
         raise Cannot(f"{f.label(still[0])} never changes within a {f.label(o['unit'])}, so each cannot be compared with itself. Use linear regression with errors clustered by {f.label(o['unit'])}")
     d = d.set_index(["_u", "_t"])
     one = d.assign(const=1.0)
-    c = {"cov_type": "clustered", "cluster_entity": True}
+    c = {"cov_type": "clustered", "cluster_entity": True, "group_debias": True}
+    few = stats.t(d.index.get_level_values(0).nunique() - 1)  # what clustered errors can be trusted for depends on the number of units
     fits = [PooledOLS(d[y], one[["const", *xs]]).fit(**c), RandomEffects(d[y], one[["const", *xs]]).fit(**c), PanelOLS(d[y], d[xs], entity_effects=True).fit(**c), PanelOLS(d[y], d[xs], entity_effects=True, time_effects=True).fit(**c)]
     cols = [(f"m{i}", q, "coef") for i, q in enumerate(("Pooled", "Random effects", "Fixed effects", "Fixed, and dates"))]
-    a.table("panel", f"Explaining {f.label(y)}", [("name", "", "text"), *cols], [{"name": f.label(k), **{f"m{i}": {"b": q.params[k], "se": q.std_errors[k], "p": q.pvalues[k], "t": q.tstats[k]} for i, q in enumerate(fits)}} for k in xs] + [{"name": "R² within", **{f"m{i}": num(q.rsquared_within, 3) for i, q in enumerate(fits)}, "_foot": True}, {"name": "Rows", **{f"m{i}": f"{q.nobs:,}" for i, q in enumerate(fits)}, "_foot": True}, {"name": "Units", **{f"m{i}": f"{d.index.get_level_values(0).nunique():,}" for i in range(4)}, "_foot": True}], kind="coef", note=f"Standard errors in brackets, clustered by {f.label(o['unit'])}. {STARS}")
+    a.table("panel", f"Explaining {f.label(y)}", [("name", "", "text"), *cols], [{"name": f.label(k), **{f"m{i}": {"b": q.params[k], "se": q.std_errors[k], "p": 2 * few.sf(abs(q.tstats[k])), "t": q.tstats[k]} for i, q in enumerate(fits)}} for k in xs] + [{"name": "R² within", **{f"m{i}": num(q.rsquared_within, 3) for i, q in enumerate(fits)}, "_foot": True}, {"name": "Rows", **{f"m{i}": f"{q.nobs:,}" for i, q in enumerate(fits)}, "_foot": True}, {"name": "Units", **{f"m{i}": f"{d.index.get_level_values(0).nunique():,}" for i in range(4)}, "_foot": True}], kind="coef", note=f"Standard errors in brackets, clustered by {f.label(o['unit'])}. {STARS}")
     mean = d.groupby(level=0)[xs].transform("mean").add_suffix("__m")
     keep = [k for k in mean if mean[k].std() > 1e-9 * max(1, abs(mean[k].mean()))]
     mu = RandomEffects(d[y], pd.concat([one[["const", *xs]], mean[keep]], axis=1)).fit(**c)
@@ -375,12 +376,13 @@ def panel(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.table("which", "Which may be used", [("name", "Question", "text"), ("v", "Value", "d2"), ("p", "Sig.", "p"), ("said", "Answer", "text")], [{"name": "Do units differ at all? (F for fixed effects)", "v": F.stat, "p": F.pval, "said": "Yes, not pooled" if F.pval < 0.05 else "No, pooled will do"}, {"name": "Do units differ at all? (Breusch and Pagan)", "v": lm, "p": stats.chi2.sf(lm, 1), "said": "Yes, not pooled" if stats.chi2.sf(lm, 1) < 0.05 else "No, pooled will do"}, {"name": "Are those differences tied to X? (Mundlak, clustered)", "v": w, "p": p, "said": "Yes, use fixed effects" if p < 0.05 else "No sign, random effects may be used"}])
     best = 2 if p < 0.05 else 1 if F.pval < 0.05 else 0
     q, k = fits[best], xs[0]
-    a.said = f"{('Pooled', 'Random effects', 'Fixed effects')[best]} may be used here. " + (f"Then {num(d[k].std(), digits(d[k].std()))} more {f.label(k)}, a normal difference, goes with {num(abs(q.params[k] * d[k].std()), digits(q.params[k] * d[k].std()))} {'more' if q.params[k] > 0 else 'less'} {f.label(y)}." if q.pvalues[k] < 0.05 else f"Then no clear link is seen between {f.label(k)} and {f.label(y)}.")
-    a.write = f"A cluster-robust Mundlak test {'rejected' if p < 0.05 else 'did not reject'} the random-effects assumption, χ²({len(keep)}) = {w:.2f}, {p_text(p)}, so {('pooled', 'random-effects', 'fixed-effects')[best]} estimates are reported: b = {num(q.params[k], digits(q.params[k]))}, SE = {num(q.std_errors[k], digits(q.params[k]))}, {p_text(q.pvalues[k])}."
+    pk = float(2 * few.sf(abs(q.tstats[k])))
+    a.said = f"{('Pooled', 'Random effects', 'Fixed effects')[best]} may be used here. " + (f"Then {num(d[k].std(), digits(d[k].std()))} more {f.label(k)}, a normal difference, goes with {num(abs(q.params[k] * d[k].std()), digits(q.params[k] * d[k].std()))} {'more' if q.params[k] > 0 else 'less'} {f.label(y)}." if pk < 0.05 else f"Then no clear link is seen between {f.label(k)} and {f.label(y)}.")
+    a.write = f"A cluster-robust Mundlak test {'rejected' if p < 0.05 else 'did not reject'} the random-effects assumption, χ²({len(keep)}) = {w:.2f}, {p_text(p)}, so {('pooled', 'random-effects', 'fixed-effects')[best]} estimates are reported: b = {num(q.params[k], digits(q.params[k]))}, SE = {num(q.std_errors[k], digits(q.params[k]))}, {p_text(pk)}."
     units = d.index.get_level_values(0).nunique()
     a.check("Enough units", units >= 30, f"{units} units.", "" if units >= 30 else "Clustered error bars need about 30 or more. With fewer they are too small")
     a.fact("b", f"Effect of {f.label(k)}", q.params[k], "g")
-    a.fact("p", "Its p-value", q.pvalues[k], "p")
+    a.fact("p", "Its p-value", pk, "p")
     a.fact("mundlak", "Mundlak chi-square", w)
     a.limits = ["Fixed effects take out what never changes in a unit. What changes over time can still mislead."]
     a.code = f"from linearmodels.panel import PanelOLS\nd = df.set_index(['{o['unit']}', '{o['time']}'])\nPanelOLS(d['{y}'], d[{xs}], entity_effects=True).fit(cov_type='clustered', cluster_entity=True)"

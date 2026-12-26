@@ -54,7 +54,7 @@ def find(f: Frame) -> list[dict[str, Any]]:
             if words and (off := s.notna() & ~s.between(min(words), max(words))).any():
                 tell(3, c, f"{name} has {many(int(off.sum()), 'answer')} outside {min(words):g} to {max(words):g}", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[off].unique()}}), rows=off)
             continue
-        if NEVER_NEGATIVE.search(c) and (low := s < 0).any():
+        if NEVER_NEGATIVE.search(c) and not re.search(r"growth|change|return|log|diff|net|excess|surprise", c) and (low := s < 0).any():
             tell(3, c, f"{name} is below zero in {many(int(low.sum()), 'row')}", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[low].unique()[:200]}}), rows=low)
         if re.search(r"(^|_)age(_|$)", c) and (old := s > 110).any():
             tell(3, c, f"{name} is above 110 in {many(int(old.sum()), 'row')}", ("Set them to missing", {"op": "replace", "col": c, "map": {_word(v): None for v in s[old].unique()[:200]}}), rows=old)
@@ -71,8 +71,8 @@ def find(f: Frame) -> list[dict[str, Any]]:
 
 def shape(f: Frame) -> dict[str, Any]:
     """What the table is: people once, one series, or units over time. With what that allows."""
-    dates = [c for c in f.df if f.kind(c) == "date" and not re.search(r"timestamp|submitted|start|end|recorded", c)]
-    dates += [c for c in f.df if re.fullmatch(r"(fiscal_|calendar_|f|fin_)?years?", c) and c not in dates]
+    dates = [c for c in f.df if re.fullmatch(r"(fiscal_|calendar_|f|fin_)?years?", c)]
+    dates += [c for c in f.df if f.kind(c) == "date" and not re.search(r"timestamp|submitted|start|end|recorded|known", c) and c not in dates]
     ids = [c for c in f.df if f.kind(c) in ("id", "group", "text", "number") and c not in dates and 1 < f.df[c].nunique() < len(f.df)]
     kinds = pd.Series([f.kind(c) for c in f.df])
     scales, numbers = int((kinds == "scale").sum()), int((kinds == "number").sum())

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { Copy, Download, MoreHorizontal } from "@/kit/icons";
-import { Dot, MenuItem, MenuRow, Segmented } from "@/workspace/ui";
+import { Dot, MenuItem, MenuRow, Segmented, Tooltip } from "@/workspace/ui";
 import { BASE, save, type Answer, type AnswerTable, type Check, type Meta } from "../api";
 import { coefText, columnForm, isCoef, show, stars } from "../format";
 import { hrefOf } from "../pages";
 import { Menu } from "../parts";
 import { Figure } from "./Figure";
+import { explain } from "./words";
 
 export const copy = (text: string, said = "Copied") => void navigator.clipboard.writeText(text).then(() => toast.success(said), () => toast.error("The browser did not allow copying"));
 
@@ -38,6 +39,12 @@ export function AnswerView({ run, answer: a, meta, onGo }: { run?: string; answe
 }
 
 const wide = (t?: AnswerTable) => Boolean(t && (t.cols.length > 5 || t.rows.some((r) => String(r[t.cols[0]?.key ?? ""] ?? "").length > 46)));
+
+/** A term with what it means behind it. */
+function Word({ text }: { text: string }) {
+  const said = explain(text);
+  return said ? <Tooltip label={<span style={{ display: "block", maxWidth: 260, lineHeight: 1.5 }}>{said}</span>}><span className="rs-term" tabIndex={0}>{text}</span></Tooltip> : <>{text}</>;
+}
 
 function Checks({ list, meta, onGo }: { list: Check[]; meta?: Meta; onGo?: (study: string, settings: Record<string, unknown>) => void }) {
   const sorted = [...list].sort((a, b) => Number(a.ok ?? 0.5) - Number(b.ok ?? 0.5)), good = sorted.filter((c) => c.ok === true), [all, setAll] = useState(false);
@@ -86,8 +93,8 @@ export function PrintTable({ table: t, star = true, under = "se" }: { table: Ans
   const start = t.rows.findIndex((r) => r._foot || r._total), form = new Map(t.cols.map((c) => [c.key, columnForm(t.rows, c.key, c.as)]));
   return (
     <div className="card-b flush"><div className="rs-table"><table className="tbl">
-      {t.cols.some((c) => c.label) ? <thead><tr>{t.cols.map((c) => <th key={c.key} className={words.has(c.key) ? undefined : "r"}>{c.label}</th>)}</tr></thead> : null}
-      <tbody>{t.rows.map((r, i) => <tr key={i} data-foot={i === start || undefined} data-total={r._total ? true : undefined}>{t.cols.map((c) => { const v = r[c.key]; return <td key={c.key} className={words.has(c.key) ? (c === t.cols[0] ? "strong" : "t") : "r"}>{isCoef(v) ? <>{coefText(v.b, t.id)}{star ? <sup>{stars(v.p)}</sup> : null}{v[under] != null ? <small>({show(v[under], under === "t" ? "d2" : Math.abs(v[under] as number) >= 0.001 && Math.abs(v[under] as number) < 100 ? "d3" : "g")})</small> : null}</>
+      {t.cols.some((c) => c.label) ? <thead><tr>{t.cols.map((c) => <th key={c.key} className={words.has(c.key) ? undefined : "r"}><Word text={c.label} /></th>)}</tr></thead> : null}
+      <tbody>{t.rows.map((r, i) => <tr key={i} data-foot={i === start || undefined} data-total={r._total ? true : undefined}>{t.cols.map((c) => { const v = r[c.key]; return <td key={c.key} className={words.has(c.key) ? (c === t.cols[0] ? "strong" : "t") : "r"}>{c === t.cols[0] && typeof v === "string" && explain(v) ? <Word text={v} /> : isCoef(v) ? <>{coefText(v.b, t.id)}{star ? <sup>{stars(v.p)}</sup> : null}{v[under] != null ? <small>({show(v[under], under === "t" ? "d2" : Math.abs(v[under] as number) >= 0.001 && Math.abs(v[under] as number) < 100 ? "d3" : "g")})</small> : null}</>
         : c.as === "tick" ? (v === null || v === undefined ? "" : <><Dot tone={v ? "up" : "warn"} /> {v ? "Yes" : "No"}</>) : show(v, (r._as as string) ?? form.get(c.key) ?? c.as)}</td>; })}</tr>)}</tbody>
     </table></div>{t.note ? <p className="rs-note">{t.note}</p> : null}</div>
   );

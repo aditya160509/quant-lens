@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.services.research import studies
-from app.services.research.desk import advice, classes, figures, judge, library, store, work, writing
+from app.services.research.desk import advice, classes, extras, figures, judge, library, store, work, writing
 
 router = APIRouter(prefix="/labs/research", tags=["research"])
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -43,7 +43,7 @@ def _file(data: bytes, kind: str, name: str = "") -> Response:
 
 @router.get("/studies")
 def all_studies() -> dict[str, Any]:
-    return {"studies": studies.manifest(), "goals": [{"id": k, "said": v} for k, v in advice.GOALS], "shelf": work.SHELF, "templates": [{"id": k, "name": v["name"]} for k, v in writing.TEMPLATES.items()]}
+    return {"studies": studies.manifest(), "goals": [{"id": k, "said": v} for k, v in advice.GOALS], "alarms": extras.alarms(), "shelf": work.SHELF, "templates": [{"id": k, "name": v["name"]} for k, v in writing.TEMPLATES.items()]}
 
 
 @router.get("/styles")
@@ -209,12 +209,15 @@ def _code(id: str) -> str:
 
 
 @router.get("/tables/{id}/file")
-async def table_file(id: str, kind: Literal["csv", "xlsx", "py", "dta", "parquet"] = Query("csv", alias="as")) -> Response:
+async def table_file(id: str, kind: Literal["csv", "xlsx", "py", "dta", "parquet", "codebook"] = Query("csv", alias="as")) -> Response:
     def go() -> Response:
         t = store.one("tables", id)
         if kind == "py":
             return _file(_code(id).encode(), "text/x-python", f"{t['name']}.py")
         df, out = store.frame(id)[0].df, io.BytesIO()
+        if kind == "codebook":
+            extras.codebook(id).to_excel(out, index=False, engine="xlsxwriter")
+            return _file(out.getvalue(), SHEET, f"{t['name']}, code book.xlsx")
         if kind == "csv":
             return _file(df.to_csv(index=False).encode(), "text/csv", f"{t['name']}.csv")
         if kind == "xlsx":
@@ -259,6 +262,15 @@ async def run(id: str, body: Go) -> dict[str, Any]:
 @router.get("/runs/{id}")
 async def one_run(id: str) -> dict[str, Any]:
     return await _do(lambda: work.shown(store.one("runs", id)))
+
+
+class Side(BaseModel):
+    runs: list[str] = Field(min_length=2, max_length=10)
+
+
+@router.post("/projects/{id}/side")
+async def side(id: str, body: Side) -> dict[str, Any]:
+    return await _do(extras.side_by_side, id, body.runs)
 
 
 class RunChange(BaseModel):
@@ -425,6 +437,21 @@ async def go_back(id: str, version: int) -> dict[str, Any]:
     return await _do(go)
 
 
+@router.post("/projects/{id}/paper/word")
+async def bring_word(id: str, file: UploadFile) -> dict[str, Any]:
+    """A Word file in place of the paper. The paper as it was stays among the earlier versions."""
+    data = await file.read()
+
+    def go() -> dict[str, Any]:
+        doc, old = extras.from_word(data), work.paper(id)
+        work.save_paper(id, old["doc"], old["setup"])
+        store.run_sql("UPDATE versions SET at = at - 301 WHERE project = ? AND id = (SELECT MAX(id) FROM versions WHERE project = ?)", id, id)
+        work.save_paper(id, doc, old["setup"])
+        return work.paper(id)
+
+    return await _do(go)
+
+
 class Outline(BaseModel):
     template: Literal["college", "thesis", "article", "blind", "plain"]
 
@@ -435,8 +462,10 @@ async def new_outline(body: Outline) -> dict[str, Any]:
 
 
 @router.get("/projects/{id}/paper.{kind}")
-async def paper_file(id: str, kind: Literal["pdf", "docx", "tex"], save: bool = False) -> Response:
+async def paper_file(id: str, kind: Literal["pdf", "docx", "tex", "pptx"], save: bool = False) -> Response:
     def go() -> Response:
+        if kind == "pptx":
+            return _file(extras.slides(id), "application/vnd.openxmlformats-officedocument.presentationml.presentation", f"{store.one('projects', id)['name']}, slides.pptx")
         p = work.settled(id)
         name = str(p.setup.get("title") or "Paper")
         if kind == "pdf":

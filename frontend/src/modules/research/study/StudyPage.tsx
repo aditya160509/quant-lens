@@ -93,7 +93,7 @@ function OpenStudy({ study, project, table }: { study: Study; project: Project; 
   const toPaper = async (r: Run) => {
     try {
       const paper = await call<{ doc: { type: string; content: unknown[] }; setup: object; updated: number }>("GET", `/projects/${project.id}/paper`), a = r.answer;
-      const nodes = [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: r.title || study.question }] }, ...a.tables.slice(0, 2).filter((t, i) => i === 0 || t.id === "test").map((t) => ({ type: "exhibit", attrs: { run: r.id, part: `table:${t.id}`, caption: "" } })), ...a.charts.slice(0, 1).map((c) => ({ type: "exhibit", attrs: { run: r.id, part: `chart:${c.id}`, caption: "" } })), { type: "paragraph", content: [{ type: "text", text: a.write }] }];
+      const nodes = [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: r.title || (r.study === "side_by_side" ? "Results side by side" : study.question) }] }, ...a.tables.slice(0, 2).filter((t, i) => i === 0 || t.id === "test").map((t) => ({ type: "exhibit", attrs: { run: r.id, part: `table:${t.id}`, caption: "" } })), ...a.charts.slice(0, 1).map((c) => ({ type: "exhibit", attrs: { run: r.id, part: `chart:${c.id}`, caption: "" } })), { type: "paragraph", content: [{ type: "text", text: a.write }] }];
       const at = place(paper.doc.content as Block[]);
       await call("PUT", `/projects/${project.id}/paper`, { doc: { type: "doc", content: [...paper.doc.content.slice(0, at), ...nodes, ...paper.doc.content.slice(at)] }, setup: paper.setup, seen: paper.updated });
       void act.fresh("project", "paper");
@@ -101,7 +101,7 @@ function OpenStudy({ study, project, table }: { study: Study; project: Project; 
     } catch (e) { act.tell(e); }
   };
 
-  const r = run.data;
+  const r = run.data, [beside, setBeside] = useState<Run | null>(null);
   return (
     <div className="rs-study">
       <aside className="rs-side" aria-label="Settings">
@@ -111,11 +111,12 @@ function OpenStudy({ study, project, table }: { study: Study; project: Project; 
         {study.needs_data && !project.tables.length ? <Link className="btn primary" href="/research/data">Add your data</Link>
           : <Form study={study} table={table} value={options} onChange={(o) => useForms.getState().set(key, o)} />}
         <button type="button" className="btn primary rs-run" disabled={Boolean(blocked) || busy} onClick={() => void start(options)}>{busy ? "Working" : blocked ?? (same ? "Run again" : "Run")}</button>
-        {versions.length > 1 ? <section className="rs-versions"><h2>{versions.length} versions</h2><ul>{versions.slice(0, 30).map((v) => <li key={v.id}><button type="button" aria-current={v.id === r?.id} onClick={() => open(v)}><span>{v.title || differs(v.options, versions[0]?.options, table) || "First"}</span><em>{v.p === null ? ago(v.created) : `p ${show(v.p, "p")}`}</em></button></li>)}</ul></section> : null}
+        {versions.length > 1 ? <section className="rs-versions"><h2>{versions.length} versions</h2>{r?.answer.tables[0]?.kind === "coef" ? <button type="button" className="rs-side-by" onClick={() => void act.side(project.id, versions.slice(0, 6).reverse().map((v) => v.id)).then((x) => x && setBeside(x))}>Put them side by side</button> : null}<ul>{versions.slice(0, 30).map((v) => <li key={v.id}><button type="button" aria-current={v.id === r?.id} onClick={() => open(v)}><span>{v.title || differs(v.options, versions[0]?.options, table) || "First"}</span><em>{v.p === null ? ago(v.created) : `p ${show(v.p, "p")}`}</em></button></li>)}</ul></section> : null}
       </aside>
       <div className="rs-scroll">
+        {beside ? <div className="rs-page"><header className="rs-bar"><button type="button" className="btn" onClick={() => setBeside(null)}><ArrowLeft size={14} />Back to one result</button><span className="rs-gap" /><button type="button" className="btn primary" onClick={() => void toPaper(beside)}><FileText size={14} />Add to paper</button></header><AnswerView run={beside.id} answer={beside.answer} /></div> : null}
         {error ? <div className="rs-error" role="alert"><p>{error}</p></div> : null}
-        {r && !error ? (
+        {r && !error && !beside ? (
           <div className="rs-page" data-busy={busy || undefined}>
             <header className="rs-bar">
               <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "result", label: "Result" }, { id: "plan", label: "Plan" }, { id: "stress", label: "Stress" }, { id: "about", label: "Method" }]} />
@@ -128,9 +129,9 @@ function OpenStudy({ study, project, table }: { study: Study; project: Project; 
             </header>
             {tab === "result" ? <><AnswerView run={r.id} answer={r.answer} meta={meta.data} onGo={go} />
               <EditText className="rs-own" multiline label="Your note" placeholder="Add a note to this result" value={r.note} onSave={(note) => void act.mark(r.id, { note })} /></>
-              : tab === "plan" ? <PlanView study={study} project={project} table={table} run={r} /> : tab === "stress" ? <Stress run={r} /> : <About study={study} run={r} />}
+              : tab === "plan" ? <PlanView study={study} project={project} table={table} run={r} /> : tab === "stress" ? <Stress run={r} /> : <About study={study} run={r} alarm={meta.data?.alarms[study.id]} />}
           </div>)
-          : !error ? (run.isLoading || busy ? <Busy said="Working" /> : <><Intro study={study} /><div className="rs-page rs-intro"><PlanView study={study} project={project} table={table} /></div></>) : null}
+          : !error && !beside ? (run.isLoading || busy ? <Busy said="Working" /> : <><Intro study={study} /><div className="rs-page rs-intro"><PlanView study={study} project={project} table={table} /></div></>) : null}
       </div>
     </div>
   );
@@ -157,9 +158,10 @@ function Intro({ study }: { study: Study }) {
   return <div className="rs-page rs-intro"><p className="rs-said">{study.about}</p>{study.mistakes.length ? <section><h3>Before you run it</h3><ul>{study.mistakes.map((m) => <li key={m}>{m}</li>)}</ul></section> : null}</div>;
 }
 
-function About({ study, run }: { study: Study; run: Run }) {
+function About({ study, run, alarm }: { study: Study; run: Run; alarm?: { rate: number; draws: number; note: string } }) {
   return <div className="rs-answer"><p className="rs-said">{study.about}</p><div className="rs-words">
     {study.mistakes.length ? <section><h3>Common mistakes</h3><ul>{study.mistakes.map((m) => <li key={m}>{m}</li>)}</ul></section> : null}
     <section><h3>How this was made</h3><p>{run.table_name ? `From ${run.table_name}. ` : ""}Run {ago(run.created)} in {run.seconds < 0.1 ? "under a tenth of a second" : `${run.seconds.toFixed(1)} seconds`}.</p></section>
+    {alarm ? <section><h3>Does it cry wolf?</h3><p>On {alarm.draws.toLocaleString("en-US")} made-up sets of data with nothing in them, it said there was something {show(alarm.rate, "pct")} of the time. 5% is what it promises. Tried with {alarm.note}.</p></section> : null}
     {run.answer.sources.length ? <section><h3>Sources</h3><ul>{run.answer.sources.map((s) => <li key={s}>{s}</li>)}</ul></section> : null}</div></div>;
 }

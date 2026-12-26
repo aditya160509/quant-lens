@@ -458,3 +458,13 @@ input.rs-edit, textarea.rs-edit { background: var(--fill); }
 .rs-board .tbl td { white-space: normal; max-width: 340px; }
 .rs-board a { color: inherit; }
 .rs-board summary { cursor: pointer; font-variant-numeric: tabular-nums; }
+
+.rs-term { text-decoration: underline dotted var(--line-3); text-underline-offset: 3px; cursor: help; }
+.rs .rs-versions .rs-side-by { margin: 0 -8px; color: var(--text); }
+.rs-plan-steps { display: grid; gap: 16px; max-width: 640px; }
+.rs-plan-steps ul { display: grid; }
+.rs-plan-steps li { display: flex; align-items: center; gap: 12px; min-height: 38px; box-shadow: 0 1px 0 var(--grid); }
+.rs-plan-steps label { flex: 1; display: flex; align-items: center; gap: 10px; line-height: 1.45; }
+.rs-plan-steps input[type="checkbox"] { accent-color: var(--text); }
+.rs-plan-steps li > span { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.rs-plan-steps li[data-done] label { color: var(--text-4); text-decoration: line-through; }

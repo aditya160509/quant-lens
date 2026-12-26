@@ -1,0 +1,97 @@
+{
+ "two_groups": {
+  "rate": 0.053,
+  "draws": 1000,
+  "note": "groups of unequal size and spread"
+ },
+ "two_groups_ranks": {
+  "rate": 0.049,
+  "draws": 1000,
+  "note": "lopsided answers"
+ },
+ "before_after": {
+  "rate": 0.056,
+  "draws": 1000,
+  "note": "answers from 1 to 5"
+ },
+ "before_after_ranks": {
+  "rate": 0.037,
+  "draws": 1000,
+  "note": "answers from 1 to 5"
+ },
+ "more_groups": {
+  "rate": 0.042,
+  "draws": 502,
+  "note": "answers from 1 to 5"
+ },
+ "more_groups_ranks": {
+  "rate": 0.054,
+  "draws": 1000,
+  "note": "answers from 1 to 5"
+ },
+ "two_answers": {
+  "rate": 0.055,
+  "draws": 1000,
+  "note": "120 people"
+ },
+ "together": {
+  "rate": 0.044,
+  "draws": 1000,
+  "note": "answers from 1 to 5"
+ },
+ "many_times": {
+  "rate": 0.044,
+  "draws": 1000,
+  "note": "answers from 1 to 5"
+ },
+ "two_ways": {
+  "rate": 0.049,
+  "draws": 1000,
+  "note": "for the two groupings together"
+ },
+ "regression": {
+  "rate": 0.04,
+  "draws": 677,
+  "note": "robust errors and a lopsided result; 7.1% with 40 units followed over 10 dates"
+ },
+ "yes_no": {
+  "rate": 0.057,
+  "draws": 707,
+  "note": "120 rows, two explanations"
+ },
+ "depends": {
+  "rate": 0.064,
+  "draws": 1000,
+  "note": "120 rows"
+ },
+ "through": {
+  "rate": 0.0,
+  "draws": 356,
+  "note": "no path at all, where this test is known to be very careful"
+ },
+ "until": {
+  "rate": 0.048,
+  "draws": 526,
+  "note": "120 rows"
+ },
+ "quantiles": {
+  "rate": 0.055,
+  "draws": 365,
+  "note": "at the middle of a lopsided result"
+ },
+ "many_controls": {
+  "rate": 0.065,
+  "draws": 446,
+  "note": "seven possible controls"
+ },
+ "panel": {
+  "rate": 0.055,
+  "draws": 511,
+  "note": "40 units with long memory over 10 dates"
+ },
+ "past_matters": {
+  "rate": 0.053,
+  "draws": 150,
+  "note": "200 units over 8 dates, against the true value"
+ }
+}

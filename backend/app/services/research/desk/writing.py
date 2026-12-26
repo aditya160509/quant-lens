@@ -263,9 +263,11 @@ def settle(doc: dict[str, Any], setup: dict[str, Any], run_of: Callable[[str], d
         out[i] = (parts[0][0], parts[0][1], "") if len(parts) == 1 else ("".join(p[0] for p in parts), parts[0][1] if parts else frozenset(), "")
     if books:
         body += [Block("h", [("References", frozenset(), "")], level=1, number=""), Block("lines", items=[[Block("p", r)] for r in books])]
-    unused = [k for k in refs if k.lower() not in cites.used]
-    if unused and books:
-        notes.append(f"{len(unused)} papers in the library are not cited: that is fine, they are left out of the list")
+    if len(body) > 12:  # a finished paper names each of its tables and charts
+        prose = " ".join(r[0] for b in body for r in [*b.runs, *(q for i in b.items for x in i for q in x.runs)])
+        silent = [b.label for b in body if b.kind in ("table", "figure") and b.label not in prose]
+        if silent:
+            notes.append(f"{', '.join(silent[:6])}{f' and {len(silent) - 6} more' if len(silent) > 6 else ''} {'is' if len(silent) == 1 else 'are'} never named in the text")
     return Paper(s, front(s, body) if s.get("front") else [], body, list(dict.fromkeys(notes)))
 
 

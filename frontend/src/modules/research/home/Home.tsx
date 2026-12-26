@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { ArrowRight, Check, Copy, Download, MoreHorizontal, Trash2, X } from "@/kit/icons";
+import { DatePick } from "@/kit/DatePick";
 import { Dot, MenuItem, Tabs } from "@/workspace/ui";
 import { call, save, useDo, useOpen, type Project, type RunRow } from "../api";
 import { ago, show } from "../format";
@@ -15,7 +16,7 @@ import { copy } from "../study/AnswerView";
 import { formKey, useForms } from "../study/forms";
 import { useGo } from "../study/StudyPage";
 
-type Tab = "results" | "diary" | "comments" | "share";
+type Tab = "results" | "steps" | "diary" | "comments" | "share";
 
 /** Inside a project: what to do now, what has been found, what others said. */
 export function Home({ project: p }: { project: Project }) {
@@ -37,8 +38,8 @@ export function Home({ project: p }: { project: Project }) {
           <MenuItem danger icon={<Trash2 size={14} />} onClick={() => { if (window.confirm(`Delete ${p.name}, with its data, results and paper? This cannot be undone.`)) void act.remove(p.id); }}>Delete the project</MenuItem></Menu></header>
       {typeof p.state.task === "string" && p.state.task ? <p className="rs-task">{p.state.task}</p> : null}
       <button type="button" className="rs-next" onClick={next}><div><b>{p.next.said}</b><span>{p.next.why}</span></div><ArrowRight size={18} /></button>
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "results", label: "Results" }, { id: "diary", label: "Diary" }, { id: "comments", label: talk ? `Comments, ${talk} open` : "Comments" }, { id: "share", label: "Share" }]} />
-      {tab === "results" ? <Results project={p} /> : tab === "diary" ? <Diary project={p} /> : tab === "comments" ? <Comments project={p} /> : <Share project={p} />}
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "results", label: "Results" }, { id: "steps", label: "Steps" }, { id: "diary", label: "Diary" }, { id: "comments", label: talk ? `Comments, ${talk} open` : "Comments" }, { id: "share", label: "Share" }]} />
+      {tab === "results" ? <Results project={p} /> : tab === "steps" ? <Steps project={p} /> : tab === "diary" ? <Diary project={p} /> : tab === "comments" ? <Comments project={p} /> : <Share project={p} />}
     </div></div>
   );
 }
@@ -87,6 +88,25 @@ function Share({ project: p }: { project: Project }) {
       <input className="input" value={name} placeholder="Who is it for" aria-label="Who is it for" onChange={(e) => setName(e.target.value)} /><select className="input" aria-label="They can" value={role} onChange={(e) => setRole(e.target.value)}><option value="comment">Can comment</option><option value="read">Can read</option></select><button className="btn primary">Make a link</button></form>
     <ul className="rs-urls">{p.links.filter((l) => !l.name.startsWith("class ")).map((l) => <li key={l.token}><div><b>{l.name || "Anyone with the link"}</b><span>{l.role === "comment" ? "Can comment" : "Can read"}, {l.seen ? `opened ${ago(l.seen)}` : "not opened yet"}</span></div><button type="button" className="btn sm" onClick={() => copy(url(l.token), "Link copied")}><Copy size={13} />Copy</button><button type="button" className="btn icon sm ghost" aria-label="Close this link" onClick={() => void act.unlink(l.token)}><X size={13} /></button></li>)}</ul>
     <Class project={p} />
+  </section>;
+}
+
+type StepRow = { text: string; share: number; done?: boolean };
+const STEPS: Record<string, StepRow[]> = {
+  college: [{ text: "Agree on the title and objectives", share: 1 }, { text: "Read and fill the literature table", share: 2 }, { text: "Write the questionnaire and try it on five people", share: 1 }, { text: "Collect answers", share: 3 }, { text: "Clean the data", share: 0.5 }, { text: "Run the tests for each objective", share: 1 }, { text: "Write the chapters", share: 2 }, { text: "Corrections from the guide", share: 1 }, { text: "Print and prepare for the viva", share: 0.5 }],
+  thesis: [{ text: "Settle the question", share: 1 }, { text: "Read what is known", share: 3 }, { text: "Get and clean the data", share: 2 }, { text: "Main results", share: 2 }, { text: "Try them in other ways", share: 1 }, { text: "Write", share: 3 }, { text: "Corrections from the supervisor", share: 1.5 }, { text: "Check references and hand in", share: 0.5 }],
+};
+
+/** The steps, each with a day worked back from the deadline. */
+function Steps({ project: p }: { project: Project }) {
+  const act = useDo(), plan = (p.state.steps as { due?: string; rows: StepRow[] } | undefined) ?? { rows: STEPS[p.kind] ?? STEPS.thesis! }, put = (s: typeof plan) => void act.change(p.id, { state: { steps: s } });
+  const today = Date.now(), end = plan.due ? Date.parse(plan.due) : NaN, left = plan.rows.filter((r) => !r.done), all = left.reduce((s, r) => s + r.share, 0) || 1, [text, setText] = useState("");
+  let at = today; const by = new Map(left.map((r) => { at += (Math.max(0, end - today) * r.share) / all; return [r, at] as const; }));
+  const day = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return <section className="rs-plan-steps">
+    <div className="rs-row"><div className="field"><span>Hand in on</span><DatePick label="Hand in on" value={plan.due ?? ""} onChange={(due) => put({ ...plan, due })} empty="No date yet" /></div>{Number.isFinite(end) ? <p className="rs-faint">{end < today ? "This day has passed." : `${Math.ceil((end - today) / 86_400_000)} days left.`}</p> : null}</div>
+    <ul>{plan.rows.map((r, i) => <li key={i} data-done={r.done || undefined}><label><input type="checkbox" checked={Boolean(r.done)} onChange={() => put({ ...plan, rows: plan.rows.map((x, k) => (k === i ? { ...x, done: !x.done } : x)) })} />{r.text}</label><span>{!r.done && by.has(r) && Number.isFinite(end) ? `by ${day(by.get(r)!)}` : ""}</span><button type="button" className="btn icon sm ghost" aria-label={`Take out ${r.text}`} onClick={() => put({ ...plan, rows: plan.rows.filter((_, k) => k !== i) })}><X size={12} /></button></li>)}</ul>
+    <form className="rs-say" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { put({ ...plan, rows: [...plan.rows, { text: text.trim(), share: 1 }] }); setText(""); } }}><input className="input" value={text} placeholder="Another step" aria-label="Another step" onChange={(e) => setText(e.target.value)} /><button className="btn" disabled={!text.trim()}>Add</button></form>
   </section>;
 }
 
