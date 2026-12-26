@@ -12,6 +12,7 @@ import re
 import time
 import zipfile
 from functools import lru_cache
+from threading import Thread
 from typing import Annotated, Any, Literal
 
 import numpy as np
@@ -38,6 +39,7 @@ from app.services.studio_v3.core import (
     plain,
     pycode,
     qc_import,
+    repo,
     sessions,
     store,
     strategy_tests,
@@ -1030,7 +1032,9 @@ def get_strategy(sid: str, version: int | None = None) -> dict[str, Any]:
 def save_version(sid: str, request: SpecRequest, x_studio_actor: str | None = Header(None), x_studio_session: str | None = Header(None)) -> dict[str, Any]:
     _guarded(workspace.check_writer, sid, x_studio_session)
     try:
-        return _known(store.save_version, sid, _spec(request.spec), _actor(x_studio_actor), base_version=request.base_version)
+        made = _known(store.save_version, sid, _spec(request.spec), _actor(x_studio_actor), base_version=request.base_version)
+        Thread(target=repo.saved, args=(sid,), daemon=True).start()
+        return made
     except store.VersionLocked as exc:
         raise HTTPException(423, str(exc)) from exc
     except store.VersionConflict as exc:

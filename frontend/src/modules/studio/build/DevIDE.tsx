@@ -6,6 +6,7 @@ import Link from "next/link";
 import { DatePick } from "@/kit/DatePick";
 import { Bug, CircleX, TriangleAlert, ArrowDownToLine, Settings, Eraser, WrapText, BookOpen, CircleAlert, Gauge, SquareTerminal, Play, Maximize2, Minimize2, CaseSensitive, Pin, Lock, RotateCcw, Tag, Unlock, FileCode2, FilePlus2, FlaskConical, GitBranch, LayoutTemplate, ListTree, Pencil, Regex, Search, Trash2, Upload, WholeWord, X } from "@/kit/icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import type { InCode } from "@/modules/charts/desk";
 import { insertUse } from "./useIndicator";
@@ -55,6 +56,9 @@ const RAILS: [Rail, ReactNode, string][] = [
 const EMPTY_CODE: Starter = { name: "Empty strategy", rule: "A class with on_bar, nothing else", spec: { code: "class Strategy:\n    def on_bar(self, ctx):\n        pass\n" } };
 
 /** Build › Dev: a project rail, the editor in tabs, Problems / Output / Plots / Trades / Debug below, preview and checks on the right, a status bar. */
+/** The branch of the project a strategy is in, and what waits there. */
+function GitLine({ id, version }: { id?: string; version?: number }) { const g = useQuery({ queryKey: ["studio", "git", "of", id, version], enabled: !!id, refetchInterval: 30_000, retry: false, queryFn: () => studio<{ project: string | null; name: string; branch: string; changes: number; ahead: number | null; behind: number | null }>("GET", `/strategies/${id}/git`) }).data; return g?.project ? <a href={`/studio/projects?project=${g.project}&tab=changes`} title={g.name}><GitBranch size={13} />{g.branch}{g.changes ? `, ${g.changes} changed` : ""}{g.behind ? ` ↓${g.behind}` : ""}{g.ahead ? ` ↑${g.ahead}` : ""}</a> : null; }
+
 export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previewing, checks, failing = 0, onSymbol, canRun, starting, onPreview, onSave, compileProblems, strategyId, versions, runs, saved, readOnly, onReload, version, stale, font, quick, onQuickRun, onCancel, onOpenFeature, savedFiles, logpoints = [], onLogpoints, coverage = false, onCoverage }: {
   years: number; tools?: ReactNode; settings?: (pages: [string, ReactNode][], start: string | undefined, close: () => void) => ReactNode; spec: Spec; edit: (next: Partial<Spec>) => void; symbol: string; prev: DevPreview | null; previewing?: boolean; checks: ReactNode; failing?: number; onSymbol?: (s: string) => void; canRun: boolean; starting: boolean; onPreview: () => void;
   onSave: () => void; compileProblems: Problem[];
@@ -1297,6 +1301,7 @@ export function DevIDE({ years, tools, settings, spec, edit, symbol, prev, previ
       </div>
 
       <footer className="dv-status">
+        <GitLine id={strategyId} version={version} />
         <button className="dv-sbtn" title="Problems" data-bad={errors ? "" : undefined} onClick={() => openTab("problems")}><CircleX size={13} aria-hidden />{errors}<TriangleAlert size={13} aria-hidden />{warnings}<span className="dv-sr">errors and warnings</span></button>
         <span className={`dv-save dv-save-${saved}`}>{{ saved: "Saved", draft: "Draft", saving: "Saving…", conflict: "Conflict: reload", new: "Not saved" }[saved]}</span>
         {prev?.settings_overrides && Object.keys(prev.settings_overrides).length ? <span className="dv-over" title={Object.entries(prev.settings_overrides).map(([k, v]) => `${k} = ${String(v)}`).join("\n")}>Code sets {Object.keys(prev.settings_overrides).join(", ")}</span> : null}
