@@ -538,3 +538,4 @@ input.rs-edit, textarea.rs-edit { background: var(--fill); }
 .rs-form, .rs-ideas { grid-template-columns: minmax(0, 1fr); }
 .rs-token span svg { display: inline; vertical-align: -1px; }
 .rs-arrow-in .input { width: 0; }
+@media (max-width: 760px) { .rs-head:has(.rs-find) > .rs-find { order: 3; flex: 1 0 100%; } }

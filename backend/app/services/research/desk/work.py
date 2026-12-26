@@ -289,7 +289,7 @@ def _into(doc: list[dict[str, Any]], pattern: str, new: list[dict[str, Any]], re
 
 
 SHELF = (
-    {"id": "companies", "name": "US companies, year by year", "about": "Return on assets, debt, margin, growth and size of the names you choose, from their filings, with the year they became known.", "source": "Company filings at the SEC", "asks": ("names", "from")},
+    {"id": "companies", "name": "US companies, year by year", "about": "Return on assets, Tobin's Q, debt, margin, growth and size of the names you choose, from their filings, with the day they became known.", "source": "Company filings at the SEC", "asks": ("names", "from")},
     {"id": "stocks", "name": "Stocks, month by month", "about": "Return, size of moves and volume of the names you choose, with the market and factors beside them.", "source": "Prices held by ATLAS, factors from Kenneth French", "asks": ("names", "from", "freq")},
     {"id": "factors", "name": "Factor returns", "about": "Market, size, value, profitability, investment, momentum and cash.", "source": "Kenneth French's data library", "asks": ("from", "freq")},
     {"id": "signals", "name": "Published signals", "about": "Monthly return of 153 known signals in the US since 1926, each long the good side and short the bad.", "source": "Global Factor Data (Jensen, Kelly and Pedersen)", "asks": ("from",)},
@@ -372,6 +372,16 @@ def companies(path: Any, names: list[str], since: str) -> pd.DataFrame:
     y = d.groupby(["ticker", "year"], as_index=False).last().sort_values(["ticker", "year"])
     g, rat = y.groupby("ticker"), lambda a, b: (a / b.where(b > 0)).replace([np.inf, -np.inf], np.nan)
     out = pd.DataFrame({"ticker": y["ticker"], "year": y["year"], "known": y["known"], "assets": y["assets"], "revenue": y["revenue"], "net_income": y["net_income"], "return_on_assets": rat(y["net_income"], y["assets"]), "return_on_equity": rat(y["net_income"], y["equity"]), "debt_to_assets": rat(y["liabilities"], y["assets"]), "cash_to_assets": rat(y["cash"], y["assets"]), "margin": rat(y["net_income"], y["revenue"]), "log_assets": np.log(y["assets"].where(y["assets"] > 0)), "revenue_growth": rat(y["revenue"], g["revenue"].shift()) - 1, "asset_growth": rat(y["assets"], g["assets"].shift()) - 1})
+    # Market value on the day the year's last figures became known, from the price that was quoted at the end of that month.
+    from app.services.factor_lab.core import statements
+
+    if (q := statements.quoted()) is not None:
+        t = statements.table()
+        n = y[["ticker", "end", "known"]].merge(t[["ticker", "end", "known", "shares"]], on=["ticker", "end", "known"], how="left")["shares"].to_numpy(float)
+        month = y["known"].dt.to_period("M").dt.to_timestamp()
+        price = np.array([q.at[m, s] if s in q and m in q.index else np.nan for m, s in zip(month, y["ticker"], strict=True)], float)
+        value = pd.Series(n * price, index=y.index)
+        out = out.assign(market_value=value, book_to_market=rat(y["equity"], value), tobins_q=rat(value + y["assets"] - y["equity"], y["assets"]))
     return out[out["year"] >= int((since or "1900")[:4])].dropna(axis=1, how="all").reset_index(drop=True)
 
 

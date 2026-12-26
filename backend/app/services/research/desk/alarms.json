@@ -2,17 +2,26 @@
  "two_groups": {
   "rate": 0.053,
   "draws": 1000,
-  "note": "groups of unequal size and spread"
+  "note": "groups of unequal size and spread",
+  "found": 0.767,
+  "of": 300,
+  "when": "128 people and a medium difference"
  },
  "two_groups_ranks": {
   "rate": 0.049,
   "draws": 1000,
-  "note": "lopsided answers"
+  "note": "lopsided answers",
+  "found": 0.767,
+  "of": 300,
+  "when": "134 people and a medium difference"
  },
  "before_after": {
   "rate": 0.056,
   "draws": 1000,
-  "note": "answers from 1 to 5"
+  "note": "answers from 1 to 5",
+  "found": 0.793,
+  "of": 300,
+  "when": "34 people and a medium change"
  },
  "before_after_ranks": {
   "rate": 0.037,
@@ -22,7 +31,10 @@
  "more_groups": {
   "rate": 0.042,
   "draws": 502,
-  "note": "answers from 1 to 5"
+  "note": "answers from 1 to 5",
+  "found": 0.84,
+  "of": 200,
+  "when": "159 people in three groups and a medium difference"
  },
  "more_groups_ranks": {
   "rate": 0.054,
@@ -32,12 +44,18 @@
  "two_answers": {
   "rate": 0.055,
   "draws": 1000,
-  "note": "120 people"
+  "note": "120 people",
+  "found": 0.815,
+  "of": 200,
+  "when": "88 people and a medium link"
  },
  "together": {
   "rate": 0.044,
   "draws": 1000,
-  "note": "answers from 1 to 5"
+  "note": "answers from 1 to 5",
+  "found": 0.77,
+  "of": 300,
+  "when": "85 people and a medium link"
  },
  "many_times": {
   "rate": 0.044,
@@ -52,12 +70,18 @@
  "regression": {
   "rate": 0.04,
   "draws": 677,
-  "note": "robust errors and a lopsided result; 7.1% with 40 units followed over 10 dates"
+  "note": "robust errors and a lopsided result; 7.1% with 40 units followed over 10 dates",
+  "found": 0.755,
+  "of": 200,
+  "when": "85 rows and a medium link"
  },
  "yes_no": {
   "rate": 0.057,
   "draws": 707,
-  "note": "120 rows, two explanations"
+  "note": "120 rows, two explanations",
+  "found": 0.995,
+  "of": 200,
+  "when": "200 people, where one usual step doubles the odds"
  },
  "depends": {
   "rate": 0.064,
@@ -87,7 +111,10 @@
  "panel": {
   "rate": 0.055,
   "draws": 511,
-  "note": "40 units with long memory over 10 dates"
+  "note": "40 units with long memory over 10 dates",
+  "found": 0.8,
+  "of": 120,
+  "when": "40 units over 8 dates and a small link"
  },
  "past_matters": {
   "rate": 0.053,
@@ -137,7 +164,10 @@
  "cause_did": {
   "rate": 0.059,
   "draws": 834,
-  "note": "nothing changed at the start, the worst of the settings tried"
+  "note": "nothing changed at the start, the worst of the settings tried",
+  "found": 0.28,
+  "of": 150,
+  "when": "50 units, 18 of them treated, over 10 dates, and an effect of half a standard deviation"
  },
  "cause_pretrends": {
   "rate": 0.062,
@@ -157,17 +187,26 @@
  "cause_cutoff": {
   "rate": 0.066,
   "draws": 500,
-  "note": "no jump at the line"
+  "note": "no jump at the line",
+  "found": 0.358,
+  "of": 120,
+  "when": "1,000 rows and a jump of half a standard deviation"
  },
  "cause_push": {
   "rate": 0.074,
   "draws": 285,
-  "note": "a weak push, the hardest case"
+  "note": "a weak push, the hardest case",
+  "found": 0.767,
+  "of": 120,
+  "when": "300 rows, a strong push and a medium effect"
  },
  "cause_match": {
   "rate": 0.043,
   "draws": 1000,
-  "note": "no effect"
+  "note": "no effect",
+  "found": 0.783,
+  "of": 60,
+  "when": "400 rows and an effect of a third of a standard deviation"
  },
  "cause_many": {
   "rate": 0.08,
@@ -215,19 +254,19 @@
   "note": "any false find among 12 pairs"
  },
  "signal_report": {
-  "rate": 0.08,
-  "draws": 1000,
-  "note": "signals that change slowly; 4.9% for fast ones"
+  "rate": 0.07,
+  "draws": 500,
+  "note": "signals that change slowly; 5.6% for fast ones"
  },
  "signal_new": {
-  "rate": 0.11,
-  "draws": 170,
-  "note": "signals that change slowly; 6% for fast ones. Ask for a t of 3"
+  "rate": 0.1,
+  "draws": 160,
+  "note": "signals that change slowly. Ask for a t of 3"
  },
  "signal_size": {
-  "rate": 0.03,
-  "draws": 280,
-  "note": "any of five size groups"
+  "rate": 0.043,
+  "draws": 208,
+  "note": "any of five size groups, for signals that change slowly"
  },
  "signal_slopes": {
   "rate": 0.055,
@@ -235,14 +274,14 @@
   "note": "signals that change fast"
  },
  "signal_decay": {
-  "rate": 0.09,
-  "draws": 170,
-  "note": "the gain after a year"
+  "rate": 0.056,
+  "draws": 160,
+  "note": "the gain after a year, for signals that change slowly"
  },
  "signal_when": {
-  "rate": 0.106,
-  "draws": 282,
-  "note": "any of nine splits, for signals that change slowly; 7% for fast ones"
+  "rate": 0.053,
+  "draws": 208,
+  "note": "any of nine splits, for signals that change slowly"
  },
  "many_results": {
   "rate": 0.0575,
@@ -252,7 +291,10 @@
  "many_studies": {
   "rate": 0.047,
   "draws": 300,
-  "note": "20 studies that differ, with no effect on average"
+  "note": "20 studies that differ, with no effect on average",
+  "found": 0.8,
+  "of": 150,
+  "when": "20 studies that differ, and a small effect"
  },
  "signal_model": {
   "rate": 0.062,
@@ -278,5 +320,10 @@
   "rate": 0.042,
   "draws": 120,
   "note": "a third of one column missing, more often for some people than for others"
+ },
+ "quick_look": {
+  "rate": 0.04,
+  "draws": 400,
+  "note": "streaks, large falls and new highs, in series with calm and wild spells"
  }
 }

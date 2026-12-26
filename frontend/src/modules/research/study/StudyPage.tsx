@@ -158,10 +158,11 @@ function Intro({ study }: { study: Study }) {
   return <div className="rs-page rs-intro"><p className="rs-said">{study.about}</p>{study.mistakes.length ? <section><h3>Before you run it</h3><ul>{study.mistakes.map((m) => <li key={m}>{m}</li>)}</ul></section> : null}</div>;
 }
 
-function About({ study, run, alarm }: { study: Study; run: Run; alarm?: { rate: number; draws: number; note: string } }) {
+function About({ study, run, alarm }: { study: Study; run: Run; alarm?: { rate?: number; draws: number; note: string; found?: number; of?: number; when?: string } }) {
   return <div className="rs-answer"><p className="rs-said">{study.about}</p><div className="rs-words">
     {study.mistakes.length ? <section><h3>Common mistakes</h3><ul>{study.mistakes.map((m) => <li key={m}>{m}</li>)}</ul></section> : null}
     <section><h3>How this was made</h3><p>{run.table_name ? `From ${run.table_name}. ` : ""}Run {ago(run.created)} in {run.seconds < 0.1 ? "under a tenth of a second" : `${run.seconds.toFixed(1)} seconds`}.</p></section>
-    {alarm ? <section><h3>Does it cry wolf?</h3><p>On {alarm.draws.toLocaleString("en-US")} made-up sets of data with nothing in them, it said there was something {show(alarm.rate, "pct")} of the time. 5% is what it promises. Tried with {alarm.note}.</p></section> : null}
+    {alarm?.rate !== undefined ? <section><h3>Does it cry wolf?</h3><p>On {alarm.draws.toLocaleString("en-US")} made-up sets of data with nothing in them, it said there was something {show(alarm.rate, "pct")} of the time. 5% is what it promises. Tried with {alarm.note}.</p></section> : null}
+    {alarm?.found !== undefined ? <section><h3>Does it find what is there?</h3><p>With {alarm.when}, it found the effect in {show(alarm.found, "pct0")} of {alarm.of} tries. {alarm.found < 0.6 ? "So finding nothing says little with so few." : "Fewer rows or a smaller effect find less."}</p></section> : null}
     {run.answer.sources.length ? <section><h3>Sources</h3><ul>{run.answer.sources.map((s) => <li key={s}>{s}</li>)}</ul></section> : null}</div></div>;
 }

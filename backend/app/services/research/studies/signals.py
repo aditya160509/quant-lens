@@ -107,7 +107,7 @@ def signal_report(f: Frame, s: dict[str, Any], a: Answer) -> None:
     _grown(a, w, {"All names": diff, f"The {LARGE} largest": big, "After costs": diff - cost}, "Top fifth less bottom fifth")
     for name, ok, why in gates:
         a.check(name, ok, f"Here {why}.", "" if ok else "Say so before anything else." if name == out[0] else "")
-    a.check("The plain t is fair to a slow signal", None, "On made-up signals that change fast it cried wolf 5 times in 100, on slow ones 8 times, because a slow one holds the same few giants for years.", "See where it falls among made-up signals of the same pace.", "signal_luck")
+    a.check("The plain t is fair to a slow signal", None, "On made-up signals that change fast it cried wolf 6 times in 100, on slow ones 7 times, because a slow one holds the same few giants for years.", "See where it falls among made-up signals of the same pace.", "signal_luck")
     survivors(a, w)
     _months_table(a, w, diff)
     a.fact("gap", "Top less bottom, % a month", whole["mean"])
@@ -340,7 +340,7 @@ def signal_decay(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.chart("single", "Each month by itself", "bars", items=[{"label": str(k + 1), "value": single[k]["mean"], "lo": single[k]["lo"], "hi": single[k]["hi"]} for k in range(min(24, most))], ylabel="A month (%)", **{"as": "d2"})
     a.check("The gain does not come back", not back, f"Months 13 to {most} added {_pct(after['mean'])} (t = {num(after['t'])})." if after else "Fewer than 13 months could be followed.", "" if not back else "Hold it for less long, and say that it reverses.")
     a.check("The speed can be told", known, f"Half the gain is there after {lo:.0f} to {hi:.0f} months." if half else "There is no gain.", "" if known else "Do not give a half-life.")
-    a.check("The ranges are a little narrow", None, "On made-up signals the gain after a year was called clear 8 to 9 times in 100, not 5, because old groups hold the same few giants for long.", "See where the signal falls among made-up ones of the same pace.", "signal_luck")
+    a.check("The ranges are a little narrow", None, "On made-up signals the gain after a year was called clear 6 times in 100, not 5, because old groups hold the same few giants for long.", "See where the signal falls among made-up ones of the same pace.", "signal_luck")
     a.check("The best month was not picked", None, f"The sum is highest after {top} months. Choosing that as the holding time after seeing this is picking.")
     survivors(a, w)
     a.fact("year", "Gain in a year, %", year["mean"])
@@ -395,7 +395,7 @@ def signal_when(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.said = f"Over all months the gap was {_pct(whole['mean'])} (t = {num(whole['t'])}). " + (f"Since it was published in {w.factor.year} it was {_pct(after['mean'])} (t = {num(after['t'])}). " if after and after["n"] < whole["n"] else f"All of them come after it was published in {w.factor.year}. " if after else "") + (f"It differs by more than chance by: {', '.join(q['kind'].lower() for q in real)}." if real else f"None of the {len(tests)} splits shows a difference that is more than chance, so do not claim that it works better in some times.")
     a.write = (f"The high-minus-low return on {w.name.lower()} was {_pct(after['mean'])} per month (t = {num(after['t'])}) after publication, against {_pct(whole['mean'])} over all months. " if after else f"The high-minus-low return on {w.name.lower()} was {_pct(whole['mean'])} per month. ") + "Tests of equal means: " + "; ".join(f"{q['kind'].lower()} {p_text(q['p'])}" for q in tests) + f" (Newey-West errors, {len(tests)} splits tried)."
     a.table("when", "Top fifth less bottom fifth", [("kind", "Split", "text"), ("what", "", "text"), *MEAN], rows, f"The state is the one known on the day the groups were made, but the figures are today's versions, and a recession is only dated about a year later. {w.weights}")
-    a.table("differ", "Do the parts differ?", [("kind", "Split", "text"), ("diff", "Last part less first (%)", "d2"), ("p", "p", "p")], tests, f"With {len(tests)} splits a p below {need:.3f} counts as clear. Even so, on made-up signals at least one split was called clear about 9 times in 100, so take a p just below it as a hint.")
+    a.table("differ", "Do the parts differ?", [("kind", "Split", "text"), ("diff", "Last part less first (%)", "d2"), ("p", "p", "p")], tests, f"With {len(tests)} splits a p below {need:.3f} counts as clear. Even so, on made-up signals at least one split was called clear about 5 times in 100, as it should be.")
     # the same shares, with each day cut at the open: what they made while the market was shut and while it was open
     g, share = sides(w)
     with np.errstate(all="ignore"):
@@ -428,7 +428,7 @@ def signal_when(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.fact("all", "All months, %", whole["mean"])
     a.fact("t", "t", whole["t"])
     a.fact("after", "Since publication, %", after["mean"] if after else None)
-    a.fact("p", "Smallest p of a split", min((q["p"] for q in tests), default=None), "p")
+    a.fact("p", "Smallest p, all splits allowed for", min(1.0, min(q["p"] for q in tests) * len(tests)) if tests else None, "p")
     _months_table(a, w, d)
     a.code = CODE + "m['later'] = (m.month.str[:4].astype(int) > " + str(w.factor.year if w.factor else 2005) + ").astype(int)\nprint(sm.OLS(m.gap, sm.add_constant(m.later)).fit(**hac(m)).summary())"
     a.sources = [MP, "Cooper, M. J., Gutierrez, R. C., & Hameed, A. (2004). Market states and momentum. Journal of Finance, 59(3), 1345-1365."]

@@ -372,7 +372,7 @@ def event_why(f: Frame, s: dict[str, Any], a: Answer) -> None:
     worst = int(np.argmax(infl))
     a.check("No single event makes the line", infl[worst] < 1, f"The event with the most pull is {m.ev['ticker'][keep].iloc[worst]} on {_day(m.ev['date'][keep].iloc[worst])}.", "" if infl[worst] < 1 else "Run it again without that event and report both.")
     a.fact("b", f"Slope of {top['what']}", top["b"], "d3")
-    a.fact("p", "p of it", top["p"], "p")
+    a.fact("p", "p of it, all columns allowed for", min(1.0, top["p"] * len(slopes)), "p")
     a.fact("r2", "Share explained", share, "pct")
     a.limits = ["What goes with a larger move need not be its cause.", SURVIVORS]
     a.code = f"""import pandas as pd, statsmodels.formula.api as smf

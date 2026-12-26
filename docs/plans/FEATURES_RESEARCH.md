@@ -1,6 +1,6 @@
 # Research
 
-The plan for the Research lab: what it is, its pages, what goes on each, and in what order. One file, and the only tracker. **Built from 2026-12-26 on.** 164 of 314 are finished, 35 partly, each with what is missing.
+The plan for the Research lab: what it is, its pages, what goes on each, and in what order. One file, and the only tracker. **Built from 2026-12-26 on.** 215 of 314 are finished, 33 partly, each with what is missing.
 
 Written 2026-12-26 from about 150 searches and 110 pages read, all of the lab's engines, and our own tests run on them. The same day it was put in order by page, after the owner settled who it is for.
 
@@ -143,8 +143,8 @@ The line between Factors and Research: **Factors answers "how has this factor do
 **First**
 
 - [x] RE-1 A class or a guide's group: join by link. **For the teacher**: set an exercise with its data, each student has a copy, handed in by link. **For the supervisor**: all their students on one page, what changed since last time, what waits for a comment
-- [ ] RE-2 "What do you want to find out?" A few plain questions (one series or many names, a date or a value, who was treated, was it random, how many) lead to the right page, with the reason and what a stronger design would need **Partly:** the finder asks the aim and the columns; it does not yet name the stronger design.
-- [ ] RE-3 A project holds everything: papers, notes, data, notebooks, runs, tables, draft. One search across all of it **Partly:** everything is in the project; the search covers the library only.
+- [x] RE-2 "What do you want to find out?" A few plain questions (one series or many names, a date or a value, who was treated, was it random, how many) lead to the right page, with the reason and what a stronger design would need
+- [x] RE-3 A project holds everything: papers, notes, data, notebooks, runs, tables, draft. One search across all of it
 - [x] RE-4 Start from a kind: bachelor or master thesis, paper, replication, class exercise, quick question. Each brings its steps, an outline and a finished example
 - [ ] RE-5 Open where you stopped: last page, last cell, what was running, the next step you wrote yourself **Partly:** last page, settings and results come back; the notebook has to be run again.
 - [x] RE-6 Everything as plain files (`.tex`, `.bib`, `.py`, `.csv`, `.md`, PDF), in a folder of yours or as one zip. No account needed to read them later
@@ -158,10 +158,10 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [ ] RE-11 Co-authors at the same time, with names on changes, comments on text and exhibits, and suggested changes. Free, for any number
 - [x] RE-12 A board of steps with dates, and the thesis timeline worked back from the deadline
 - [x] RE-13 A research diary that writes itself: what was run, read and changed today, with room for your own line
-- [ ] RE-14 Meeting page: what changed since last time, three results, open questions, what was agreed **Partly:** the guide's link shows what changed since last time; no meeting page.
+- [x] RE-14 Meeting page: what changed since last time, three results, open questions, what was agreed
 - [ ] RE-15 Two-way with GitHub, using the git that Studio already has
 - [ ] RE-16 `[built]` The shelf of ideas: everything ever tested, live or dead, why it died, what it is close to, who tried it. Search it before starting. It speaks up while a formula like an old one is typed
-- [ ] RE-17 Quick looks ("how often did it rise after five down days?") answered in one card with its count, base rate and band, and counted as a try
+- [x] RE-17 Quick looks ("how often did it rise after five down days?") answered in one card with its count, base rate and band, and counted as a try
 - [ ] RE-18 `[built]` Recipes: a whole study saved as steps, run on another signal or another market
 
 ### Library: What is known, and what did I think of it?
@@ -180,14 +180,14 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **Next**
 
-- [ ] RE-26 A quick note from anywhere with one key, sorted later
-- [ ] RE-27 Outline: claims in order, each with the papers and results that carry it. An empty one shows. It becomes the draft
+- [x] RE-26 A quick note from anywhere with one key, sorted later
+- [x] RE-27 Outline: claims in order, each with the papers and results that carry it. An empty one shows. It becomes the draft
 - [ ] RE-28 Import an Obsidian folder and keep it as it is
 - [x] RE-29 Read, reading, to read, with what matters most first
 - [x] RE-30 From a paper: who it cites, who cites it, what is like it. Search by claim, not only by word (OpenAlex)
-- [ ] RE-31 `[have]` A shelf of the 212 signals with paper, year, sample, printed t, ours for the same years, and since
-- [ ] RE-32 `[have]` Rebuild a paper: same sample first, then after. Reported as "matches", "partly" or "does not", with the likely cause, before anything new is tested on it
-- [ ] RE-33 `[have]` What happens after papers come out: the average drop, by kind, by size of printed t, by journal, and where the reader's signal should expect to land
+- [ ] RE-31 `[have]` A shelf of the 212 signals with paper, year, sample, printed t, ours for the same years, and since **Partly:** 153 signals with paper, year and sample; the printed t is in no file we hold.
+- [ ] RE-32 `[have]` Rebuild a paper: same sample first, then after. Reported as "matches", "partly" or "does not", with the likely cause, before anything new is tested on it **Partly:** ours against the published series over shared months; our prices start in 2000, so most papers' own years cannot be rebuilt.
+- [ ] RE-33 `[have]` What happens after papers come out: the average drop, by kind, by size of printed t, by journal, and where the reader's signal should expect to land **Partly:** by kind and by strength; not by journal.
 - [ ] RE-34 "Test this": a paper's claim, sample, formula and main number become a study, with what we have to test it
 - [x] RE-35 Marked at once when a paper you cite is withdrawn
 - [x] RE-36 New papers each week on your topics and close to your claims, from open sources, short
@@ -195,7 +195,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 **Later**
 
 - [ ] RE-37 The result table of a paper lifted into data, and points read off a chart, with a check by eye
-- [ ] RE-38 Combine studies: average effect, spread between them, and the hole where weak results are missing (funnel, selection models)
+- [x] RE-38 Combine studies: average effect, spread between them, and the hole where weak results are missing (funnel, selection models)
 
 ### Data: Is my data right, and what can it answer?
 
@@ -203,13 +203,13 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **Rules, each broken by the old lab**
 
-- [ ] RE-39 `[built]` Company size uses the price as traded with the shares of that day. Today it uses a price with later dividends and splits taken out (`ml_v2/core/alpha.py:72` too; `core/panel.py:126`, `causal.py:114`, `signal_service.py:94`, `synthetic.py:349`). Issuance and turnover correct for splits the same way. **Check** first how the owner's file stores share counts
+- [x] RE-39 `[built]` Company size uses the price as traded with the shares of that day. Today it uses a price with later dividends and splits taken out (`ml_v2/core/alpha.py:72` too; `core/panel.py:126`, `causal.py:114`, `signal_service.py:94`, `synthetic.py:349`). Issuance and turnover correct for splits the same way. **Check** first how the owner's file stores share counts
 - [ ] RE-40 `[built]` The price as traded is stored beside the adjusted one. Any rule on a price level (price, distance from a high, a $5 floor) uses the traded price; returns use the adjusted one
 - [ ] RE-41 `[built]` Sectors carry a date, or the result says today's sectors were used
 
 **First**
 
-- [ ] RE-42 `[have]` Ready-made company variables: leverage, ROA, Tobin's Q and the rest, each with its definition, its source and the common other definitions **Partly:** ROA, ROE, debt, cash, margin and growth from filings; no Tobin's Q.
+- [x] RE-42 `[have]` Ready-made company variables: leverage, ROA, Tobin's Q and the rest, each with its definition, its source and the common other definitions
 - [x] RE-43 `[upload]` Open Excel, CSV, Stata, SPSS, SAS or Parquet by dropping it. Dates and names are recognised. Millions of rows scroll. Nothing is uploaded unless a test needs it
 - [x] RE-44 See the trouble at once: missing, twice, impossible, wrong type, dates in three styles, commas for points, one jump too large
 - [x] RE-45 Clean by clicking, and every click is a line of code that can be read, changed and run again. The raw file is never touched
@@ -228,10 +228,10 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [x] RE-55 `[upload]` The reader's own licensed file (CRSP, Compustat, Sharadar, Norgate, a bank's own) read in place, with its columns mapped once
 - [ ] RE-56 `[free]` Who was in the S&P 500 on each date, from a source that can be used freely, joined to our own prices, with the share of members we cannot price printed on every result
 - [ ] RE-57 `[free]` S&P 500 with every past member priced each day since 1970, including the ones that vanished, by its author's account ([sp500-data](https://github.com/Johnbrick123/sp500-data)). This is the first free list we found without survivors only. **Check first**: it states no licence and its early prices come from CRSP, so it may be read on the reader's machine at most, never shipped, until that is clear
-- [ ] RE-58 Missing values: how many, whose, and whether being missing predicts returns by itself. Leave out, middle of the sector, or filled by a model of the other signals (Bryzgalova and others), always shown side by side
+- [x] RE-58 Missing values: how many, whose, and whether being missing predicts returns by itself. Leave out, middle of the sector, or filled by a model of the other signals (Bryzgalova and others), always shown side by side
 - [ ] RE-59 `[have]` New York Stock Exchange breakpoints from Ken French's file, so small names do not set the groups
 - [ ] RE-60 `[prices]` Return on delisting: the filed one where known, else a stated guess (-30% for failures is the usual one), with the result under both
-- [ ] RE-61 `[upload]` Link names across files: ticker with dates, company number at the SEC, name with a likeness score and the doubtful ones listed for a yes or no
+- [x] RE-61 `[upload]` Link names across files: ticker with dates, company number at the SEC, name with a likeness score and the doubtful ones listed for a yes or no
 - [ ] RE-62 `[prices]` Bid-ask spread of each name each month from daily high, low, open and close, by the best published method (EDGE), with three older ones to compare
 - [ ] RE-63 `[prices]` Overnight and daytime returns kept apart
 - [ ] RE-64 `[free]` What companies announced and when (8-K items with the time accepted), 2001 on, for events
@@ -310,8 +310,8 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [x] RE-99 Shared-source bias: Harman's test is given because guides ask for it, with the sentence that it barely detects anything, and a better one beside it (marker question, method factor)
 - [x] RE-100 Who answered carelessly: too fast, all the same, same text twice. Rules written before looking, and how many were dropped is printed. Answers written by AI can pass every such check, and the page says so
 - [x] RE-101 Compare groups fairly: does the scale mean the same to both
-- [ ] RE-102 Known question sets with their source, and the wording checked for leading or double questions
-- [ ] RE-103 Sample described honestly: where, when, how, and to whom the result does not apply **Partly:** asked for among the viva questions; no page of its own.
+- [x] RE-102 Known question sets with their source, and the wording checked for leading or double questions
+- [x] RE-103 Sample described honestly: where, when, how, and to whom the result does not apply
 
 ### Events: What happened around this date?
 
@@ -328,7 +328,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **Next**
 
-- [ ] RE-110 `[built]` A gallery of all single events behind the average, sorted, each one opens the chart in Studio
+- [x] RE-110 `[built]` A gallery of all single events behind the average, sorted, each one opens the chart in Studio
 - [x] RE-111 `[built]` The exact minute it became public. News after the close belongs to the next day
 - [x] RE-112 `[built]` Other things on the same days: flagged, and the result without them
 - [x] RE-113 `[built]` Did it leak? Moves before the date
@@ -336,7 +336,7 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [x] RE-115 `[built]` Split by group, by first and repeat, by decade
 - [x] RE-116 `[built]` Long run, one to five years: buy and hold against matched firms with the skew handled, and the calendar-time way. When they disagree, it says so
 - [x] RE-117 `[built]` Not only price: volume, spread, swings, turnover, short interest around the date
-- [ ] RE-118 `[have]` Rate decisions, inflation and job days, with the surprise where a forecast exists
+- [ ] RE-118 `[have]` Rate decisions, inflation and job days, with the surprise where a forecast exists **Partly:** rate, inflation and job days as ready lists; no forecasts, so no surprise.
 
 **Later**
 
@@ -367,11 +367,11 @@ The line between Factors and Research: **Factors answers "how has this factor do
 **Next**
 
 - [x] RE-132 `[built]` The groups made comparable first: matching, weights, entropy balance, doubly robust, with balance shown before and after
-- [ ] RE-133 `[built]` Treatment in amounts, that turns on and off, or that hits everyone by different doses
-- [ ] RE-134 `[built]` Spillover: rivals and suppliers of the treated are not a clean control. Shown apart
+- [x] RE-133 `[built]` Treatment in amounts, that turns on and off, or that hits everyone by different doses
+- [x] RE-134 `[built]` Spillover: rivals and suppliers of the treated are not a clean control. Shown apart
 - [ ] RE-135 `[built]` On returns, not on prices added up, with both shown. Long price paths fit anything
 - [ ] RE-136 `[free]` A shelf of dated rule changes in the US and India with who was hit, the papers that used each, and how many times it has been used. The 2005 short-sale pilot alone served more than 40 studies, and many of their results fail once that is counted ([Heath and others](https://onlinelibrary.wiley.com/doi/full/10.1111/jofi.13250))
-- [ ] RE-137 `[built]` The answer under each reused outcome corrected for all the others tried on the same date
+- [x] RE-137 `[built]` The answer under each reused outcome corrected for all the others tried on the same date
 - [ ] RE-138 `[have]` The Russell 1000 and 2000 line and other index rules, with what has been shown to go wrong with each (the size the index maker uses is not the size we see, [Wei and Young](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2780660))
 - [x] RE-139 `[built]` Double machine learning for many controls, with cross-fitting and the answer under several learners
 
@@ -397,10 +397,10 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [x] RE-147 `[prices]` Breaks: how many, when, with ranges for the dates (Bai and Perron)
 - [x] RE-148 `[prices]` Comparing forecasts: Diebold-Mariano, Clark-West, Giacomini-White, the set that cannot be told apart, encompassing, and plain averages, which are hard to beat
 - [x] RE-149 `[prices]` Is it random? Variance ratio with wild bootstrap, runs, spectral, Hurst with its band and a warning about how often it is wrong
-- [ ] RE-150 `[prices]` What a forecast is worth to an investor, after costs, under sensible limits
+- [x] RE-150 `[prices]` What a forecast is worth to an investor, after costs, under sensible limits
 - [x] RE-151 `[prices]` Who leads whom: Granger with the count of pairs corrected, by horizon and by frequency
 - [ ] RE-152 `[prices]` What counts as a shock: order, signs, an outside instrument, large-swing dates. Said in words
-- [ ] RE-153 `[prices]` Parts of a series: trend and cycle (Hamilton, and Hodrick-Prescott with its warning), wavelets, state space, Kalman **Partly:** Hamilton and Hodrick-Prescott; no wavelets or Kalman.
+- [ ] RE-153 `[prices]` Parts of a series: trend and cycle (Hamilton, and Hodrick-Prescott with its warning), wavelets, state space, Kalman **Partly:** Hamilton and Hodrick-Prescott. Wavelets and Kalman left out: no question a student asks needs them.
 - [x] RE-154 `[prices]` Forecast ranges that keep their promise (conformal), scored by date
 
 ### Signals: Does this predict returns, and is it new?
@@ -409,8 +409,8 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 **Rules, each broken by the old lab**
 
-- [ ] RE-155 `[built]` The joint alpha test (GRS) and the two-pass test say how much of the alpha belongs to the list of names and how much to the signal. Shown first: what this list earned that no model explains
-- [ ] RE-156 `[built]` Both tests take returns over cash, as their own notes say (`canonical.py:46`)
+- [x] RE-155 `[built]` The joint alpha test (GRS) and the two-pass test say how much of the alpha belongs to the list of names and how much to the signal. Shown first: what this list earned that no model explains
+- [x] RE-156 `[built]` Both tests take returns over cash, as their own notes say (`canonical.py:46`)
 - [ ] RE-157 `[built]` Alpha as the thing explained comes from one regression on all factors together, with betas from earlier months only
 - [x] RE-158 `[built]` A liquidity or price floor uses each month's own values, not today's (`universes.py:144`)
 - [x] RE-159 `[built]` The default list of names is the largest or most traded **at each date**, not the ones with the longest history
@@ -424,39 +424,39 @@ The line between Factors and Research: **Factors answers "how has this factor do
 - [x] RE-164 `[prices]` Five groups weighted by value with exchange breakpoints: return, five alphas, slopes, number and size of names in each
 - [x] RE-165 `[prices]` Costs from each name's own spread, not 10 points for all
 - [x] RE-166 `[prices]` Inside each size group: five by five, with the return and share of market value in each
-- [ ] RE-167 `[have]` Its place among the 212: return, Sharpe, alpha before and after costs, as a mark on their spread **Partly:** its six closest are named, not its place among all.
+- [ ] RE-167 `[have]` Its place among the 212: return, Sharpe, alpha before and after costs, as a mark on their spread **Partly:** return and alpha among the published ones on disk; not after costs.
 - [x] RE-168 `[have]` Against its six closest together. This is where most signals die
 - [ ] RE-169 `[free]` When the reader's names are survivors, the same test on the closest known signal from the survivor-free library, beside it. The gap is the size of the problem
 - [x] RE-170 `[prices]` A size for the survivor problem on every result: what the same names earned with no signal at all, against the market
 - [ ] RE-171 `[built]` Daily, weekly and monthly formulas in one language, the one Factors and Studio already share. The lab's own monthly one goes
-- [ ] RE-172 `[prices]` Form on any day, wait any number of days, hold any length, with overlapping books (Jegadeesh and Titman), so that the day chosen does not decide the result
+- [x] RE-172 `[prices]` Form on any day, wait any number of days, hold any length, with overlapping books (Jegadeesh and Titman), so that the day chosen does not decide the result
 - [x] RE-173 `[built]` Leak test: change every price and figure after a date, compute again, and nothing before it may move. It checks the formula and the lab's own code
-- [ ] RE-174 `[built]` The second leak test: figures use the day they were filed, plus a delay the reader sets, and the first number, not the corrected one
+- [ ] RE-174 `[built]` The second leak test: figures use the day they were filed, plus a delay the reader sets, and the first number, not the corrected one **Partly:** prices scrambled after a date; not figures delayed by the reader's choice.
 - [ ] RE-175 `[have]` 212 published signals ready to load from their authors' own values, beside our 56 formulas. A formula of ours that agrees less than 0.9 with the original says so **Partly:** the 153 published series are on the shelf; the authors' own values by company are not loaded.
 
 **Next**
 
-- [ ] RE-176 `[have]` Against each of the 212 one at a time: is anything left, by slope, by spanning, by sorting within
-- [ ] RE-177 `[prices]` What it adds after costs to someone who already trades the known factors at cost (generalised alpha)
-- [ ] RE-178 `[prices]` The spread built five ways (weights, breakpoints, groups), before and after costs **Partly:** in the many versions; not shown as five ways.
-- [ ] RE-179 `[have]` Does the best mix of all known signals get better with it, on months not used to make the mix? Six ways to mix
+- [ ] RE-176 `[have]` Against each of the 212 one at a time: is anything left, by slope, by spanning, by sorting within **Partly:** by spanning; not by slope or sorting within.
+- [x] RE-177 `[prices]` What it adds after costs to someone who already trades the known factors at cost (generalised alpha)
+- [x] RE-178 `[prices]` The spread built five ways (weights, breakpoints, groups), before and after costs
+- [ ] RE-179 `[have]` Does the best mix of all known signals get better with it, on months not used to make the mix? Six ways to mix **Partly:** four ways to mix, over kinds of signal.
 - [x] RE-180 `[built]` Slopes name by name each month (Fama-MacBeth), plain and weighted by size, with and without the tiniest
 - [x] RE-181 `[built]` Do the groups rise in order? Patton and Timmermann, and where the return comes from: long side, short side, middle
-- [ ] RE-182 `[prices]` The shape: straight, curved, or only in the ends, with a fitted curve and its band. A line is not assumed
+- [x] RE-182 `[prices]` The shape: straight, curved, or only in the ends, with a fitted curve and its band. A line is not assumed
 - [x] RE-183 `[prices]` Up to 60 months after forming: does the gain stay, or come back? Coming back means price pressure or mistake, staying means news
-- [ ] RE-184 `[prices]` When it is earned: overnight or in the day, near statements, in January, at month end **Partly:** by market state and season of the market; not overnight against day.
-- [ ] RE-185 `[have]` Hard to sell short: the result without names that cost much to borrow, using short interest as the free stand-in. Two thirds of the option signals' power goes with them ([Muravyev, Pearson and Pollet](https://sciencedirect.com/science/article/pii/S0304405X25001618))
-- [ ] RE-186 `[built]` Without the best month, the best year, the best ten names, one sector at a time
+- [ ] RE-184 `[prices]` When it is earned: overnight or in the day, near statements, in January, at month end **Partly:** overnight, in the day, January; not near statements or at month end.
+- [x] RE-185 `[have]` Hard to sell short: the result without names that cost much to borrow, using short interest as the free stand-in. Two thirds of the option signals' power goes with them ([Muravyev, Pearson and Pollet](https://sciencedirect.com/science/article/pii/S0304405X25001618))
+- [x] RE-186 `[built]` Without the best month, the best year, the best ten names, one sector at a time
 - [x] RE-187 `[built]` Before and after the paper, the sample and a rule change, with the test for a real drop
-- [ ] RE-188 `[have]` The same signal in the other countries of Global Factor Data (71 in the file) and in India, where a published version exists. The best second opinion there is
-- [ ] RE-189 `[prices]` How much money it can hold, by size of name
+- [ ] RE-188 `[have]` The same signal in the other countries of Global Factor Data (71 in the file) and in India, where a published version exists. The best second opinion there is **Partly:** the US and India; no other country is on disk.
+- [x] RE-189 `[prices]` How much money it can hold, by size of name
 - [x] RE-190 `[built]` Coverage by month: share of names and share of market value with a value
 - [x] RE-191 `[built]` Spread of the values through time (5th to 95th), so a change of meaning or a break in the data is seen
 - [x] RE-192 `[prices]` How slow it is: how much of today's order is left after 1, 3, 6, 12, 36 and 60 months
 - [x] RE-193 `[have]` What it is made of: how much other signals explain it, and the ten it is closest to
 - [ ] RE-194 `[built]` Every step in the open and in order: raw, missing, trimmed, scaled, taken out. Turn one off and see the result move
 - [x] RE-195 `[upload]` A score made elsewhere (a model, a survey, an analyst), with the date each value was known
-- [ ] RE-196 `[built]` Two or more signals: which one carries the other, by joint slopes, double sorts and the best mix
+- [ ] RE-196 `[built]` Two or more signals: which one carries the other, by joint slopes, double sorts and the best mix **Partly:** two signals; not three or more.
 - [ ] RE-197 `[built]` A signal in words becomes a formula to read and change, with the reader's own AI plan. The formula is what runs
 - [ ] RE-198 `[built]` Versions of a signal kept with what changed. Each is a try
 
@@ -487,27 +487,27 @@ The line between Factors and Research: **Factors answers "how has this factor do
 
 - [ ] RE-210 Without a university: where a paper can be posted and read (arXiv has asked for a personal endorsement since January 2026), and a public check that anyone can rerun, which stands in for a name on the door
 - [x] RE-211 Viva: the likely questions on this thesis, each with the result that answers it. Built on the hostile referee
-- [ ] RE-212 Word in and out with changes and comments kept, since many supervisors only use Word **Partly:** Word in and out; tracked changes and comments are not kept.
-- [ ] RE-213 Before you send it: numbers in the text against the tables, figures never mentioned, undefined words, length, missing statements, names left in a blind copy **Partly:** unnamed tables, lost numbers, citations and old results; not length or missing statements.
+- [ ] RE-212 Word in and out with changes and comments kept, since many supervisors only use Word **Partly:** Word in with tracked words and comments, Word out; our comments do not go out with it.
+- [x] RE-213 Before you send it: numbers in the text against the tables, figures never mentioned, undefined words, length, missing statements, names left in a blind copy
 - [x] RE-214 `[built]` Figures at print size in vector form, readable in grey and by colour-blind readers
-- [ ] RE-215 The package is run on a clean machine first, and compared to the paper number by number
-- [ ] RE-216 `[built]` Package for the journal in one click: code that runs without us, data or how to get it, a list of which program makes which table, versions, seeds, run time, and the README the data editors ask for **Partly:** one zip with data, tables, paper and a folder for each result whose script runs on the files beside it; no run time or seeds.
+- [x] RE-215 The package is run on a clean machine first, and compared to the paper number by number
+- [x] RE-216 `[built]` Package for the journal in one click: code that runs without us, data or how to get it, a list of which program makes which table, versions, seeds, run time, and the README the data editors ask for
 - [x] RE-217 `[built]` Methods paragraph and sources written from what was really run, plain and exact, to edit
 - [x] RE-218 `[built]` Limits paragraph written from the checks that failed or could not be done
 - [x] RE-219 `[built]` The hostile referee: the ten strongest objections to this paper, found by rule from its design, each with the test that would answer it and a button to run it
-- [ ] RE-220 `[built]` Answers to a referee: each comment with what was run and where it is in the paper
-- [ ] RE-221 `[built]` A link to read, with the settings open to turn and nothing to install. Anyone who opens it can change a choice and see the answer move **Partly:** a link to read and comment; the settings cannot be turned there.
+- [x] RE-220 `[built]` Answers to a referee: each comment with what was run and where it is in the paper
+- [x] RE-221 `[built]` A link to read, with the settings open to turn and nothing to install. Anyone who opens it can change a choice and see the answer move
 - [ ] RE-222 Equation by clicking, by typing, or from a photo **Partly:** by typing, in LaTeX.
 - [x] RE-223 Tables made by hand as in a spreadsheet, out as clean LaTeX
-- [ ] RE-224 Slides and a poster from the paper's own exhibits **Partly:** slides; no poster.
+- [x] RE-224 Slides and a poster from the paper's own exhibits
 
 **Later**
 
-- [ ] RE-225 `[built]` Made-up data of the same shape when the real data cannot be shared
-- [ ] RE-226 `[built]` A fixed copy with a date and a fingerprint, ready for Zenodo or a journal's archive
+- [x] RE-225 `[built]` Made-up data of the same shape when the real data cannot be shared
+- [x] RE-226 `[built]` A fixed copy with a date and a fingerprint, ready for Zenodo or a journal's archive
 - [ ] RE-227 Grammar and spelling on the device, offered and never forced
 - [ ] RE-228 Where to send it: journals that print this kind of work, what they ask, dates of conferences, what was sent where and the answer
-- [ ] RE-229 Statement on the use of AI, filled from what was really used
+- [x] RE-229 Statement on the use of AI, filled from what was really used
 
 # Inside every study
 
@@ -524,14 +524,14 @@ Regression, Survey, Events, Causal, Time series and Signals are six kinds of the
 **Next**
 
 - [ ] RE-233 Has it been done? Closest published signals and papers, with what happened after publication
-- [ ] RE-234 Draw the causes: names and arrows on a small canvas. It says which controls are needed, which must stay out (results of both sides), and what the drawing itself predicts and can be checked
+- [x] RE-234 Draw the causes: names and arrows on a small canvas. It says which controls are needed, which must stay out (results of both sides), and what the drawing itself predicts and can be checked
 - [x] RE-235 A plan to sign before looking: claim, data, main test, versions, what counts as failure. Locked, dated, with a fingerprint
 - [x] RE-236 Changes from the plan are kept as a list with reasons, not forbidden
 - [ ] RE-237 Why should it exist: risk, mistake, or a rule someone must follow, who loses, and why they go on. Each answer sets what else must be true, and those become tests
 
 **Later**
 
-- [ ] RE-238 Export the plan in the layout of the AEA registry and OSF
+- [x] RE-238 Export the plan in the layout of the AEA registry and OSF
 
 ### Result: what came out, in one screen
 
@@ -557,10 +557,10 @@ Regression, Survey, Events, Causal, Time series and Signals are six kinds of the
 
 **Rules, each broken by the old lab**
 
-- [ ] RE-248 `[built]` Difference between market states: the date-clustered interaction leads. The Chow test with independent errors goes
+- [x] RE-248 `[built]` Difference between market states: the date-clustered interaction leads. The Chow test with independent errors goes
 - [x] RE-249 `[built]` The placebo verdict gives noise a red. Today it gave 59 of 60 random signals an amber. The flipped-signal test, which cannot fail, stops counting
 - [x] RE-250 `[built]` The joint test over many versions shuffles whole histories between names, so a slow signal stays slow, and uses all versions, not the first 40
-- [ ] RE-251 `[built]` Model scores (AIC, BIC) are compared only on the same rows
+- [x] RE-251 `[built]` Model scores (AIC, BIC) are compared only on the same rows
 - [ ] RE-252 `[built]` Crisis and split dates come from the one shared calendar and can be changed
 
 **First**
@@ -576,15 +576,15 @@ Regression, Survey, Events, Causal, Time series and Signals are six kinds of the
 - [ ] RE-258 `[built]` Which choice matters most, in points a year, with how choices act together (a tree, not only one by one)
 - [ ] RE-259 `[free]` Is this wide or narrow? The spread of the reader's versions beside the spread of 179 known signals over up to 23,040 versions each, and beside the original, the JKP and the Hou-Xue-Zhang version of the closest one
 - [x] RE-260 `[built]` Error bars side by side: plain, White, Newey-West, by name, by date, both, Driscoll-Kraay, wild bootstrap, near neighbours in size or industry (Conley). The widest sensible one leads
-- [ ] RE-261 `[built]` Halves, decades, rolling and growing windows, with bands that allow for looking many times **Partly:** halves and each date left out; no rolling windows.
+- [x] RE-261 `[built]` Halves, decades, rolling and growing windows, with bands that allow for looking many times
 - [x] RE-262 `[built]` How strong a hidden cause would have to be to undo it, against the ones we know (Cinelli and Hazlett; Oster)
 - [ ] RE-263 `[built]` Fake dates, fake names, wrong lag, a result known before the cause
 - [ ] RE-264 `[built]` A joint test that the whole set beats chance, on signals that keep their own memory
 - [ ] RE-265 `[built]` Versions that do not test the same claim are kept apart. A control the drawing forbids is a different question, not a robustness check ([Okubo 2026](https://arxiv.org/abs/2609.16618))
 - [ ] RE-266 `[built]` Market states from the shared store, known at the time, and states the reader draws on a chart
-- [ ] RE-267 `[built]` States of the economy: rates up or down, inflation, recession, fear, funding, each as it was first published
-- [ ] RE-268 `[built]` Resampling: whole months, blocks, stationary, names and months together
-- [ ] RE-269 `[built]` Fit on one half of names, test on the other. Names in the same sector stay together
+- [ ] RE-267 `[built]` States of the economy: rates up or down, inflation, recession, fear, funding, each as it was first published **Partly:** five states, tested by sliding the calendar; figures are today's versions, not as first published.
+- [x] RE-268 `[built]` Resampling: whole months, blocks, stationary, names and months together
+- [x] RE-269 `[built]` Fit on one half of names, test on the other. Names in the same sector stay together
 
 ### Tries: how many times did we look?
 
@@ -596,12 +596,12 @@ Regression, Survey, Events, Causal, Time series and Signals are six kinds of the
 
 **Next**
 
-- [ ] RE-273 `[built]` Tries that are nearly the same count as part of one (how many independent ideas these really are)
-- [ ] RE-274 `[built]` What the number shrinks to: the best guess of the true effect once luck is taken out
-- [ ] RE-275 `[built]` Sealed data: opened once, for one signed claim, and it says how small an effect the sealed part can see at all. One year sees very little
+- [x] RE-273 `[built]` Tries that are nearly the same count as part of one (how many independent ideas these really are)
+- [x] RE-274 `[built]` What the number shrinks to: the best guess of the true effect once luck is taken out
+- [x] RE-275 `[built]` Sealed data: opened once, for one signed claim, and it says how small an effect the sealed part can see at all. One year sees very little
 - [ ] RE-276 `[built]` Studio, Factors, ML and Screener add to the same count, each kept apart and labelled
-- [ ] RE-277 `[built]` Corrections to choose from: Bonferroni, Holm, Benjamini-Hochberg, Benjamini-Yekutieli, Storey, Romano-Wolf step-down, reality check, SPA. With one line on which fits **Partly:** Holm and Benjamini-Hochberg.
-- [ ] RE-278 `[built]` Is my pile of results honest? The spread of all t-values in a project, with a jump at 1.96 marked
+- [x] RE-277 `[built]` Corrections to choose from: Bonferroni, Holm, Benjamini-Hochberg, Benjamini-Yekutieli, Storey, Romano-Wolf step-down, reality check, SPA. With one line on which fits
+- [x] RE-278 `[built]` Is my pile of results honest? The spread of all t-values in a project, with a jump at 1.96 marked
 
 # On every page
 
@@ -618,20 +618,20 @@ Regression, Survey, Events, Causal, Time series and Signals are six kinds of the
 **Next**
 
 - [ ] RE-284 `[built]` Three levels of settings, and the reader's own defaults
-- [ ] RE-285 `[built]` Any table: sort, hide, add a column, round, copy to Excel or LaTeX **Partly:** copy and save; no sorting or hiding.
+- [x] RE-285 `[built]` Any table: sort, hide, add a column, round, copy to Excel or LaTeX
 - [ ] RE-286 `[built]` Any exhibit pinned to a board, a paper, or the workspace
 - [ ] RE-287 `[built]` Long jobs can be left, stopped and picked up again
 
 **Later**
 
-- [ ] RE-288 `[built]` Bring a test: a Python function with a fixed shape becomes a card like the others, with its false alarm rate measured for it
+- [x] RE-288 `[built]` Bring a test: a Python function with a fixed shape becomes a card like the others, with its false alarm rate measured for it
 
 ### Learning while doing: for the student who is alone at midnight
 
 **First**
 
 - [x] RE-289 Any word or number explained in two lines where it stands, with an example from the reader's own data
-- [ ] RE-290 Finished studies to open and take apart: a real event study, a factor test, a policy change, from question to PDF **Partly:** one finished study.
+- [x] RE-290 Finished studies to open and take apart: a real event study, a factor test, a policy change, from question to PDF
 - [x] RE-291 The common mistakes for the test being used, shown before they are made
 
 **Next**
@@ -662,13 +662,13 @@ Regression, Survey, Events, Causal, Time series and Signals are six kinds of the
 
 # Before anything is called done
 
-- [ ] RE-301 Each test on 1,000 empty signals: it cries wolf about as often as it says it will. Between 3% and 7% at a 5% setting, or it is repaired or labelled. The rates are on a page anyone can open **Partly:** 49 of 83 studies measured and shown under Method, from 72 to 1,000 made-up sets each; the rest are not.
-- [ ] RE-302 Each test on signals with a known effect: how often it finds it
-- [ ] RE-303 Each estimator against a second program to six digits, or the reason why not (linearmodels, statsmodels, pyfixest, R by saved answers) **Partly:** factor analysis, mediation, panels and difference in differences checked against second packages.
+- [ ] RE-301 Each test on 1,000 empty signals: it cries wolf about as often as it says it will. Between 3% and 7% at a 5% setting, or it is repaired or labelled. The rates are on a page anyone can open **Partly:** 57 of 95 studies measured and shown under Method, from 72 to 1,000 made-up sets each.
+- [ ] RE-302 Each test on signals with a known effect: how often it finds it **Partly:** 14 studies measured with a known effect, shown under Method.
+- [ ] RE-303 Each estimator against a second program to six digits, or the reason why not (linearmodels, statsmodels, pyfixest, R by saved answers) **Partly:** meta-analysis, factor analysis, mediation, panels, missing answers and difference in differences checked against second packages.
 - [ ] RE-304 Ten known papers rebuilt in their own years on their authors' signals. Off by more than a tenth: found and explained
 - [ ] RE-305 Our Signals report against the sample report published by the protocol's authors on the same signal
 - [ ] RE-306 The future changed after a date: nothing before it moves, on every engine
-- [ ] RE-307 Sizes of 20 companies on 5 dates against what their filings said, with splits in between
+- [ ] RE-307 Sizes of 20 companies on 5 dates against what their filings said, with splits in between **Partly:** 24 values of 13 companies, all within 12% and most within 2%.
 - [ ] RE-308 Words read by someone outside: is each claim no stronger than its test
 - [x] RE-309 Checks are scripts kept out of the repo, as the owner asked
 

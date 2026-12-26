@@ -240,7 +240,7 @@ def ts_long(f: Frame, s: dict[str, Any], a: Answer) -> None:
     a.check("The two kinds of errors agree", not puffed, "They do." if not puffed else f"At {', '.join(steps(r['h'], z.every) for r in puffed)} only Newey-West calls it clear.", "" if not puffed else "Believe Hodrick's.")
     _slow(a, x0, e0, nx)
     a.fact("h", "Clearest horizon", best["h"], "n")
-    a.fact("p", "p there", best["p"], "p")
+    a.fact("p", "p there, all horizons allowed for", min(1.0, best["p"] * len(rows)), "p")
     a.fact("apart", "Separate periods at the longest", last["apart"], "d1")
     a.limits = ["R2 grows with the horizon even when nothing predicts anything.", "Long horizons use the same few events again and again."]
     a.code = _code(s, *(("y", "x") if s["source"] == "mine" else ("name", "driver"))) + f"""y, x, h = y[1:], x[:-1], {best['h']}

@@ -425,13 +425,14 @@ def together(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.chart("points", f"{names[1]} against {names[0]}", "xy", points=[{"x": u, "y": v} for u, v in x.to_numpy()], xlabel=names[0], ylabel=names[1], lines=[{"label": "Straight line", "points": [{"x": e, "y": float(np.polyval(b, e))} for e in ends]}])
     pairs = sorted(((r[i, j], p[i, j], n[i, j], names[i], names[j]) for i, j in combinations(range(len(cols)), 2)), key=lambda q: -abs(q[0]))
     v, pv, nn, na, nb = pairs[0]
-    a.said = f"{'The strongest link is between ' if len(pairs) > 1 else ''}{na} and {nb}{': they' if len(pairs) > 1 else ''} move {'together' if v > 0 else 'in opposite directions'}, a {size_word(v, 0.1, 0.3, 0.5)} link ({sign} = {v:.2f}). {sure(pv)}"
+    held = min(1.0, float(pv) * len(pairs))  # the strongest of many has had many chances
+    a.said = f"{'The strongest link is between ' if len(pairs) > 1 else ''}{na} and {nb}{': they' if len(pairs) > 1 else ''} move {'together' if v > 0 else 'in opposite directions'}, a {size_word(v, 0.1, 0.3, 0.5)} link ({sign} = {v:.2f}). {sure(held)}"
     a.write = "; ".join(f"{q[3]} and {q[4]}, {sign}({q[2] - 2}) = {q[0]:.2f}, {p_text(q[1])}" for q in pairs[:6]) + "."
     a.check("Straight line", None, "Look at the picture. One number cannot show a curve or one far point that makes the link.")
     if len(pairs) > 5:
         a.check("Many pairs at once", None, f"With {len(pairs)} pairs, about {0.05 * len(pairs):.1f} would look significant by chance.")
     a.fact("r", f"Strongest {sign}", v)
-    a.fact("p", "Its p-value", pv, "p")
+    a.fact("p", "Its p-value" if len(pairs) == 1 else f"Its p-value, all {len(pairs)} pairs allowed for", held, "p")
     a.limits = ["Moving together is not causing."]
     a.code = f"df[{cols}].corr(method='{how}')"
 
@@ -460,5 +461,5 @@ def shape(f: Frame, o: dict[str, Any], a: Answer) -> None:
     a.write = "; ".join(f"{r['name']}: W = {r['sw']:.3f}, {p_text(r['swp'])}, skewness {r['skew']:.2f}, kurtosis {r['kurt']:.2f}" for r in rows) + "."
     a.limits = ["With many people even a harmless bend is significant. Skewness within 2 and kurtosis within 7 are usually fine.", "Answers on a scale of 1 to 5 can never be exactly normal."]
     a.fact("w", "Shapiro-Wilk W", rows[0]["sw"], "d3")
-    a.fact("p", "Its p-value", rows[0]["swp"], "p")
+    a.fact("p_normal", "Its p-value", rows[0]["swp"], "p")
     a.code = f"from scipy import stats\nstats.shapiro(df['{o['cols'][0]}'].dropna())"
